@@ -1,7 +1,7 @@
 /**
  * Issues #157 (BKG138 / SCH141, spec-BKG FR-008) and #158 (COM048 / COM065, spec-IAC FR-002
  * "Message delivered immediately", screen Purpose "real-time").
- * Decision (linhkhanh-vu, 09/11): polling every 10 s, paused while the tab is hidden, resumed with an
+ * Decision (linhkhanh-vu, 09/11): polling every 15 s (was 10 s until the egress round 2 of 29/11; 20 s is the EARS limit), paused while the tab is hidden, resumed with an
  * immediate fetch when it becomes visible; one shared client hook; no Supabase Realtime.
  */
 import { readFileSync } from 'node:fs'
@@ -24,20 +24,21 @@ beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
 
 describe('#157 / #158 | startPolling', () => {
-  it('polls every 10 s', () => {
-    expect(POLL_INTERVAL_MS).toBe(10_000)
+  it('polls every 15 s, inside the 20 s EARS limit of spec-BKG #157 and spec-IAC #158', () => {
+    expect(POLL_INTERVAL_MS).toBe(15_000)
+    expect(POLL_INTERVAL_MS).toBeLessThanOrEqual(20_000)
   })
 
-  it('visible tab: no fetch at start (the page just loaded), then one fetch per 10 s', async () => {
+  it('visible tab: no fetch at start (the page just loaded), then one fetch per 15 s', async () => {
     const fetchNow = vi.fn()
     const { doc } = fakeDocument('visible')
     startPolling(fetchNow, { doc })
     expect(fetchNow).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(9_999)
+    await vi.advanceTimersByTimeAsync(14_999)
     expect(fetchNow).toHaveBeenCalledTimes(0)
     await vi.advanceTimersByTimeAsync(1)
     expect(fetchNow).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(20_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     expect(fetchNow).toHaveBeenCalledTimes(3)
   })
 
@@ -63,20 +64,20 @@ describe('#157 / #158 | startPolling', () => {
     const fetchNow = vi.fn()
     const { doc, set } = fakeDocument('visible')
     startPolling(fetchNow, { doc })
-    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.advanceTimersByTimeAsync(15_000)
     set('hidden')
     await vi.advanceTimersByTimeAsync(60_000)
     expect(fetchNow).toHaveBeenCalledTimes(1)
   })
 
-  it('hidden → visible fetches now, then every 10 s again', async () => {
+  it('hidden → visible fetches now, then every 15 s again', async () => {
     const fetchNow = vi.fn()
     const { doc, set } = fakeDocument('hidden')
     startPolling(fetchNow, { doc })
-    await vi.advanceTimersByTimeAsync(30_000)
+    await vi.advanceTimersByTimeAsync(15_000)
     set('visible')
     expect(fetchNow).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.advanceTimersByTimeAsync(15_000)
     expect(fetchNow).toHaveBeenCalledTimes(2)
   })
 
@@ -85,10 +86,10 @@ describe('#157 / #158 | startPolling', () => {
     const fetchNow = vi.fn(() => new Promise<void>(resolve => { finish = resolve }))
     const { doc } = fakeDocument('visible')
     startPolling(fetchNow, { doc })
-    await vi.advanceTimersByTimeAsync(30_000)
+    await vi.advanceTimersByTimeAsync(45_000)
     expect(fetchNow).toHaveBeenCalledTimes(1)
     finish()
-    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.advanceTimersByTimeAsync(15_000)
     expect(fetchNow).toHaveBeenCalledTimes(2)
   })
 
@@ -96,7 +97,7 @@ describe('#157 / #158 | startPolling', () => {
     const fetchNow = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined)
     const { doc } = fakeDocument('visible')
     startPolling(fetchNow, { doc })
-    await vi.advanceTimersByTimeAsync(20_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     expect(fetchNow).toHaveBeenCalledTimes(2)
   })
 

@@ -9,13 +9,13 @@ import { isoWeekdayInHanoi } from './operating-hours'
 // (only when the experience has slots), and the guests already held in an overlapping slot plus this group must not
 // exceed max_participants (UI v3 decision #7). Call it inside the booking write lock.
 export async function assertSlotAndCapacity(
-  repository: { all(table: string): Promise<DemoRow[]> | DemoRow[] },
+  repository: { where(table: string, criteria: Readonly<Record<string, string>>): Promise<DemoRow[]> | DemoRow[] },
   input: { experience: DemoRow; startAt: string; endAt: string; groupSize: number; excludeBookingId?: string; checkSlot?: boolean },
 ): Promise<void> {
   const { experience } = input
   if (input.checkSlot !== false) {
     let rows: DemoRow[] = []
-    try { rows = (await repository.all('experience_slots')).filter(row => row.experience_id === experience.experience_id) } catch { rows = [] }
+    try { rows = await repository.where('experience_slots', { experience_id: experience.experience_id }) } catch { rows = [] }
     const slots = parseSlots(rows)
     if (slots.length) {
       const clock = hanoiClock(input.startAt), weekday = isoWeekdayInHanoi(input.startAt)
@@ -24,7 +24,7 @@ export async function assertSlotAndCapacity(
       }
     }
   }
-  const occupied = slotOccupancy(await repository.all('bookings'), experience.experience_id, input.startAt, input.endAt, input.excludeBookingId)
+  const occupied = slotOccupancy(await repository.where('bookings', { experience_id: experience.experience_id }), experience.experience_id, input.startAt, input.endAt, input.excludeBookingId)
   if (occupied + input.groupSize > Number(experience.max_participants)) {
     throw new BookingError('SLOT_UNAVAILABLE', 'Slot Unavailable: the time slot is full')
   }

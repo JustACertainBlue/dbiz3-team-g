@@ -9,7 +9,7 @@ export type BookingView = 'provider' | 'agency'
 // Everyone else is denied: BR-001, BR-002, BR-008, BR-014. Seed role_permissions are not consulted (OQ #33).
 export async function loadBookingForActor(session: SessionLike, bookingId: string): Promise<{ booking: DemoRow; view: BookingView }> {
   const actor = (await toSessionContext(session))
-  const booking = (await demoRepository().find('bookings', row => row.booking_id === bookingId))
+  const booking = (await demoRepository().where('bookings', { booking_id: bookingId }))[0]
   if (!booking) throw new BookingError('NOT_FOUND', 'Booking not found')
   if (actor.authenticated && actor.role === 'Local_Provider' && actor.providerId === booking.provider_id) {
     return { booking, view: 'provider' }

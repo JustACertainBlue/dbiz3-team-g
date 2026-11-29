@@ -1,6 +1,7 @@
 import type { ApplicationStore } from '@/lib/db/application-store'
 import { demoRepository } from '@/lib/db/application-store'
 import type { DemoRow } from '@/lib/demo/types'
+import { matchesAny, matchesScope, type RowScope, type TxScope } from '@/lib/db/scope'
 
 // Egress meter. Wraps the isolated fixture store and charges every call the way AsyncPostgresStore
 // does against the pooler: all / find / update / remove / snapshot / transaction read the WHOLE table
@@ -10,6 +11,12 @@ export interface Meter {
   bytes: number
   queries: number
   atomic: number
+  /** lock keys taken by atomic(), in call order */
+  lockKeys: string[]
+  /** legacy table-name locks / whole-table write paths still used */
+  legacy: number
+  /** rows named by keyed writes (updateWhere / removeWhere / where-updates) */
+  keyedWrites: number
   /** whole-table reads per table (the expensive kind) */
   scans: Record<string, number>
   /** rows read per table */
@@ -20,8 +27,8 @@ export interface Meter {
 export function countingStore(): { store: ApplicationStore; meter: Meter } {
   const inner = demoRepository() as ApplicationStore & Record<string, any>
   const meter: Meter = {
-    rows: 0, bytes: 0, queries: 0, atomic: 0, scans: {}, byTable: {},
-    reset() { this.rows = 0; this.bytes = 0; this.queries = 0; this.atomic = 0; this.scans = {}; this.byTable = {} },
+    rows: 0, bytes: 0, queries: 0, atomic: 0, lockKeys: [], legacy: 0, keyedWrites: 0, scans: {}, byTable: {},
+    reset() { this.rows = 0; this.bytes = 0; this.queries = 0; this.atomic = 0; this.lockKeys = []; this.legacy = 0; this.keyedWrites = 0; this.scans = {}; this.byTable = {} },
   }
   const charge = (table: string, rows: readonly DemoRow[], scan: boolean) => {
     meter.queries += 1
@@ -36,19 +43,29 @@ export function countingStore(): { store: ApplicationStore; meter: Meter } {
     find: async (name: string, predicate: (row: DemoRow) => boolean) => { await scanOf(name); return inner.find(name, predicate) },
     snapshot: async (names: readonly string[]) => { for (const name of names) await scanOf(name); return inner.snapshot(names) },
     insert: async (name: string, row: DemoRow) => inner.insert(name, row),
-    update: async (name: string, predicate: (row: DemoRow) => boolean, changes: Partial<DemoRow>) => { await scanOf(name); return inner.update(name, predicate, changes) },
-    remove: async (name: string, predicate: (row: DemoRow) => boolean) => { await scanOf(name); return inner.remove(name, predicate) },
+    update: async (name: string, predicate: (row: DemoRow) => boolean, changes: Partial<DemoRow>) => { meter.legacy += 1; await scanOf(name); return inner.update(name, predicate, changes) },
+    remove: async (name: string, predicate: (row: DemoRow) => boolean) => { meter.legacy += 1; await scanOf(name); return inner.remove(name, predicate) },
+    updateWhere: async (name: string, where: RowScope, changes: Partial<DemoRow>) => { meter.keyedWrites += 1; meter.queries += 1; return inner.updateWhere!(name, where, changes) },
+    removeWhere: async (name: string, where: RowScope) => { meter.keyedWrites += 1; meter.queries += 1; return inner.removeWhere!(name, where) },
     applyBatch: async (operations: Parameters<ApplicationStore['applyBatch']>[0]) => {
-      for (const operation of operations) if ('match' in operation) await scanOf(operation.table)
+      for (const operation of operations) {
+        if ('match' in operation) { meter.legacy += 1; await scanOf(operation.table) } else if ('where' in operation) { meter.keyedWrites += 1; meter.queries += 1 }
+      }
       return inner.applyBatch(operations)
     },
-    transaction: async (names: readonly string[], work: (tables: Record<string, DemoRow[]>) => unknown) => {
-      for (const name of names) await scanOf(name)
-      return inner.transaction(names, work)
+    transaction: async (spec: readonly string[] | TxScope, work: (tables: Record<string, DemoRow[]>) => unknown) => {
+      if (Array.isArray(spec)) { meter.legacy += spec.length; for (const name of spec as readonly string[]) await scanOf(name) }
+      else {
+        // The way PostgreSQL does it: only the rows matching each table's scope are read.
+        for (const [name, scope] of Object.entries((spec as TxScope).tables)) charge(name, (await inner.all(name)).filter((row: DemoRow) => matchesAny(row, scope.where)), false)
+        meter.lockKeys.push(...((spec as TxScope).locks ?? []))
+      }
+      return inner.transaction(spec, work)
     },
-    atomic: async (names: readonly string[], work: () => Promise<unknown>) => { meter.atomic += 1; return inner.atomic(names, work) },
+    atomic: async (keys: readonly string[], work: () => Promise<unknown>) => { meter.atomic += 1; meter.lockKeys.push(...keys); meter.legacy += keys.filter(key => !key.includes(':')).length; return inner.atomic(keys, work) },
   }
   // Keyed reads exist only after the egress fix; before it the production code never calls them.
+  void matchesScope
   for (const method of ['where', 'dueHolds', 'project'] as const) {
     store[method] = async (...args: any[]) => {
       const rows = (await (inner[method] as (...a: any[]) => Promise<DemoRow[]>)(...args))

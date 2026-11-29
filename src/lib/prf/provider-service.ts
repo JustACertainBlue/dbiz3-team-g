@@ -12,6 +12,7 @@ import { filterProviderFields, type ProviderProfileInput } from './visibility'
 import { ProviderProfilePatchSchema } from './validators'
 import { recordAuditLog } from './audit-logger'
 import { demoRepository } from '../db/application-store'
+import { providerKey } from '../db/lock-keys'
 import { randomUUID } from 'node:crypto'
 import { mediaUrl } from './media-urls'
 import { providerCompletion } from './provider-completion'
@@ -190,7 +191,7 @@ export async function updateProviderProfile(
   published_version_intact: boolean
   operating_hours_updated: boolean
 }> {
-  return demoRepository().atomic(["provider_profiles","provider_profile_versions","provider_verification_reviews","provider_version_documents","provider_version_media","provider_operating_hours","profile_media","stored_files","audit_logs","experiences","bookings"],async()=>{
+  return demoRepository().atomic([providerKey(providerId)],async()=>{
 
   const actor = (await toSessionContext(actorSession))
   if (
@@ -309,31 +310,31 @@ export async function updateProviderProfile(
       booking_conditions: versionChanges.booking_conditions ?? currentVersion.booking_conditions,
       submitted_at: now, published_at: '',
     }))
-    ;(await repository.update('provider_profiles', row => row.provider_id === providerId, {
+    ;(await repository.updateWhere('provider_profiles', { provider_id: providerId }, {
       current_version_no: String(nextVersion), updated_at: now,
     }))
     verification_status = 'Pending Verification'
   } else {
-    ;(await repository.update('provider_profile_versions', row => row.provider_id === providerId && row.version_no === String(currentVersion.version_no), versionChanges))
+    ;(await repository.updateWhere('provider_profile_versions', { provider_id: providerId, version_no: String(currentVersion.version_no) }, versionChanges))
     if (revisionOpen) {
-      ;(await repository.update('provider_profiles', row => row.provider_id === providerId, { updated_at: now }))
+      ;(await repository.updateWhere('provider_profiles', { provider_id: providerId }, { updated_at: now }))
     } else {
-      ;(await repository.update('provider_profiles', row => row.provider_id === providerId, { verification_status, updated_at: now }))
+      ;(await repository.updateWhere('provider_profiles', { provider_id: providerId }, { verification_status, updated_at: now }))
     }
   }
   if (createRevision) {
     for (const table of ['provider_version_media','provider_version_documents']) for (const row of (await repository.all(table)).filter(row=>row.provider_id===providerId && row.version_no===String(currentVersion.version_no))) (await repository.insert(table,{...row,version_no:targetVersion}))
   }
   if (data.certificate_file_id) {
-    ;(await repository.remove('provider_version_documents',row=>row.provider_id===providerId && row.version_no===targetVersion && row.document_type==='Business Registration Certificate'))
+    ;(await repository.removeWhere('provider_version_documents',{ provider_id: providerId, version_no: targetVersion, document_type: 'Business Registration Certificate' }))
     ;(await repository.insert('provider_version_documents',{provider_id:providerId,version_no:targetVersion,file_id:data.certificate_file_id,document_type:'Business Registration Certificate'}))
   }
   if (data.profile_images) {
-    ;(await repository.remove('provider_version_media',row=>row.provider_id===providerId && row.version_no===targetVersion))
+    ;(await repository.removeWhere('provider_version_media',{ provider_id: providerId, version_no: targetVersion }))
     ;(await Promise.all(data.profile_images.map(async (image,index)=>(await repository.insert('provider_version_media',{provider_id:providerId,version_no:targetVersion,file_id:image.file_id,category:image.category,display_order:String(index)})))))
   }
   if (data.operating_hours) {
-    ;(await repository.remove('provider_operating_hours', row => row.provider_id === providerId))
+    ;(await repository.removeWhere('provider_operating_hours', { provider_id: providerId }))
     ;(await Promise.all(data.operating_hours.filter(period => !period.is_closed).map(async period => (await repository.insert('provider_operating_hours', {
       operating_hour_id: randomUUID(), provider_id: providerId, weekday: String(period.weekday),
       local_start: period.local_start, local_end: period.local_end,
@@ -368,7 +369,7 @@ export async function reviewProvider(
   published_version_no?: number
   revision_comments?: string
 }> {
-  return demoRepository().atomic(["provider_profiles","provider_profile_versions","provider_verification_reviews","provider_version_documents","provider_version_media","provider_operating_hours","profile_media","stored_files","audit_logs","experiences","bookings"],async()=>{
+  return demoRepository().atomic([providerKey(providerId)],async()=>{
 
   const actor = (await toSessionContext(actorSession))
   if (
@@ -428,10 +429,10 @@ export async function reviewProvider(
     }))
     if (provider.published_version_no && reviewedVersionNo !== String(provider.published_version_no)) {
       // BR-007: only the revision needs changes; the published version stays public.
-      ;(await demoRepository().update('provider_profile_versions', row => row.provider_id === providerId && row.version_no === reviewedVersionNo, { version_status: 'Revision Required' }))
-      ;(await demoRepository().update('provider_profiles', row => row.provider_id === providerId, { updated_at: now }))
+      ;(await demoRepository().updateWhere('provider_profile_versions', { provider_id: providerId, version_no: reviewedVersionNo }, { version_status: 'Revision Required' }))
+      ;(await demoRepository().updateWhere('provider_profiles', { provider_id: providerId }, { updated_at: now }))
     } else {
-      ;(await demoRepository().update('provider_profiles', row => row.provider_id === providerId, { verification_status: 'Revision Required', updated_at: now }))
+      ;(await demoRepository().updateWhere('provider_profiles', { provider_id: providerId }, { verification_status: 'Revision Required', updated_at: now }))
     }
     return {
       success: true,
@@ -460,12 +461,12 @@ export async function reviewProvider(
     const previousPublished = provider.published_version_no ? String(provider.published_version_no) : ''
     if (previousPublished && previousPublished !== String(nextPublishedVersion)) {
       // US-6 AC2 / BR-007: the approved revision replaces the previously published version.
-      ;(await demoRepository().update('provider_profile_versions', row => row.provider_id === providerId && row.version_no === previousPublished, { version_status: 'Superseded' }))
+      ;(await demoRepository().updateWhere('provider_profile_versions', { provider_id: providerId, version_no: previousPublished }, { version_status: 'Superseded' }))
     }
-    ;(await demoRepository().update('provider_profiles', row => row.provider_id === providerId, {
+    ;(await demoRepository().updateWhere('provider_profiles', { provider_id: providerId }, {
       verification_status: 'Verified', published_version_no: String(nextPublishedVersion), updated_at: now,
     }))
-    ;(await demoRepository().update('provider_profile_versions', row => row.provider_id === providerId && row.version_no === String(nextPublishedVersion), {
+    ;(await demoRepository().updateWhere('provider_profile_versions', { provider_id: providerId, version_no: String(nextPublishedVersion) }, {
       version_status: 'Verified', published_at: now,
     }))
     return {

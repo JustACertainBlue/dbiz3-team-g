@@ -11,7 +11,7 @@ import { parseBookingRequest } from './request-card'
 import { expireDueHoldsLocked } from './expire-holds'
 import { HOLD_HOURS } from '../provider/hold-hours'
 import { fitsOperatingHours } from './operating-hours'
-import { withBookingWriteLock } from './write-lock'
+import { withBookingLocks } from './write-lock'
 
 // F-SCHED-03 Create Booking (spec-BKG US-4). Contract: specs/004-bkg-core/contracts/create-booking-api.md
 
@@ -155,40 +155,40 @@ export async function createBooking(
   const request = validateInput(input)
   const repository = demoRepository()
 
-  const experience = (await repository.find('experiences', row => row.experience_id === request.experience_id))
+  const experience = (await repository.where('experiences', { experience_id: request.experience_id }))[0]
   if (!experience) throw new BookingError('NOT_FOUND', 'Experience not found')
   if (experience.provider_id !== providerId) throw new BookingError('FORBIDDEN', 'The Experience belongs to another Provider')
 
   // BR-018 and #37: active, Verified Provider and an unarchived Experience.
-  const provider = (await repository.find('provider_profiles', row => row.provider_id === providerId))
-  const providerUser = provider && (await repository.find('user_accounts', row => row.user_id === provider.user_id))
+  const provider = (await repository.where('provider_profiles', { provider_id: providerId }))[0]
+  const providerUser = provider && (await repository.where('user_accounts', { user_id: provider.user_id }))[0]
   if (!provider || provider.verification_status !== 'Verified' || providerUser?.account_status !== 'Active') {
     throw new BookingError('PROVIDER_NOT_ELIGIBLE', 'The Provider must be Verified and active')
   }
   if (experience.archived_at) throw new BookingError('PROVIDER_NOT_ELIGIBLE', 'The Experience is archived')
 
   // #39: the selected Agency's account must be Approved.
-  const agency = (await repository.find('agency_profiles', row => row.agency_id === request.agency_id))
+  const agency = (await repository.where('agency_profiles', { agency_id: request.agency_id }))[0]
   if (!agency) throw new BookingError('NOT_FOUND', 'Agency not found')
-  const agencyUser = (await repository.find('user_accounts', row => row.user_id === agency.user_id))
+  const agencyUser = (await repository.where('user_accounts', { user_id: agency.user_id }))[0]
   if (agencyUser?.account_status !== 'Approved') throw new BookingError('AGENCY_NOT_ELIGIBLE', 'The Agency account is not Approved')
 
   // UI v3 decision #1: a Provider books only for an Agency that has already chatted with it (any Chat of the pair).
-  const chatted = (await repository.find('chat_sessions', row => row.agency_id === request.agency_id && row.provider_id === providerId))
+  const chatted = (await repository.where('chat_sessions', { agency_id: request.agency_id, provider_id: providerId }))[0]
   if (!chatted) throw new BookingError('FORBIDDEN', 'The Agency has not chatted with this Provider')
 
   // Screen 35 (UI v3): the request note of 04/24 is copied to bookings.note; only a Quote Request of this pair counts.
   let requestNote = ''
   if (request.request_message_id) {
-    const message = (await repository.find('chat_messages', row => row.message_id === request.request_message_id && row.message_kind === 'Quote Request'))
-    const chat = message && (await repository.find('chat_sessions', row => row.chat_session_id === message.chat_session_id))
+    const message = (await repository.where('chat_messages', { message_id: request.request_message_id, message_kind: 'Quote Request' }))[0]
+    const chat = message && (await repository.where('chat_sessions', { chat_session_id: message.chat_session_id }))[0]
     const card = chat && chat.agency_id === request.agency_id && chat.provider_id === providerId ? parseBookingRequest(message.text) : null
     if (!card) invalid('request_message_id is not a booking request of this Agency and Provider')
     requestNote = card.note
   }
   // List price with the Group Discount when no price is given.
-  const rules = (await repository.all('experience_discount_rules'))
-    .filter(row => row.experience_id === request.experience_id && row.rule_kind === 'Group Discount')
+  const rules = (await repository.where('experience_discount_rules', { experience_id: request.experience_id }))
+    .filter(row => row.rule_kind === 'Group Discount')
     .map(row => ({ pax: Number(row.pax_threshold), pct: Number(row.discount_percentage) }))
   const agreedPrice = request.agreed_price ?? groupPrice(Number(experience.price_per_person), request.group_size, rules).total
 
@@ -201,21 +201,20 @@ export async function createBooking(
 
   // Check + write run inside this lock; tests/unit/bkg-race-pause.test.ts proves it with an
   // async pause between findConflict and applyBatch (AC-BKG-RACE, build-log §4).
-  return (await withBookingWriteLock(async () => {
+  return (await withBookingLocks({ providerId, agencyId: request.agency_id, dueAt: new Date(now) }, async () => {
     // #50, analyze M2: expire due holds first, so an expired hold no longer blocks this slot.
-    ;(await expireDueHoldsLocked(new Date(now)))
+    ;(await expireDueHoldsLocked(new Date(now), providerId))
     // FR-003: atomic re-check against operating hours and On hold/Booked Bookings (BR-005, AC-BKG-RACE).
-    const hours = (await repository.all('provider_operating_hours'))
-      .filter(row => row.provider_id === providerId)
+    const hours = (await repository.where('provider_operating_hours', { provider_id: providerId }))
       .map(row => ({ weekday: row.weekday, local_start: row.local_start, local_end: row.local_end }))
     if (!fitsOperatingHours(hours, startAt, endAt)) {
       throw new BookingError('SLOT_UNAVAILABLE', 'Slot Unavailable: outside the Provider operating hours')
     }
-    if (findConflict((await repository.all('bookings')), providerId, startAt, endAt)) {
+    if (findConflict((await repository.where('bookings', { provider_id: providerId })), providerId, startAt, endAt)) {
       throw new BookingError('SLOT_UNAVAILABLE', 'Slot Unavailable: the time overlaps another Booking')
     }
     // Slot + capacity inside the same transaction (UI v3 decision #7), shared with the edit.
-    const lockedExperience = (await repository.find('experiences', row => row.experience_id === request.experience_id)) ?? experience
+    const lockedExperience = (await repository.where('experiences', { experience_id: request.experience_id }))[0] ?? experience
     await assertSlotAndCapacity(repository, { experience: lockedExperience, startAt, endAt, groupSize: request.group_size })
     if (options.afterConflictCheck) await options.afterConflictCheck()
 

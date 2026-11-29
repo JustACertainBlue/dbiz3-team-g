@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { toSessionContext, type SessionLike } from '../auth/session'
 import { demoRepository } from '../db/application-store'
+import { isUuid } from '../db/scope'
+import { providerKey } from '../db/lock-keys'
 import { ExperienceCreateSchema, ExperienceImageSchema, INVALID_CATEGORY_MESSAGE, KeptImageSchema } from './validators'
 import type { DiscountRule } from './experience-terms'
 import { mediaUrl } from './media-urls'
@@ -107,6 +109,16 @@ function parseUpdateImages(images: unknown[]): Array<ExperienceImageInput | Kept
   })
 }
 
+/** Experience writes lock their Provider (db/lock-keys.ts): the same key as Booking writes, so an edit never races a new Booking. */
+async function experienceProviderKeys(experienceId: string): Promise<string[]> {
+  const row = isUuid(experienceId) ? (await demoRepository().where('experiences', { experience_id: experienceId }))[0] : undefined
+  return row ? [providerKey(row.provider_id)] : []
+}
+async function actorProviderKeys(actorSession: SessionLike): Promise<string[]> {
+  const actor = await toSessionContext(actorSession)
+  return actor.authenticated && actor.role === 'Local_Provider' && actor.providerId ? [providerKey(actor.providerId)] : []
+}
+
 /** T026: Create Experience */
 export async function createExperience(
   actorSession: SessionLike,
@@ -119,7 +131,7 @@ export async function createExperience(
   max_participants: number
   created_at: string
 }> {
-  return demoRepository().atomic(["experiences","experience_discount_rules","profile_media","stored_files","audit_logs","bookings"],async()=>{
+  return demoRepository().atomic(await actorProviderKeys(actorSession),async()=>{
 
   const actor = (await toSessionContext(actorSession))
   if (!actor.authenticated || actor.role !== 'Local_Provider') {
@@ -206,7 +218,7 @@ export async function updateExperience(
   provider_verification_status: string
   reverification_triggered: boolean
 }> {
-  return demoRepository().atomic(["experiences","experience_discount_rules","profile_media","stored_files","audit_logs","bookings"],async()=>{
+  return demoRepository().atomic(await experienceProviderKeys(experienceId),async()=>{
 
   const actor = (await toSessionContext(actorSession))
   if (!actor.authenticated || actor.role !== 'Local_Provider') {
@@ -230,7 +242,7 @@ export async function updateExperience(
 
   // BR-014 (checklist §3 #44): while the Experience has an On hold or Booked Booking, these fields cannot
   // change. Real Bookings decide it; the fixture id stays for the existing unit tests.
-  const hasActiveBooking = experienceId === 'exp-with-active-booking' || (await repository.all('bookings'))
+  const hasActiveBooking = experienceId === 'exp-with-active-booking' || (await repository.where('bookings', { experience_id: experienceId }))
     .some(row => row.experience_id === experienceId && (row.status === 'On hold' || row.status === 'Booked'))
   if (hasActiveBooking) {
     const lockedFields = ['price_per_person', 'duration_minutes', 'max_participants', 'experience_location_address'] as const
@@ -265,7 +277,7 @@ export async function updateExperience(
     if (input.notice_period_hours !== undefined) changes.notice_period_hours = String(input.notice_period_hours)
     if (input.experience_location_address !== undefined) changes.experience_location_address = input.experience_location_address
     if (input.cancellation_policy !== undefined) changes.cancellation_policy = JSON.stringify(input.cancellation_policy)
-    ;(await repository.update('experiences', row => row.experience_id === experienceId, { ...changes, ...(content as Record<string, string>) }))
+    ;(await repository.updateWhere('experiences', { experience_id: experienceId }, { ...changes, ...(content as Record<string, string>) }))
     if (input.images) (await applyImageUpdate(experienceId, stored.provider_id, input.images as unknown[], actor.userId || ''))
     ;(await saveDiscounts(experienceId, input))
   }
@@ -285,7 +297,7 @@ async function saveDiscounts(experienceId: string, input: Partial<ExperienceInpu
   for (const [field, kind] of [['group_discounts','Group Discount'], ['special_rates','Special Rate']] as const) {
     const values = input[field]
     if (values === undefined) continue
-    ;(await repo.remove('experience_discount_rules', row => row.experience_id === experienceId && row.rule_kind === kind))
+    ;(await repo.removeWhere('experience_discount_rules', { experience_id: experienceId, rule_kind: kind }))
     for (const rule of values) (await repo.insert('experience_discount_rules', { rule_id: randomUUID(), experience_id: experienceId, rule_kind: kind, pax_threshold: String(rule.pax_threshold), discount_percentage: String(rule.discount_percentage) }))
   }
 }
@@ -318,7 +330,7 @@ async function applyImageUpdate(experienceId: string, providerId: string, images
   const repository = demoRepository()
   const resolved = (await planImageUpdate(experienceId, images))
   const now = new Date().toISOString()
-  ;(await repository.remove('profile_media', row => row.experience_id === experienceId))
+  ;(await repository.removeWhere('profile_media', { experience_id: experienceId }))
   // Retain file metadata: other profile/version links may still reference it.
   ;(await Promise.all(resolved.map(async (item, index) => {
     const fileId = item.kept ?? (await insertStoredFile(item.upload!, uploadedBy, now))
@@ -337,7 +349,7 @@ export async function deleteExperience(
   action: 'archived' | 'deleted'
   archived_at?: string
 }> {
-  return demoRepository().atomic(["experiences","experience_discount_rules","profile_media","stored_files","audit_logs","bookings"],async()=>{
+  return demoRepository().atomic(await experienceProviderKeys(experienceId),async()=>{
 
   const actor = (await toSessionContext(actorSession))
   if (!actor.authenticated || actor.role !== 'Local_Provider') {
@@ -350,7 +362,7 @@ export async function deleteExperience(
     throw new ExperienceError('Forbidden: Only owning provider can delete experience (BR-002)', 403)
   }
 
-  const bookings = (await repository.all('bookings')).filter(row => row.experience_id === experienceId)
+  const bookings = (await repository.where('bookings', { experience_id: experienceId }))
   const hasActiveBooking = experienceId === 'exp-with-active-booking' || bookings.some(row => row.status === 'On hold' || row.status === 'Booked')
   // BR-019: Active booking blocks delete
   if (hasActiveBooking) {
@@ -360,7 +372,7 @@ export async function deleteExperience(
   // Historical bookings archive
   if (experienceId === 'exp-with-historical-booking' || bookings.length > 0) {
     const archivedAt = new Date().toISOString()
-    if (stored) (await repository.update('experiences', row => row.experience_id === experienceId, { archived_at: archivedAt, updated_at: archivedAt }))
+    if (stored) (await repository.updateWhere('experiences', { experience_id: experienceId }, { archived_at: archivedAt, updated_at: archivedAt }))
     ;(await recordAuditLog(
       actor.userId || 'unknown-user',
       'ARCHIVE_EXPERIENCE',
@@ -383,9 +395,9 @@ export async function deleteExperience(
     { action: 'hard_delete' },
   ))
   if (stored) {
-    ;(await repository.remove('profile_media', row => row.experience_id === experienceId))
-    ;(await repository.remove('experience_discount_rules', row => row.experience_id === experienceId))
-    ;(await repository.remove('experiences', row => row.experience_id === experienceId))
+    ;(await repository.removeWhere('profile_media', { experience_id: experienceId }))
+    ;(await repository.removeWhere('experience_discount_rules', { experience_id: experienceId }))
+    ;(await repository.removeWhere('experiences', { experience_id: experienceId }))
   }
   return {
     action: 'deleted',

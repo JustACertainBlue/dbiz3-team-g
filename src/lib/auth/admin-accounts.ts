@@ -2,13 +2,14 @@ import { filterAsync } from '@/lib/db/async-collections'
 import { randomUUID } from 'node:crypto'
 import type { SessionContext } from './session'
 import { demoRepository } from '../db/application-store'
+import { EMPTY, INSERT_ONLY } from '../db/scope'
 import type { DemoRow } from '../demo/types'
 import { DEFAULT_DISABLE_REASON } from './disable-reason'
 
 async function allowed(session: SessionContext, account: DemoRow) {
   if (!session.authenticated || session.role !== 'ADMIN' || !session.permissions.includes('manage_users')) return false
   if (session.adminType === 'HDT') return true
-  return account.role_code === 'Local_Provider' && Boolean(session.assignedVillageId) && Boolean((await demoRepository().find('provider_profiles', row => row.user_id === account.user_id && row.village_id === session.assignedVillageId)))
+  return account.role_code === 'Local_Provider' && Boolean(session.assignedVillageId) && Boolean((await demoRepository().where('provider_profiles', { user_id: account.user_id, village_id: session.assignedVillageId! }))[0])
 }
 export async function listAccounts(session: SessionContext) {
   if (!session.authenticated || session.role !== 'ADMIN' || !session.permissions.includes('manage_users')) throw new Error('FORBIDDEN')
@@ -74,13 +75,22 @@ export async function listAccounts(session: SessionContext) {
 // #160: optional disable reason (spec-AUT FR-022); empty or missing → the default text.
 export async function accountAction(session: SessionContext, userId: string, action: unknown, reason?: unknown) {
   const repo = demoRepository()
-  const target = (await repo.find('user_accounts', row => row.user_id === userId))
+  const target = (await repo.where('user_accounts', { user_id: userId }))[0]
   if (!target || !(await allowed(session, target))) throw new Error('FORBIDDEN')
   if (action === 'reset_password') throw new Error('EMAIL_NOT_CONFIGURED')
   if (action !== 'enable' && action !== 'disable') throw new Error('INVALID_ACTION')
   if (reason !== undefined && reason !== null && typeof reason !== 'string') throw new Error('INVALID_REASON')
   const disableReason = (typeof reason === 'string' && reason.trim()) || DEFAULT_DISABLE_REASON
-  return (await repo.transaction(["user_accounts","provider_profiles","account_status_history","audit_logs","sessions","notifications"], tables => {
+  return (await repo.transaction({
+    tables: {
+      user_accounts: { where: { user_id: userId } },
+      provider_profiles: { where: { user_id: userId }, lock: 'none' },
+      account_status_history: { where: { user_id: userId, to_status: 'Disabled' }, lock: 'none' },
+      audit_logs: { where: { target_id: userId, action: 'DISABLE_ACCOUNT' }, lock: 'none' },
+      sessions: { where: { user_id: userId, revoked_at: EMPTY } },
+      notifications: { where: INSERT_ONLY },
+    },
+  }, tables => {
     const table = (name: string) => tables[name] ??= []
     const account = table('user_accounts').find(row => row.user_id === userId)!
     if (session.adminType !== 'HDT' && !table('provider_profiles').some(row => row.user_id === userId && row.village_id === session.assignedVillageId && account.role_code === 'Local_Provider')) throw new Error('FORBIDDEN')

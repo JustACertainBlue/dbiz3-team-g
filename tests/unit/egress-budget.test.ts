@@ -181,3 +181,87 @@ describe('egress | /explore page render (report + budget)', () => {
     expect(meter.rows).toBeLessThan(cold.rows / 2)
   })
 })
+
+// Round 3: write paths read and lock only the rows (and lock keys) of their invariant, never a whole table.
+describe('egress | write paths (no whole-table SELECT ... FOR UPDATE)', () => {
+  beforeEach(() => json().reset())
+  const WRITE_TABLES = ['bookings', 'booking_status_history', 'chat_sessions', 'chat_participants', 'chat_messages', 'user_accounts', 'sessions', 'audit_logs', 'notifications', 'account_status_history', 'provider_profiles', 'experiences']
+  const noScans = (meter: { scans: Record<string, number>; legacy: number; lockKeys: string[] }) => {
+    for (const table of WRITE_TABLES) expect(meter.scans[table] ?? 0, `whole-table read of ${table}`).toBe(0)
+    expect(meter.legacy, 'legacy full-table path used').toBe(0)
+    expect(meter.lockKeys.every(key => key.includes(':')), `bare table-name lock in ${meter.lockKeys}`).toBe(true)
+  }
+  const booking = (startAt: string) => ({
+    experience_id: 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69', agency_id: '02e568d8-d65e-54b1-a554-b411150d1dcb', start_at: startAt, duration: 60, group_size: 10,
+    agreed_price: 2000000, booking_conditions: { notice_period: 24, cancellation_policy: { before_hours: 24, refund_percent: 80 } },
+  })
+
+  it('createBooking and changeBookingStatus lock provider / booking / pair and scan no table', async () => {
+    const { createBooking } = await import('@/lib/booking/create-booking')
+    const { changeBookingStatus } = await import('@/lib/booking/change-status')
+    const { SEED_NOW } = await import('@/lib/booking/clock')
+    const { PROVIDER } = await import('./iac-fixtures')
+    const { store, meter } = countingStore()
+    const created = await withApplicationStore(store, () => createBooking(PROVIDER, booking('2026-10-12T09:00:00+07:00'), { now: () => new Date(SEED_NOW) }))
+    report('createBooking', meter)
+    noScans(meter)
+    expect(meter.lockKeys.some(key => key.startsWith('provider:'))).toBe(true)
+    expect(meter.lockKeys.some(key => key.startsWith('pair:'))).toBe(true)
+    meter.reset()
+    await withApplicationStore(store, () => changeBookingStatus(PROVIDER, created.booking_id, { target_status: 'Booked' }, { now: () => new Date(SEED_NOW) }))
+    report('changeBookingStatus', meter)
+    noScans(meter)
+    expect(meter.lockKeys).toContain(`booking:${created.booking_id}`)
+  })
+
+  it('sendMessage locks the pair and the Chat and reads only that Chat', async () => {
+    const { sendMessage } = await import('@/lib/iac/chat-service')
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, () => sendMessage(PROVIDER, PROVIDER_CHAT, 'egress write'))
+    report('sendMessage', meter)
+    noScans(meter)
+    expect(meter.lockKeys).toContain(`chat:${PROVIDER_CHAT}`)
+    expect(meter.lockKeys.some(key => key.startsWith('pair:'))).toBe(true)
+  })
+
+  it('the hold-expiry sweeper locks each Provider with a due hold and nothing else', async () => {
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, () => expireDueHolds(new Date('2026-10-01T08:00:00+07:00')))
+    report('expire one hold', meter)
+    noScans(meter)
+    expect(meter.lockKeys.filter(key => key.startsWith('provider:'))).toHaveLength(1)
+  })
+
+  it('disabling an account reads and locks that account, its sessions and its history only', async () => {
+    const { accountAction } = await import('@/lib/auth/admin-accounts')
+    const { sessionContextFor } = await import('@/lib/auth/session')
+    const { DEMO_IDENTITIES } = await import('@/lib/auth/demo-session')
+    const hdt = await sessionContextFor(DEMO_IDENTITIES.hdt)
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, () => accountAction(hdt, AGENCY.userId!, 'disable', 'egress test'))
+    report('accountAction disable', meter)
+    for (const table of ['sessions', 'audit_logs', 'notifications', 'account_status_history']) expect(meter.scans[table] ?? 0, table).toBe(0)
+    expect(meter.legacy).toBe(0)
+    expect(meter.byTable.user_accounts ?? 0).toBeLessThanOrEqual(2) // the one account (target lookup + the locked row), not the table
+  })
+
+  it('a changed password touches that account and its live sessions only', async () => {
+    const { changePassword } = await import('@/lib/auth/lifecycle')
+    const { hashPassword } = await import('@/lib/auth/password')
+    json().update('user_accounts', row => row.user_id === AGENCY.userId, { password_hash: await hashPassword('Old1!password') })
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, () => changePassword(AGENCY, 'Old1!password', 'New1!password', 'New1!password'))
+    report('changePassword', meter)
+    for (const table of ['sessions', 'audit_logs', 'user_accounts']) expect(meter.scans[table] ?? 0, table).toBe(0)
+    expect(meter.legacy).toBe(0)
+  })
+
+  it('the legacy table-name APIs stay marked in the meter (so this test would catch a regression)', async () => {
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, async () => {
+      const { demoRepository } = await import('@/lib/db/application-store')
+      await demoRepository().atomic(['bookings'], async () => undefined)
+    })
+    expect(meter.legacy).toBe(1)
+  })
+})

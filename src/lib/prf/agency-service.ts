@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { demoSessionContextFor, toSessionContext, type SessionLike } from '@/lib/auth/session'
 import { demoRepository } from '@/lib/db/application-store'
+import { agencyKey } from '@/lib/db/lock-keys'
 import { filterAgencyFields, type AgencyProfileInput } from './visibility'
 import { AgencyProfilePatchSchema } from './validators'
 import { recordAuditLog } from './audit-logger'
@@ -59,7 +60,7 @@ export async function updateAgencyProfile(
   requires_hdt_rereview: boolean
   account_status: string
 }> {
-  return demoRepository().atomic(["agency_profiles","agency_major_change_requests","audit_logs"],async()=>{
+  return demoRepository().atomic([agencyKey(agencyId)],async()=>{
 
   const actor = (await toSessionContext(actorSession))
   if (
@@ -120,7 +121,7 @@ export async function updateAgencyProfile(
   if (['contact_person_name', 'phone_number', 'business_email'].some(key => parsed[key as keyof typeof parsed] !== undefined)) {
     changes.contact_info = JSON.stringify(nextContact)
   }
-  ;(await repository.update('agency_profiles', row => row.agency_id === agencyId, changes))
+  ;(await repository.updateWhere('agency_profiles', { agency_id: agencyId }, changes))
 
   ;(await recordAuditLog(
     actor.userId || 'unknown-user',

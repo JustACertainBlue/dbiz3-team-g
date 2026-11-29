@@ -37,7 +37,7 @@ function parseJson(value: string | undefined): unknown {
 // numbers). Used by getBookingDetail and by F-SCHED-04's updated_booking.
 export async function toBookingDetail(booking: DemoRow, view: BookingView, now: Date): Promise<BookingDetail> {
   const repository = demoRepository()
-  const experience = (await repository.find('experiences', row => row.experience_id === booking.experience_id))
+  const experience = (await repository.where('experiences', { experience_id: booking.experience_id }))[0]
   const conditions = parseJson(booking.conditions_snapshot) as { notice_period_hours: number; cancellation_policy: Record<string, unknown> }
   const detail: BookingDetail = {
     booking_id: booking.booking_id,
@@ -55,7 +55,7 @@ export async function toBookingDetail(booking: DemoRow, view: BookingView, now: 
   if (booking.status === 'On hold') detail.hold_expires_at = booking.hold_expires_at
   if (view === 'provider') {
     // #53: Agency company name + contact info.
-    const agency = (await repository.find('agency_profiles', row => row.agency_id === booking.agency_id))
+    const agency = (await repository.where('agency_profiles', { agency_id: booking.agency_id }))[0]
     detail.agency_contact = { company_name: agency?.company_name ?? '', contact_info: parseJson(agency?.contact_info) }
   } else {
     detail.provider_profile_link = `/explore/providers/${booking.provider_id}` // #53

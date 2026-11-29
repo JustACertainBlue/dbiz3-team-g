@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     const now = new Date().toISOString()
     ;(await demoRepository().applyBatch([
       { table: 'stored_files', row: { file_id: id, storage_key: `account-avatars/${id}`, file_name: file.name.slice(0,255), media_type: png ? 'image/png' : 'image/jpeg', file_size_bytes: String(bytes.length), width_px: '', height_px: '', uploaded_by: session.userId!, created_at: now } },
-      { table: 'user_accounts', match: row => row.user_id === session.userId, changes: { avatar_file_id: id, updated_at: now } },
+      { table: 'user_accounts', where: { user_id: session.userId! }, changes: { avatar_file_id: id, updated_at: now } },
     ]))
     }catch(error){await removeObject(`account-avatars/${id}`);throw error}
     return NextResponse.json({ success: true })
@@ -42,6 +42,6 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const session = (await sessionContextFromRequest(request))
   if (!session.authenticated) return new NextResponse(null, { status: 401 })
-  ;(await demoRepository().update('user_accounts', row => row.user_id === session.userId, { avatar_file_id: '', updated_at: new Date().toISOString() }))
+  ;(await demoRepository().updateWhere('user_accounts', { user_id: session.userId! }, { avatar_file_id: '', updated_at: new Date().toISOString() }))
   return NextResponse.json({ success: true })
 }

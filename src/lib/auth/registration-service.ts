@@ -2,6 +2,8 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { demoRepository } from '../db/application-store'
+import { INSERT_ONLY } from '../db/scope'
+import { emailKey, registrationKey, taxKey } from '../db/lock-keys'
 import type { DemoRow } from '../demo/types'
 import { registrationSchema } from './registration-validation'
 import { hashPassword } from './password'
@@ -21,7 +23,20 @@ export async function submitRegistration(input: unknown, files: DemoRow[], deliv
   const otp = String(randomInt(100000, 1000000))
   const otpHash = await hashPassword(otp)
   const id = randomUUID(), now = new Date().toISOString(), expires = new Date(Date.now() + 600000).toISOString()
-  return (await demoRepository().transaction(["user_accounts","agency_profiles","agency_registration_requests","registration_submission_versions","registration_otp_challenges","stored_files","registration_documents","audit_logs"], tables => {
+  const emailLower = data.email.trim().toLowerCase()
+  return (await demoRepository().transaction({
+    locks: [emailKey(emailLower), taxKey(data.tax_id)],
+    tables: {
+      user_accounts: { where: { 'lower(email)': emailLower }, columns: ['user_id', 'email'] },
+      agency_registration_requests: { where: { 'lower(email)': emailLower }, columns: ['registration_request_id', 'email'] },
+      agency_profiles: { where: { tax_id: data.tax_id }, columns: ['agency_id', 'tax_id'] },
+      registration_submission_versions: { where: { tax_id: data.tax_id }, columns: ['registration_request_id', 'version_no', 'tax_id'] },
+      stored_files: { where: INSERT_ONLY },
+      registration_documents: { where: INSERT_ONLY },
+      registration_otp_challenges: { where: INSERT_ONLY },
+      audit_logs: { where: INSERT_ONLY },
+    },
+  }, tables => {
     const email = data.email.trim().toLowerCase()
     if (table(tables, 'user_accounts').some(row => row.email.toLowerCase() === email)
       || table(tables, 'agency_registration_requests').some(row => row.email.toLowerCase() === email)) fail('Email already exists')
@@ -43,7 +58,21 @@ export async function submitRegistration(input: unknown, files: DemoRow[], deliv
 export async function verifyRegistration(id: string, code: string) {
   if (!/^[0-9]{6}$/.test(code)) fail('Invalid OTP')
   // Return rejected attempts instead of throwing inside the transaction so the counter persists.
-  const result = (await demoRepository().transaction(["user_accounts","agency_profiles","agency_registration_requests","registration_submission_versions","registration_otp_challenges","stored_files","registration_documents","audit_logs"], tables => {
+  const repo = demoRepository()
+  const known = (await repo.where('agency_registration_requests', { registration_request_id: id }))[0]
+  if (!known) fail('Verification Failed')
+  const knownVersion = (await repo.where('registration_submission_versions', { registration_request_id: id, version_no: known.current_version_no }))[0]
+  const result = (await repo.transaction({
+    locks: [registrationKey(id), emailKey(known.email), ...(knownVersion ? [taxKey(knownVersion.tax_id)] : [])],
+    tables: {
+      agency_registration_requests: { where: { registration_request_id: id } },
+      registration_otp_challenges: { where: { registration_request_id: id } },
+      registration_submission_versions: { where: { registration_request_id: id, version_no: known.current_version_no }, lock: 'none' },
+      user_accounts: { where: { 'lower(email)': known.email.toLowerCase() }, columns: ['user_id', 'email'] },
+      agency_profiles: knownVersion ? { where: { tax_id: knownVersion.tax_id }, columns: ['agency_id', 'tax_id'] } : { where: INSERT_ONLY },
+      audit_logs: { where: INSERT_ONLY },
+    },
+  }, tables => {
     const request = table(tables, 'agency_registration_requests').find(row => row.registration_request_id === id)
     if (!request || request.current_status !== 'Awaiting OTP' || request.agency_user_id) return { error: 'Verification Failed' }
     const challenge = table(tables, 'registration_otp_challenges').find(row => row.registration_request_id === id && !row.used_at && !row.invalidated_at)
@@ -72,7 +101,14 @@ export async function verifyRegistration(id: string, code: string) {
 
 export async function resendRegistrationOtp(id: string, deliver: OtpDelivery) {
   const otp = String(randomInt(100000, 1000000)), hash = await hashPassword(otp)
-  return (await demoRepository().transaction(["user_accounts","agency_profiles","agency_registration_requests","registration_submission_versions","registration_otp_challenges","stored_files","registration_documents","audit_logs"], tables => {
+  if (!(await demoRepository().where('agency_registration_requests', { registration_request_id: id }))[0]) fail('Verification Failed')
+  return (await demoRepository().transaction({
+    locks: [registrationKey(id)],
+    tables: {
+      agency_registration_requests: { where: { registration_request_id: id }, lock: 'none' },
+      registration_otp_challenges: { where: { registration_request_id: id } },
+    },
+  }, tables => {
     const request = table(tables, 'agency_registration_requests').find(row => row.registration_request_id === id && row.current_status === 'Awaiting OTP')
     if (!request) fail('Verification Failed')
     const challenges = table(tables, 'registration_otp_challenges').filter(row => row.registration_request_id === id)

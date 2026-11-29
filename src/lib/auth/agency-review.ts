@@ -2,6 +2,8 @@ import { objectExists } from '@/lib/storage/object-store'
 import { randomUUID } from 'node:crypto'
 import type { SessionContext } from './session'
 import { demoRepository } from '../db/application-store'
+import { INSERT_ONLY, type TableScope } from '../db/scope'
+import { registrationKey, taxKey } from '../db/lock-keys'
 import { authDelivery, issueResubmission, type Delivery } from './lifecycle'
 
 const EMAIL_FAILED = Symbol('EMAIL_FAILED')
@@ -34,7 +36,24 @@ export async function reviewAgency(session: SessionContext, id: string, kind: st
   authorize(session)
   if (!['Approve','Reject','Request More Information'].includes(decision) || (decision !== 'Approve' && !comment.trim())) throw new Error('INVALID_REVIEW')
   const now = new Date().toISOString()
-  return (await demoRepository().transaction(["agency_major_change_requests","agency_profiles","agency_registration_requests","user_accounts","agency_review_records","registration_resubmission_tokens","notifications","audit_logs"], tables => {
+  const reviewRepo = demoRepository()
+  const scopes: Record<string, TableScope> = { agency_review_records: { where: INSERT_ONLY }, notifications: { where: INSERT_ONLY }, audit_logs: { where: INSERT_ONLY } }
+  const locks: string[] = [registrationKey(id)]
+  if (kind === 'change') {
+    const change = (await reviewRepo.where('agency_major_change_requests', { major_change_id: id }))[0]
+    if (!change) throw new Error('STALE_REVIEW')
+    scopes.agency_major_change_requests = { where: { major_change_id: id } }
+    scopes.agency_profiles = { where: change.proposed_tax_id ? [{ agency_id: change.agency_id }, { tax_id: change.proposed_tax_id }] : { agency_id: change.agency_id } }
+    if (change.proposed_tax_id) locks.push(taxKey(change.proposed_tax_id))
+  } else {
+    const registrationRow = (await reviewRepo.where('agency_registration_requests', { registration_request_id: id }))[0]
+    if (!registrationRow) throw new Error('STALE_REVIEW')
+    scopes.agency_registration_requests = { where: { registration_request_id: id } }
+    scopes.user_accounts = registrationRow.agency_user_id ? { where: { user_id: registrationRow.agency_user_id } } : { where: INSERT_ONLY }
+    scopes.agency_review_records = { where: { registration_request_id: id } }
+    scopes.registration_resubmission_tokens = { where: { registration_request_id: id } }
+  }
+  return (await reviewRepo.transaction({ locks, tables: scopes }, tables => {
     const table = (name: string) => tables[name] ??= []
     let recipient = '', version = '', delivered = false, emailFailed = false
     if (kind === 'change') {

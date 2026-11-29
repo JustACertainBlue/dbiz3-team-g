@@ -7,7 +7,7 @@ import { hanoiTimestamp, systemClock, type Clock } from './clock'
 import { BookingError, invalid } from './create-booking'
 import { expireDueHoldsLocked } from './expire-holds'
 import { assertTransition } from './transitions'
-import { withBookingWriteLock } from './write-lock'
+import { withBookingLocks } from './write-lock'
 
 // F-SCHED-05 Booking status transitions (spec-BKG US-5, FR-005).
 // Edges and roles live in ./transitions. On hold → Booked only while now < hold_expires_at (#45).
@@ -41,11 +41,11 @@ export async function changeBookingStatus(
   const now = (options.now ?? systemClock)().getTime()
   const repository = demoRepository()
 
-  return (await withBookingWriteLock(async () => {
+  return (await withBookingLocks({ bookingId, dueAt: new Date(now) }, async () => {
     // BR-001 first: only the owning Provider or Agency may open the Booking; a denied request writes nothing.
     // Then expiry, so a confirm at or after hold_expires_at finds the Booking already Cancelled (#45, #50), and a fresh read.
-    await loadBookingForActor(session, bookingId)
-    ;(await expireDueHoldsLocked(new Date(now)))
+    const first = (await loadBookingForActor(session, bookingId))
+    ;(await expireDueHoldsLocked(new Date(now), first.booking.provider_id))
     const { booking, view } = (await loadBookingForActor(session, bookingId))
     // One guard for edges and roles (BR-011, UI v3 decisions #1, #5): the Agency may only cancel an On hold Booking.
     assertTransition({ actor: view, from: booking.status, to: target, reason })
@@ -58,7 +58,7 @@ export async function changeBookingStatus(
     const sync = (await bookingUpdateOperations({ ...booking, status: target, updated_at: at }, at))
     // BR-019, #44: status, history and message in one persist.
     ;(await repository.applyBatch([
-      { table: 'bookings', match: row => row.booking_id === booking.booking_id && row.status === booking.status, changes: { status: target, updated_at: at } },
+      { table: 'bookings', where: { booking_id: booking.booking_id, status: booking.status }, changes: { status: target, updated_at: at } },
       { table: 'booking_status_history', row: { history_id: randomUUID(), booking_id: booking.booking_id, ...entry } },
       ...sync.operations,
     ]))

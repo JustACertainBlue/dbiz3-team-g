@@ -108,9 +108,9 @@ export class QuotaManager {
       const records = await repository.all('ai_quota_cooldowns').catch(() => [])
       for (const rec of records) {
         if (rec.provider_name === provider && rec.is_active === 'true') {
-          await repository.update(
+          await repository.updateWhere(
             'ai_quota_cooldowns',
-            (r: any) => r.cooldown_id === rec.cooldown_id,
+            { cooldown_id: rec.cooldown_id },
             { is_active: 'false' }
           ).catch(() => {})
         }
@@ -151,9 +151,9 @@ export class QuotaManager {
       const records = await repository.all('ai_quota_cooldowns').catch(() => [])
       for (const rec of records) {
         if (rec.provider_name === provider) {
-          await repository.update(
+          await repository.updateWhere(
             'ai_quota_cooldowns',
-            (r: any) => r.cooldown_id === rec.cooldown_id,
+            { cooldown_id: rec.cooldown_id },
             { is_active: 'false' }
           ).catch(() => {})
         }

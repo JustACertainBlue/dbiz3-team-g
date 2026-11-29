@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { closeChat, getChatHistory, sendMessage } from '@/lib/iac/chat-service'
 import { createChatHandoff } from '@/lib/demo/commercial-handoff-service'
 import { createBooking } from '@/lib/booking/create-booking'
-import { withBookingWriteLock } from '@/lib/booking/write-lock'
+import { withBookingLocks } from '@/lib/booking/write-lock'
 import { AGENCY, AGENCY_ID, EXPERIENCE, PROVIDER, PROVIDER_ID, activePairChats, repo } from '../unit/iac-fixtures'
 
 // Integration contract "IAC ↔ BKG shared write lock" (docs/test/integration-contract.md): Chat writes and Booking
-// writes share one queue (withBookingWriteLock / withChatWriteLock) with an Active re-check inside it
+// writes meet on the pair key (withBookingLocks / withChatWriteLock) with an Active re-check inside it
 // (spec-IAC #38, #47; spec-BKG FR-008 / F-SCHED-08, #13, #56). Fixture store only: no database.
 const pause = () => new Promise<void>(resolve => setTimeout(resolve, 30))
 const at = (iso: string) => ({ now: () => new Date(iso) })
@@ -31,7 +31,7 @@ describe('IAC ↔ BKG | shared write lock', () => {
 
   it('spec-IAC #38 (boundary): a Booking section that throws releases the lock, so the next Chat send still completes', async () => {
     const { chat_session_id: chatId } = await createChatHandoff(AGENCY, EXPERIENCE)
-    await expect(withBookingWriteLock(async () => { await pause(); throw new Error('booking failed') })).rejects.toThrow('booking failed')
+    await expect(withBookingLocks({ providerId: PROVIDER_ID, agencyId: AGENCY_ID }, async () => { await pause(); throw new Error('booking failed') })).rejects.toThrow('booking failed')
     const sent = await sendMessage(AGENCY, chatId, 'Vẫn gửi được')
     expect((await kinds(chatId)).at(-1)).toBe('text:Vẫn gửi được')
     expect(sent.message_id).toBeTruthy()

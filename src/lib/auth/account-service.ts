@@ -23,6 +23,6 @@ export async function updateOwnAccount(session: SessionContext, input: Record<st
   const title = typeof input.title === 'string' ? input.title.trim() : ''
   const phone = typeof input.phone === 'string' ? input.phone.trim() : ''
   if (!full_name || full_name.length > 100 || !title || !/^\+?\d{10,15}$/.test(phone)) throw new Error('INVALID_ACCOUNT')
-  ;(await demoRepository().update('user_accounts', row => row.user_id === session.userId, { full_name, title, phone, updated_at: new Date().toISOString() }))
+  ;(await demoRepository().updateWhere('user_accounts', { user_id: session.userId! }, { full_name, title, phone, updated_at: new Date().toISOString() }))
   return (await ownAccount(session))
 }

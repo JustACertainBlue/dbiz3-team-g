@@ -4,7 +4,7 @@ Drafted 2026-11-28 for the human who runs it. **Approved 2026-11-28 with these d
 (branch `chore/prod-ref-new-project`, §1.1); (2) back up old PROD today (§1.2); (3) trigger handling on restore (§6.A.3–A.5);
 (4) images: branch (b) `storage:restore-from-sets` built, branch (a) specification only (§7.4); (5) `db:audit` is checked by hand, fixing `audit.mjs` to 49 tables is a later task (§5 row 2.7). **The agent runs nothing from this file**: no command, no DB or Storage
 connection, no `.env*` read, no push. Every command below is typed by a human, from the repository root of the folder named
-in each step. Sources read for this draft: ADR 0001, `docs/build/deploy-runbook.md`, `docs/build/prod-runbook-v3.md`,
+in each step. Sources read for this draft: ADR 0001, `docs/build/deploy-runbook.md`, `docs/build/archive/prod-runbook-v3.md`,
 `docs/env/supabase-quickstart.md`, `docs/env/supabase-storage.md`, `supabase/migrations/*`, `scripts/db/*`,
 `scripts/storage/*`, `package.json`. Anything not found in those files is marked **[UNVERIFIED]** and is repeated in
 section 10.
@@ -35,7 +35,7 @@ Searched with `git grep euxclvszgiknjosbwjya`. Files that hold the old ref:
 | `tests/unit/migrate-dry-run.test.ts` | lines 2, 26–28, 35 | Asserts the constant equals the old literal. Must change. |
 | `tests/unit/refresh-catalog-copies.test.ts` | literal old ref | Must change. |
 | `tests/unit/dev-seed-pending-reviews.test.ts` | line 32 uses the old ref as "some other project" | Still passes; optional: replace by the new ref. |
-| `docs/build/prod-runbook-v3.md` | header + every command | Historical (release of 21/11). Add a banner pointing here; do not rewrite the history. |
+| `docs/build/archive/prod-runbook-v3.md` | header + every command | Historical (release of 21/11). Add a banner pointing here; do not rewrite the history. |
 | `docs/build/local-vs-internet.md` | one mention | Update wording in the same PR. |
 
 Not found anywhere (checked): `src/`, `package.json`, `.github/workflows/ci.yml`, `tools/`, any `render.yaml` (none in the repo).

@@ -12,7 +12,7 @@
 // allowlist, so a snapshot that names them is refused), only synthetic accounts (e-mail @example.invalid) are exported, and
 // the load refuses if a target user has any other e-mail. --export takes every experience, village, provider profile, synthetic
 // user and agency DEV has; a row PROD lacks makes the load refuse (nothing written).
-// - --list-missing (human request 2026-11-21, Step 0 of docs/build/prod-runbook-v3.md): READ ONLY transaction, always rolled back.
+// - --list-missing (human request 2026-11-21, Step 0 of docs/build/archive/prod-runbook-v3.md): READ ONLY transaction, always rolled back.
 //   For each table it counts the snapshot ids the connected database has and lacks, lists the lacking ids (also written to
 //   <out dir>/content-missing-<UTC>.json, ids only), the snapshot slots that belong to lacking experiences, and the target users
 //   whose e-mail is not @example.invalid. It does not need the migrations applied. It never writes; exit code 2 when rows are missing.

@@ -107,23 +107,51 @@ describe('egress | page data (/explore, /villages, /provider, /agency bookings)'
 describe('egress | scheduler flag', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); delete (globalThis as { __habBookingExpiryTimer?: unknown }).__habBookingExpiryTimer })
 
-  it('HAB_DISABLE_SCHEDULERS=1 keeps the hold-expiry scanner off; unset keeps it on (production default)', async () => {
-    const { schedulersEnabled } = await import('@/lib/scheduler-flag')
-    expect(schedulersEnabled({})).toBe(true)
-    expect(schedulersEnabled({ NODE_ENV: 'production' })).toBe(true)
-    expect(schedulersEnabled({ HAB_DISABLE_SCHEDULERS: '1' })).toBe(false)
-    expect(schedulersEnabled({ HAB_DISABLE_SCHEDULERS: '0' })).toBe(true)
+  it('scheduler decision: off on a dev machine, on only on Render production or with HAB_ENABLE_SCHEDULERS=1, disable always wins', async () => {
+    const { schedulerDecision, schedulersEnabled } = await import('@/lib/scheduler-flag')
+    expect(schedulerDecision({})).toMatchObject({ enabled: false })
+    expect(schedulerDecision({ NODE_ENV: 'development' })).toMatchObject({ enabled: false })
+    expect(schedulerDecision({ NODE_ENV: 'production' })).toMatchObject({ enabled: false }) // `next start` on a laptop
+    expect(schedulerDecision({ RENDER: 'true' })).toMatchObject({ enabled: false }) // Render but not production
+    expect(schedulerDecision({ NODE_ENV: 'production', RENDER: 'true' })).toMatchObject({ enabled: true })
+    expect(schedulerDecision({ NODE_ENV: 'development', HAB_ENABLE_SCHEDULERS: '1' })).toMatchObject({ enabled: true })
+    expect(schedulerDecision({ HAB_ENABLE_SCHEDULERS: '0' })).toMatchObject({ enabled: false })
+    expect(schedulerDecision({ NODE_ENV: 'production', RENDER: 'true', HAB_DISABLE_SCHEDULERS: '1' })).toMatchObject({ enabled: false })
+    expect(schedulerDecision({ HAB_ENABLE_SCHEDULERS: '1', HAB_DISABLE_SCHEDULERS: '1' })).toMatchObject({ enabled: false })
+    expect(schedulersEnabled({ NODE_ENV: 'production', RENDER: 'true' })).toBe(true)
+    expect(schedulersEnabled({})).toBe(false)
   })
 
-  it('startExpiryTimer schedules nothing when the flag is set, and one timer otherwise', async () => {
+  it('the reason names the switch that decided, never another env value', async () => {
+    const { schedulerDecision } = await import('@/lib/scheduler-flag')
+    expect(schedulerDecision({ HAB_DISABLE_SCHEDULERS: '1' }).reason).toBe('HAB_DISABLE_SCHEDULERS=1')
+    expect(schedulerDecision({ HAB_ENABLE_SCHEDULERS: '1' }).reason).toBe('HAB_ENABLE_SCHEDULERS=1')
+    expect(schedulerDecision({ NODE_ENV: 'production', RENDER: 'true' }).reason).toBe('NODE_ENV=production and RENDER=true')
+    expect(schedulerDecision({ DATABASE_APP_URL: 'secret' }).reason).not.toContain('secret')
+  })
+
+  it('startExpiryTimer: dev default schedules nothing and logs why; Render production and the enable flag start one timer', async () => {
+    const { startExpiryTimer } = await import('@/lib/booking/expire-holds')
+    const spy = vi.spyOn(globalThis, 'setInterval')
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    expect(startExpiryTimer({ NODE_ENV: 'development' })).toBe(false)
+    expect(startExpiryTimer({ NODE_ENV: 'development', HAB_DISABLE_SCHEDULERS: '1', HAB_ENABLE_SCHEDULERS: '1' })).toBe(false)
+    expect(spy).not.toHaveBeenCalled()
+    expect(info).toHaveBeenCalledTimes(2)
+    expect(String(info.mock.calls[0][0])).toMatch(/scanner off/)
+    expect(startExpiryTimer({ NODE_ENV: 'production', RENDER: 'true' })).toBe(true)
+    expect(String(info.mock.calls[2][0])).toMatch(/scanner (on|started)/)
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(startExpiryTimer({ NODE_ENV: 'development', HAB_ENABLE_SCHEDULERS: '1' })).toBe(false) // one timer per process
+    clearInterval((globalThis as { __habBookingExpiryTimer?: ReturnType<typeof setInterval> }).__habBookingExpiryTimer)
+  })
+
+  it('HAB_ENABLE_SCHEDULERS=1 alone starts a timer', async () => {
     const { startExpiryTimer } = await import('@/lib/booking/expire-holds')
     const spy = vi.spyOn(globalThis, 'setInterval')
     vi.spyOn(console, 'info').mockImplementation(() => undefined)
-    expect(startExpiryTimer({ NODE_ENV: 'development', HAB_DISABLE_SCHEDULERS: '1' })).toBe(false)
-    expect(spy).not.toHaveBeenCalled()
-    expect(startExpiryTimer({ NODE_ENV: 'development' })).toBe(true)
+    expect(startExpiryTimer({ NODE_ENV: 'development', HAB_ENABLE_SCHEDULERS: '1' })).toBe(true)
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(startExpiryTimer({ NODE_ENV: 'development' })).toBe(false) // one timer per process
     clearInterval((globalThis as { __habBookingExpiryTimer?: ReturnType<typeof setInterval> }).__habBookingExpiryTimer)
   })
 })

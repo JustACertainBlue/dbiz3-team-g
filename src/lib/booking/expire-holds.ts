@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { demoRepository } from '../db/application-store'
 import { HOLD_HOURS } from '../provider/hold-hours'
 import { bookingUpdateOperations } from './agency-sync'
-import { schedulersEnabled } from '../scheduler-flag'
+import { schedulerDecision } from '../scheduler-flag'
 import { hanoiTimestamp } from './clock'
 import { withBookingWriteLock } from './write-lock'
 
@@ -47,11 +47,12 @@ declare global {
 // One timer per dev-server process (#50); never under tests (analyze M1).
 export function startExpiryTimer(env: Record<string, string | undefined> = process.env): boolean {
   if (env.NODE_ENV === 'test' || globalThis.__habBookingExpiryTimer) return false
-  if (!schedulersEnabled(env)) {
-    console.info('[hab] hold-expiry scanner off (HAB_DISABLE_SCHEDULERS=1); reads still expire due holds')
+  const decision = schedulerDecision(env)
+  if (!decision.enabled) {
+    console.info(`[hab] hold-expiry scanner off (${decision.reason}); reads still expire due holds`)
     return false
   }
-  console.info(`[hab] hold-expiry scanner started (hold ${HOLD_HOURS} h, every ${TIMER_MS / 1000} s)`)
+  console.info(`[hab] hold-expiry scanner on (${decision.reason}; hold ${HOLD_HOURS} h, every ${TIMER_MS / 1000} s)`)
   globalThis.__habBookingExpiryTimer = setInterval(async () => {
     ;(await expireDueHolds(new Date()).catch(() => undefined))
   }, TIMER_MS)

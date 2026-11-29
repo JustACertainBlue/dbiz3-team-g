@@ -1,9 +1,10 @@
 // Issues #157 / #158 (spec-BKG FR-008, spec-IAC FR-002): screens that show data another user can
-// change re-fetch it every 10 s while the tab is visible. Hidden tab: no request. Becoming visible:
-// fetch at once, then every 10 s again. One fetch at a time; a failed fetch is retried next tick.
+// change re-fetch it every 15 s while the tab is visible. Hidden tab: no request. Becoming visible:
+// fetch at once, then every 15 s again. One fetch at a time; a failed fetch is retried next tick.
 // Polling instead of Supabase Realtime (decision 09/11): the app has no Supabase Auth or supabase-js,
 // and anon/authenticated have no table access.
-export const POLL_INTERVAL_MS = 10_000
+// Egress round 2 (29/11): 10 s -> 15 s: still inside the 20 s limit of spec-BKG #157 / spec-IAC #158, and one third fewer pooler reads per open tab.
+export const POLL_INTERVAL_MS = 15_000
 
 export interface VisibilitySource {
   readonly visibilityState: string

@@ -1858,6 +1858,17 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Not done | Hosted `tests/postgres/*` (TLS + `hab_app` role + seed) were not run: they need DEV. The two migrations are not applied anywhere except the local throw-away database. Reads of other pages (Explore, provider dashboard, lists) are untouched. Expired `auth_rate_limits` rows are now purged per key only (the old code pruned the whole table on each request); a periodic purge is not written. A rolling deploy mixes old table-name locks with the new keys for the length of the rollout (same lock string for bare names, different for keys): do not deploy while a write-heavy event runs |
 
 
+### Entry 127: 29/11 Claude Code + human — Archive the outdated PROD runbook v3 (`docs/prod-ref-update`)
+
+| Field | Value |
+|---|---|
+| Path and agent | A (Claude Code, Claude Sonnet 5.5); requested by linhkhanh-vu. Branch from `origin/main` `4165d84`. PROD, DEV and `.env*` were not contacted |
+| Trigger | The PROD ref changed to `pdeioligjeksgfnodgzs` (#308). A grep found the retired ref only in guard code, its test, `prod-migrate-supabase.md`, `local-vs-internet.md` (history) and `prod-runbook-v3.md` (32 commands). Human decision: that runbook is outdated, so it is archived instead of rewritten |
+| Change | `git mv docs/build/prod-runbook-v3.md docs/build/archive/` with an outdated-warning block on top (text below it unchanged apart from one relative link made `../`); new `docs/build/archive/README.md`; path-only updates in `prod-migrate-supabase.md` (2 places) and a comment in `scripts/db/prod-content-load.mjs`. `deploy-runbook.md` and `demo-login.md` stay current by decision; `deploy-runbook.md` §2 predates the `--target-prod` guards and still needs its own update |
+| Checks | grep for the old path finds no link to the old location; `npm test` 391 files passed, 7 skipped; 2763 tests passed, 37 skipped |
+| Not done | Bare mentions of "prod-runbook-v3.md" (no path, not links) in `prod-migrate-supabase.md` were left as they are. Nothing pushed |
+
+
 ## 3. Spec issues found while building
 
 Every gap the build uncovers goes back to `docs/spec/` as an open question or a spec change. It

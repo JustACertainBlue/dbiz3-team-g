@@ -1833,6 +1833,19 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Checks | `npm run lint` OK; `npm run build` OK; `npm test` 386 files passed, 5 skipped, 2695 tests passed, 22 skipped |
 | Not done | No dry run on PROD yet [UNVERIFIED]: expected from the human's SQL is toUpload 36 (33 workshop, 3 experience), noMatch 1 workshop plus the 4 tester rows. Run `storage:media-variants -- --target-prod` afterwards. The 4 v4 tester files and the 1 unmatched workshop file stay without an object (public cards fall back to the village cover or drop the image slot; owner screens show the neutral frame) |
 
+### Entry 125: 29/11 Claude Code + human — Egress round 2: scheduler off on dev machines, polling 10 s → 15 s (`fix/egress-round2`)
+
+| Field | Value |
+|---|---|
+| Path and agent | A (Claude Code, Claude Sonnet 5.5); requested by linhkhanh-vu. Branch from `origin/main` `51530a2`, own worktree. `.env*` not read; no dev server run; DEV/PROD not contacted; not pushed |
+| Trigger | Static egress audit of 29/11 (B2, B3, section F): DEV used more egress than PROD while many worktrees ran `next dev`, each with its own 60 s scanner (default ON), and open tabs re-rendered server pages every 10 s |
+| Change | `src/lib/scheduler-flag.ts`: new `schedulerDecision(env)` → `{ enabled, reason }`. Order: `HAB_DISABLE_SCHEDULERS=1` off (always wins) → `HAB_ENABLE_SCHEDULERS=1` on → `NODE_ENV=production` and `RENDER=true` on → otherwise off. `schedulersEnabled` wraps it. `expire-holds.ts` logs one line at start-up (on/off and the deciding switch only, no other env value). `src/lib/client/poller.ts`: `POLL_INTERVAL_MS` 10 000 → 15 000 (hidden tab still stops; becoming visible still fetches at once). Comments in `AutoRefresh.tsx`, `messages/page.tsx`, `instrumentation.ts`; `.env.example` documents `HAB_ENABLE_SCHEDULERS` |
+| Tests | `tests/unit/egress-budget.test.ts` (scheduler block rewritten: every combination, reason text, log line, one timer per process, enable flag alone) and `tests/unit/polling.test.ts` (10 s → 15 s timings) were changed before the code and failed for the right reason (8 failed: `schedulerDecision is not a function`, interval 10 000, timer counts); green after. No other test edited |
+| Checks | `npm run lint` OK; `npm test` 391 files passed, 5 skipped, 2750 tests passed, 22 skipped; `npm run build` OK |
+| Behaviour on Render | `NODE_ENV=production` and `RENDER=true` → scanner on (unit test). Not observed on a real Render service [UNVERIFIED]: check the start-up log line "hold-expiry scanner on (NODE_ENV=production and RENDER=true …)" after deploy |
+| Spec conflict (resolved) | `spec-BKG.md:233` (#157) and `spec-IAC.md:180` (#158) require a change to show within 20 seconds while the page is visible. 30 s polling would break that, so the human decided (29/11) to keep the spec at 20 s and poll every 15 s: meets the EARS limit and still cuts reads by one third compared with 10 s. `docs/spec/` untouched; `polling.test.ts` asserts the interval is ≤ 20 000 |
+| Not done | `async-store.ts` whole-table reads (left for round 3, as requested); no measurement of egress after the change |
+
 ## 3. Spec issues found while building
 
 Every gap the build uncovers goes back to `docs/spec/` as an open question or a spec change. It

@@ -88,7 +88,7 @@ function MessagesContent() {
   useEffect(() => { loadList().catch(() => setError('Không thể tải hội thoại')) }, [loadList])
   useEffect(() => { loadHistory(selectedId).catch(() => setError('Không thể tải lịch sử hội thoại')) }, [selectedId, loadHistory])
 
-  // #158 (spec-IAC FR-002): every 10 s while the tab is visible, refresh the list (previews, unread)
+  // #158 (spec-IAC FR-002): every 15 s while the tab is visible, refresh the list (previews, unread)
   // and append new messages of the open Chat; older messages the user loaded stay.
   usePolling(async () => {
     await loadList()

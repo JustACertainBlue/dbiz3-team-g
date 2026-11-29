@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { EMPTY, INSERT_ONLY } from '@/lib/db/scope'
 import { prototypeLoginEnabled } from './prototype-login'
 import type { NextRequest } from 'next/server'
 import { DEMO_IDENTITIES, type DemoSession } from './demo-session'
@@ -60,7 +61,7 @@ export async function authenticatePrototype(email: string, password: string, ttl
   const normalizedEmail = email.trim().toLowerCase()
   if (!normalizedEmail || !password) return { ok: false, reason: 'INVALID_CREDENTIALS' }
 
-  const account = (await demoRepository().find('user_accounts', row => row.email.toLowerCase() === normalizedEmail))
+  const account = (await demoRepository().where('user_accounts', { 'lower(email)': normalizedEmail }))[0]
   if (!account) return { ok: false, reason: 'INVALID_CREDENTIALS' }
   // Compatibility is limited to the original four fixture identities and unusable seed hashes.
   if (!Object.values(DEMO_IDENTITIES).some(item => item.userId === account.user_id)
@@ -76,20 +77,35 @@ export async function authenticatePrototype(email: string, password: string, ttl
 async function createSession(identity: DemoSession, ttlSeconds = PRODUCT_SESSION_TTL_SECONDS): Promise<LoginResult> {
   const token = randomBytes(32).toString('base64url')
   const now = new Date()
-  ;(await demoRepository().insert('sessions', {
-    session_id: randomUUID(), user_id: identity.userId!, role_context: identity.role === 'TourAgency' ? 'Tour_Agency' : identity.role === 'LocalProvider' ? 'Local_Provider' : 'ADMIN',
-    token_hash: hashToken(token),
-    expires_at: new Date(now.getTime() + ttlSeconds * 1000).toISOString(),
-    revoked_at: '', created_at: now.toISOString(),
-  }))
+  const userId = identity.userId!, sessionId = randomUUID()
+  // B15: the account row is held FOR SHARE while the session is inserted, and its status is checked again under that lock.
+  // A lock / password reset takes the same row FOR UPDATE first (db/scope.ts lockOrderOf), then revokes the account's
+  // sessions: it either sees this session (login committed first) or this login sees Disabled and refuses.
+  const inserted = await demoRepository().transaction({
+    tables: {
+      user_accounts: { where: { user_id: userId }, columns: ['user_id', 'account_status'], lock: 'share' },
+      sessions: { where: INSERT_ONLY },
+    },
+  }, tables => {
+    const account = tables.user_accounts[0]
+    if (!account || !['Active', 'Approved'].includes(account.account_status)) return false
+    tables.sessions.push({
+      session_id: sessionId, user_id: userId, role_context: identity.role === 'TourAgency' ? 'Tour_Agency' : identity.role === 'LocalProvider' ? 'Local_Provider' : 'ADMIN',
+      token_hash: hashToken(token),
+      expires_at: new Date(now.getTime() + ttlSeconds * 1000).toISOString(),
+      revoked_at: '', created_at: now.toISOString(),
+    })
+    return true
+  })
+  if (!inserted) return { ok: false, reason: 'ACCOUNT_INACTIVE' }
   // spec-AUT FR-021 §5.1 / F-AUTH-07 (#56): the account list shows the last successful login.
-  ;(await demoRepository().update('user_accounts', row => row.user_id === identity.userId, { last_login: now.toISOString() }))
+  ;(await demoRepository().updateWhere('user_accounts', { user_id: identity.userId! }, { last_login: now.toISOString() }))
   return { ok: true, token, identity }
 }
 
 /** spec-AUT FR-007 §5.1 (#55): which refusal an inactive account gets; call only after the password matched. */
 export async function inactiveLoginMessage(email: string): Promise<'Account not approved' | 'Account disabled'> {
-  const account = (await demoRepository().find('user_accounts', row => row.email.toLowerCase() === email.trim().toLowerCase()))
+  const account = (await demoRepository().where('user_accounts', { 'lower(email)': email.trim().toLowerCase() }))[0]
   return account?.account_status === 'Disabled' ? 'Account disabled' : 'Account not approved'
 }
 
@@ -97,7 +113,7 @@ export async function inactiveLoginMessage(email: string): Promise<'Account not 
 export async function authenticateAccount(email: string, password: string, remember = false): Promise<LoginResult> {
   const ttlSeconds = remember ? PRODUCT_SESSION_REMEMBER_TTL_SECONDS : PRODUCT_SESSION_TTL_SECONDS
   if (!email.trim() || !password.trim()) return { ok: false, reason: 'INVALID_CREDENTIALS' }
-  const account = (await demoRepository().find('user_accounts', row => row.email.toLowerCase() === email.trim().toLowerCase()))
+  const account = (await demoRepository().where('user_accounts', { 'lower(email)': email.trim().toLowerCase() }))[0]
   if (!account) return { ok: false, reason: 'INVALID_CREDENTIALS' }
   if (prototypeLoginEnabled() && account.password_hash.includes('seedhash')) return (await authenticatePrototype(email, password, ttlSeconds))
   if (!await verifyPassword(password, account.password_hash)) return { ok: false, reason: 'INVALID_CREDENTIALS' }
@@ -121,7 +137,7 @@ export async function productSessionFromRequest(request: NextRequest | Request):
 export async function revokeProductSession(request: NextRequest | Request): Promise<boolean> {
   const token = cookieValue(request, PRODUCT_SESSION_COOKIE)
   if (!token) return false
-  return Boolean((await demoRepository().update('sessions', row => row.token_hash === hashToken(token) && !row.revoked_at,
+  return Boolean((await demoRepository().updateWhere('sessions', { token_hash: hashToken(token), revoked_at: EMPTY },
     { revoked_at: new Date().toISOString() })))
 }
 

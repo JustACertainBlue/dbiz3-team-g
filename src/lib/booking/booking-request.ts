@@ -6,7 +6,7 @@ import { hanoiDate } from '../time/hanoi-time'
 import { BookingError, invalid, isPositiveInteger } from './create-booking'
 import { freeSlotsOn } from './free-slots'
 import { encodeBookingRequest } from './request-card'
-import { withBookingWriteLock } from './write-lock'
+import { withChatWriteLock } from '../iac/chat-lock'
 
 // "Gửi yêu cầu đặt chỗ" (screens 04, 24; UI v3 decisions #1, #12). The Tour Agency never creates a Booking:
 // it sends the Provider a chat message carrying the request. The Provider then creates the Booking (screen 35).
@@ -32,7 +32,7 @@ export async function createBookingRequest(
   const experienceId = typeof input.experience_id === 'string' ? input.experience_id : ''
   const experience = experienceId ? await repository.find('experiences', row => row.experience_id === experienceId && !row.archived_at) : undefined
   if (!experience) throw new BookingError('NOT_FOUND', 'Experience not found')
-  const provider = await repository.find('provider_profiles', row => row.provider_id === experience.provider_id)
+  const provider = (await repository.where('provider_profiles', { provider_id: experience.provider_id }))[0]
   if (!provider || provider.verification_status !== 'Verified') throw new BookingError('PROVIDER_NOT_ELIGIBLE', 'The Provider is not available')
 
   const date = typeof input.date === 'string' ? input.date : ''
@@ -55,7 +55,7 @@ export async function createBookingRequest(
     throw new BookingError('SLOT_UNAVAILABLE', 'Slot Unavailable: this is not a free slot of the Experience on that day')
   }
 
-  return withBookingWriteLock(async () => {
+  return withChatWriteLock({ agencyId, providerId: provider.provider_id }, async () => {
     const at = now.toISOString()
     const plan = await pairChatPlan({ agencyId, providerId: provider.provider_id, source: 'Explore', at, experienceId })
     const chatId = plan.chat.chat_session_id

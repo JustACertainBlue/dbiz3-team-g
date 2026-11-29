@@ -26,12 +26,13 @@ describe('T013 | concurrent opens for one pair', () => {
   })
 
   it('(b) a Booking event during a paused open still leaves one Active Chat, holding the Booking Update', async () => {
-    let booking: Promise<unknown> | undefined
+    // The Booking is a second request: it starts from outside the open's async context (a call made inside the
+    // callback would inherit the open's locks and, by design, join its transaction instead of waiting for it).
+    let startBooking!: () => void
+    const started = new Promise<void>(resolve => { startBooking = resolve })
+    const booking = (async () => { await started; return createBooking(DEMO_PROVIDER, { ...bookingBody }, { now: () => new Date(SEED_NOW) }) })()
     const opened = await openChat(AGENCY, { source: 'Explore', experienceId: EXPERIENCE }, {
-      afterPairCheck: async () => {
-        booking = createBooking(DEMO_PROVIDER, { ...bookingBody }, { now: () => new Date(SEED_NOW) })
-        await pause()
-      },
+      afterPairCheck: async () => { startBooking(); await pause() },
     })
     await booking
     const chats = activePairChats(AGENCY_ID, PROVIDER_ID)

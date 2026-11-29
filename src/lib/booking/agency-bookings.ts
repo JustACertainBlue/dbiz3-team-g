@@ -48,7 +48,7 @@ export async function listAgencyBookings(session: SessionLike, query: AgencyQuer
   await expireDueHolds(now)
 
   const repository = demoRepository()
-  const providerOf = async (providerId: string) => (await repository.find('provider_profiles', row => row.provider_id === providerId))
+  const providerOf = async (providerId: string) => (await repository.where('provider_profiles', { provider_id: providerId }))[0]
   const rows = (await filterAsync((await repository.all('bookings'))
     .filter(row => row.agency_id === agencyId)
     .filter(row => !valid.status || row.status === valid.status),async row => !valid.village_id || (await providerOf(row.provider_id))?.village_id === valid.village_id))

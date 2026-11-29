@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { databaseConfig } from '../../scripts/db/config.mjs'
 import { createDbClient,type DbClient } from '@/lib/db/client'
 import { AsyncPostgresStore } from '@/lib/db/async-store'
+import { chatKey,providerKey } from '@/lib/db/lock-keys'
 import { withApplicationStore } from '@/lib/db/application-store'
 import { demoSessionContextFor } from '@/lib/auth/session'
 import { authenticateAccount,productSessionFromRequest,revokeProductSession } from '@/lib/auth/product-session'
@@ -79,17 +80,20 @@ describe.skipIf(process.env.HAB_TEST_POSTGRES!=='1')('Live application services 
   it('rolls back the whole aggregate when a later SQL constraint fails',async()=>{
     const before=(await db.query('SELECT description FROM public.experiences WHERE experience_id=$1',[experience])).rows[0].description
     const store=new AsyncPostgresStore(db)
-    await expect(store.atomic(['experiences'],async()=>{
-      await store.update('experiences',row=>row.experience_id===experience,{description:'This update must roll back'})
+    await expect(store.atomic([providerKey(providerId)],async()=>{
+      await store.updateWhere('experiences',{experience_id:experience},{description:'This update must roll back'})
       await db.query('UPDATE public.experiences SET price_per_person=-1 WHERE experience_id=$1',[experience])
     })).rejects.toMatchObject({code:'23514'})
     expect((await db.query('SELECT description FROM public.experiences WHERE experience_id=$1',[experience])).rows[0].description).toBe(before)
   },30000)
   it('uses a transaction lock shared by independent backend connections',async()=>{
     const other=createDbClient(new Pool(databaseConfig(process.env)))
-    try{await new AsyncPostgresStore(db).atomic(['chat_sessions'],async()=>{
-      const result=await other.transaction(tx=>tx.query("SELECT pg_try_advisory_xact_lock(hashtextextended('hab:chat_sessions',0)) AS acquired"))
-      expect(result.rows[0].acquired).toBe(false)
+    const key=chatKey(randomUUID()),unrelated=chatKey(randomUUID())
+    const tryLock=(name:string)=>other.transaction(tx=>tx.query("SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS acquired",[`hab:${name}`]))
+    try{await new AsyncPostgresStore(db).atomic([key],async()=>{
+      expect((await tryLock(key)).rows[0].acquired).toBe(false) // the same key is held across connections
+      expect((await tryLock(unrelated)).rows[0].acquired).toBe(true) // another Chat is not
+      expect((await tryLock('chat_sessions')).rows[0].acquired).toBe(true) // and the old table-wide lock is gone
     })}finally{await other.close()}
   },30000)
   it('persists Explore snapshots/duration, suppresses duplicate event ids and honors no-tracking consent',async()=>rollback(async()=>{

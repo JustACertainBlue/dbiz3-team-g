@@ -1,23 +1,44 @@
 import { ExploreRuntime } from './runtime'
 import { loadExploreRuntime } from './seed-repository'
 import { demoRepository } from '../db/application-store'
+import { INSERT_ONLY, isUuid, type TableScope } from '../db/scope'
+import type { DemoRow } from '../demo/types'
 import type { ExploreSeed, Viewer } from './catalog'
 
-const stateTables=['explore_sessions','explore_interactions','agency_preference_profiles'] as const
+// Explore writes touch one session: its row, its interactions and (agencies) its own preference weights. The scope
+// names exactly those rows; the in-memory snapshot is merged with what the write changed (egress round 3).
+const identity: Record<string, string> = { explore_sessions: 'session_id', explore_interactions: 'interaction_id', agency_preference_profiles: 'agency_id' }
+function merge(existing: readonly DemoRow[] | undefined, updated: readonly DemoRow[], key: string): DemoRow[] {
+  const byKey = new Map((existing ?? []).map(row => [row[key], row]))
+  for (const row of updated) byKey.set(row[key], row)
+  return [...byKey.values()]
+}
 class PersistentExploreRuntime {
   constructor(private seed:ExploreSeed){}
   private read(){return new ExploreRuntime(this.seed,true)}
-  private async write<T>(work:(engine:ExploreRuntime)=>T):Promise<T>{
-    return (await demoRepository().transaction(stateTables,tables=>{
-      const engine=new ExploreRuntime({...this.seed,...tables},true)
-      const result=work(engine);engine.persistInto(tables);this.seed=structuredClone({...this.seed,...tables});return result
+  private async write<T>(target:{sessionId?:string;agencyId?:string},work:(engine:ExploreRuntime)=>T):Promise<T>{
+    const scope = (table: string, where?: Record<string, string>): TableScope => ({ where: where ?? INSERT_ONLY })
+    const agencyId = target.agencyId || (target.sessionId && isUuid(target.sessionId)
+      ? (await demoRepository().where('explore_sessions', { session_id: target.sessionId }))[0]?.agency_id : '')
+    const bySession = target.sessionId && isUuid(target.sessionId) ? { session_id: target.sessionId } : undefined
+    const tables = {
+      explore_sessions: scope('explore_sessions', bySession),
+      explore_interactions: scope('explore_interactions', bySession),
+      agency_preference_profiles: scope('agency_preference_profiles', agencyId ? { agency_id: agencyId } : undefined),
+    }
+    return (await demoRepository().transaction({ tables },rows=>{
+      const engine=new ExploreRuntime({...this.seed,...rows},true)
+      const result=work(engine);engine.persistInto(rows)
+      const next: Record<string, DemoRow[]> = {}
+      for (const [name, key] of Object.entries(identity)) next[name] = merge((this.seed as unknown as Record<string, DemoRow[]>)[name], rows[name], key)
+      this.seed=structuredClone({...this.seed,...next});return result
     }))
   }
   async sessionFor(id:string){return this.read().sessionFor(id)}
   async eventsFor(id:string){return this.read().eventsFor(id)}
   async resultsFor(id:string){return this.read().resultsFor(id)}
-  async startSession(viewer:Viewer,consent:boolean){return (await this.write(engine=>engine.startSession(viewer,consent)))}
-  async recordEvent(id:string,input:Parameters<ExploreRuntime['recordEvent']>[1]){return (await this.write(engine=>engine.recordEvent(id,input)))}
+  async startSession(viewer:Viewer,consent:boolean){return (await this.write({agencyId:(viewer as {agencyId?:string}).agencyId},engine=>engine.startSession(viewer,consent)))}
+  async recordEvent(id:string,input:Parameters<ExploreRuntime['recordEvent']>[1]){return (await this.write({sessionId:id},engine=>engine.recordEvent(id,input)))}
 }
 // Pass the snapshot a page already loaded with loadExploreRuntime({ sessions: true }) to avoid reading it twice.
 export async function demoRuntime(seed?:ExploreSeed){return new PersistentExploreRuntime(seed??await loadExploreRuntime({sessions:true}))}

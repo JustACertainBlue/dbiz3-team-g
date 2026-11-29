@@ -3,6 +3,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { EMPTY, INSERT_ONLY, isUuid } from '../db/scope'
+import { emailKey, rateLimitKey, registrationKey, taxKey, villageKey, villageNameKey } from '../db/lock-keys'
 import { demoRepository } from '../db/application-store'
 import type { DemoRow } from '../demo/types'
 import type { SessionContext } from './session'
@@ -43,7 +45,17 @@ export async function requestPasswordReset(emailInput: unknown, deliver?: Delive
   const deliverMessage = deliver ?? authDelivery()
   const raw = tokenValue(), now = Date.now()
   // Rate limiting also records unknown emails, so response does not reveal membership.
-  return (await demoRepository().transaction(["user_accounts","sessions","password_reset_tokens","audit_logs","auth_rate_limits","villages","ubnd_village_assignments","provider_profiles","provider_profile_versions","agency_registration_requests","agency_review_records","registration_submission_versions","registration_resubmission_tokens","agency_profiles","stored_files","registration_documents"], tables => {
+  const reset = demoRepository(), limitKey = verifier(email)
+  const known = (await reset.where('user_accounts', { 'lower(email)': email }))[0] // the unknown-email response must not differ
+  return (await reset.transaction({
+    locks: [rateLimitKey(limitKey)],
+    tables: {
+      auth_rate_limits: { where: { key: limitKey } },
+      user_accounts: known ? { where: { user_id: known.user_id }, columns: ['user_id', 'email'], lock: 'none' } : { where: INSERT_ONLY },
+      password_reset_tokens: known ? { where: { user_id: known.user_id, used_at: EMPTY } } : { where: INSERT_ONLY },
+      audit_logs: { where: INSERT_ONLY },
+    },
+  }, tables => {
     const key = verifier(email)
     const limits = rows(tables, 'auth_rate_limits')
     const cutoff = now - 900000
@@ -65,7 +77,16 @@ export async function resetPassword(token: string, password: string, confirmatio
   passwordInput(password, confirmation)
   if (!token || token.length > 200) fail('Invalid or expired recovery link')
   const hash = await hashPassword(password)
-  return (await demoRepository().transaction(["user_accounts","sessions","password_reset_tokens","audit_logs","auth_rate_limits","villages","ubnd_village_assignments","provider_profiles","provider_profile_versions","agency_registration_requests","agency_review_records","registration_submission_versions","registration_resubmission_tokens","agency_profiles","stored_files","registration_documents"], tables => {
+  const pending = token && token.length <= 200 ? (await demoRepository().where('password_reset_tokens', { token_verifier: verifier(token) }))[0] : undefined
+  if (!pending) fail('Invalid or expired recovery link')
+  return (await demoRepository().transaction({
+    tables: {
+      user_accounts: { where: { user_id: pending.user_id }, columns: ['user_id', 'password_hash', 'must_change_password', 'password_changed_at', 'updated_at'] },
+      password_reset_tokens: { where: [{ token_verifier: verifier(token) }, { user_id: pending.user_id, used_at: EMPTY }] },
+      sessions: { where: { user_id: pending.user_id, revoked_at: EMPTY } },
+      audit_logs: { where: INSERT_ONLY },
+    },
+  }, tables => {
     const row = rows(tables, 'password_reset_tokens').find(row => row.token_verifier === verifier(token) && !row.used_at && Date.parse(row.expires_at) > Date.now())
     if (!row) fail('Invalid or expired recovery link')
     const account = rows(tables, 'user_accounts').find(item => item.user_id === row.user_id)
@@ -81,11 +102,18 @@ export async function resetPassword(token: string, password: string, confirmatio
 export async function changePassword(session: SessionContext, current: string, password: string, confirmation: string) {
   if (!session.authenticated || !session.userId) fail('Unauthenticated', 401)
   passwordInput(password, confirmation)
-  const repo = demoRepository(), before = (await repo.find('user_accounts', row => row.user_id === session.userId))
+  const repo = demoRepository(), before = (await repo.where('user_accounts', { user_id: session.userId }))[0]
   if (!before || !await verifyPassword(current, before.password_hash)) fail('Current password incorrect')
   if (current === password) fail('Choose a different password')
   const hash = await hashPassword(password)
-  return (await repo.transaction(["user_accounts","sessions","password_reset_tokens","audit_logs","auth_rate_limits","villages","ubnd_village_assignments","provider_profiles","provider_profile_versions","agency_registration_requests","agency_review_records","registration_submission_versions","registration_resubmission_tokens","agency_profiles","stored_files","registration_documents"], tables => {
+  const userId = session.userId!
+  return (await repo.transaction({
+    tables: {
+      user_accounts: { where: { user_id: userId }, columns: ['user_id', 'password_hash', 'must_change_password', 'password_changed_at', 'updated_at'] },
+      sessions: { where: { user_id: userId, revoked_at: EMPTY } },
+      audit_logs: { where: INSERT_ONLY },
+    },
+  }, tables => {
     const account = rows(tables, 'user_accounts').find(row => row.user_id === session.userId && row.password_hash === before.password_hash)
     if (!account) fail('Account changed; sign in again', 409)
     const now = new Date().toISOString()
@@ -114,11 +142,23 @@ export async function createManagedAccount(session: SessionContext, kind: string
   if (contact && !contact.success) fail('Check contact person and contact phone')
   const contactInformation = contact?.success ? contact.data : null
   const deliver = delivery ?? authDelivery(), temporary = `Aa1!${tokenValue()}`, hash = await hashPassword(temporary)
-  return (await demoRepository().transaction(["user_accounts","sessions","password_reset_tokens","audit_logs","auth_rate_limits","villages","ubnd_village_assignments","provider_profiles","provider_profile_versions","agency_registration_requests","agency_review_records","registration_submission_versions","registration_resubmission_tokens","agency_profiles","stored_files","registration_documents"], tables => {
+  const emailLower = data.email.trim().toLowerCase()
+  try {
+  return (await demoRepository().transaction({
+    locks: [emailKey(emailLower), villageKey(data.village_id)],
+    tables: {
+      villages: { where: { village_id: data.village_id }, lock: 'none' },
+      user_accounts: { where: { 'lower(email)': emailLower }, columns: ['user_id', 'email'] },
+      agency_registration_requests: { where: { 'lower(email)': emailLower }, columns: ['registration_request_id', 'email'], lock: 'none' },
+      provider_profiles: { where: INSERT_ONLY },
+      provider_profile_versions: { where: INSERT_ONLY },
+      audit_logs: { where: INSERT_ONLY },
+    },
+  }, tables => {
     const village = rows(tables, 'villages').find(row => row.village_id === data.village_id && row.is_active === 'true')
     if (!village) fail('Village not found or inactive')
     if (kind === 'ubnd' && rows(tables, 'ubnd_village_assignments').some(row => row.village_id === data.village_id)) fail('Village already has an assigned UBND', 409)
-    const email = data.email.trim().toLowerCase()
+    const email = emailLower
     if (rows(tables, 'user_accounts').some(row => row.email.toLowerCase() === email) || rows(tables, 'agency_registration_requests').some(row => row.email.toLowerCase() === email)) fail('Email already exists', 409)
     const user = randomUUID(), profile = randomUUID(), now = new Date().toISOString()
     deliver({ kind: 'account-created', to: email, temporary_password: temporary })
@@ -131,6 +171,7 @@ export async function createManagedAccount(session: SessionContext, kind: string
     audit(tables, session.userId!, kind === 'ubnd' ? 'UBND_ACCOUNT_CREATED' : 'LOCAL_PROVIDER_ACCOUNT_CREATED', user, { village_id: data.village_id })
     return { user_id: user, provider_id: kind === 'provider' ? profile : null, account_status: 'Active', must_change_password: true, email_delivery_status: 'Dev outbox' }
   }))
+  } catch (error) { if ((error as { code?: string })?.code === '23505') fail('Email already exists', 409); throw error }
 }
 
 // F-AUTH-19 by village name (spec-AUT FR-019, US-7 AS-1/1a/1b/1c, OQ #22; ADM117 §3 #5). Same order as before: validate,
@@ -140,29 +181,54 @@ async function createUbndAccount(session: SessionContext, input: unknown, delive
   if (!parsed.success) fail('Check name, email, phone and village name')
   const data = parsed.data
   const deliver = delivery ?? authDelivery(), temporary = `Aa1!${tokenValue()}`, hash = await hashPassword(temporary)
-  return (await demoRepository().transaction(["user_accounts","sessions","password_reset_tokens","audit_logs","auth_rate_limits","villages","ubnd_village_assignments","provider_profiles","provider_profile_versions","agency_registration_requests","agency_review_records","registration_submission_versions","registration_resubmission_tokens","agency_profiles","stored_files","registration_documents"], tables => {
-    const villages = rows(tables, 'villages'), wanted = data.village_name.toLocaleLowerCase('vi')
-    const match = villages.find(row => row.name.trim().toLocaleLowerCase('vi') === wanted)
+  const wantedName = data.village_name.trim().toLocaleLowerCase('vi'), emailLower = data.email.trim().toLowerCase()
+  // The village is looked up INSIDE the name lock (a village created by the writer ahead of us must be seen), on reference
+  // data of a few dozen rows matched in JS with the Vietnamese lower-casing; the write itself is scoped to that one village.
+  return demoRepository().atomic([villageNameKey(data.village_name), emailKey(emailLower)], async () => {
+  const knownVillages = await demoRepository().project('villages', ['village_id', 'source_code', 'name', 'is_active'])
+  const found = knownVillages.find(row => row.name.trim().toLocaleLowerCase('vi') === wantedName)
+  try {
+  return (await demoRepository().transaction({
+    tables: {
+      villages: found ? { where: { village_id: found.village_id }, lock: 'none' } : { where: INSERT_ONLY },
+      ubnd_village_assignments: found ? { where: { village_id: found.village_id } } : { where: INSERT_ONLY },
+      user_accounts: { where: { 'lower(email)': emailLower }, columns: ['user_id', 'email'] },
+      agency_registration_requests: { where: { 'lower(email)': emailLower }, columns: ['registration_request_id', 'email'], lock: 'none' },
+      audit_logs: { where: INSERT_ONLY },
+    },
+  }, tables => {
+    const villages = rows(tables, 'villages')
+    const match = villages.find(row => row.village_id === found?.village_id)
     if (match && match.is_active !== 'true') fail('Village is inactive', 409) // US-7 1c
     if (match && rows(tables, 'ubnd_village_assignments').some(row => row.village_id === match.village_id)) fail('Village already has an assigned UBND', 409) // 1b, BR-008
-    const email = data.email.trim().toLowerCase()
+    const email = emailLower
     if (rows(tables, 'user_accounts').some(row => row.email.toLowerCase() === email) || rows(tables, 'agency_registration_requests').some(row => row.email.toLowerCase() === email)) fail('Email already exists', 409)
     const user = randomUUID(), now = new Date().toISOString()
     deliver({ kind: 'account-created', to: email, temporary_password: temporary })
     // 1a: no village has this name → a new ACTIVE village with only its name (system source_code, Hanoi-only MVP).
     const villageId = match?.village_id ?? randomUUID()
-    if (!match) villages.push({ village_id: villageId, source_code: newVillageCode(new Set(villages.map(row => row.source_code))), name: data.village_name, district: '', city_province: 'Hà Nội', is_active: 'true' })
+    if (!match) villages.push({ village_id: villageId, source_code: newVillageCode(new Set(knownVillages.map(row => row.source_code))), name: data.village_name, district: '', city_province: 'Hà Nội', is_active: 'true' })
     rows(tables, 'user_accounts').push({ user_id: user, email, password_hash: hash, role_code: 'ADMIN', admin_type: 'UBND', account_status: 'Active', full_name: data.name, title: '', phone: data.phone, avatar_file_id: '', must_change_password: 'true', password_changed_at: '', last_login: '', created_at: now, updated_at: now })
     rows(tables, 'ubnd_village_assignments').push({ ubnd_user_id: user, village_id: villageId, assigned_by: session.userId!, assigned_at: now })
     audit(tables, session.userId!, 'UBND_ACCOUNT_CREATED', user, { village_id: villageId, village_created: !match })
     return { user_id: user, provider_id: null, account_status: 'Active', must_change_password: true, email_delivery_status: 'Dev outbox' }
   }))
+  } catch (error) { if ((error as { code?: string })?.code === '23505') fail('Email already exists', 409); throw error }
+  })
 }
 
 export async function resetManagedPassword(session: SessionContext, userId: string, delivery?: Delivery) {
   if (!session.authenticated || session.role !== 'ADMIN' || !session.permissions.includes('manage_users')) fail('Forbidden', 403)
   const deliver = delivery ?? authDelivery(), temporary = `Aa1!${tokenValue()}`, hash = await hashPassword(temporary)
-  return (await demoRepository().transaction(["user_accounts","sessions","password_reset_tokens","audit_logs","auth_rate_limits","villages","ubnd_village_assignments","provider_profiles","provider_profile_versions","agency_registration_requests","agency_review_records","registration_submission_versions","registration_resubmission_tokens","agency_profiles","stored_files","registration_documents"], tables => {
+  if (!isUuid(userId)) fail('Forbidden', 403)
+  return (await demoRepository().transaction({
+    tables: {
+      user_accounts: { where: { user_id: userId }, columns: ['user_id', 'email', 'role_code', 'password_hash', 'must_change_password', 'updated_at'] },
+      provider_profiles: { where: { user_id: userId }, columns: ['provider_id', 'user_id', 'village_id'], lock: 'none' },
+      sessions: { where: { user_id: userId, revoked_at: EMPTY } },
+      audit_logs: { where: INSERT_ONLY },
+    },
+  }, tables => {
     const account = rows(tables, 'user_accounts').find(row => row.user_id === userId)
     if (!account || (session.adminType !== 'HDT' && !(session.adminType === 'UBND' && account.role_code === 'Local_Provider' && rows(tables, 'provider_profiles').some(row => row.user_id === userId && row.village_id === session.assignedVillageId)))) fail('Forbidden', 403)
     deliver({ kind: 'temporary-password', to: account.email, temporary_password: temporary })
@@ -182,6 +248,16 @@ export function issueResubmission(tables: Record<string, DemoRow[]>, id: string,
   rows(tables, 'registration_resubmission_tokens').push({ token_id: randomUUID(), registration_request_id: id, token_verifier: verifier(raw), issued_at: now, expires_at: new Date(Date.parse(now) + 86400000).toISOString(), used_at: '', invalidated_at: '' })
 }
 
+/** Token → request, read by key before the transaction, so the scope can name the request's rows. */
+async function resubmissionLink(token: string): Promise<{ requestId: string; agencyUserId: string }> {
+  if (!token || token.length > 200) fail('Invalid or expired edit link', 403)
+  const repo = demoRepository()
+  const row = (await repo.where('registration_resubmission_tokens', { token_verifier: verifier(token) }))[0]
+  if (!row) fail('Invalid or expired edit link', 403)
+  const request = (await repo.where('agency_registration_requests', { registration_request_id: row.registration_request_id }))[0]
+  return { requestId: row.registration_request_id, agencyUserId: request?.agency_user_id ?? '' }
+}
+
 function resubmissionContext(tables: Record<string, DemoRow[]>, token: string) {
   if (!token || token.length > 200) fail('Invalid or expired edit link', 403)
   const row = rows(tables, 'registration_resubmission_tokens').find(row => row.token_verifier === verifier(token) && !row.used_at && !row.invalidated_at && Date.parse(row.expires_at) > Date.now())
@@ -194,7 +270,15 @@ function resubmissionContext(tables: Record<string, DemoRow[]>, token: string) {
 }
 export async function readResubmission(token: string) {
   const repo = demoRepository()
-  return (await repo.transaction(["user_accounts","sessions","password_reset_tokens","audit_logs","auth_rate_limits","villages","ubnd_village_assignments","provider_profiles","provider_profile_versions","agency_registration_requests","agency_review_records","registration_submission_versions","registration_resubmission_tokens","agency_profiles","stored_files","registration_documents"], tables => {
+  const link = await resubmissionLink(token)
+  return (await repo.transaction({
+    tables: {
+      registration_resubmission_tokens: { where: { registration_request_id: link.requestId }, lock: 'none' },
+      agency_registration_requests: { where: { registration_request_id: link.requestId }, lock: 'none' },
+      agency_review_records: { where: { registration_request_id: link.requestId }, lock: 'none' },
+      registration_submission_versions: { where: { registration_request_id: link.requestId }, lock: 'none' },
+    },
+  }, tables => {
     const { request, version, comments } = resubmissionContext(tables, token)
     return { registration_request_id: request.registration_request_id, comments, email: request.email, full_name: version.full_name, company_name: version.company_name, company_type: version.company_type, tax_id: version.tax_id, location: JSON.parse(version.location), contact_information: JSON.parse(version.contact_information), team_size: Number(version.team_size), tour_types: JSON.parse(version.tour_types) }
   }))
@@ -202,7 +286,22 @@ export async function readResubmission(token: string) {
 export async function resubmitRegistration(token: string, input: unknown, files: DemoRow[] = []) {
   const revised = registrationFields.omit({ password: true, confirm_password: true, email: true, registration_documents: true }).safeParse(input)
   if (!revised.success) fail('Check all company, contact and tour fields')
-  return (await demoRepository().transaction(["user_accounts","sessions","password_reset_tokens","audit_logs","auth_rate_limits","villages","ubnd_village_assignments","provider_profiles","provider_profile_versions","agency_registration_requests","agency_review_records","registration_submission_versions","registration_resubmission_tokens","agency_profiles","stored_files","registration_documents"], tables => {
+  const link = await resubmissionLink(token)
+  const taxId = revised.data.tax_id
+  return (await demoRepository().transaction({
+    locks: [registrationKey(link.requestId), taxKey(taxId)],
+    tables: {
+      registration_resubmission_tokens: { where: { registration_request_id: link.requestId } },
+      agency_registration_requests: { where: { registration_request_id: link.requestId } },
+      agency_review_records: { where: { registration_request_id: link.requestId }, lock: 'none' },
+      registration_submission_versions: { where: { registration_request_id: link.requestId } },
+      registration_documents: { where: { registration_request_id: link.requestId } },
+      stored_files: { where: INSERT_ONLY },
+      user_accounts: link.agencyUserId ? { where: { user_id: link.agencyUserId } } : { where: INSERT_ONLY },
+      agency_profiles: { where: link.agencyUserId ? [{ user_id: link.agencyUserId }, { tax_id: taxId }] : { tax_id: taxId } },
+      audit_logs: { where: INSERT_ONLY },
+    },
+  }, tables => {
     const { row, request, version } = resubmissionContext(tables, token)
     const data = revised.data, now = new Date().toISOString(), id = request.registration_request_id, number = String(Number(request.current_version_no) + 1)
     if (rows(tables, 'agency_profiles').some(item => item.tax_id === data.tax_id && item.user_id !== request.agency_user_id)) fail('Tax ID already registered', 409)

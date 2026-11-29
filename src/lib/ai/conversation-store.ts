@@ -20,9 +20,9 @@ export async function loadConversationState(sessionId: string): Promise<AitConve
 }
 
 export async function saveConversationState(sessionId: string, state: AitConversationState): Promise<void> {
-  await demoRepository().update(
+  await demoRepository().updateWhere(
     'matching_sessions',
-    row => row.matching_session_id === sessionId,
+    { matching_session_id: sessionId },
     { conversation_context: JSON.stringify(state) },
   )
 }

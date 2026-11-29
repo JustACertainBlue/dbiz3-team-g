@@ -11,7 +11,7 @@ import { BookingError, invalid, isPositiveInteger, validateConditions } from './
 import { expireDueHoldsLocked } from './expire-holds'
 import { fitsOperatingHours } from './operating-hours'
 import { assertSlotAndCapacity } from './slot-rules'
-import { withBookingWriteLock } from './write-lock'
+import { withBookingLocks } from './write-lock'
 
 // F-SCHED-04 Update Booking details (spec-BKG US-5). Contract: specs/011-bkg-manage/contracts/manage-booking-api.md
 
@@ -58,10 +58,11 @@ export async function updateBooking(
   const now = (options.now ?? systemClock)().getTime()
   const repository = demoRepository()
 
-  return (await withBookingWriteLock(async () => {
+  return (await withBookingLocks({ bookingId, dueAt: new Date(now) }, async () => {
     // BR-001 first: a denied request writes nothing, not even expiry. Then expiry (#50, analyze H1) and a fresh read.
-    if ((await loadBookingForActor(session, bookingId)).view !== 'provider') throw new BookingError('FORBIDDEN', 'Only the Local Provider of this Booking can update it')
-    ;(await expireDueHoldsLocked(new Date(now)))
+    const access = (await loadBookingForActor(session, bookingId))
+    if (access.view !== 'provider') throw new BookingError('FORBIDDEN', 'Only the Local Provider of this Booking can update it')
+    ;(await expireDueHoldsLocked(new Date(now), access.booking.provider_id))
     const { booking } = (await loadBookingForActor(session, bookingId))
     if (booking.status !== 'On hold' && booking.status !== 'Booked') {
       throw new BookingError('BOOKING_TERMINAL', `A ${booking.status} Booking cannot be changed`) // BR-011
@@ -79,7 +80,7 @@ export async function updateBooking(
         })()
       : currentConditions
 
-    const experience = (await repository.find('experiences', row => row.experience_id === booking.experience_id))
+    const experience = (await repository.where('experiences', { experience_id: booking.experience_id }))[0]
     if (experience && groupSize > Number(experience.max_participants)) invalid('group_size exceeds max_participants') // #7
 
     const changes: Changes = {}
@@ -100,11 +101,10 @@ export async function updateBooking(
     const timeChanged = 'start_at' in changes || 'duration' in changes
     if (timeChanged) {
       // #47: the whole new interval must fit the hours and not overlap another Booking, excluding itself.
-      const hours = (await repository.all('provider_operating_hours'))
-        .filter(row => row.provider_id === booking.provider_id)
+      const hours = (await repository.where('provider_operating_hours', { provider_id: booking.provider_id }))
         .map(row => ({ weekday: row.weekday, local_start: row.local_start, local_end: row.local_end }))
       if (!fitsOperatingHours(hours, startAt, endAt)) throw new BookingError('SLOT_UNAVAILABLE', 'Slot Unavailable: outside the Provider operating hours')
-      if (findConflict((await repository.all('bookings')), booking.provider_id, startAt, endAt, booking.booking_id)) {
+      if (findConflict((await repository.where('bookings', { provider_id: booking.provider_id })), booking.provider_id, startAt, endAt, booking.booking_id)) {
         throw new BookingError('SLOT_UNAVAILABLE', 'Slot Unavailable: the time overlaps another Booking')
       }
       if (options.afterConflictCheck) await options.afterConflictCheck()
@@ -128,7 +128,7 @@ export async function updateBooking(
     const auditId = randomUUID()
     const sync = (await bookingUpdateOperations(updated, at, changedFields))
     const operations: BatchOperation[] = [
-      { table: 'bookings', match: row => row.booking_id === booking.booking_id, changes: bookingChanges },
+      { table: 'bookings', where: { booking_id: booking.booking_id }, changes: bookingChanges },
       {
         table: 'audit_logs',
         row: {

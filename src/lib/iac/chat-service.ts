@@ -41,7 +41,7 @@ export async function resolveOpenTarget(actor: ChatActor, input: OpenChatInput):
   const repository = demoRepository()
   if (input.source === 'Booking') {
     if (!input.bookingId) throw new ChatError('VALIDATION_ERROR', 'booking_id is required when source = Booking')
-    const booking = (await repository.find('bookings', row => row.booking_id === input.bookingId))
+    const booking = (await repository.where('bookings', { booking_id: input.bookingId }))[0]
     if (!booking) throw new ChatError('NOT_FOUND', 'Booking not found')
     const own = actor.role === 'Tour_Agency' ? booking.agency_id === actor.agencyId : booking.provider_id === actor.providerId
     if (!own) throw new ChatError('FORBIDDEN', 'The Booking belongs to another participant')
@@ -54,7 +54,7 @@ export async function resolveOpenTarget(actor: ChatActor, input: OpenChatInput):
   if (input.source === 'AI Matching' && !input.matchingSessionId) throw new ChatError('VALIDATION_ERROR', 'matching_session_id is required when source = AI Matching')
   const experience = (await repository.find('experiences', row => row.experience_id === input.experienceId && !row.archived_at))
   if (!experience) throw new ChatError('NOT_FOUND', 'Experience not found')
-  const provider = (await repository.find('provider_profiles', row => row.provider_id === experience.provider_id))
+  const provider = (await repository.where('provider_profiles', { provider_id: experience.provider_id }))[0]
   if (!provider || provider.verification_status !== 'Verified') throw new ChatError('PROVIDER_UNAVAILABLE', 'Provider is not available')
   return {
     agencyId: actor.agencyId, providerId: provider.provider_id, source: input.source,
@@ -72,7 +72,7 @@ export async function openChat(
   const actor = requireChatActor(session)
   const target = (await resolveOpenTarget(actor, input))
   const at = (options.now ?? systemClock)().toISOString()
-  return (await withChatWriteLock(async () => {
+  return (await withChatWriteLock({ agencyId: target.agencyId, providerId: target.providerId }, async () => {
     const plan = (await pairChatPlan({ ...target, at }))
     if (options.afterPairCheck) await (await options.afterPairCheck())
     ;(await demoRepository().applyBatch(plan.operations))
@@ -98,14 +98,14 @@ export async function sendMessage(
   // afterStatusCheck is a test-only seam between the Active check and the write (spec-IAC #38, lesson #13).
   options: { now?: Clock; afterStatusCheck?: () => Promise<void> } = {},
 ) {
-  return withChatWriteLock(async()=>{
+  return withChatWriteLock({ chatSessionId }, async()=>{
   const chat = await requireParticipant(session, chatSessionId)
   const senderUserId = session.userId!
   const trimmed = typeof text === 'string' ? text.trim() : ''
   if (!trimmed) throw new ChatError('VALIDATION_ERROR', 'Message cannot be empty')
   if (codePoints(trimmed) > MESSAGE_MAX_CODE_POINTS) throw new ChatError('VALIDATION_ERROR', `Message is longer than ${MESSAGE_MAX_CODE_POINTS} characters`)
   {
-    const current = (await demoRepository().find('chat_sessions', row => row.chat_session_id === chatSessionId))!
+    const current = (await demoRepository().where('chat_sessions', { chat_session_id: chatSessionId }))[0]!
     if (current.status !== 'Active') throw new ChatError('CHAT_CLOSED', 'This Chat is closed; start a new Chat to continue')
     if (options.afterStatusCheck) await options.afterStatusCheck()
     const sentAt = (await nextSentAt(chatSessionId, (options.now ?? systemClock)().toISOString()))
@@ -127,18 +127,18 @@ async function orderedMessages(chatSessionId: string): Promise<DemoRow[]> {
 }
 
 async function fullName(userId: string): Promise<string> {
-  return (await demoRepository().find('user_accounts', row => row.user_id === userId))?.full_name ?? ''
+  return (await demoRepository().where('user_accounts', { user_id: userId }))[0]?.full_name ?? ''
 }
 
 // spec-IAC #22: counterpart user's full_name and organization.
 async function counterpart(actor: ChatActor, chat: DemoRow): Promise<{ participant_name: string; organization: string }> {
   const repository = demoRepository()
   if (actor.role === 'Tour_Agency') {
-    const provider = (await repository.find('provider_profiles', row => row.provider_id === chat.provider_id))
-    const version = provider && (await repository.find('provider_profile_versions', row => row.provider_id === provider.provider_id && row.version_no === provider.published_version_no))
+    const provider = (await repository.where('provider_profiles', { provider_id: chat.provider_id }))[0]
+    const version = provider && (await repository.where('provider_profile_versions', { provider_id: provider.provider_id, version_no: provider.published_version_no }))[0]
     return { participant_name: (await fullName(provider?.user_id ?? '')), organization: version?.business_name ?? '' }
   }
-  const agency = (await repository.find('agency_profiles', row => row.agency_id === chat.agency_id))
+  const agency = (await repository.where('agency_profiles', { agency_id: chat.agency_id }))[0]
   return { participant_name: (await fullName(agency?.user_id ?? '')), organization: agency?.company_name ?? '' }
 }
 
@@ -163,12 +163,12 @@ export async function listChats(session: SessionContext): Promise<ChatListEntry[
     .sort((a, b) => (activity(b) - activity(a)) || a.chat_session_id.localeCompare(b.chat_session_id))
     .map(async chat => {
       const latest = (await orderedMessages(chat.chat_session_id)).at(-1)
-      const own = (await repository.find('chat_participants', row => row.chat_session_id === chat.chat_session_id && row.user_id === actor.userId))
+      const own = (await repository.where('chat_participants', { chat_session_id: chat.chat_session_id, user_id: actor.userId }))[0]
       const entry: ChatListEntry = {
         chat_session_id: chat.chat_session_id,
         chat_status: chat.status as 'Active' | 'Closed',
         ...(await counterpart(actor, chat)),
-        experience_name: chat.experience_id ? (await repository.find('experiences', row => row.experience_id === chat.experience_id))?.name ?? '' : '',
+        experience_name: chat.experience_id ? (await repository.where('experiences', { experience_id: chat.experience_id }))[0]?.name ?? '' : '',
         unread_count: Number(own?.unread_count || 0),
       }
       const preview = latest && (await previewOf(latest))
@@ -224,11 +224,11 @@ export async function getChatHistory(session: SessionContext, chatSessionId: str
   const start = Math.max(0, end - HISTORY_PAGE_SIZE)
   const page = messages.slice(start, end)
   if (query.beforeCursor === undefined) {
-    await withChatWriteLock(async () => {
+    await withChatWriteLock({ chatSessionId }, async () => {
       const newest = (await orderedMessages(chatSessionId)).at(-1)
       ;(await demoRepository().applyBatch([{
         table: 'chat_participants',
-        match: row => row.chat_session_id === chatSessionId && row.user_id === userId,
+        where: { chat_session_id: chatSessionId, user_id: userId },
         changes: { unread_count: '0', last_read_message_id: newest?.message_id ?? '' },
       }]))
     })
@@ -271,7 +271,7 @@ export async function closeChat(
   // afterStatusCheck is a test-only seam between the Active check and the write (lesson #13).
   options: { now?: Clock; afterStatusCheck?: () => Promise<void> } = {},
 ) {
-  return withChatWriteLock(async()=>{
+  return withChatWriteLock({ chatSessionId }, async()=>{
   await requireParticipant(session, chatSessionId)
   const userId = session.userId!
   if (input.closeReason !== undefined && input.closeReason !== null && typeof input.closeReason !== 'string') {
@@ -282,7 +282,7 @@ export async function closeChat(
     throw new ChatError('VALIDATION_ERROR', `close_reason is longer than ${CLOSE_REASON_MAX_CODE_POINTS} characters`)
   }
   {
-    const current = (await demoRepository().find('chat_sessions', row => row.chat_session_id === chatSessionId))!
+    const current = (await demoRepository().where('chat_sessions', { chat_session_id: chatSessionId }))[0]!
     if (current.status !== 'Active') throw new ChatError('CHAT_CLOSED', 'This Chat is already closed')
     if (options.afterStatusCheck) await options.afterStatusCheck()
     const now = (options.now ?? systemClock)().getTime()
@@ -291,7 +291,7 @@ export async function closeChat(
     const change: Record<string, string> = { from: 'Active', to: 'Closed' }
     if (reason) change.close_reason = reason
     ;(await demoRepository().applyBatch([
-      { table: 'chat_sessions', match: row => row.chat_session_id === chatSessionId, changes: { status: 'Closed', closed_at: closedAt, closed_by: userId } },
+      { table: 'chat_sessions', where: { chat_session_id: chatSessionId }, changes: { status: 'Closed', closed_at: closedAt, closed_by: userId } },
       {
         table: 'audit_logs',
         row: {
@@ -341,8 +341,8 @@ export async function sendAttachments(
       written.push(item.fileId)
     }
     if (options.afterFilesWritten) await options.afterFilesWritten()
-    return await withChatWriteLock(async () => {
-      const current = (await demoRepository().find('chat_sessions', row => row.chat_session_id === chatSessionId))!
+    return await withChatWriteLock({ chatSessionId }, async () => {
+      const current = (await demoRepository().where('chat_sessions', { chat_session_id: chatSessionId }))[0]!
       if (current.status !== 'Active') throw new ChatError('CHAT_CLOSED', 'This Chat is closed; start a new Chat to continue')
       const sentAt = (await nextSentAt(chatSessionId, (options.now ?? systemClock)().toISOString()))
       const message: DemoRow = {
@@ -384,10 +384,10 @@ export async function sendAttachments(
 export async function readAttachment(session: SessionContext, chatSessionId: string, attachmentId: string) {
   ;(await requireParticipant(session, chatSessionId))
   const repository = demoRepository()
-  const link = (await repository.find('chat_attachments', row => row.attachment_id === attachmentId))
-  const message = link && (await repository.find('chat_messages', row => row.message_id === link.message_id))
+  const link = (await repository.where('chat_attachments', { attachment_id: attachmentId }))[0]
+  const message = link && (await repository.where('chat_messages', { message_id: link.message_id }))[0]
   if (!link || !message || message.chat_session_id !== chatSessionId) throw new ChatError('FORBIDDEN', 'Chat access denied')
-  const stored = (await repository.find('stored_files', row => row.file_id === link.file_id))
+  const stored = (await repository.where('stored_files', { file_id: link.file_id }))[0]
   const bytes = stored ? await chatFileStore().read(stored.file_id) : null
   if (!stored || !bytes) throw new ChatError('NOT_FOUND', SEED_FILE_MISSING)
   return { file_name: stored.file_name, file_type: stored.media_type, bytes }

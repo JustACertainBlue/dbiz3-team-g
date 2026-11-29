@@ -36,13 +36,13 @@ export function requireChatActor(session: SessionContext): ChatActor {
 export async function isParticipant(actor: ChatActor, chat: DemoRow): Promise<boolean> {
   const ownSide = actor.role === 'Tour_Agency' ? chat.agency_id === actor.agencyId : chat.provider_id === actor.providerId
   if (!ownSide) return false
-  return Boolean((await demoRepository().find('chat_participants', row => row.chat_session_id === chat.chat_session_id && row.user_id === actor.userId)))
+  return Boolean((await demoRepository().where('chat_participants', { chat_session_id: chat.chat_session_id, user_id: actor.userId }))[0])
 }
 
 // #27: an unknown Chat id and a Chat of someone else get the same 403, so existence is not revealed.
 export async function requireParticipant(session: SessionContext, chatSessionId: string): Promise<DemoRow> {
   const actor = requireChatActor(session)
-  const chat = (await demoRepository().find('chat_sessions', row => row.chat_session_id === chatSessionId))
+  const chat = (await demoRepository().where('chat_sessions', { chat_session_id: chatSessionId }))[0]
   if (!chat || !(await isParticipant(actor, chat))) throw new ChatError('FORBIDDEN', 'Chat access denied')
   return chat
 }

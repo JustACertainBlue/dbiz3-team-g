@@ -21,13 +21,13 @@ export interface PairContext {
 
 /** FR-001: at most one Active Chat per Agency–Local Provider pair (chat_one_active_pair_uq). */
 export async function findActivePairChat(agencyId: string, providerId: string): Promise<DemoRow | undefined> {
-  return (await demoRepository().find('chat_sessions', row => row.agency_id === agencyId && row.provider_id === providerId && row.status === 'Active'))
+  return (await demoRepository().where('chat_sessions', { agency_id: agencyId, provider_id: providerId, status: 'Active' }))[0]
 }
 
 export async function pairUserIds(agencyId: string, providerId: string): Promise<{ agencyUserId: string; providerUserId: string }> {
   const repository = demoRepository()
-  const agencyUserId = (await repository.find('agency_profiles', row => row.agency_id === agencyId))?.user_id
-  const providerUserId = (await repository.find('provider_profiles', row => row.provider_id === providerId))?.user_id
+  const agencyUserId = (await repository.where('agency_profiles', { agency_id: agencyId }))[0]?.user_id
+  const providerUserId = (await repository.where('provider_profiles', { provider_id: providerId }))[0]?.user_id
   if (!agencyUserId || !providerUserId) throw new Error('Chat pair has no Agency or Provider user')
   return { agencyUserId, providerUserId }
 }
@@ -71,7 +71,7 @@ export async function pairChatPlan(context: PairContext): Promise<{ chat: DemoRo
   return {
     chat: { ...existing, ...changes },
     isNew: false,
-    operations: [{ table: 'chat_sessions', match: row => row.chat_session_id === chatId, changes }],
+    operations: [{ table: 'chat_sessions', where: { chat_session_id: chatId }, changes }],
   }
 }
 
@@ -81,7 +81,7 @@ export async function pairChatPlan(context: PairContext): Promise<{ chat: DemoRo
  * millisecond would be ordered by their random ids instead of the order they were sent.
  */
 export async function nextSentAt(chatId: string, at: string): Promise<string> {
-  const chat=await demoRepository().find('chat_sessions',row=>row.chat_session_id===chatId)
+  const chat=(await demoRepository().where('chat_sessions', { chat_session_id: chatId }))[0]
   const latest = (await demoRepository().where('chat_messages', { chat_session_id: chatId }))
     .reduce((max, row) => Math.max(max, Date.parse(row.sent_at)), chat?Date.parse(chat.started_at)-1:Number.NEGATIVE_INFINITY)
   const wanted = Date.parse(at)
@@ -93,13 +93,13 @@ export async function nextSentAt(chatId: string, at: string): Promise<string> {
  * unread count (spec-IAC #26). Works for a Chat planned in the same batch.
  */
 export async function messageOperations(chatId: string, message: DemoRow, recipientUserId: string): Promise<BatchOperation[]> {
-  const current = (await demoRepository().find('chat_participants', row => row.chat_session_id === chatId && row.user_id === recipientUserId))
+  const current = (await demoRepository().where('chat_participants', { chat_session_id: chatId, user_id: recipientUserId }))[0]
   return [
     { table: 'chat_messages', row: message },
-    { table: 'chat_sessions', match: row => row.chat_session_id === chatId, changes: { last_message_at: message.sent_at } },
+    { table: 'chat_sessions', where: { chat_session_id: chatId }, changes: { last_message_at: message.sent_at } },
     {
       table: 'chat_participants',
-      match: row => row.chat_session_id === chatId && row.user_id === recipientUserId,
+      where: { chat_session_id: chatId, user_id: recipientUserId },
       changes: { unread_count: String(Number(current?.unread_count || 0) + 1) },
     },
   ]

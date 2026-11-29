@@ -1,3 +1,5 @@
+import type { RowScope } from '../db/scope'
+
 export type DemoRow = Record<string, string>
 
 export interface DemoDatabase {
@@ -14,13 +16,21 @@ export interface BatchInsert {
   row: DemoRow
 }
 
+/** Legacy update: the predicate runs in JS, so PostgreSQL reads and locks the whole table. Prefer BatchUpdateWhere. */
 export interface BatchUpdate {
   table: string
   match: (row: DemoRow) => boolean
   changes: Partial<DemoRow>
 }
 
-export type BatchOperation = BatchInsert | BatchUpdate
+/** Keyed update (egress round 3): `where` names the row(s) by key columns (see db/scope.ts); no row matched → error. */
+export interface BatchUpdateWhere {
+  table: string
+  where: RowScope
+  changes: Partial<DemoRow>
+}
+
+export type BatchOperation = BatchInsert | BatchUpdate | BatchUpdateWhere
 
 export interface DemoRepository {
   all(table: string): DemoRow[]

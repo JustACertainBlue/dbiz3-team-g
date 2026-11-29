@@ -3,6 +3,8 @@ import { getDbClient } from './client'
 import { demoRepository as fixtureRepository } from '../demo/json-repository'
 import type { BatchOperation, DemoRow } from '../demo/types'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { assertScope, matchesAny, matchesScope, scopeList, type RowScope, type TxScope } from './scope'
+import { orderLockKeys } from './lock-keys'
 
 export interface ApplicationStore {
   all(name:string):Promise<DemoRow[]>
@@ -12,45 +14,100 @@ export interface ApplicationStore {
   /** Only the named columns of every row (for example page data without password_hash). */
   project?(name:string,columns:readonly string[]):Promise<DemoRow[]>
   /** On hold bookings whose hold_expires_at is at or before `at`; the filter runs in SQL. */
-  dueHolds?(at:Date):Promise<DemoRow[]>
+  dueHolds?(at:Date,providerId?:string):Promise<DemoRow[]>
   snapshot(names:readonly string[]):Promise<Record<string,DemoRow[]>>
   insert(name:string,row:DemoRow):Promise<DemoRow>
+  /** Keyed update (egress round 3): every row matching `where` changes in one UPDATE; returns the first. Prefer it to update(). */
+  updateWhere?(name:string,where:RowScope,changes:Partial<DemoRow>):Promise<DemoRow|undefined>
+  /** Keyed delete; returns the number of rows removed. Prefer it to remove(). */
+  removeWhere?(name:string,where:RowScope):Promise<number>
+  /** Legacy: the predicate runs in JS, so PostgreSQL reads and locks the whole table. Refused in tests on PostgreSQL. */
   update(name:string,predicate:(row:DemoRow)=>boolean,changes:Partial<DemoRow>):Promise<DemoRow|undefined>
   remove(name:string,predicate:(row:DemoRow)=>boolean):Promise<number>
   applyBatch(operations:readonly BatchOperation[]):Promise<DemoRow[]>
-  transaction<T>(names:readonly string[],work:(tables:Record<string,DemoRow[]>)=>T):Promise<T>
-  atomic<T>(names:readonly string[],work:()=>Promise<T>):Promise<T>
+  /** `spec` is a TxScope (declared rows only) or, legacy, table names (whole tables). The callback is synchronous. */
+  transaction<T>(spec:readonly string[]|TxScope,work:(tables:Record<string,DemoRow[]>)=>T):Promise<T>
+  /** `keys` are advisory lock keys (db/lock-keys.ts), sorted by the store; bare table names are legacy. */
+  atomic<T>(keys:readonly string[],work:()=>Promise<T>):Promise<T>
 }
 
-const matches=(criteria:Readonly<Record<string,string>>)=>(row:DemoRow)=>Object.entries(criteria).every(([key,value])=>row[key]===value)
+const matches=(criteria:Readonly<Record<string,string>>)=>(row:DemoRow)=>matchesScope(row,criteria)
 // Ordinary tests explicitly use isolated fixtures. Live failures never fall back to JSON.
 // Fixture rows for ordinary tests. Exported (PR #306, Vu Minh Thu); the live app never reads them as a fallback.
+// In-process lock keys for fixtures: the same keys and order as PostgreSQL advisory locks, re-entrant per async context.
+const heldKeys=new AsyncLocalStorage<Set<string>>()
+declare global { var __habFixtureLockTails:Map<string,Promise<void>>|undefined }
+async function acquireKey(key:string):Promise<()=>void> {
+  const tails=globalThis.__habFixtureLockTails??=new Map()
+  const previous=tails.get(key)??Promise.resolve()
+  let release!:()=>void
+  const mine=new Promise<void>(resolve=>{release=resolve})
+  const tail=previous.then(()=>mine)
+  tails.set(key,tail)
+  await previous
+  return ()=>{release();if(tails.get(key)===tail)tails.delete(key)}
+}
+async function fixtureAtomic<T>(keys:readonly string[],work:()=>Promise<T>):Promise<T> {
+  const inherited=heldKeys.getStore()??new Set<string>(),taken:Array<{key:string;release:()=>void}>=[]
+  try{
+    for(const key of orderLockKeys(keys)){
+      if(inherited.has(key))continue
+      taken.push({key,release:await acquireKey(key)})
+    }
+    return await heldKeys.run(new Set([...inherited,...taken.map(item=>item.key)]),work)
+  }finally{for(const item of taken.reverse())item.release()}
+}
+/** Scoped transaction on fixtures: the callback sees only the declared rows (so a scope that is too narrow fails in ordinary tests). */
+function fixtureTransaction<T>(spec:readonly string[]|TxScope,work:(tables:Record<string,DemoRow[]>)=>T):T {
+  if(Array.isArray(spec))return fixtureRepository().transaction(work)
+  const scope=spec as TxScope,names=Object.keys(scope.tables)
+  for(const name of names)for(const one of scopeList(scope.tables[name].where))assertScope(one)
+  return fixtureRepository().transaction(all=>{
+    const view:Record<string,DemoRow[]>={},origin:Record<string,Set<DemoRow>>={}
+    for(const name of names){const rows=all[name]??=[];view[name]=rows.filter(row=>matchesAny(row,scope.tables[name].where));origin[name]=new Set(view[name])}
+    const result=work(view)
+    if(result instanceof Promise)throw new Error('Aggregate callbacks must be synchronous; use the SQL transaction API for async work')
+    if(Object.keys(view).some(name=>!names.includes(name)))throw new Error('Undeclared aggregate table')
+    for(const name of names){
+      const kept=new Set(view[name])
+      const next=all[name].filter(row=>!origin[name].has(row)||kept.has(row))
+      for(const row of view[name])if(!origin[name].has(row))next.push(row)
+      all[name]=next
+    }
+    return result
+  })
+}
+const fixtureOperation=(operation:BatchOperation):BatchOperation=>'where' in operation?{table:operation.table,match:row=>matchesScope(row,operation.where),changes:operation.changes}:operation
 export const fixtures:KeyedStore={
   all:async name=>fixtureRepository().all(name),
   find:async(name,predicate)=>fixtureRepository().find(name,predicate),
   where:async(name,criteria)=>(await fixtureRepository().all(name)).filter(matches(criteria)),
   project:async(name,columns)=>(await fixtureRepository().all(name)).map(row=>Object.fromEntries(columns.map(column=>[column,row[column]??'']))),
-  dueHolds:async at=>(await fixtureRepository().all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()),
+  dueHolds:async(at,providerId)=>(await fixtureRepository().all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId)),
   snapshot:async names=>fixtureRepository().snapshot(names),
   insert:async(name,row)=>fixtureRepository().insert(name,row),
   update:async(name,predicate,changes)=>fixtureRepository().update(name,predicate,changes),
   remove:async(name,predicate)=>fixtureRepository().remove(name,predicate),
-  applyBatch:async operations=>fixtureRepository().applyBatch(operations),
-  transaction:async(_names,work)=>fixtureRepository().transaction(work),
-  atomic:async(_names,work)=>work(),
+  updateWhere:async(name,where,changes)=>{assertScope(where);return fixtureRepository().transaction(all=>{let first:DemoRow|undefined;for(const row of all[name]??[])if(matchesScope(row,where)){Object.assign(row,changes);first??={...row}};return first})},
+  removeWhere:async(name,where)=>{assertScope(where);return fixtureRepository().remove(name,row=>matchesScope(row,where))},
+  applyBatch:async operations=>fixtureRepository().applyBatch(operations.map(fixtureOperation)),
+  transaction:async(spec,work)=>fixtureTransaction(spec,work),
+  atomic:async(keys,work)=>fixtureAtomic(keys,work),
 }
 const override=new AsyncLocalStorage<ApplicationStore>()
 /** Isolate hosted rollback tests without changing the process-wide production adapter. */
 export function withApplicationStore<T>(store:ApplicationStore,work:()=>Promise<T>):Promise<T>{return override.run(store,work)}
 let postgres:KeyedStore|undefined
 /** Every store the app can run on offers keyed reads; a hand-made test store without them falls back to scanning all(). */
-export type KeyedStore=ApplicationStore&Required<Pick<ApplicationStore,'where'|'project'|'dueHolds'>>
+export type KeyedStore=ApplicationStore&Required<Pick<ApplicationStore,'where'|'project'|'dueHolds'|'updateWhere'|'removeWhere'>>
 function keyed(store:ApplicationStore):KeyedStore {
-  if(store.where&&store.project&&store.dueHolds)return store as KeyedStore
+  if(store.where&&store.project&&store.dueHolds&&store.updateWhere&&store.removeWhere)return store as KeyedStore
   return Object.assign(Object.create(store),{
     where:store.where??(async(name:string,criteria:Readonly<Record<string,string>>)=>(await store.all(name)).filter(matches(criteria))),
     project:store.project??(async(name:string,columns:readonly string[])=>(await store.all(name)).map(row=>Object.fromEntries(columns.map(column=>[column,row[column]??''])))),
-    dueHolds:store.dueHolds??(async(at:Date)=>(await store.all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime())),
+    dueHolds:store.dueHolds??(async(at:Date,providerId?:string)=>(await store.all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId))),
+    updateWhere:store.updateWhere??(async(name:string,where:RowScope,changes:Partial<DemoRow>)=>store.update(name,row=>matchesScope(row,where),changes)),
+    removeWhere:store.removeWhere??(async(name:string,where:RowScope)=>store.remove(name,row=>matchesScope(row,where))),
   }) as KeyedStore
 }
 export function demoRepository():KeyedStore {

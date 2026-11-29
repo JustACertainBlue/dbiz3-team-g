@@ -53,7 +53,7 @@ async function experienceContext(experienceId: string): Promise<{ experience: De
   const repository = demoRepository()
   const experience = (await repository.find('experiences', row => row.experience_id === experienceId && !row.archived_at))
   if (!experience) throw new HandoffError('Experience not found', 404)
-  const provider = (await repository.find('provider_profiles', row => row.provider_id === experience.provider_id))
+  const provider = (await repository.where('provider_profiles', { provider_id: experience.provider_id }))[0]
   if (!provider || provider.verification_status !== 'Verified') throw new HandoffError('Provider is not available', 409)
   return { experience, provider, providerUserId: provider.user_id }
 }
@@ -92,12 +92,12 @@ export async function createQuoteHandoff(session: SessionContext, experienceId: 
   const { experience, provider, providerUserId } = (await experienceContext(experienceId))
   const chatSource = chatContext(context)
   const { agencyId, userId } = session
-  const result = await withChatWriteLock(async () => {
+  const result = await withChatWriteLock({ agencyId, providerId: provider.provider_id }, async () => {
     const repository = demoRepository()
-    const bookingsBefore = (await repository.all('bookings')).length
+    const bookingsBefore = (await repository.where('bookings', { agency_id: agencyId })).length
     const at = new Date().toISOString()
     const operations: BatchOperation[] = []
-    let quote = (await repository.find('quote_requests', row => row.agency_id === agencyId && row.experience_id === experienceId))
+    let quote = (await repository.where('quote_requests', { agency_id: agencyId, experience_id: experienceId }))[0]
     const isNewRequest = !quote
     if (!quote) {
       // quote_source_chk: Matching (+ matching_session_id) from AI Tour Matching, otherwise Explore (analyze M5).
@@ -116,7 +116,7 @@ export async function createQuoteHandoff(session: SessionContext, experienceId: 
       operations.push(...(await messageOperations(plan.chat.chat_session_id, (await contextMessage(plan.chat.chat_session_id, userId, experience, quote.quote_request_id, 'quote', at)), providerUserId)))
     }
     ;(await repository.applyBatch(operations))
-    if ((await repository.all('bookings')).length !== bookingsBefore) throw new HandoffError('Quote handoff must not create a Booking', 500)
+    if ((await repository.where('bookings', { agency_id: agencyId })).length !== bookingsBefore) throw new HandoffError('Quote handoff must not create a Booking', 500)
     return { quote_request_id: quote.quote_request_id, chat_session_id: plan.chat.chat_session_id, chat_status: 'Active' as const, is_new_session: plan.isNew, is_new_request: isNewRequest }
   })
   // spec-EXP #32: only a new Quote Request logs the FR-007 signal.
@@ -129,14 +129,14 @@ export async function createChatHandoff(session: SessionContext, experienceId: s
   const { experience, provider, providerUserId } = (await experienceContext(experienceId))
   const chatSource = chatContext(context)
   const { agencyId, userId } = session
-  const result = await withChatWriteLock(async () => {
+  const result = await withChatWriteLock({ agencyId, providerId: provider.provider_id }, async () => {
     const repository = demoRepository()
-    const bookingsBefore = (await repository.all('bookings')).length
+    const bookingsBefore = (await repository.where('bookings', { agency_id: agencyId })).length
     const at = new Date().toISOString()
     const plan = (await pairChatPlan({ agencyId, providerId: provider.provider_id, ...chatSource, at, experienceId }))
     const message = (await contextMessage(plan.chat.chat_session_id, userId, experience, '', 'chat', at))
     ;(await repository.applyBatch([...plan.operations, ...(await messageOperations(plan.chat.chat_session_id, message, providerUserId))]))
-    if ((await repository.all('bookings')).length !== bookingsBefore) throw new HandoffError('Chat handoff must not create a Booking', 500)
+    if ((await repository.where('bookings', { agency_id: agencyId })).length !== bookingsBefore) throw new HandoffError('Chat handoff must not create a Booking', 500)
     return { chat_session_id: plan.chat.chat_session_id, chat_status: 'Active' as const, is_new_session: plan.isNew, initial_message_id: message.message_id }
   })
   return { ...result, action_signal_log_id: (await logStrongAction(context.signal, 'open_chat', experienceId, session.agencyId)) }
@@ -145,5 +145,5 @@ export async function createChatHandoff(session: SessionContext, experienceId: s
 /** FR-011: the Agency already sent a Quote Request for this Experience (Request Quote is hidden). */
 export async function hasQuoteRequest(session: SessionContext, experienceId: string): Promise<boolean> {
   if (!session.authenticated || session.role !== 'Tour_Agency' || !session.agencyId) return false
-  return Boolean((await demoRepository().find('quote_requests', row => row.agency_id === session.agencyId && row.experience_id === experienceId)))
+  return Boolean((await demoRepository().where('quote_requests', { agency_id: session.agencyId, experience_id: experienceId }))[0])
 }

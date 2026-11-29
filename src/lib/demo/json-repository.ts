@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { parse } from 'csv-parse/sync'
+import { matchesScope } from '../db/scope'
 import type { BatchOperation, DemoDatabase, DemoRepository, DemoRow } from './types'
 
 function createFromSeed(root: string): DemoDatabase {
@@ -163,7 +164,8 @@ export class JsonDemoRepository implements DemoRepository {
         results.push({ ...operation.row })
         continue
       }
-      const index = rows.findIndex(operation.match)
+      const match = 'where' in operation ? (row: DemoRow) => matchesScope(row, operation.where) : operation.match
+      const index = rows.findIndex(match)
       if (index < 0) throw new Error(`applyBatch: no ${operation.table} row matches the update`)
       const updated = { ...rows[index], ...operation.changes } as DemoRow
       tables[operation.table] = rows.map((row, i) => (i === index ? updated : row))

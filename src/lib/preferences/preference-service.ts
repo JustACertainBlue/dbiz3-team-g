@@ -25,8 +25,8 @@ function decode(row:Record<string,string>|undefined):AgencyPreferenceProfile|nul
   return {...context,agency_id:row.agency_id,affinity_tags:JSON.parse(row.affinity_tags||'{}'),updated_at:row.updated_at}
 }
 async function changeProfile<T>(agencyId:string,work:(current:AgencyPreferenceProfile|null)=>{profile:AgencyPreferenceProfile;result:T}):Promise<T>{
-  return demoRepository().transaction(['agency_preference_profiles'],tables=>{
-    const row=tables.agency_preference_profiles.find(row=>row.agency_id===agencyId)
+  return demoRepository().transaction({tables:{agency_preference_profiles:{where:{agency_id:agencyId}}}},tables=>{
+    const row=tables.agency_preference_profiles[0]
     const {profile,result}=work(decode(row))
     const {affinity_tags,agency_id,updated_at,...context}=profile
     const changes={matching_context:JSON.stringify(context),affinity_tags:JSON.stringify(affinity_tags),updated_at}

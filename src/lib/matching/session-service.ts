@@ -1,6 +1,7 @@
 import { MessageTextSchema } from '@/lib/matching/types'
 import { randomUUID } from 'node:crypto'
 import { demoRepository } from '@/lib/db/application-store'
+import { matchingKey } from '@/lib/db/lock-keys'
 
 export interface MatchingSession {
   matching_session_id: string
@@ -65,7 +66,7 @@ export async function addMessage(
   sender: string,
   text: string
 ): Promise<ConversationMessage> {
-  return demoRepository().atomic(["matching_sessions","matching_messages"],async()=>{
+  return demoRepository().atomic([matchingKey(sessionId)],async()=>{
 
   const parseResult = MessageTextSchema.safeParse(text)
   if (!parseResult.success) {
@@ -76,7 +77,7 @@ export async function addMessage(
   const session = (await repository.find('matching_sessions', row => row.matching_session_id === sessionId))
   if (!session) throw new Error('Matching session not found')
   const now = new Date().toISOString()
-  ;(await repository.update('matching_sessions', row => row.matching_session_id === sessionId, { last_activity_at: now }))
+  ;(await repository.updateWhere('matching_sessions', { matching_session_id: sessionId }, { last_activity_at: now }))
 
   const message: ConversationMessage = {
     message_id: randomUUID(),

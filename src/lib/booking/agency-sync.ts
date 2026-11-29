@@ -31,7 +31,7 @@ async function resolveChat(booking: DemoRow): Promise<DemoRow | undefined> {
   const samePairActive = (row: DemoRow) =>
     row.status === 'Active' && row.agency_id === booking.agency_id && row.provider_id === booking.provider_id
   if (booking.source_chat_session_id) {
-    const source = (await repository.find('chat_sessions', row => row.chat_session_id === booking.source_chat_session_id))
+    const source = (await repository.where('chat_sessions', { chat_session_id: booking.source_chat_session_id }))[0]
     if (source && samePairActive(source)) return source
   }
   // IAC FR-001: the pair has at most one Active Chat; the shared lookup is used by every Chat creator.
@@ -45,8 +45,8 @@ export async function bookingUpdateOperations(
   extra: MessageExtra = {},
 ): Promise<{ operations: BatchOperation[]; messageId: string }> {
   const repository = demoRepository()
-  const experience = (await repository.find('experiences', row => row.experience_id === booking.experience_id))
-  const agencyUserId = (await repository.find('agency_profiles', row => row.agency_id === booking.agency_id))?.user_id ?? ''
+  const experience = (await repository.where('experiences', { experience_id: booking.experience_id }))[0]
+  const agencyUserId = (await repository.where('agency_profiles', { agency_id: booking.agency_id }))[0]?.user_id ?? ''
   const operations: BatchOperation[] = []
 
   // Issue #66: the message uses the IAC sent_at format (ISO UTC, milliseconds) and is strictly later than
@@ -66,11 +66,11 @@ export async function bookingUpdateOperations(
   } else {
     const chatId = chat.chat_session_id
     sentAt = await nextSentAt(chatId, instant)
-    operations.push({ table: 'chat_sessions', match: row => row.chat_session_id === chatId, changes: { last_message_at: sentAt } })
-    const participant = await repository.find('chat_participants', row => row.chat_session_id === chatId && row.user_id === agencyUserId)
+    operations.push({ table: 'chat_sessions', where: { chat_session_id: chatId }, changes: { last_message_at: sentAt } })
+    const participant = (await repository.where('chat_participants', { chat_session_id: chatId, user_id: agencyUserId }))[0]
 
     operations.push(participant
-      ? { table: 'chat_participants', match: row => row.chat_session_id === chatId && row.user_id === agencyUserId, changes: { unread_count: String(Number(participant.unread_count || 0) + 1) } }
+      ? { table: 'chat_participants', where: { chat_session_id: chatId, user_id: agencyUserId }, changes: { unread_count: String(Number(participant.unread_count || 0) + 1) } }
       : { table: 'chat_participants', row: { chat_session_id: chatId, user_id: agencyUserId, last_read_message_id: '', unread_count: '1' } })
   }
 
@@ -89,9 +89,9 @@ export async function bookingUpdateOperations(
 // #27: Seen once the participant's last read message is this message or a later one, otherwise Unseen.
 export async function recipientReadStatus(chatSessionId: string, userId: string, messageId: string): Promise<'Seen' | 'Unseen'> {
   const repository = demoRepository()
-  const participant = (await repository.find('chat_participants', row => row.chat_session_id === chatSessionId && row.user_id === userId))
-  const message = (await repository.find('chat_messages', row => row.message_id === messageId))
+  const participant = (await repository.where('chat_participants', { chat_session_id: chatSessionId, user_id: userId }))[0]
+  const message = (await repository.where('chat_messages', { message_id: messageId }))[0]
   if (!participant?.last_read_message_id || !message) return 'Unseen'
-  const lastRead = (await repository.find('chat_messages', row => row.message_id === participant.last_read_message_id))
+  const lastRead = (await repository.where('chat_messages', { message_id: participant.last_read_message_id }))[0]
   return lastRead && Date.parse(lastRead.sent_at) >= Date.parse(message.sent_at) ? 'Seen' : 'Unseen'
 }

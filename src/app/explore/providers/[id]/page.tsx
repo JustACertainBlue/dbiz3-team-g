@@ -8,6 +8,7 @@ import { defaultCalendarDay, monthCalendar, providerView } from '../../../../lib
 import { parseSearch } from '../../../../lib/explore/v3-search';
 import { currentServerSession } from '../../../../lib/auth/server-session';
 import { paymentsEnabled } from '../../../../lib/flags';
+import { showAllExperiences } from '../../../../lib/explore/show-all-experiences';
 import ExploreTracker from '../../ExploreTracker';
 import CoverImage from '../../v3/CoverImage';
 import Gallery from '../../v3/Gallery';
@@ -91,7 +92,7 @@ export default async function ProviderPage({ params, searchParams }: { params: {
     <section id="trai-nghiem" className="hab-band v3d-sec">
       <div className="v3-head"><div><h2 className="v3-h2">Trải nghiệm của xưởng ({view.experiences.length})</h2></div></div>
       <div className="v3p-exlist">{view.experiences.slice(0, 3).map(item => <ResultCard key={item.id} item={item} query={searchParams} variant="provider" />)}</div>
-      {view.experiences.length > 3 && <div className="v3-more-row"><Link href="/explore/search" className="v3-more">Xem tất cả trải nghiệm ›</Link></div>}
+      {showAllExperiences(view.experiences.length) && <div className="v3-more-row"><Link href="/explore/search" className="v3-more">Xem tất cả trải nghiệm ›</Link></div>}
     </section>
 
     <section id="lich" className="hab-band v3d-sec">

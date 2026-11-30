@@ -1881,6 +1881,18 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Checks | `npx tsc --noEmit` clean; `npx vitest run` 395 files passed, 7 skipped (2810 passed, 37 skipped) after merging `origin/main` `d8d4dca`; `npm run build` compiled. Run in the browser on a throw-away page with fake images (since removed) at 1440 px: tab bar static and full width, active underline `rgb(15, 61, 42)`, four cells 88 px high, arrow only on the cut cell, lightbox next/previous/Esc/✕/"+N" tile, popup closes with Esc and background. Not run: the real screens 24/30/33/04 with the seeded database (the app requires TLS with the `hab_app` role, which the local Postgres.app does not provide) |
 | Not done | The preview mode of screens 30 and 33 (C2). Nothing pushed |
 
+### Entry 130: 30/11 Claude Code + human — Workshop preview C2: screens 30 and 33 show what the agency sees (`fix/xuong-c2-xem-truoc`)
+
+| Field | Value |
+|---|---|
+| Path and agent | A (Claude Code, Claude Sonnet 5.5); requested by linhkhanh-vu. Branch from C1 (`fix/xuong-c-xem-truoc`). PROD, DEV and `.env*` were not contacted; no open PR touched these files |
+| Trigger | Human review of screens 30 and 33 (items #9, #16, #8, #6): the owner must see the same page as the agency, with the agency's actions visible but not usable |
+| Change | New `PreviewLock` (inert content, not-allowed cursor) and `PreviewChip` ("Xem trước", eye icon). The body of 04/23 moved unchanged into `ExperienceDetailBody` (mode guest / agency / preview); screen 33 uses it in preview mode: status chip, "Xem trước" chip and pencil on the eyebrow row above the price, agency price block, "Gợi ý cho đoàn", AI box, `SlotTable` with a `preview` flag (radios disabled, request button locked) instead of `OwnerSlotTable` (file left in place, now unused: delete on the human's word). Screen 30: locked "Nhắn tin cho xưởng", chip left of the pencil, "Xem tất cả trải nghiệm ›" only above 3 experiences (`showAllExperiences`, also used by 24), "Trải nghiệm tương tự ở làng khác" removed. Calendar of screen 30 untouched (decision A1) |
+| Wording | Five tests that read the source of the 04/23 page now read `ExperienceDetailBody.tsx` because the markup moved (old → new path only, no assert loosened): `dsc124-guest-locked-actions` (page → body), `v3-guests-input` (page → body), `v3-gallery` (page → body in the list), `v3-int-group-note` (`view.perfect` asserted on the body, the old phrase still asserted absent from both pages and the body), `v3-highlight-grid` (04/23 and 33 listed as `ExperienceDetailBody.tsx`). New test `v3-owner-preview` (written first; failed with "Cannot find module" for `PreviewLock`) |
+| DB / migration | None; no new write path, no new read, no polling. The preview uses the reads the page already made |
+| Checks | See the run list below the entry in the PR. Looked at in the browser at 1440 px from static HTML rendered by the real pages with the test fixtures (the app needs TLS with the `hab_app` role, which local Postgres.app does not give): chips on the eyebrow row above the price, locks inert (nothing focusable inside, not-allowed cursor on the outer box), tab bar static. Photos did not load there (media comes from the database) |
+| Not done | Calendar of screen 30 in preview mode (after the calendar PR); `OwnerSlotTable.tsx` not deleted. Nothing pushed |
+
 ## 3. Spec issues found while building
 
 Every gap the build uncovers goes back to `docs/spec/` as an open question or a spec change. It

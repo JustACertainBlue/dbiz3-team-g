@@ -24,7 +24,7 @@ describe('#202 | DSC124 Guest sees locked Request Quote / Chat', () => {
   // Request Quote / Chat; restricted actions still lead to Login: "Đăng nhập để đặt chỗ", "Đăng nhập để xem giá đoàn",
   // and the register link "Đăng ký tài khoản công ty lữ hành".
   it('the Guest detail page leads restricted actions to /login and offers registration (UI v3, mockup 23)', () => {
-    const page = readFileSync('src/app/explore/experiences/[id]/page.tsx', 'utf8')
+    const page = readFileSync('src/app/explore/v3/ExperienceDetailBody.tsx', 'utf8')
     expect(page).not.toContain('GuestLockedActions')
     expect(page).toMatch(/<Link className="hab-btn hab-btn--primary" href="\/login">Đăng nhập để đặt chỗ<\/Link>/)
     expect(page).toMatch(/<Link href="\/login" className="v3r__lock">(<Lock aria-hidden="true" \/>)?Đăng nhập để xem giá đoàn<\/Link>/)

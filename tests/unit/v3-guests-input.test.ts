@@ -66,7 +66,7 @@ describe('guests field in the booking flow', () => {
     expect(markup).toMatch(/inputMode="numeric"/); expect(markup).toContain('max="12"')
   })
   it('04 "Giá & lịch trống" bar uses the field (page-specific, not the shared SearchBar)', () => {
-    const page = readFileSync('src/app/explore/experiences/[id]/page.tsx', 'utf8')
+    const page = readFileSync('src/app/explore/v3/ExperienceDetailBody.tsx', 'utf8')
     const bar = page.slice(page.indexOf('aria-label="Đổi ngày và số khách"'), page.indexOf('<SlotTable'))
     expect(bar).toContain('<GuestsField'); expect(bar).not.toContain('<select name="guests"')
   })

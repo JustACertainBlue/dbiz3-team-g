@@ -91,4 +91,17 @@ dòng đó ẩn.
   the 4-up row of mockup 24 / 04: a cell whose text is really cut shows an arrow and opens a popup with the full text.
   The seed gallery of a workshop can repeat one picture under several `stored_files` rows; `stored_files` has no content
   hash column, so the gallery still removes duplicates by URL only (those pictures are replaced by the team through the form).
+- Workshop preview round C2 (human decisions 30/11, branch `fix/xuong-c2-xem-truoc`): screens 30 and 33 are a PREVIEW of 24 and
+  04/23. The agency's actions ("Nhắn tin cho xưởng", "Chia sẻ", "Xem lịch & đặt chỗ", "Gửi yêu cầu đặt chỗ", the slot choice, the
+  date form, "Ghép tour AI") are drawn as the agency sees them inside `PreviewLock` (inert, not-allowed cursor); a "Xem trước" chip
+  with an eye icon sits left of the pencil. Screen 33 now renders the same `ExperienceDetailBody` as 04/23 (so it also gains the
+  "Gợi ý cho đoàn" block and the AI block), and the owner-only panel ("Mở lịch xưởng", "Muốn đổi ca hoặc giá? Sửa trải nghiệm")
+  is gone; mockup 33 had it. `OwnerSlotTable` is no longer used. Differences kept on purpose: the preview opens on the nearest day
+  with a free slot for 10 guests (04/23 shows a day only when the search gives one); the "Lịch trống" calendar of screen 30 is still
+  the owner's own component (decision A1), moving it to the agency's calendar in preview mode waits for the calendar PR.
+- PRF127 §3 #7 ("Experiences → EXP067", `screen-specs`): "Xem tất cả trải nghiệm ›" on screen 30 now shows only with more than 3
+  experiences (human decision 30/11, same rule as screen 24); with 3 or fewer the owner reaches EXP067 through the header menu
+  "Trải nghiệm". The link keeps going to `/provider/{id}/experiences`.
+- Screen 30: "Trải nghiệm tương tự ở làng khác" (mockup 30 and screen 24 have it) is removed for the owner: a workshop has no Explore
+  page to go to (human decision 30/11). Screen 24 keeps the block, so this is a deliberate exception to "preview = identical".
 

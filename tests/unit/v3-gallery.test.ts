@@ -40,7 +40,7 @@ describe('Gallery', () => {
     expect(css).toMatch(/\.v3g--n1 \{[^}]*grid-template-columns: 1fr; grid-template-rows: 1fr/)
   })
   it('is the gallery of 03, 04/23 and 24, with no empty-cover fallback', () => {
-    for (const page of ['src/app/village/[villageId]/page.tsx', 'src/app/explore/experiences/[id]/page.tsx', 'src/app/explore/providers/[id]/page.tsx']) {
+    for (const page of ['src/app/village/[villageId]/page.tsx', 'src/app/explore/v3/ExperienceDetailBody.tsx', 'src/app/explore/providers/[id]/page.tsx']) {
       const source = readFileSync(page, 'utf8')
       expect(source).toContain('<Gallery ')
       expect(source).not.toMatch(/mosaic__main"><CoverImage src=\{null\}/)

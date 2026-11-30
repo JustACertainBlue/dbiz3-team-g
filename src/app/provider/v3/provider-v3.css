@@ -111,3 +111,17 @@ a.pv3-upcoming__row:hover { background: var(--c-surface-green); }
 .pv3-stack { display: grid; gap: 20px; } .pv3-rowbetween { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .pv3-ai { margin-top: 12px; padding: 18px 20px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-surface-green); }
 .pv3-ai__t { margin: 0 0 6px; font: 700 16px/24px var(--font-body); color: var(--c-primary-dark); } .pv3-ai__b { margin: 0 0 12px; font: 400 16px/24px var(--font-body); white-space: pre-line; } .pv3-ai__btns { display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* ---- preview mode of screens 30 and 33 (human review 30/11) ---- */
+.pv3-preview { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--c-white); box-shadow: inset 0 0 0 1.5px var(--c-primary); color: var(--c-primary-dark); font: 700 16px/24px var(--font-body); white-space: nowrap; }
+.pv3-preview svg { width: 20px; height: 20px; }
+.pv3-lock { display: inline-flex; cursor: not-allowed; }
+.pv3-lock--block { display: block; }
+.pv3-lock__in { display: contents; }
+.pv3-lock__in > * { pointer-events: none; }
+.v3p-head__acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.v3d-titlebar--preview { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: end; }
+.v3d-titlebar--preview > .v3d-eyebrowrow { grid-column: 1 / -1; }
+.v3d-eyebrowrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.v3d-eyebrowrow > .v3d-eyebrow { margin-right: auto; }
+.v3d-eyebrowrow .pv3-iconbtn { flex: none; }

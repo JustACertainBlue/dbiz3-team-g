@@ -8,12 +8,15 @@ import type { SlotRow } from '@/lib/explore/v3-detail'
 import type { PriceView } from '@/lib/explore/v3-search'
 import { HOLD_HOURS } from '@/lib/provider/hold-hours'
 import RequestButton from '../../v3/RequestButton'
+import PreviewLock from '@/app/provider/v3/PreviewLock'
 
 const vnd = (value: number) => `${value.toLocaleString('vi-VN')} ₫`
 
-export default function SlotTable({ experienceId, date, name, slots, guests, max, price, perGuest, guide, cancel, isAgency, dateLong, week }: {
+export default function SlotTable({ experienceId, date, name, slots, guests, max, price, perGuest, guide, cancel, isAgency, dateLong, week, preview = false }: {
   experienceId: string; date: string; name: string; slots: SlotRow[]; guests: number | null; max: number; price: PriceView; perGuest: string[]; guide: boolean; cancel: string
   isAgency: boolean; dateLong: string; week: string
+  /** Owner preview (screen 33): drawn as the agency sees it, but the slot choice and the request button cannot be used. */
+  preview?: boolean
 }) {
   const [chosen, setChosen] = useState(slots[0]?.id ?? '')
   const selected = slots.find(slot => slot.id === chosen)
@@ -37,12 +40,14 @@ export default function SlotTable({ experienceId, date, name, slots, guests, max
           <td>{guide && <p className="v3d-rl v3d-rl--ok"><Check aria-hidden="true" />Có nghệ nhân hướng dẫn cả buổi</p>}
             {cancel && <p className="v3d-rl"><Info aria-hidden="true" /><span><b>{cancel.split(':')[0]}:</b>{cancel.slice(cancel.indexOf(':') + 1)}</span></p>}
             <p className="v3d-rl v3d-rl--ok"><Check aria-hidden="true" /><span><b>Không cần trả trước</b>, chỉ thanh toán khi xưởng đã giữ chỗ</span></p></td>
-          <td><input type="radio" name="slot" className="v3d-radio" checked={slot.id === chosen} onChange={() => setChosen(slot.id)} aria-label={`Chọn ${slot.label}`} /></td>
+          <td><input type="radio" name="slot" className="v3d-radio" checked={slot.id === chosen} onChange={() => setChosen(slot.id)} aria-label={`Chọn ${slot.label}`} disabled={preview || undefined} /></td>
         </tr>)}</tbody>
       </table></div>
       <div className="v3d-selp">
         {isAgency
-          ? <RequestButton experiences={[{ id: experienceId, name, max }]} date={date} guests={guests} slotTime={selected?.time ?? ''} />
+          ? (preview
+            ? <PreviewLock><RequestButton experiences={[{ id: experienceId, name, max }]} date={date} guests={guests} slotTime={selected?.time ?? ''} /></PreviewLock>
+            : <RequestButton experiences={[{ id: experienceId, name, max }]} date={date} guests={guests} slotTime={selected?.time ?? ''} />)
           : <Link className="hab-btn hab-btn--primary" href="/login">Đăng nhập để đặt chỗ</Link>}
         {selected && <p className="v3d-chosen">Đã chọn: <b>{selected.label}, {selected.time}</b></p>}
         {isAgency

@@ -56,10 +56,9 @@ describe('HighlightGrid CSS', () => {
   })
 })
 
-describe('the four screens use the shared grid', () => {
+describe('the four screens use the shared grid (04/23 and 33 through ExperienceDetailBody since C2)', () => {
   it.each([
-    'src/app/explore/experiences/[id]/page.tsx', 'src/app/explore/providers/[id]/page.tsx',
-    'src/app/provider/[providerId]/page.tsx', 'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx',
+    'src/app/explore/v3/ExperienceDetailBody.tsx', 'src/app/explore/providers/[id]/page.tsx', 'src/app/provider/[providerId]/page.tsx',
   ])('%s', file => {
     const source = readFileSync(file, 'utf8')
     expect(source).toContain('<HighlightGrid ')

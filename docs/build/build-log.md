@@ -1903,7 +1903,7 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Checks | `npx tsc --noEmit` clean; `npx vitest run` 395 files passed, 7 skipped (2810 passed, 37 skipped) after merging `origin/main` `d8d4dca`; `npm run build` compiled. Run in the browser on a throw-away page with fake images (since removed) at 1440 px: tab bar static and full width, active underline `rgb(15, 61, 42)`, four cells 88 px high, arrow only on the cut cell, lightbox next/previous/Esc/✕/"+N" tile, popup closes with Esc and background. Not run: the real screens 24/30/33/04 with the seeded database (the app requires TLS with the `hab_app` role, which the local Postgres.app does not provide) |
 | Not done | The preview mode of screens 30 and 33 (C2). Nothing pushed |
 
-### Entry 130: 30/11 Claude Code + human — Workshop preview C2: screens 30 and 33 show what the agency sees (`fix/xuong-c2-xem-truoc`)
+### Entry 132: 30/11 Claude Code + human — Workshop preview C2: screens 30 and 33 show what the agency sees (`fix/xuong-c2-xem-truoc`)
 
 | Field | Value |
 |---|---|

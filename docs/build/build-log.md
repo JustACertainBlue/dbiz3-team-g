@@ -1869,6 +1869,18 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Not done | Bare mentions of "prod-runbook-v3.md" (no path, not links) in `prod-migrate-supabase.md` were left as they are. Nothing pushed |
 
 
+### Entry 129: 30/11 Claude Code + human — Workshop preview C1: gallery lightbox, tab bar, highlight grid (`fix/xuong-c-xem-truoc`)
+
+| Field | Value |
+|---|---|
+| Path and agent | A (Claude Code, Claude Sonnet 5.5); requested by linhkhanh-vu. Worktree from `origin/main` `2d22e1d`. PROD, DEV and `.env*` were not contacted; no open PRs existed, so no file overlap with Vũ Việt Hoàng's work |
+| Trigger | Human review of screens 30 and 33 (items #9, #10, #11) against screens 24 and 04/23 and the Booking.com samples. First of two PRs: C1 builds the shared pieces, C2 (`fix/xuong-c2-xem-truoc`) uses them for the owner's preview mode |
+| Change | `Gallery` tiles are buttons that open `Lightbox` (✕, Escape, backdrop, arrows, counter; focus returns to the tile). `PageTabs` replaces the five hand-written `v3d-tabs` navs (03, 04/23, 24, 30, 33): not sticky, equal-width centred tabs, chosen tab underlined in `--c-primary-dark`. `HighlightGrid` replaces the four hand-written highlight blocks (24, 30, 04/23, 33): 2 × 2, equal heights, one-line title and subtitle, arrow + popup (existing `Modal`) only where the browser measures a cut. Old `.v3p-hl*` / `.v3d-hl*` CSS removed. Gallery code did not repeat images: the repeated pictures come from data (see deviations file) |
+| Wording | No visible wording changed, no existing assert changed. New tests: `v3-gallery-lightbox`, `v3-page-tabs`, `v3-highlight-grid` (written first, failed with "Cannot find module" for the three new components, then passed) |
+| DB / migration | None; no new write path, no new read, no new polling (egress budget unchanged) |
+| Checks | `npx tsc --noEmit` clean; `npx vitest run` 395 files passed, 7 skipped (2810 passed, 37 skipped) after merging `origin/main` `d8d4dca`; `npm run build` compiled. Run in the browser on a throw-away page with fake images (since removed) at 1440 px: tab bar static and full width, active underline `rgb(15, 61, 42)`, four cells 88 px high, arrow only on the cut cell, lightbox next/previous/Esc/✕/"+N" tile, popup closes with Esc and background. Not run: the real screens 24/30/33/04 with the seeded database (the app requires TLS with the `hab_app` role, which the local Postgres.app does not provide) |
+| Not done | The preview mode of screens 30 and 33 (C2). Nothing pushed |
+
 ## 3. Spec issues found while building
 
 Every gap the build uncovers goes back to `docs/spec/` as an open question or a spec change. It

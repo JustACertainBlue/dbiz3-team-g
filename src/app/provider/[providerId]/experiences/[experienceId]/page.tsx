@@ -10,6 +10,8 @@ import { detailView, slotRows, weekNote } from '@/lib/explore/v3-detail'
 import { loadExperienceSlots, loadExploreRuntime } from '@/lib/explore/seed-repository'
 import { parseSearch } from '@/lib/explore/v3-search'
 import Gallery from '@/app/explore/v3/Gallery'
+import HighlightGrid from '@/app/explore/v3/HighlightGrid'
+import PageTabs from '@/app/explore/v3/PageTabs'
 import { vnd } from '@/app/explore/v3/ExperienceCard'
 import OwnerSlotTable from '../../../v3/OwnerSlotTable'
 import LegacyExperienceDetail from './LegacyExperienceDetail'
@@ -50,9 +52,7 @@ export default async function ProviderExperienceDetail({ params, searchParams }:
 
   return <div className="v3p pv3-root">
     <div className="hab-band"><nav aria-label="Đường dẫn" className="v3-crumbs"><Link href={`/provider/${id}/dashboard`}>Tổng quan</Link><span aria-hidden="true">›</span><Link href={base}>Trải nghiệm của xưởng</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav></div>
-    <nav className="v3d-tabs" aria-label="Mục trên trang"><div className="hab-band v3d-tabs__in">
-      <a href="#tong-quan">Tổng quan</a><a href="#lich">Giá &amp; lịch trống</a><a href="#bao-gom">Bao gồm &amp; tiện ích</a><a href="#chinh-sach">Chính sách</a><a href="#hoi-dap">Câu hỏi thường gặp</a>
-    </div></nav>
+    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, { href: '#hoi-dap', label: 'Câu hỏi thường gặp' }]} />
 
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
       <div className="v3d-titlebar">
@@ -73,7 +73,7 @@ export default async function ProviderExperienceDetail({ params, searchParams }:
 
       {view.highlights.length > 0 && <section aria-labelledby="v3d-hl" className="v3d-block">
         <h2 id="v3d-hl" className="v3-h3 v3d-mb">Điểm nổi bật của trải nghiệm</h2>
-        <div className="v3d-hls">{view.highlights.map(item => <div key={item.title} className="v3d-hl"><span className="v3d-hl__i" aria-hidden="true"><CircleCheck /></span><span><b>{item.title}</b>{item.sub && <span className="v3d-hl__s">{item.sub}</span>}</span></div>)}</div>
+        <HighlightGrid items={view.highlights} />
       </section>}
 
       <div className="v3d-about">

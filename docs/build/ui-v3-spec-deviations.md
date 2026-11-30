@@ -84,3 +84,11 @@ dòng đó ẩn.
   the distance line. 03a filters by the village's main `craft_type` (no spec field for village crafts). Tests
   `vil030-card-grid` and `vil030-experience-cards` (page-source checks of the old client page) were rewritten to the
   new page; the `/api/demo/villages/[id]` API and its tests are unchanged.
+- Workshop preview round C1 (human decisions 30/11, branch `fix/xuong-c-xem-truoc`): the gallery tiles open a lightbox
+  (previous / next, ✕ and Escape; screens 03, 04/23, 24, 30, 33). The section tab bar (03, 04/23, 24, 30, 33) is no longer
+  sticky: tabs share the content width and the chosen one is underlined in `--c-primary-dark` (pattern: Booking.com sample).
+  "Điểm nổi bật" of the workshop (24/30) and of the experience (04/23/33) is one 2 × 2 grid (`HighlightGrid`) instead of
+  the 4-up row of mockup 24 / 04: a cell whose text is really cut shows an arrow and opens a popup with the full text.
+  The seed gallery of a workshop can repeat one picture under several `stored_files` rows; `stored_files` has no content
+  hash column, so the gallery still removes duplicates by URL only (those pictures are replaced by the team through the form).
+

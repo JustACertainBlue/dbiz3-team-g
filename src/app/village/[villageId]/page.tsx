@@ -14,6 +14,7 @@ import { GuestsField } from '@/app/explore/v3/GuestsInput'
 import AiBox from '@/app/explore/v3/AiBox'
 import ChatButton from '@/app/explore/v3/ChatButton'
 import Gallery from '@/app/explore/v3/Gallery'
+import PageTabs from '@/app/explore/v3/PageTabs'
 import ResultCard from '@/app/explore/v3/ResultCard'
 import '@/app/explore/v3/explore-v3.css'
 import '@/app/explore/v3/village-v3.css'
@@ -79,10 +80,7 @@ export default async function VillagePage({ params, searchParams }: { params: { 
       </section>}
     </section>
 
-    <nav className="v3d-tabs" aria-label="Mục trên trang"><div className="hab-band v3d-tabs__in">
-      <a href="#gioi-thieu">Giới thiệu</a><a href="#trai-nghiem">Trải nghiệm ({view.experienceCount})</a><a href="#xuong">Xưởng &amp; nghệ nhân ({view.providers.length})</a>
-      {hasNotes && <a href="#luu-y">Lưu ý khi đưa đoàn đến</a>}
-    </div></nav>
+    <PageTabs items={[{ href: '#gioi-thieu', label: 'Giới thiệu' }, { href: '#trai-nghiem', label: `Trải nghiệm (${view.experienceCount})` }, { href: '#xuong', label: `Xưởng & nghệ nhân (${view.providers.length})` }, ...(hasNotes ? [{ href: '#luu-y', label: 'Lưu ý khi đưa đoàn đến' }] : [])]} />
 
     <section id="gioi-thieu" className="hab-band v3d-sec v3v-about">
       <div className="v3v-about__main">

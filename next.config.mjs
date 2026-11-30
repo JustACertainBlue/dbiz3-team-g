@@ -7,6 +7,8 @@ const nextConfig = {
   images: { unoptimized: true },
   // Next 14 loads src/instrumentation.ts (the 60 s hold-expiry scanner) only with this flag.
   experimental: { instrumentationHook: true },
+  // SCH139 (provider schedule page) was removed on 30/11; old links and bookmarks land on the dashboard calendar.
+  async redirects() { return [{ source: '/provider/:providerId/schedule', destination: '/provider/:providerId/dashboard#lich', permanent: false }] },
 };
 
 export default nextConfig;

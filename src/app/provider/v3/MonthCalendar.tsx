@@ -1,6 +1,6 @@
 'use client'
 // Month calendar of screens 29 (full: names and guests in the cells) and 30/33 (compact: day numbers only), with the
-// "Ngày đã chọn" panel. Cells are computed on the server (src/lib/provider/month-calendar.ts); this only draws and navigates.
+// "Ngày đã chọn" panel (compact only: the full variant of the dashboard has no panel, a day with a group links to it). Cells are computed on the server (src/lib/provider/month-calendar.ts); this only draws and navigates.
 import React, { useState } from 'react'
 import Link from 'next/link'
 import type { DayCell } from '@/lib/provider/month-calendar'
@@ -28,6 +28,9 @@ export default function MonthCalendar({ cells, today, variant, hoursByWeekday, b
   const firstFree = cells.find(cell => cell.date >= today && cell.state !== 'closed')
   const [selected, setSelected] = useState<string>(byDate.has(today) ? today : (firstFree?.date ?? cells[0]?.date))
   const index = months.indexOf(month)
+  const dayHref = (cell: DayCell) => (cell.groups ?? 0) > 1
+    ? `${bookingsHref ?? ''}${(bookingsHref ?? '').includes('?') ? '&' : '?'}date_from=${cell.date}&date_to=${cell.date}`
+    : bookingHref.replace('__ID__', cell.bookingId ?? '')
   const monthCells = cells.filter(cell => cell.date.startsWith(month))
   const offset = monthCells.length ? isoWeekday(monthCells[0].date) - 1 : 0
   const [year, mm] = month.split('-')
@@ -41,23 +44,29 @@ export default function MonthCalendar({ cells, today, variant, hoursByWeekday, b
         <strong>Tháng {mm}/{year}</strong>
         <button type="button" className="pv3-iconbtn" aria-label="Tháng sau" disabled={index >= months.length - 1} onClick={() => setMonth(months[index + 1])}>{chevron('next')}</button>
       </div>
-      <ul className="pv3-cal__legend">{LEGEND.map(([key, text]) => <li key={key}><i className={`pv3-cal__dot pv3-cal__dot--${key}`} />{text}</li>)}<li><i className="pv3-cal__dot pv3-cal__dot--selected" />Ngày đang chọn</li></ul>
+      <ul className="pv3-cal__legend">{LEGEND.map(([key, text]) => <li key={key}><i className={`pv3-cal__dot pv3-cal__dot--${key}`} />{text}</li>)}{!full && <li><i className="pv3-cal__dot pv3-cal__dot--selected" />Ngày đang chọn</li>}</ul>
       <div className="pv3-cal__grid" role="grid" aria-label={`Lịch tháng ${mm}/${year}`}>
         {WEEKDAYS.map(day => <div key={day} className="pv3-cal__wd" role="columnheader">{day}</div>)}
         {Array.from({ length: offset }, (_, i) => <span key={`o${i}`} />)}
         {monthCells.map(cell => {
           const day = Number(cell.date.slice(8))
-          const stateText = { free: 'còn trống', hold: 'có đoàn giữ chỗ', booked: 'đã có đoàn', closed: 'xưởng nghỉ' }[cell.state]
-          return <button key={cell.date} type="button" role="gridcell" aria-selected={cell.date === selected}
-            aria-label={`${longDate(cell.date)}, ${stateText}${cell.guests ? `, ${cell.guests} khách` : ''}`}
-            className={`pv3-cal__day pv3-cal__day--${cell.state}${cell.past ? ' is-past' : ''}${cell.date === selected ? ' is-selected' : ''}`} onClick={() => setSelected(cell.date)}>
+          const stateText = { free: 'còn trống', hold: 'có đoàn giữ chỗ', booked: 'đã có đoàn', closed: 'xưởng nghỉ', past: 'đã qua' }[cell.state]
+          const label = `${longDate(cell.date)}, ${stateText}${cell.guests ? `, ${cell.guests} khách` : ''}`
+          const className = `pv3-cal__day pv3-cal__day--${cell.state}${cell.past ? ' is-past' : ''}${!full && cell.date === selected ? ' is-selected' : ''}`
+          const inner = <>
             <b>{day}</b>
             {full && cell.guests ? <><span className="pv3-cal__sub">{cell.company}</span><span className="pv3-cal__sub pv3-cal__sub--s">{cell.state === 'hold' ? 'Chờ thanh toán' : `${cell.guests} khách`}</span></> : null}
-          </button>
+          </>
+          // Full variant (dashboard): a day with a group is a link (one group → that booking, several → the list of that day); other days are not interactive.
+          if (full) return cell.guests
+            ? <Link key={cell.date} role="gridcell" aria-label={label} className={className} href={dayHref(cell)}>{inner}</Link>
+            : <div key={cell.date} role="gridcell" aria-label={label} className={className}>{inner}</div>
+          return <button key={cell.date} type="button" role="gridcell" aria-selected={cell.date === selected} aria-label={label}
+            className={className} disabled={cell.past && !cell.guests} onClick={() => setSelected(cell.date)}>{inner}</button>
         })}
       </div>
     </div>
-    {current && <aside className="pv3-cal__panel" aria-live="polite">
+    {!full && current && <aside className="pv3-cal__panel" aria-live="polite">
       <p className="pv3-cal__eyebrow">NGÀY ĐÃ CHỌN</p>
       <h3 className="pv3-cal__date">{longDate(current.date)}</h3>
       {current.guests
@@ -67,6 +76,7 @@ export default function MonthCalendar({ cells, today, variant, hoursByWeekday, b
             {full && <Link className="pv3-link" href={bookingHref.replace('__ID__', current.bookingId ?? '')}>Xem đặt chỗ ›</Link>}
             {!full && <Link className="pv3-link" href={scheduleHref}>Mở lịch xưởng ›</Link>}
           </>
+        : current.state === 'past' ? <p className="pv3-cal__strong">Ngày đã qua</p>
         : current.state === 'closed' || !hoursByWeekday[isoWeekday(current.date)]
           ? <p className="pv3-cal__strong">Xưởng nghỉ</p>
           : <>

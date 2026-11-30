@@ -13,7 +13,7 @@ const dmy = (value: string) => hanoiDate(value).split('-').reverse().join('/')
 
 // Screen 34 (BKG133) Quản lý đặt chỗ, mockup 19/11: tabs with counts, table, "Hiển thị x–y / N đặt chỗ".
 // "Cần xử lý" = On hold, soonest hold_expires_at first (UI v3 decision #10).
-export default async function BookingManagementPage({ params, searchParams }: { params: { providerId: string }; searchParams: { tab?: string; page?: string } }) {
+export default async function BookingManagementPage({ params, searchParams }: { params: { providerId: string }; searchParams: { tab?: string; page?: string; date_from?: string; date_to?: string } }) {
   const session = await currentServerSession()
   if (!(await canOpenCreateBooking(session, params.providerId))) {
     return <main className="v3l"><h1 className="v3l-h1">Lịch sử đặt chỗ</h1><p>Chỉ xưởng sở hữu hồ sơ này mới xem được danh sách đặt chỗ.</p><Link href="/login" className="v3l-btn">Đăng nhập</Link></main>
@@ -24,14 +24,15 @@ export default async function BookingManagementPage({ params, searchParams }: { 
   const base = `/provider/${params.providerId}/bookings`
   let list
   try {
-    list = await listProviderBookings(session, { tab: def.todo ? 'todo' : undefined, status: def.todo ? undefined : def.status, page: String(page), page_size: String(PAGE) })
+    list = await listProviderBookings(session, { tab: def.todo ? 'todo' : undefined, status: def.todo ? undefined : def.status, page: String(page), page_size: String(PAGE), date_from: searchParams.date_from, date_to: searchParams.date_to })
   } catch (error) {
     return <main className="v3l"><h1 className="v3l-h1">Lịch sử đặt chỗ</h1><p role="alert">{error instanceof BookingError ? error.message : 'Không tải được danh sách đặt chỗ.'}</p></main>
   }
   const last = Math.max(1, Math.ceil(list.total_count / PAGE))
   const from = (page - 1) * PAGE
   const now = new Date()
-  const href = (nextTab: string, nextPage = 1) => `${base}?tab=${nextTab}&page=${nextPage}`
+  const dayFilter = `${searchParams.date_from ? `&date_from=${encodeURIComponent(searchParams.date_from)}` : ''}${searchParams.date_to ? `&date_to=${encodeURIComponent(searchParams.date_to)}` : ''}` // calendar day link of the dashboard
+  const href = (nextTab: string, nextPage = 1) => `${base}?tab=${nextTab}&page=${nextPage}${dayFilter}`
   return <main className="v3l">
     <div className="v3l-head">
       <div><h1 className="v3l-h1">Lịch sử đặt chỗ</h1></div>

@@ -4,7 +4,7 @@ import { addDays, hanoiDate } from '@/lib/booking/clock'
 import { isoWeekdayInHanoi } from '@/lib/booking/operating-hours'
 
 type Row = Record<string, string | undefined>
-export type DayState = 'free' | 'hold' | 'booked' | 'closed'
+export type DayState = 'free' | 'hold' | 'booked' | 'closed' | 'past'
 export interface DayCell {
   date: string; state: DayState; past: boolean
   /** First booking of the day: the agency (calendar cell, panel line 1) and the experience; guests = total of all On hold / Booked bookings. */
@@ -18,7 +18,9 @@ export function monthDays(seed: { hours: Row[]; bookings: Row[]; experiences: Ro
     const open = seed.hours.some(row => Number(row.weekday) === weekday && row.local_start && row.local_end)
     const own = seed.bookings.filter(b => (b.status === 'On hold' || b.status === 'Booked') && hanoiDate(Date.parse(b.start_at as string)) === date)
       .sort((a, b) => (a.start_at as string).localeCompare(b.start_at as string))
-    const cell: DayCell = { date, past: date < today, state: open ? 'free' : 'closed' }
+    // A day before today (Hanoi) is never "free": without a group it is plain "past" (grey, not selectable).
+    const past = date < today
+    const cell: DayCell = { date, past, state: past ? 'past' : open ? 'free' : 'closed' }
     if (own.length) {
       cell.state = own.some(b => b.status === 'Booked') ? 'booked' : 'hold'
       cell.guests = own.reduce((sum, b) => sum + Number(b.group_size || 0), 0)
@@ -43,6 +45,23 @@ export function providerStats(seed: { bookings: Row[]; experiences: Row[] }, pro
     upcomingGuests: upcoming.reduce((sum, b) => sum + Number(b.group_size || 0), 0),
     activeExperiences: seed.experiences.filter(e => e.provider_id === providerId && !e.archived_at).length,
   }
+}
+
+export interface UpcomingBooking { bookingId: string; date: string; time: string; experience: string; company: string; guests: number; status: string; label: string }
+
+/** Dashboard block "Đoàn sắp tới": this provider's On hold / Booked groups from `now` on, soonest first, at most `limit`. */
+export function upcomingBookings(seed: { bookings: Row[]; experiences: Row[]; agencies?: Row[] }, providerId: string, now: number, limit = 5): UpcomingBooking[] {
+  return seed.bookings
+    .filter(b => b.provider_id === providerId && (b.status === 'On hold' || b.status === 'Booked') && Date.parse(b.start_at as string) >= now)
+    .sort((a, b) => Date.parse(a.start_at as string) - Date.parse(b.start_at as string) || (a.booking_id as string).localeCompare(b.booking_id as string))
+    .slice(0, limit)
+    .map(b => {
+      const experience = seed.experiences.find(e => e.experience_id === b.experience_id)?.name ?? ''
+      const at = Date.parse(b.start_at as string)
+      return { bookingId: b.booking_id as string, date: hanoiDate(at), experience, company: seed.agencies?.find(a => a.agency_id === b.agency_id)?.company_name || experience,
+        time: new Date(at).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }),
+        guests: Number(b.group_size || 0), status: b.status as string, label: b.status === 'On hold' ? 'Chờ thanh toán' : 'Đã thanh toán' }
+    })
 }
 
 const DAY_NAMES = ['', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']

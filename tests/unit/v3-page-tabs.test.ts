@@ -1,0 +1,55 @@
+/**
+ * Human review 30/11 (item #10): the section tab bar of screens 03, 04/23, 24, 30 and 33 is not sticky; the tabs share the
+ * whole content width with centred text under a thin rule, the chosen tab is underlined in #0F3D2A (--c-primary-dark).
+ * Pattern: mau-booking.com/1.png.
+ */
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import PageTabs from '@/app/explore/v3/PageTabs'
+import { activeFromHash } from '@/app/explore/v3/page-tabs-logic'
+
+;(globalThis as { React?: typeof React }).React = React
+const css = readFileSync('src/app/explore/v3/explore-v3.css', 'utf8')
+const rule = (selector: string) => css.match(new RegExp(`^${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`, 'm'))?.[1] ?? ''
+const items = [{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Lịch trống' }, { href: '#hoi-dap', label: 'Câu hỏi thường gặp' }]
+
+describe('PageTabs', () => {
+  it('renders the same nav as before, the first tab chosen', () => {
+    const html = renderToStaticMarkup(React.createElement(PageTabs, { items }))
+    expect(html).toMatch(/^<nav class="v3d-tabs" aria-label="Mục trên trang"><div class="hab-band v3d-tabs__in">/)
+    expect(html).toContain('<a href="#tong-quan" class="is-active" aria-current="location">Tổng quan</a>')
+    expect(html).toContain('<a href="#lich">Lịch trống</a>')
+    expect((html.match(/aria-current/g) ?? []).length).toBe(1)
+  })
+  it('activeFromHash follows the URL hash and falls back to the first tab', () => {
+    expect(activeFromHash('#lich', items)).toBe('#lich')
+    expect(activeFromHash('#khac', items)).toBe('#tong-quan')
+    expect(activeFromHash('', items)).toBe('#tong-quan')
+  })
+})
+
+describe('tab bar CSS', () => {
+  it('is not sticky and has a thin rule under it', () => {
+    expect(rule('.v3d-tabs')).not.toMatch(/sticky/)
+    expect(rule('.v3d-tabs')).toMatch(/border-bottom: 1px solid var\(--c-border\)/)
+  })
+  it('shares the width equally with centred text; the chosen tab has a --c-primary-dark underline', () => {
+    expect(rule('.v3d-tabs__in')).toMatch(/display: flex/)
+    expect(rule('.v3d-tabs a')).toMatch(/flex: 1 1 0/)
+    expect(rule('.v3d-tabs a')).toMatch(/text-align: center/)
+    expect(rule('.v3d-tabs a.is-active')).toMatch(/border-bottom-color: var\(--c-primary-dark\)/)
+  })
+})
+
+describe('the five screens use the shared bar', () => {
+  it.each([
+    'src/app/village/[villageId]/page.tsx', 'src/app/explore/experiences/[id]/page.tsx', 'src/app/explore/providers/[id]/page.tsx',
+    'src/app/provider/[providerId]/page.tsx', 'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx',
+  ])('%s', file => {
+    const source = readFileSync(file, 'utf8')
+    expect(source).toContain('<PageTabs ')
+    expect(source).not.toContain('<nav className="v3d-tabs"')
+  })
+})

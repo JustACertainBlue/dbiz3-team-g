@@ -1,11 +1,10 @@
 // BKG navigation targets shared by the Provider and Agency pages (spec-BKG #66, #68, #69).
 
-/** Local Provider: Dashboard → DSH018, Bookings → BKG133, Schedule → SCH139. */
+/** Local Provider: Dashboard → DSH018, Bookings → BKG133. SCH139 was removed on 30/11 (its URL redirects to the dashboard calendar). */
 export function providerBkgLinks(providerId: string) {
   return {
     dashboard: `/provider/${providerId}/dashboard`,
     bookings: `/provider/${providerId}/bookings`,
-    schedule: `/provider/${providerId}/schedule`,
   }
 }
 

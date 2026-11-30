@@ -1868,7 +1868,7 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Checks | grep for the old path finds no link to the old location; `npm test` 391 files passed, 7 skipped; 2763 tests passed, 37 skipped |
 | Not done | Bare mentions of "prod-runbook-v3.md" (no path, not links) in `prod-migrate-supabase.md` were left as they are. Nothing pushed |
 
-### Entry 128: 30/11 Claude Code + human — Xưởng B: tạo đặt chỗ (screen 35) + shared Select / Combobox (`fix/xuong-b-tao-dat-cho`)
+### Entry 130: 30/11 Claude Code + human — Xưởng B: tạo đặt chỗ (screen 35) + shared Select / Combobox (`fix/xuong-b-tao-dat-cho`)
 
 | Field | Value |
 |---|---|
@@ -1882,7 +1882,7 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Not done | The UI was not opened in a browser: the dev server needs a verified-TLS `hab_app` login and the local Postgres.app has neither, so checks are SSR markup tests only (Combobox open list, keyboard handling and focus ring are untested in a real browser). Other selects of the Xưởng screens (`EditBookingForm` is done; `provider/[providerId]/edit/page.tsx` ×2, `experiences/ExperienceFormBody.tsx` ×1) still use the browser select. `GuestsInput` message weight changed only on 35 (04, 24 keep bold). Nothing pushed |
 
 
-### Entry 129 (number provisional; renumber when merging main): 30/11 Claude Code + human — Xưởng B: no "in the messages" wording (`fix/xuong-b-tao-dat-cho`)
+### Entry 131: 30/11 Claude Code + human — Xưởng B: no "in the messages" wording (`fix/xuong-b-tao-dat-cho`)
 
 | Field | Value |
 |---|---|
@@ -1890,7 +1890,6 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Test | `tests/unit/no-in-chat-instructions.test.ts` scans `src/app` for "trong tin nhắn", "qua tin nhắn", "trong chat", "qua chat" (comments skipped; allowlist `src/app/messages/`). Seen red first with the six real hits, green after the edits. |
 | Wording old → new | 35 `CreateBookingForm.tsx:137` "Mặc định theo giá niêm yết, sửa nếu đã thoả thuận khác trong tin nhắn." → "Mặc định theo giá niêm yết, có thể sửa." · 35 `:140` 'Gửi cho công ty lữ hành trong tin nhắn "Xưởng đã giữ chỗ".' → "Công ty lữ hành sẽ thấy nội dung này cùng thông báo giữ chỗ." · Lịch sử đặt chỗ `bookings/page.tsx:37` sub line "Tạo đặt chỗ sau khi đã thống nhất với công ty lữ hành trong tin nhắn." → removed · 10c `[bookingId]/page.tsx:57` "Thanh toán theo hướng dẫn của xưởng trong tin nhắn." → removed (banner above is enough) · 06 (Agency) `BookerForm.tsx:50` same sentence → "Thanh toán xong, bấm Hoàn tất đặt chỗ. Xưởng sẽ xác nhận khi nhận được tiền." · 32 `ExperienceFormBody.tsx:112` "Thanh toán theo hướng dẫn của xưởng trong tin nhắn" → "Thanh toán trực tiếp cho xưởng" (fixture `provider-screens.json` value and note updated in the same commit; `v3-provider-mockup-blocks` reads it) · `BookingDetailView.tsx:34` "Giá thỏa thuận" → "Giá thoả thuận" (spelling aligned with the rest). No existing assert needed loosening. |
 | Not changed | Kept titles/labels without a message clause ("Giá đã thống nhất", "Điều kiện đã thống nhất", "theo thoả thuận", "Nhắn tin" button); other-role strings listed in `ui-v3-spec-deviations.md` row 25. |
-| Merge note | Expect conflicts with the Xưởng A branch in `bookings/page.tsx` and `provider-screens.json`: keep both changes. |
 
 ### Entry 129: 30/11 Claude Code + human — Workshop preview C1: gallery lightbox, tab bar, highlight grid (`fix/xuong-c-xem-truoc`)
 

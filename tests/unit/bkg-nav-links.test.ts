@@ -9,11 +9,10 @@ const BAT_TRANG = '50f2c8fc-3f94-5c6e-b3e3-a1bfb13c5374'
 const TRANG_AN = '02e568d8-d65e-54b1-a554-b411150d1dcb'
 
 describe('G3 audit | BKG navigation links (#66, #68, #69)', () => {
-  it('providerBkgLinks: Dashboard → DSH018, Bookings → BKG133, Schedule → SCH139 (#66, #69)', () => {
+  it('providerBkgLinks: Dashboard → DSH018, Bookings → BKG133 (SCH139 removed 30/11, #66, #69)', () => {
     expect(providerBkgLinks(BAT_TRANG)).toEqual({
       dashboard: `/provider/${BAT_TRANG}/dashboard`,
       bookings: `/provider/${BAT_TRANG}/bookings`,
-      schedule: `/provider/${BAT_TRANG}/schedule`,
     })
   })
 

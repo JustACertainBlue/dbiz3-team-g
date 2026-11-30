@@ -7,6 +7,10 @@ import type { BookingDetail } from '@/lib/booking/booking-detail'
 import { hanoiInputValue } from '@/lib/time/hanoi-time'
 import '../../new/create-v3.css'
 import GuestsInput, { guestsError } from '@/app/explore/v3/GuestsInput'
+import Select from '@/app/ui-v3/Select'
+import PriceFields, { parseDiscount, previewTotal } from '../../new/PriceFields'
+import { agreedTotal } from '@/lib/booking/agreed-price'
+import type { DiscountRule } from '@/lib/booking/group-price'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
 
 type ApiError = { error?: { code: string; message: string } }
@@ -18,7 +22,18 @@ const addMinutes = (clock: string, minutes: number) => {
   return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
-export default function EditBookingForm({ detail, backHref, slots = [], maxGuests = null }: { detail: BookingDetail; backHref: string; slots?: EditSlot[]; maxGuests?: number | null }) {
+/** The stored total as the two values the form edits: the list price and a whole % when the total is exactly that, else total ÷ guests at 0 %. */
+function derivePrice(total: number, guests: number, listPrice: number | undefined): { perGuest: number; pct: number } {
+  if (listPrice && guests > 0) {
+    const pct = Math.round((1 - total / (listPrice * guests)) * 100)
+    if (pct >= 0 && pct <= 100 && agreedTotal(listPrice, guests, pct) === total) return { perGuest: listPrice, pct }
+  }
+  return { perGuest: guests > 0 ? total / guests : total, pct: 0 }
+}
+
+export default function EditBookingForm({ detail, backHref, slots = [], maxGuests = null, pricing }: {
+  detail: BookingDetail; backHref: string; slots?: EditSlot[]; maxGuests?: number | null; pricing?: { listPrice: number; rules: DiscountRule[] }
+}) {
   const hydrated = useHydrated()
   const router = useRouter()
   const initial = {
@@ -27,6 +42,7 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
     duration: Math.round((Date.parse(detail.end_at) - Date.parse(detail.start_at)) / 60_000),
     groupSize: detail.group_size,
     price: detail.agreed_price,
+    ...(() => { const own = derivePrice(detail.agreed_price, detail.group_size, pricing?.listPrice); return { perGuest: String(own.perGuest), discount: String(own.pct) } })(),
   }
   const [date, setDate] = useState(initial.date)
   const [time, setTime] = useState(initial.time)
@@ -36,7 +52,9 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
   const options = slots.some(slot => slot.start === initial.time) || !slots.length ? slots.map(slot => slot.start) : [...slots.map(slot => slot.start), initial.time].sort()
   const [duration, setDuration] = useState(initial.duration)
   const [groupSize, setGroupSize] = useState(initial.groupSize)
-  const [price, setPrice] = useState(initial.price)
+  const [perGuest, setPerGuest] = useState(initial.perGuest)
+  const [discount, setDiscount] = useState(initial.discount)
+  const total = previewTotal(perGuest, groupSize, discount)
   // F-SCHED-05 targets only; Completed is never offered (SR-003). The chosen card; the current status = keep it.
   const [choice, setChoice] = useState(detail.status)
   const target = choice === detail.status ? '' : choice
@@ -61,7 +79,9 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
     if (start !== initialStart) changes.start_at = `${start}:00+07:00`
     if (duration !== initial.duration) changes.duration = duration
     if (groupSize !== initial.groupSize) changes.group_size = groupSize
-    if (price !== initial.price) changes.agreed_price = price
+    // Same fields as the create form (Xưởng B #3): the server recomputes the total from per guest, the guests and the %.
+    if (parseDiscount(discount) === null || total === null) { setError('Kiểm tra giá mỗi khách và giảm giá (0–100%).'); return }
+    if (total !== initial.price) { changes.price_per_guest = Number(perGuest); changes.discount_percent = parseDiscount(discount) }
     if (!Object.keys(changes).length && !target) {
       setError('Chưa có thay đổi nào để lưu.')
       return
@@ -124,7 +144,7 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
         <div className="v3b-f"><label htmlFor="dt">Ngày <span className="v3b-req">*</span></label><input id="dt" type="date" value={date} onChange={event => setDate(event.target.value)} required /></div>
         <div className="v3b-f"><label htmlFor="tm">Giờ bắt đầu <span className="v3b-req">*</span></label>
           {options.length
-            ? <select id="tm" value={time} onChange={event => setTime(event.target.value)} required>{options.map(value => <option key={value} value={value}>{value}</option>)}</select>
+            ? <Select id="tm" value={time} onChange={event => setTime(event.target.value)} required>{options.map(value => <option key={value} value={value}>{value}</option>)}</Select>
             : <input id="tm" type="time" value={time} onChange={event => setTime(event.target.value)} required />}
           <p className="v3b-help">Kết thúc {addMinutes(time, duration)} ({duration} phút). Đổi giờ không gia hạn thời gian giữ chỗ.</p></div>
         <div className="v3b-f"><label htmlFor="du">Thời lượng (phút) <span className="v3b-req">*</span></label><input id="du" type="number" min={1} step={1} value={duration} onChange={event => setDuration(Number(event.target.value))} required /></div>
@@ -133,7 +153,7 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
     </section>
     <section className="v3b-card">
       <h2 className="v3b-h2">Giá đã thống nhất</h2>
-      <div className="v3b-f"><label htmlFor="pr">Tổng giá cho cả đoàn (₫) <span className="v3b-req">*</span></label><input id="pr" type="number" min={1} step="any" value={price} onChange={event => setPrice(Number(event.target.value))} required /></div>
+      <PriceFields perGuest={perGuest} onPerGuest={setPerGuest} discount={discount} onDiscount={setDiscount} guests={groupSize} listPrice={pricing?.listPrice ?? Number(perGuest)} rules={pricing?.rules ?? []} />
       {error && <p className="v3b-err" role="alert">{error}</p>}
       <div className="v3b-actions">
         <Link className="v3b-btn v3b-btn--s" href={backHref}>Huỷ</Link>

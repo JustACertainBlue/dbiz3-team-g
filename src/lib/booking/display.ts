@@ -17,3 +17,6 @@ export function slotPeriod(startAt: string): 'Ca sáng' | 'Ca chiều' | 'Ca t�
 /** "Điều chỉnh theo thoả thuận: +X ₫" / "−X ₫" (U+2212), '' when the agreed price equals the rule price. */
 export const adjustmentLine = (adjustment: number): string =>
   adjustment === 0 ? '' : `Điều chỉnh theo thoả thuận: ${adjustment > 0 ? '+' : '−'}${Math.abs(adjustment).toLocaleString('vi-VN')} ₫`
+
+/** What the discount is called: "giá đoàn" (the Experience's group rule) or "theo thoả thuận" (a % the Provider agreed, Xưởng B #3). */
+export const discountKind = (agreedDiscount: boolean): string => agreedDiscount ? 'theo thoả thuận' : 'giá đoàn'

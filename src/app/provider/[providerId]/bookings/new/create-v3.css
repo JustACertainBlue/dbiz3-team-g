@@ -27,3 +27,9 @@
 .v3b-st[data-on="true"]{border-color:#165235;background:#F0F8F2}
 .v3b-st input{width:20px;height:20px;accent-color:#165235;margin:2px 0 0}
 .v3b-st--off{opacity:.6;cursor:not-allowed;border-style:dashed}
+
+/* Xưởng B: notes under a field (red, regular weight, never bold) and the guests message of the shared GuestsInput on this screen */
+.v3b-note{margin:0;font-size:14px;line-height:20px;font-weight:400}
+.v3b-note--err{color:#B3261E;font-weight:400}
+.v3b-note--ok{color:#165235}
+.v3b-f .v3-gerr{font-weight:400}

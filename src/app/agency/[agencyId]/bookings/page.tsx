@@ -6,7 +6,7 @@ import { listAgencyBookings } from '@/lib/booking/agency-bookings'
 import { AGENCY_TABS, agencyRowChips, agencyTabCount, parseAgencyTab } from '@/lib/booking/agency-list'
 import { bookingTourPill } from '@/lib/booking/list-tabs'
 import { bookingView } from '@/lib/booking/booking-view'
-import { adjustmentLine } from '@/lib/booking/display'
+import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { BookingError } from '@/lib/booking/create-booking'
 import { demoRepository } from '@/lib/db/application-store'
@@ -95,7 +95,7 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
               <p className="v3g-sm">{view.price.guests} khách</p>
               <b className="v3g-total">{vnd(view.price.total)}</b>
               {view.price.strike && <span className="v3g-old">{vnd(view.price.listTotal)}</span>}
-              {view.price.discount > 0 && <span className="v3g-disc">Giảm {view.price.discountPct}% giá đoàn</span>}
+              {view.price.discount > 0 && <span className="v3g-disc">Giảm {view.price.discountPct}% {discountKind(view.price.agreedDiscount)}</span>}
               {view.price.adjustment !== 0 && <span className="v3g-cap" data-testid="adjustment">{adjustmentLine(view.price.adjustment)}</span>}
               {chips.payNow && <Link className="v3g-pay" href={detail}>Thanh toán ngay</Link>}
               <div className="v3g-links"><Link href={detail}>Xem chi tiết</Link><Link href="/messages" aria-label="Nhắn xưởng" title="Nhắn xưởng">Nhắn xưởng</Link></div>

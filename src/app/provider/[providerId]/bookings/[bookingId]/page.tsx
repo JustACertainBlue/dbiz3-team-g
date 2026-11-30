@@ -5,7 +5,7 @@ import AutoRefresh from '@/app/components/AutoRefresh'
 import { demoRepository } from '@/lib/db/application-store'
 import { bookingView } from '@/lib/booking/booking-view'
 import { PAID_MESSAGE } from '@/lib/booking/booker-info'
-import { adjustmentLine } from '@/lib/booking/display'
+import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { bookingTourPill, isPastTourDate, PAY_LABEL } from '@/lib/booking/list-tabs'
 import { hanoiClock, hanoiDate } from '@/lib/time/hanoi-time'
@@ -72,7 +72,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
         <div className="v3a-sp"><span>Ngày giờ</span><b>{view.dateLong.split(', ')[1]} · {view.range.slice(0, 5)}</b></div>
         <div className="v3a-sp"><span>Số khách</span><b>{view.price.guests} khách</b></div>
         <div className="v3a-sp"><span>Tổng tiền</span><b className="v3a-money">{vnd(view.price.total)}</b></div>
-        <p className="v3a-cap">{vnd(view.price.perGuest)} × {view.price.guests}{view.price.discount > 0 ? `, giảm ${view.price.discountPct}% giá đoàn (− ${vnd(view.price.discount)})` : ''}{view.price.strike ? <> · giá gốc <s className="v3a-old">{vnd(view.price.listTotal)}</s></> : ''}</p>
+        <p className="v3a-cap">{vnd(view.price.perGuest)} × {view.price.guests}{view.price.discount > 0 ? `, giảm ${view.price.discountPct}% ${discountKind(view.price.agreedDiscount)} (− ${vnd(view.price.discount)})` : ''}{view.price.strike ? <> · giá gốc <s className="v3a-old">{vnd(view.price.listTotal)}</s></> : ''}</p>
         {view.price.adjustment !== 0 && <p className="v3a-cap" data-testid="adjustment">{adjustmentLine(view.price.adjustment)}</p>}
         <div className="v3a-sp"><span>Người phụ trách đoàn</span><b>{view.contactName || 'Chưa có'}</b></div>
         <div className="v3a-sp"><span>Điện thoại công ty lữ hành</span><b>{view.contactPhone || 'Chưa có'}</b></div>

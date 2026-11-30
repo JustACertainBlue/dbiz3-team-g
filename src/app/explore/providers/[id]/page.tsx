@@ -11,6 +11,8 @@ import { paymentsEnabled } from '../../../../lib/flags';
 import ExploreTracker from '../../ExploreTracker';
 import CoverImage from '../../v3/CoverImage';
 import Gallery from '../../v3/Gallery';
+import HighlightGrid from '../../v3/HighlightGrid';
+import PageTabs from '../../v3/PageTabs';
 import { CARD_SIZES } from '../../v3/image-sizes';
 import ChatButton from '../../v3/ChatButton';
 import ResultCard from '../../v3/ResultCard';
@@ -45,9 +47,7 @@ export default async function ProviderPage({ params, searchParams }: { params: {
   return <div className="v3p">
     <ExploreTracker demoAgencyId={isAgency ? viewer.agencyId : undefined} />
     <div className="hab-band"><nav aria-label="Đường dẫn" className="v3-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href={`/village/${view.villageId}`}>{view.villageTitle}</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav></div>
-    <nav className="v3d-tabs" aria-label="Mục trên trang"><div className="hab-band v3d-tabs__in">
-      <a href="#tong-quan">Tổng quan</a><a href="#trai-nghiem">Trải nghiệm</a><a href="#lich">Lịch trống</a><a href="#thong-tin">Thông tin &amp; liên hệ</a><a href="#hoi-dap">Câu hỏi thường gặp</a>
-    </div></nav>
+    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#trai-nghiem', label: 'Trải nghiệm' }, { href: '#lich', label: 'Lịch trống' }, { href: '#thong-tin', label: 'Thông tin & liên hệ' }, { href: '#hoi-dap', label: 'Câu hỏi thường gặp' }]} />
 
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
       <div className="v3p-head">
@@ -77,7 +77,7 @@ export default async function ProviderPage({ params, searchParams }: { params: {
 
       {view.highlights.length > 0 && <section aria-labelledby="v3p-hl" className="v3d-block">
         <h2 id="v3p-hl" className="v3-h3 v3d-mb v3p-hl__h">Điểm nổi bật của xưởng</h2>
-        <div className="v3p-hls">{view.highlights.map(item => <div key={item.title} className="v3p-hl"><span className="v3p-hl__i" aria-hidden="true"><CircleCheck /></span><span><b>{item.title}</b><span className="v3p-hl__s">{item.sub}</span></span></div>)}</div>
+        <HighlightGrid items={view.highlights} />
       </section>}
 
       <div className="v3d-about">

@@ -11,6 +11,8 @@ import { paymentsEnabled } from '../../../../lib/flags';
 import ExploreTracker from '../../ExploreTracker';
 import SearchBar from '../../v3/SearchBar';
 import Gallery from '../../v3/Gallery';
+import HighlightGrid from '../../v3/HighlightGrid';
+import PageTabs from '../../v3/PageTabs';
 import AiBox from '../../v3/AiBox';
 import ChatButton from '../../v3/ChatButton';
 import ShareButton from '../../v3/ShareButton';
@@ -46,9 +48,7 @@ export default async function ExperienceEntry({ params, searchParams }: { params
       <SearchBar q={query.q} date={query.date} guests={query.guests ? String(query.guests) : ''} label="Sửa tìm kiếm" />
       <nav aria-label="Đường dẫn" className="v3-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href="/explore/search">Khám phá</Link><span aria-hidden="true">›</span><Link href={`/village/${view.villageId}`}>{view.villageName}</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav>
     </div>
-    <nav className="v3d-tabs" aria-label="Mục trên trang"><div className="hab-band v3d-tabs__in">
-      <a href="#tong-quan">Tổng quan</a><a href="#lich">Giá &amp; lịch trống</a><a href="#bao-gom">Bao gồm &amp; tiện ích</a><a href="#chinh-sach">Chính sách</a><a href="#hoi-dap">Câu hỏi thường gặp</a>
-    </div></nav>
+    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, { href: '#hoi-dap', label: 'Câu hỏi thường gặp' }]} />
 
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
       <div className="v3d-titlebar">
@@ -78,7 +78,7 @@ export default async function ExperienceEntry({ params, searchParams }: { params
 
       {view.highlights.length > 0 && <section aria-labelledby="v3d-hl" className="v3d-block">
         <h2 id="v3d-hl" className="v3-h3 v3d-mb">Điểm nổi bật của trải nghiệm</h2>
-        <div className="v3d-hls">{view.highlights.map(item => <div key={item.title} className="v3d-hl"><span className="v3d-hl__i" aria-hidden="true"><CircleCheck /></span><span><b>{item.title}</b>{item.sub && <span className="v3d-hl__s">{item.sub}</span>}</span></div>)}</div>
+        <HighlightGrid items={view.highlights} />
       </section>}
 
       <section aria-labelledby="v3d-rec" className="v3d-block">

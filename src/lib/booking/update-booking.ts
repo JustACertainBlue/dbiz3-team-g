@@ -7,6 +7,7 @@ import { loadBookingForActor } from './booking-access'
 import { toBookingDetail, type BookingDetail } from './booking-detail'
 import { hanoiTimestamp, systemClock, type Clock } from './clock'
 import { findConflict } from './conflicts'
+import { parsePriceFields } from './agreed-price'
 import { BookingError, invalid, isPositiveInteger, validateConditions } from './create-booking'
 import { expireDueHoldsLocked } from './expire-holds'
 import { fitsOperatingHours } from './operating-hours'
@@ -15,7 +16,7 @@ import { withBookingLocks } from './write-lock'
 
 // F-SCHED-04 Update Booking details (spec-BKG US-5). Contract: specs/011-bkg-manage/contracts/manage-booking-api.md
 
-const EDITABLE_FIELDS = ['start_at', 'duration', 'group_size', 'agreed_price', 'booking_conditions'] // #48
+const EDITABLE_FIELDS = ['start_at', 'duration', 'group_size', 'agreed_price', 'price_per_guest', 'discount_percent', 'booking_conditions'] // #48; the two price fields: Xưởng B #3
 
 export interface UpdateBookingResult {
   updated_booking: BookingDetail // #57: F-SCHED-07 shape
@@ -71,7 +72,10 @@ export async function updateBooking(
     const start = 'start_at' in input ? Date.parse(input.start_at as string) : Date.parse(booking.start_at)
     const duration = 'duration' in input ? (input.duration as number) : Number(booking.duration_minutes)
     const groupSize = 'group_size' in input ? (input.group_size as number) : Number(booking.group_size)
-    const price = 'agreed_price' in input ? (input.agreed_price as number) : Number(booking.agreed_price_total)
+    // Xưởng B #3: per guest × guests × (1 − %) is computed here from the effective group size; a client total never accompanies it.
+    const computed = parsePriceFields(input, groupSize)
+    if (computed && 'error' in computed) invalid(computed.error)
+    const price = computed ? computed.total : 'agreed_price' in input ? (input.agreed_price as number) : Number(booking.agreed_price_total)
     const currentConditions = JSON.parse(booking.conditions_snapshot) as { notice_period_hours: number; cancellation_policy: Record<string, unknown> }
     const conditions = 'booking_conditions' in input
       ? (() => {

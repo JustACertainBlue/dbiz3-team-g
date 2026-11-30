@@ -7,7 +7,7 @@ import { demoRepository } from '@/lib/db/application-store'
 import { canViewAgencyBooking } from '@/lib/booking/booking-access'
 import { getBookingDetail } from '@/lib/booking/booking-detail'
 import { bookingView } from '@/lib/booking/booking-view'
-import { adjustmentLine } from '@/lib/booking/display'
+import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { isPastTourDate } from '@/lib/booking/list-tabs'
 import BookerForm from './BookerForm'
@@ -77,7 +77,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
         <div className="v3a-card">
           <p className="v3a-ct">Tóm tắt giá</p>
           <div className="v3a-sp"><span>Giá gốc</span><span className="v3a-money">{vnd(view.price.listTotal)}</span></div><p className="v3a-cap">{vnd(view.price.perGuest)} × {view.price.guests} khách</p>
-          {view.price.discount > 0 && <><div className="v3a-sp"><span>Giảm giá đoàn</span><span className="v3a-money">− {vnd(view.price.discount)}</span></div><p className="v3a-cap">Đoàn được giảm {view.price.discountPct}%.</p></>}
+          {view.price.discount > 0 && <><div className="v3a-sp"><span>{view.price.agreedDiscount ? 'Giảm giá theo thoả thuận' : 'Giảm giá đoàn'}</span><span className="v3a-money">− {vnd(view.price.discount)}</span></div><p className="v3a-cap">{view.price.agreedDiscount ? `Xưởng giảm ${view.price.discountPct}% theo thoả thuận.` : `Đoàn được giảm ${view.price.discountPct}%.`}</p></>}
           {view.price.adjustment !== 0 && <p className="v3a-sm" data-testid="adjustment">{adjustmentLine(view.price.adjustment)}</p>}
           <div className="v3a-tot"><span>Giá</span><span className="v3a-tot__r">{view.price.strike && <span className="v3a-old">{vnd(view.price.listTotal)}</span>}<b>{vnd(view.price.total)}</b></span></div>
         </div>

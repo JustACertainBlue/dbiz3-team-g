@@ -35,7 +35,7 @@ export default async function BookingManagementPage({ params, searchParams }: { 
   const href = (nextTab: string, nextPage = 1) => `${base}?tab=${nextTab}&page=${nextPage}${dayFilter}`
   return <main className="v3l">
     <div className="v3l-head">
-      <div><h1 className="v3l-h1">Lịch sử đặt chỗ</h1><p className="v3l-sub">Tạo đặt chỗ sau khi đã thống nhất với công ty lữ hành trong tin nhắn.</p></div>
+      <div><h1 className="v3l-h1">Lịch sử đặt chỗ</h1></div>
       <Link className="v3l-btn" href={`${base}/new`}>Tạo đặt chỗ</Link>
     </div>
     <nav className="v3l-tabs" aria-label="Lọc đặt chỗ">

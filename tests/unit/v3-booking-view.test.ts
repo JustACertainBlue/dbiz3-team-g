@@ -78,7 +78,8 @@ describe('price display: discount by rules, adjustment line, strike only below t
   })
   it('higher than the rule price: adjustment is positive; struck out only while the final price is below the list price', () => {
     expect(price('1450000.00')).toMatchObject({ discount: 75000, adjustment: 25000, strike: true })
-    expect(price('1500000.00')).toMatchObject({ adjustment: 75000, strike: false })
+    // Xưởng B #3: the list price itself is "0 % discount" typed by the Provider, not an adjustment of +75.000 against the 5 % rule.
+    expect(price('1500000.00')).toMatchObject({ discount: 0, discountPct: 0, adjustment: 0, agreedDiscount: true, strike: false })
     expect(price('1600000.00')).toMatchObject({ adjustment: 175000, strike: false })
   })
   it('without rules the adjustment is measured against the list price', () => {

@@ -188,10 +188,6 @@ export default function RoleSwitcher() {
               Bookings
             </Link>
             <span style={{ color: 'var(--palette-blue-35)' }}>·</span>
-            <Link href={`/provider/${providerId}/schedule`} style={{ color: 'var(--palette-indigo-85)', textDecoration: 'none', fontWeight: 700 }}>
-              Schedule
-            </Link>
-            <span style={{ color: 'var(--palette-blue-35)' }}>·</span>
             <Link href={`/provider/${providerId}/edit`} style={{ color: 'var(--palette-orange-72)', textDecoration: 'none', fontWeight: 700 }}>
               ✏️ Sửa Xưởng (PRF128)
             </Link>

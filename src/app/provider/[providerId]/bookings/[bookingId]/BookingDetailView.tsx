@@ -31,7 +31,7 @@ export default function BookingDetailView({ detail }: { detail: BookingDetail })
       <dl>
         <dt>Thời gian</dt><dd>{hanoiTime(detail.start_at)} → {hanoiTime(detail.end_at)}</dd>
         <dt>Số khách</dt><dd>{detail.group_size}</dd>
-        <dt>Giá thỏa thuận</dt><dd>{formatVnd(detail.agreed_price)}</dd>
+        <dt>Giá thoả thuận</dt><dd>{formatVnd(detail.agreed_price)}</dd>
         <dt>Notice period</dt><dd>{detail.notice_period} giờ</dd>
         <dt>Cancellation policy</dt><dd><code>{JSON.stringify(detail.cancellation_policy)}</code></dd>
       </dl>

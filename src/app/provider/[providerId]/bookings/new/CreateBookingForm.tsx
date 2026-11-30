@@ -134,10 +134,10 @@ export default function CreateBookingForm({ providerId, experiences, agencies, s
     <section className="v3b-card">
       <h2 className="v3b-h2">Giá đã thống nhất</h2>
       <PriceFields perGuest={perGuest} onPerGuest={setPerGuest} discount={discount} onDiscount={setTypedDiscount} guests={guests} listPrice={experience?.price_per_person ?? 0} rules={experience?.rules ?? []}
-        perGuestHelp="Mặc định theo giá niêm yết, sửa nếu đã thoả thuận khác trong tin nhắn." />
+        perGuestHelp="Mặc định theo giá niêm yết, có thể sửa." />
       <div className="v3b-f"><label htmlFor="cd">Điều kiện đã thống nhất <span className="v3b-opt">(không bắt buộc)</span></label>
         <textarea id="cd" rows={3} maxLength={1000} value={conditions} onChange={event => setConditions(event.target.value)} />
-        <p className="v3b-help">Gửi cho công ty lữ hành trong tin nhắn "Xưởng đã giữ chỗ".</p></div>
+        <p className="v3b-help">Công ty lữ hành sẽ thấy nội dung này cùng thông báo giữ chỗ.</p></div>
       {error && <p className="v3b-err" role="alert">{error}</p>}
       <div className="v3b-actions">
         <Link className="v3b-btn v3b-btn--s" href={`/provider/${providerId}/bookings`}>Huỷ</Link>

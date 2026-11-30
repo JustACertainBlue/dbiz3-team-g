@@ -47,7 +47,7 @@ export default function BookerForm({ bookingId, companyName, email, contactName,
     </section>
     <section className="v3a-card">
       <p className="v3a-ct">Thanh toán</p>
-      <p className="v3a-pay">Thanh toán theo hướng dẫn của xưởng trong tin nhắn.</p>
+      <p className="v3a-pay">Thanh toán xong, bấm Hoàn tất đặt chỗ. Xưởng sẽ xác nhận khi nhận được tiền.</p>
       {error && <p className="v3a-err" role="alert">{error}</p>}
       {done && <p className="v3a-ok" role="status">Đã gửi xưởng thông báo bạn đã thanh toán. Xưởng sẽ xác nhận khi nhận tiền.</p>}
       <div className="v3a-actions">

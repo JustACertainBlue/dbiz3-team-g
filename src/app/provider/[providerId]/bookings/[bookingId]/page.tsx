@@ -54,7 +54,6 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
       <b>Đang chờ công ty lữ hành thanh toán {vnd(view.price.total)}</b>
       <p className="v3a-sm">Giữ chỗ đến {view.holdUntil}. Khi nhận được tiền, bấm “Đã nhận tiền” để chốt lịch.</p>
       {reportedPaid && <p className="v3a-ok">Công ty lữ hành đã báo thanh toán. Hãy kiểm tra và bấm “Đã nhận tiền”.</p>}
-      <p className="v3a-cap">Thanh toán theo hướng dẫn của xưởng trong tin nhắn.</p>
     </div>}
     {view.status === 'Booked' && <div className="v3a-banner" role="status"><b>Công ty lữ hành đã thanh toán {vnd(view.price.total)}. Lịch của đoàn đã chốt!</b>
       <p className="v3a-sm">{pastBooked ? `Ngày tour (${view.dateLong}) đã qua. Khi đoàn đã đến, hãy bấm “Đánh dấu đoàn đã đến”.` : `Hãy chuẩn bị cho ${view.price.guests} khách lúc ${view.range.slice(0, 5)}, ${view.dateLong}. Khi đoàn đến, bấm “Đánh dấu đoàn đã đến”.`}</p></div>}

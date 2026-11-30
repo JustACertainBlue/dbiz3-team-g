@@ -1869,7 +1869,7 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Not done | Bare mentions of "prod-runbook-v3.md" (no path, not links) in `prod-migrate-supabase.md` were left as they are. Nothing pushed |
 
 
-### Entry 128: 30/11 Claude Code + human — Workshop preview C1: gallery lightbox, tab bar, highlight grid (`fix/xuong-c-xem-truoc`)
+### Entry 129: 30/11 Claude Code + human — Workshop preview C1: gallery lightbox, tab bar, highlight grid (`fix/xuong-c-xem-truoc`)
 
 | Field | Value |
 |---|---|

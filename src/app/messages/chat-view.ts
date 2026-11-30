@@ -3,6 +3,7 @@
 // messages, COM048 #8–#10 (Close Chat, Bookings, Schedule), COM065 #8–#10 (Create booking, Close Chat, Bookings).
 import { hanoiClock, hanoiDate } from '@/lib/time/hanoi-time'
 import { sizeLabel } from './attach-state'
+import { fold } from '@/lib/text/fold'
 
 /** Avatar text from the organization name: first letters of the last two words ("Xưởng gốm Minh Châu" → "MC"). */
 export function initials(name: string): string {
@@ -97,7 +98,6 @@ export function eventView(text: string): { title: string; sub: string } {
   return { title: EVENT_TITLE[label] ?? 'Cập nhật đặt chỗ', sub: text }
 }
 
-const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().trim()
 
 /** Screen 25 search box: keeps the chats whose organization, participant or experience contains the text (no case, no accents). */
 export function filterChats<T extends { organization: string; participant_name: string; experience_name: string }>(chats: readonly T[], query: string): T[] {

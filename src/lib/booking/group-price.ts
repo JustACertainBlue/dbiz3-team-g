@@ -18,15 +18,27 @@ export interface PriceBreakdown {
   total: number
   /** The list price is struck out only when the final price is below it. */
   strike: boolean
+  /** true: the total is the list price less a whole % typed by the Provider that differs from the rule % ("Giảm giá theo thoả thuận"); then discount/discountPct describe that %, adjustment is 0. */
+  agreedDiscount: boolean
 }
 
 export function priceBreakdown(input: { perGuest: number; guests: number; agreedTotal: number; rules: readonly DiscountRule[] }): PriceBreakdown {
   const rule = groupPrice(input.perGuest, input.guests, input.rules)
   const listTotal = input.perGuest * input.guests
+  // Xưởng B #3: when the total is the list price less a whole percent (what "Giảm giá (%)" produces), that percent is the discount.
+  const wholePct = listTotal > 0 ? Math.round((1 - input.agreedTotal / listTotal) * 100) : -1
+  const exact = wholePct >= 0 && wholePct <= 100 && Math.round(listTotal * (100 - wholePct) / 100) === input.agreedTotal
+  if (exact && wholePct !== rule.pct) {
+    return {
+      perGuest: input.perGuest, guests: input.guests, listTotal,
+      discount: listTotal - input.agreedTotal, discountPct: wholePct, ruleTotal: rule.total,
+      adjustment: 0, total: input.agreedTotal, strike: input.agreedTotal < listTotal, agreedDiscount: true,
+    }
+  }
   return {
     perGuest: input.perGuest, guests: input.guests, listTotal,
     discount: listTotal - rule.total, discountPct: rule.pct, ruleTotal: rule.total,
-    adjustment: input.agreedTotal - rule.total, total: input.agreedTotal, strike: input.agreedTotal < listTotal,
+    adjustment: input.agreedTotal - rule.total, total: input.agreedTotal, strike: input.agreedTotal < listTotal, agreedDiscount: false,
   }
 }
 

@@ -1,0 +1,19 @@
+/* Shared v3 form controls (Xưởng forms): Select and Combobox. Same height, border, radius and green focus ring as the text inputs. */
+.v3c-select{position:relative;display:block}
+.v3c-select > select.v3c-select__el{appearance:none;-webkit-appearance:none;width:100%;min-height:44px;box-sizing:border-box;padding:8px 44px 8px 12px;border:1px solid #9AA39E;border-radius:6px;background:#fff;color:#1F2A25;font:inherit;font-size:16px;line-height:24px;cursor:pointer}
+.v3c-select > select.v3c-select__el:focus,.v3c-combo .v3c-combo__input:focus{outline:0;border-color:#165235;box-shadow:0 0 0 3px rgba(22,82,53,.25)}
+.v3c-select > select.v3c-select__el:disabled{background:#F4F2EA;color:#7A857E;cursor:not-allowed}
+.v3c-select__icon{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:#4B5851}
+
+.v3c-combo{position:relative;display:block}
+.v3c-combo .v3c-combo__input{width:100%;min-height:44px;box-sizing:border-box;padding:8px 40px 8px 12px;border:1px solid #9AA39E;border-radius:6px;background:#fff;color:#1F2A25;font:inherit;font-size:16px;line-height:24px}
+.v3c-combo .v3c-combo__input:disabled{background:#F4F2EA;cursor:not-allowed}
+.v3c-combo .v3c-combo__input[aria-invalid="true"]{border-color:#B3261E}
+.v3c-combo__clear{position:absolute;right:6px;top:6px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:#4B5851;cursor:pointer}
+.v3c-combo__clear:hover{background:#F0F8F2;color:#165235}
+.v3c-combo__list{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;max-height:260px;overflow-y:auto;background:#fff;border:1px solid #E2DED2;border-radius:8px;box-shadow:0 8px 24px rgba(15,61,42,.12)}
+.v3c-combo__opt,.v3c-combo__none{padding:10px 12px;border-radius:6px;font-size:16px;line-height:24px}
+.v3c-combo__opt{cursor:pointer;color:#1F2A25}
+.v3c-combo__opt[data-active="true"]{background:#F0F8F2}
+.v3c-combo__opt[aria-selected="true"]{font-weight:700;color:#165235}
+.v3c-combo__none{color:#5F6B64}

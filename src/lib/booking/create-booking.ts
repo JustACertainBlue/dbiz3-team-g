@@ -6,6 +6,7 @@ import { bookingUpdateOperations } from './agency-sync'
 import { hanoiTimestamp, systemClock, type Clock } from './clock'
 import { findConflict } from './conflicts'
 import { groupPrice } from './group-price'
+import { parsePriceFields } from './agreed-price'
 import { assertSlotAndCapacity } from './slot-rules'
 import { parseBookingRequest } from './request-card'
 import { expireDueHoldsLocked } from './expire-holds'
@@ -69,6 +70,8 @@ interface ValidInput {
   duration: number
   group_size: number
   agreed_price: number | null
+  /** price_per_guest + discount_percent: the total is computed from them once the guests are known. */
+  price_fields: Record<string, unknown> | null
   conditions: BookingConditions
   source_chat_session_id: string
   request_message_id: string
@@ -118,6 +121,12 @@ function validateInput(input: Record<string, unknown>): ValidInput {
   if (!isPositiveInteger(input.group_size)) invalid('group_size must be an integer > 0')
   // Omitted: the server prices the Booking from the Experience list price and Group Discount (screen 35 does not edit it).
   const price = input.agreed_price
+  // Xưởng B #3: price_per_guest + discount_percent replace the client total; the shape is checked here, the total is computed below.
+  const priceFields = input.price_per_guest !== undefined || input.discount_percent !== undefined ? input : null
+  if (priceFields) {
+    const parsed = parsePriceFields(input, input.group_size as number)
+    if (parsed && 'error' in parsed) invalid(parsed.error)
+  }
   if (price !== undefined && price !== null && (typeof price !== 'number' || !Number.isFinite(price) || price <= 0)) invalid('agreed_price must be > 0')
   const requestId = input.request_message_id
   if (requestId !== undefined && requestId !== null && typeof requestId !== 'string') invalid('request_message_id must be an ID')
@@ -132,6 +141,7 @@ function validateInput(input: Record<string, unknown>): ValidInput {
     duration: input.duration,
     group_size: input.group_size,
     agreed_price: typeof price === 'number' ? price : null,
+    price_fields: priceFields,
     conditions: validateConditions(input.booking_conditions),
     source_chat_session_id: chat ?? '',
     request_message_id: typeof requestId === 'string' ? requestId : '',
@@ -190,12 +200,15 @@ export async function createBooking(
   const rules = (await repository.where('experience_discount_rules', { experience_id: request.experience_id }))
     .filter(row => row.rule_kind === 'Group Discount')
     .map(row => ({ pax: Number(row.pax_threshold), pct: Number(row.discount_percentage) }))
-  const agreedPrice = request.agreed_price ?? groupPrice(Number(experience.price_per_person), request.group_size, rules).total
+  const computed = request.price_fields ? parsePriceFields(request.price_fields, request.group_size) : null
+  const agreedPrice = computed && 'total' in computed ? computed.total : request.agreed_price ?? groupPrice(Number(experience.price_per_person), request.group_size, rules).total
 
   // OQ #7: group_size must not exceed the Experience's max_participants.
   if (request.group_size > Number(experience.max_participants)) invalid('group_size exceeds max_participants')
 
   const now = (options.now ?? systemClock)().getTime()
+  // Xưởng B #4: a start that already passed is never bookable (the screen shows the same note under "Ngày").
+  if (request.start <= now) throw new BookingError('SLOT_UNAVAILABLE', 'Slot Unavailable: the start time is in the past')
   const startAt = hanoiTimestamp(request.start)
   const endAt = hanoiTimestamp(request.start + request.duration * 60_000) // BR-020
 

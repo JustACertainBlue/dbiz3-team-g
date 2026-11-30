@@ -5,7 +5,7 @@ import AutoRefresh from '@/app/components/AutoRefresh'
 import { demoRepository } from '@/lib/db/application-store'
 import { bookingView } from '@/lib/booking/booking-view'
 import { PAID_MESSAGE } from '@/lib/booking/booker-info'
-import { adjustmentLine } from '@/lib/booking/display'
+import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { bookingTourPill, isPastTourDate, PAY_LABEL } from '@/lib/booking/list-tabs'
 import { hanoiClock, hanoiDate } from '@/lib/time/hanoi-time'
@@ -54,7 +54,6 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
       <b>Đang chờ công ty lữ hành thanh toán {vnd(view.price.total)}</b>
       <p className="v3a-sm">Giữ chỗ đến {view.holdUntil}. Khi nhận được tiền, bấm “Đã nhận tiền” để chốt lịch.</p>
       {reportedPaid && <p className="v3a-ok">Công ty lữ hành đã báo thanh toán. Hãy kiểm tra và bấm “Đã nhận tiền”.</p>}
-      <p className="v3a-cap">Thanh toán theo hướng dẫn của xưởng trong tin nhắn.</p>
     </div>}
     {view.status === 'Booked' && <div className="v3a-banner" role="status"><b>Công ty lữ hành đã thanh toán {vnd(view.price.total)}. Lịch của đoàn đã chốt!</b>
       <p className="v3a-sm">{pastBooked ? `Ngày tour (${view.dateLong}) đã qua. Khi đoàn đã đến, hãy bấm “Đánh dấu đoàn đã đến”.` : `Hãy chuẩn bị cho ${view.price.guests} khách lúc ${view.range.slice(0, 5)}, ${view.dateLong}. Khi đoàn đến, bấm “Đánh dấu đoàn đã đến”.`}</p></div>}
@@ -72,7 +71,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
         <div className="v3a-sp"><span>Ngày giờ</span><b>{view.dateLong.split(', ')[1]} · {view.range.slice(0, 5)}</b></div>
         <div className="v3a-sp"><span>Số khách</span><b>{view.price.guests} khách</b></div>
         <div className="v3a-sp"><span>Tổng tiền</span><b className="v3a-money">{vnd(view.price.total)}</b></div>
-        <p className="v3a-cap">{vnd(view.price.perGuest)} × {view.price.guests}{view.price.discount > 0 ? `, giảm ${view.price.discountPct}% giá đoàn (− ${vnd(view.price.discount)})` : ''}{view.price.strike ? <> · giá gốc <s className="v3a-old">{vnd(view.price.listTotal)}</s></> : ''}</p>
+        <p className="v3a-cap">{vnd(view.price.perGuest)} × {view.price.guests}{view.price.discount > 0 ? `, giảm ${view.price.discountPct}% ${discountKind(view.price.agreedDiscount)} (− ${vnd(view.price.discount)})` : ''}{view.price.strike ? <> · giá gốc <s className="v3a-old">{vnd(view.price.listTotal)}</s></> : ''}</p>
         {view.price.adjustment !== 0 && <p className="v3a-cap" data-testid="adjustment">{adjustmentLine(view.price.adjustment)}</p>}
         <div className="v3a-sp"><span>Người phụ trách đoàn</span><b>{view.contactName || 'Chưa có'}</b></div>
         <div className="v3a-sp"><span>Điện thoại công ty lữ hành</span><b>{view.contactPhone || 'Chưa có'}</b></div>

@@ -3,7 +3,7 @@
 // Anyone else (UBND review panel), and a profile that is not published yet, get the previous page unchanged.
 import React from 'react'
 import Link from 'next/link'
-import { Bus, Check, CircleCheck, Clock, Info, Languages, Mail, MapPin, PencilLine, Phone, QrCode, Users, type LucideIcon } from 'lucide-react'
+import { Bus, Check, Clock, Info, Languages, Mail, MapPin, MessageSquareText, PencilLine, Phone, QrCode, Users, type LucideIcon } from 'lucide-react'
 import { currentServerSession } from '@/lib/auth/server-session'
 import { demoRepository } from '@/lib/db/application-store'
 import { hanoiDate } from '@/lib/booking/clock'
@@ -12,11 +12,13 @@ import { loadExploreRuntime } from '@/lib/explore/seed-repository'
 import { providerView } from '@/lib/explore/v3-provider'
 import { hoursByWeekday, monthDays } from '@/lib/provider/month-calendar'
 import { monthWindow } from '@/lib/provider/month-window'
-import CoverImage from '@/app/explore/v3/CoverImage'
 import Gallery from '@/app/explore/v3/Gallery'
 import HighlightGrid from '@/app/explore/v3/HighlightGrid'
 import PageTabs from '@/app/explore/v3/PageTabs'
-import { CARD_SIZES } from '@/app/explore/v3/image-sizes'
+import ChatButton from '@/app/explore/v3/ChatButton'
+import { showAllExperiences } from '@/lib/explore/show-all-experiences'
+import PreviewChip from '../v3/PreviewChip'
+import PreviewLock from '../v3/PreviewLock'
 import LegacyProviderProfile from './LegacyProviderProfile'
 import OwnerExperienceCard from '../v3/OwnerExperienceCard'
 import MonthCalendar from '../v3/MonthCalendar'
@@ -53,7 +55,11 @@ export default async function ProviderProfilePage({ params }: { params: { provid
           <span className="v3p-mark" aria-hidden="true">{view.initials}</span>
           <div><p className="v3d-eyebrow">{view.eyebrow}</p><h1 className="v3d-h1 v3p-h1">{view.name}</h1><p className="v3d-provider">{view.address}</p></div>
         </div>
-        <Link href={`/provider/${id}/edit`} className="v3p-chat" aria-label="Sửa hồ sơ xưởng" title="Sửa hồ sơ xưởng"><PencilLine aria-hidden="true" /></Link>
+        <div className="v3p-head__acts">
+          {view.firstExperienceId && <PreviewLock><ChatButton experienceId={view.firstExperienceId} className="v3p-chat" label="Nhắn tin cho xưởng"><MessageSquareText aria-hidden="true" /></ChatButton></PreviewLock>}
+          <PreviewChip />
+          <Link href={`/provider/${id}/edit`} className="v3p-chat" aria-label="Sửa hồ sơ xưởng" title="Sửa hồ sơ xưởng"><PencilLine aria-hidden="true" /></Link>
+        </div>
       </div>
       <div className="v3d-hero">
         <Gallery images={view.images} alt={view.name} maxWidth={804} />
@@ -78,7 +84,7 @@ export default async function ProviderProfilePage({ params }: { params: { provid
     <section id="trai-nghiem" className="hab-band v3d-sec">
       <div className="v3-head"><div><h2 className="v3-h2">Trải nghiệm của xưởng ({view.experiences.length})</h2></div></div>
       <div className="v3p-exlist">{view.experiences.slice(0, 3).map(item => <OwnerExperienceCard key={item.id} item={item} href={`/provider/${id}/experiences/${item.id}`} />)}</div>
-      <div className="v3-more-row"><Link href={`/provider/${id}/experiences`} className="v3-more">Xem tất cả trải nghiệm ›</Link></div>
+      {showAllExperiences(view.experiences.length) && <div className="v3-more-row"><Link href={`/provider/${id}/experiences`} className="v3-more">Xem tất cả trải nghiệm ›</Link></div>}
     </section>
 
     <section id="lich" className="hab-band v3d-sec">
@@ -89,14 +95,6 @@ export default async function ProviderProfilePage({ params }: { params: { provid
     {view.info.length > 0 && <section id="thong-tin" className="hab-band v3d-sec">
       <h2 className="v3-h2 v3d-mb">Thông tin &amp; liên hệ</h2>
       <div className="v3-card v3p-kv"><div className="v3p-kvg">{view.info.map(row => { const Icon = INFO_ICONS[row.label] ?? Info; return <div key={row.label} className="v3p-kvi"><Icon aria-hidden="true" /><div><b>{row.label}</b><span className={row.label === 'Email' ? 'v3p-brk' : undefined}>{row.value}</span></div></div> })}</div></div>
-    </section>}
-
-    {view.similar.length > 0 && <section className="hab-band v3d-sec" aria-labelledby="v3p-sim">
-      <div className="v3-head"><div><h2 id="v3p-sim" className="v3-h2">Trải nghiệm tương tự ở làng khác</h2></div></div>
-      <div className="v3p-simgrid">{view.similar.map(card => <Link key={card.id} href={`/explore/experiences/${card.id}`} className="v3-card v3p-sim">
-        <CoverImage image={card.image} alt="" sizes={CARD_SIZES} className="v3p-sim__img" />
-        <span className="v3p-sim__body"><span className="v3-craft">{card.craft}</span><b className="v3p-sim__name">{card.name}</b><span className="v3-cap">{[card.location.split(',')[0], card.meta.split(' · ')[0], card.meta.split(' · ')[1]?.replace('Tối đa', 'tối đa').replace('/ca', '')].filter(Boolean).join(' · ')}</span></span>
-      </Link>)}</div><div className="v3-more-row"><Link href="/explore/search" className="v3-more">Xem tất cả ›</Link></div>
     </section>}
 
     <section id="hoi-dap" className="hab-band v3d-sec v3d-sec--last">

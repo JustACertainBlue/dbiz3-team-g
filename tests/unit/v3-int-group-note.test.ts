@@ -51,10 +51,10 @@ describe('perfect-for box', () => {
     expect(perfect.extras).toContain('Bàn xoay riêng')
   })
   it('04 and 23 render view.perfect and the old literal title is gone from the pages', () => {
-    for (const path of ['src/app/explore/experiences/[id]/page.tsx', 'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx']) {
+    for (const path of ['src/app/explore/experiences/[id]/page.tsx', 'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx', 'src/app/explore/v3/ExperienceDetailBody.tsx']) {
       const source = readFileSync(path, 'utf8')
       expect(source, path).not.toContain('Hoàn hảo cho tour nửa ngày')
-      expect(source, path).toContain('view.perfect')
+      if (path.endsWith('ExperienceDetailBody.tsx')) expect(source, path).toContain('view.perfect')
     }
   })
 })

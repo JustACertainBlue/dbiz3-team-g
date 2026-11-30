@@ -1,0 +1,142 @@
+/**
+ * Human review 30/11 (workshop preview, round C2): screens 30 (/provider/[id]) and 33 (/provider/[id]/experiences/[id]) are a
+ * PREVIEW of what a Tour Agency sees on 24 and 04/23. The agency's action buttons show as they are but cannot be used;
+ * "Xem trước" chip (eye icon) sits left of the pencil; "Xem tất cả trải nghiệm ›" only with more than 3 experiences (as on 24);
+ * no "Trải nghiệm tương tự ở làng khác" on 30 (a workshop has no Explore page); on 33 the price block and the right-hand block
+ * of "Giá & lịch trống" are the agency's.
+ */
+import { readFileSync } from 'node:fs'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+;(globalThis as { React?: typeof React }).React = React
+vi.mock('next/headers', () => ({ cookies: () => ({ get: () => ({ value: 'provider' }) }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), useParams: () => ({}), usePathname: () => '/', useSearchParams: () => new URLSearchParams(), redirect: () => { throw new Error('redirect') }, notFound: () => { throw new Error('notFound') } }))
+
+import { demoRepository } from '@/lib/demo/json-repository'
+import ProviderProfilePage from '@/app/provider/[providerId]/page'
+import ProviderExperienceDetail from '@/app/provider/[providerId]/experiences/[experienceId]/page'
+import PreviewLock from '@/app/provider/v3/PreviewLock'
+import PreviewChip from '@/app/provider/v3/PreviewChip'
+import SlotTable from '@/app/explore/experiences/[id]/SlotTable'
+import { showAllExperiences } from '@/lib/explore/show-all-experiences'
+
+const BAT_TRANG = '50f2c8fc-3f94-5c6e-b3e3-a1bfb13c5374'
+const css = readFileSync('src/app/provider/v3/provider-v3.css', 'utf8')
+const text = (html: string) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()
+/** Every `<span|div class="pv3-lock …">…</…>` block, nesting of the same tag followed. */
+function locks(html: string): string[] {
+  const found: string[] = []
+  for (const open of html.matchAll(/<(span|div) class="pv3-lock[^"]*"[^>]*>/g)) {
+    const tag = open[1], pattern = new RegExp(`<${tag}[\\s>]|</${tag}>`, 'g')
+    pattern.lastIndex = open.index! + open[0].length
+    let depth = 1, match: RegExpExecArray | null
+    while (depth > 0 && (match = pattern.exec(html))) depth += match[0].startsWith('</') ? -1 : 1
+    found.push(html.slice(open.index!, pattern.lastIndex))
+  }
+  return found
+}
+
+describe('PreviewChip and PreviewLock', () => {
+  it('the chip says "Xem trước" with an eye icon', () => {
+    const html = renderToStaticMarkup(React.createElement(PreviewChip))
+    expect(html).toMatch(/^<span class="pv3-preview" role="status"><svg[^>]*aria-hidden="true"/)
+    expect(text(html)).toBe('Xem trước')
+  })
+  it('the content of a lock is inert and the lock says so to assistive technology, content unchanged', () => {
+    const html = renderToStaticMarkup(React.createElement(PreviewLock, null, React.createElement('button', { type: 'button' }, 'Gửi yêu cầu đặt chỗ')))
+    expect(html).toMatch(/^<span class="pv3-lock" aria-disabled="true"><span class="pv3-lock__in" inert=""><button type="button">Gửi yêu cầu đặt chỗ<\/button><\/span><\/span>$/)
+    expect(renderToStaticMarkup(React.createElement(PreviewLock, { block: true, children: 'x' }))).toMatch(/^<div class="pv3-lock pv3-lock--block" aria-disabled="true"><div class="pv3-lock__in" inert="">/)
+  })
+  it('CSS: the lock shows the not-allowed cursor and lets no click through', () => {
+    expect(css).toMatch(/\.pv3-lock \{[^}]*cursor: not-allowed/)
+    expect(css).toMatch(/\.pv3-lock__in > \* \{[^}]*pointer-events: none/)
+    expect(css).toMatch(/\.pv3-preview \{[^}]*border-radius: 999px/)
+  })
+})
+
+describe('showAllExperiences (as screen 24)', () => {
+  it('only above 3 experiences, because only the first 3 are listed', () => {
+    expect([0, 1, 3, 4, 9].map(showAllExperiences)).toEqual([false, false, false, true, true])
+  })
+})
+
+describe('SlotTable in preview', () => {
+  const slots = [{ id: 's1', label: 'Ca sáng', time: '08:00 – 09:30', minutes: 90, fit: '', free: true }, { id: 's2', label: 'Ca chiều', time: '14:00 – 15:30', minutes: 90, fit: '', free: true }]
+  const render = (preview: boolean) => renderToStaticMarkup(React.createElement(SlotTable, { experienceId: 'e1', date: '2026-12-01', name: 'Đan mây tre', slots, guests: 10, max: 14,
+    price: { kind: 'group', guests: 10, total: 2000000, old: null, note: '' } as never, perGuest: [], guide: true, cancel: '', isAgency: true, dateLong: 'Thứ Ba, 01/12/2026', week: '', preview }))
+  it('shows the agency block (request button, perks) inside a lock and the slot choice cannot be changed', () => {
+    const html = render(true)
+    expect(html).toContain('Gửi yêu cầu đặt chỗ')
+    expect(html).toContain('Chỉ mất khoảng 1 phút')
+    expect(locks(html).some(block => block.includes('Gửi yêu cầu đặt chỗ'))).toBe(true)
+    expect((html.match(/type="radio"[^>]*disabled=""|disabled=""[^>]*type="radio"/g) ?? []).length).toBe(2)
+  })
+  it('without preview nothing is locked or disabled (screens 04/23 unchanged)', () => {
+    const html = render(false)
+    expect(locks(html)).toEqual([])
+    expect(html).not.toMatch(/type="radio"[^>]*disabled/)
+  })
+})
+
+describe('screen 30 as a preview of 24', () => {
+  beforeEach(() => demoRepository().reset())
+  const render = async () => renderToStaticMarkup(await ProviderProfilePage({ params: { providerId: BAT_TRANG } }))
+  it('"Xem trước" chip sits right before the pencil; the agency\'s "Nhắn tin cho xưởng" is shown but locked', async () => {
+    const html = await render()
+    const head = html.match(/<div class="v3p-head__acts">([\s\S]*?)<\/div><\/div>\s*<div class="v3d-hero">/)?.[1] ?? ''
+    expect(head.indexOf('Nhắn tin cho xưởng')).toBeGreaterThanOrEqual(0)
+    expect(head.indexOf('Nhắn tin cho xưởng')).toBeLessThan(head.indexOf('Xem trước'))
+    expect(head.indexOf('Xem trước')).toBeLessThan(head.indexOf('aria-label="Sửa hồ sơ xưởng"'))
+    expect(head).toMatch(/Xem trước<\/span><a [^>]*aria-label="Sửa hồ sơ xưởng"/)
+    expect(locks(head).some(block => block.includes('Nhắn tin cho xưởng'))).toBe(true)
+  })
+  it('lists "Xem tất cả trải nghiệm ›" only with more than 3 experiences, linking to the owner\'s own list', async () => {
+    const section = (await render()).match(/<section id="trai-nghiem"[\s\S]*?<\/section>/)?.[0] ?? ''
+    const count = Number(section.match(/Trải nghiệm của xưởng \((\d+)\)/)?.[1])
+    expect(section.includes('Xem tất cả trải nghiệm ›')).toBe(count > 3)
+    expect(readFileSync('src/app/provider/[providerId]/page.tsx', 'utf8')).toMatch(/showAllExperiences\(view\.experiences\.length\) && .*href=\{`\/provider\/\$\{id\}\/experiences`\}/)
+  })
+  it('has no "Trải nghiệm tương tự ở làng khác" block', async () => {
+    const html = await render()
+    expect(text(html)).not.toContain('Trải nghiệm tương tự ở làng khác')
+    expect(html).not.toContain('v3p-simgrid')
+  })
+})
+
+describe('screen 33 as a preview of 04/23', () => {
+  beforeEach(() => demoRepository().reset())
+  const render = async () => {
+    const experience = (await demoRepository().all('experiences')).find(row => row.provider_id === BAT_TRANG && !row.archived_at)!
+    return renderToStaticMarkup(await ProviderExperienceDetail({ params: { providerId: BAT_TRANG, experienceId: experience.experience_id }, searchParams: {} }))
+  }
+  it('status chip, "Xem trước" chip and pencil are on the eyebrow row, above the price', async () => {
+    const html = await render()
+    const row = html.match(/<div class="v3d-eyebrowrow">([\s\S]*?)<\/div><div class="v3d-tb__name"><h1/)?.[1] ?? ''
+    expect(row).toMatch(/^<p class="v3d-eyebrow">/)
+    const at = (needle: string) => row.indexOf(needle)
+    expect(at('Đang hiển thị công khai')).toBeGreaterThan(at('v3d-eyebrow'))
+    expect(at('Xem trước')).toBeGreaterThan(at('Đang hiển thị công khai'))
+    expect(row).toMatch(/Xem trước<\/span><a [^>]*aria-label="Sửa trải nghiệm"/)
+    expect(html.indexOf('aria-label="Sửa trải nghiệm"')).toBeLessThan(html.indexOf('v3d-fromprice'))
+    expect(html.indexOf('Đang hiển thị công khai')).toBeLessThan(html.indexOf('v3d-fromprice'))
+  })
+  it('shows the agency\'s actions, every one of them inside a lock', async () => {
+    const html = await render()
+    const locked = locks(html).join(' ')
+    for (const label of ['Xem lịch &amp; đặt chỗ', 'Nhắn tin cho xưởng', 'Ghép tour AI', 'Chia sẻ trải nghiệm']) expect(html, label).toContain(label)
+    for (const label of ['Xem lịch &amp; đặt chỗ', 'Nhắn tin cho xưởng', 'Ghép tour AI', 'Chia sẻ trải nghiệm']) expect(locked, `${label} is locked`).toContain(label)
+    expect(text(html)).toContain('Gợi ý cho đoàn')
+  })
+  it('the owner-only right-hand block is gone; "Xem lịch trống" no longer opens the owner dashboard', async () => {
+    const html = await render()
+    expect(text(html)).not.toContain('Mở lịch xưởng')
+    expect(text(html)).not.toContain('Muốn đổi ca hoặc giá?')
+    expect(html).not.toMatch(/<a [^>]*href="\/provider\/[^"]*\/dashboard#lich"[^>]*>Xem lịch trống/)
+  })
+  it('the 04/23 page and the preview share one body component', () => {
+    for (const file of ['src/app/explore/experiences/[id]/page.tsx', 'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx']) expect(readFileSync(file, 'utf8'), file).toContain('<ExperienceDetailBody ')
+    expect(readFileSync('src/app/provider/[providerId]/experiences/[experienceId]/page.tsx', 'utf8')).not.toContain('OwnerSlotTable')
+  })
+})

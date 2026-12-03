@@ -14,9 +14,12 @@ import MediaImage from '@/app/components/MediaImage'
 import Select from '@/app/ui-v3/Select'
 import { readSessionContext } from '@/lib/auth/client-session'
 import {
+  HIGHLIGHT_ROWS,
   PROVIDER_CRAFT_OPTIONS,
   WEEKDAY_LABELS,
   buildProviderPatch,
+  buildVisibilityPatch,
+  highlightsError,
   profileToForm,
   type ProviderEditForm,
   type ProviderProfileForForm,
@@ -30,6 +33,7 @@ const EMPTY_FORM: ProviderEditForm = {
   business_name: '', craft_type: '', business_registration: '', location_address: '',
   general_description: '', artisan_names: '', phone_number: '', business_email: '',
   parking_note: '', founded_year: '', operating_hours: [],
+  highlights: Array.from({ length: HIGHLIGHT_ROWS }, () => ({ title: '', sub: '' })),
 }
 
 type FromExperiences = NonNullable<ProviderProfileForForm['from_experiences']>
@@ -55,6 +59,9 @@ export default function EditProviderProfilePage({
   const [initialMedia,setInitialMedia]=useState('[]')
   const [editorialCraft, setEditorialCraft] = useState('')
   const [fromExperiences, setFromExperiences] = useState<FromExperiences>({ guide_languages: [], suitable_for: [] })
+  const [experiences, setExperiences] = useState<Array<{ experience_id: string; name: string }>>([])
+  const [visibility, setVisibility] = useState<Record<string, boolean>>({})
+  const [initialVisibility, setInitialVisibility] = useState<Record<string, boolean>>({})
   const [uploading,setUploading]=useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
@@ -80,6 +87,10 @@ export default function EditProviderProfilePage({
         const mediaItems=(profile.profile_images||[]).map((item:{file_id:string;category:string})=>({...item,url:`/api/prf/media/${item.file_id}`}));setMedia(mediaItems);setInitialMedia(JSON.stringify(mediaItems))
         setEditorialCraft(profile.village_editorial_craft || '')
         if (profile.from_experiences) setFromExperiences(profile.from_experiences)
+        const list = (profile.experience_switches || []) as Array<{ experience_id: string; name: string; show_on_profile?: boolean }>
+        setExperiences(list.map(item => ({ experience_id: item.experience_id, name: item.name })))
+        const shown = Object.fromEntries(list.map(item => [item.experience_id, item.show_on_profile !== false]))
+        setVisibility(shown); setInitialVisibility(shown)
         setInitial(form)
         setFormData(form)
         setStatus(profile.verification_status || '')
@@ -106,6 +117,8 @@ export default function EditProviderProfilePage({
 
   const addHour = () => setFormData(prev => ({ ...prev, operating_hours: [...prev.operating_hours, { weekday: 1, local_start: '08:00', local_end: '17:00' }] }))
   const removeHour = (index: number) => setFormData(prev => ({ ...prev, operating_hours: prev.operating_hours.filter((_, i) => i !== index) }))
+  const setHighlight = (index: number, key: 'title' | 'sub', value: string) =>
+    setFormData(prev => ({ ...prev, highlights: prev.highlights.map((row, i) => i === index ? { ...row, [key]: value } : row) }))
   const removeHourClick = (index: number) => () => removeHour(index)
 
   async function upload(file:File|undefined,isCertificate:boolean) {
@@ -119,7 +132,14 @@ export default function EditProviderProfilePage({
       setMessage({ type: 'error', text: 'Năm thành lập gồm 4 chữ số, ví dụ 1965.' })
       return
     }
+    const highlightProblem = highlightsError(formData.highlights)
+    if (highlightProblem) {
+      setMessage({ type: 'error', text: highlightProblem })
+      return
+    }
     const patch = buildProviderPatch(initial, { ...formData, founded_year: formData.founded_year.trim() })
+    const visibilityPatch = buildVisibilityPatch(initialVisibility, visibility)
+    if (visibilityPatch) patch.experience_visibility = visibilityPatch
     if(certificate && certificate.file_id!==initialCertificate)patch.certificate_file_id=certificate.file_id
     if(JSON.stringify(media)!==initialMedia)patch.profile_images=media.map(({file_id,category})=>({file_id,category}))
     if (Object.keys(patch).length === 0) {
@@ -136,7 +156,7 @@ export default function EditProviderProfilePage({
       })
       const data = await res.json()
       if (res.ok) {
-        setInitial({ ...formData, founded_year: formData.founded_year.trim() });setInitialCertificate(certificate?.file_id || '');setInitialMedia(JSON.stringify(media))
+        setInitial({ ...formData, founded_year: formData.founded_year.trim() });setInitialCertificate(certificate?.file_id || '');setInitialMedia(JSON.stringify(media));setInitialVisibility(visibility)
         if (data.new_version_pending) {
           setMessage({
             type: 'success',
@@ -240,6 +260,25 @@ export default function EditProviderProfilePage({
 
           <section className="spec-form-section">
             <div className="spec-form-section-header">
+              <h2 className="spec-section-num">Điểm nổi bật của xưởng</h2>
+            </div>
+            <p className="p128-note">Tối đa bốn ô, hiện ở mục "Điểm nổi bật của xưởng" trên trang xưởng. Để trống thì trang tự lấy từ năm thành lập, sức chứa, ngôn ngữ và giờ nhận đoàn.</p>
+            {formData.highlights.map((row, index) => (
+              <div key={index} className="p128-grid" style={{ marginBottom: '1rem' }}>
+                <div className="p128-field">
+                  <label className="spec-form-label" htmlFor={`prf128-highlight-${index}-title`}>Tiêu đề {index + 1}</label>
+                  <input id={`prf128-highlight-${index}-title`} type="text" maxLength={80} className="spec-form-input" value={row.title} onChange={e => setHighlight(index, 'title', e.target.value)} />
+                </div>
+                <div className="p128-field">
+                  <label className="spec-form-label" htmlFor={`prf128-highlight-${index}-sub`}>Mô tả ngắn {index + 1}</label>
+                  <input id={`prf128-highlight-${index}-sub`} type="text" maxLength={160} className="spec-form-input" value={row.sub} onChange={e => setHighlight(index, 'sub', e.target.value)} />
+                </div>
+              </div>
+            ))}
+          </section>
+
+          <section className="spec-form-section">
+            <div className="spec-form-section-header">
               <h2 className="spec-section-num">Trải nghiệm của xưởng</h2>
             </div>
             <p className="p128-note">Lấy từ các trải nghiệm của xưởng. Muốn đổi, sửa trong từng trải nghiệm.</p>
@@ -247,6 +286,18 @@ export default function EditProviderProfilePage({
             {fromExperiences.suitable_for.length > 0
               ? <ul className="p128-chips">{fromExperiences.suitable_for.map(term => <li key={term} className="p128-chip">{term}</li>)}</ul>
               : <p className="p128-hint">Chưa có trải nghiệm nào ghi đối tượng phù hợp.</p>}
+            <h3 className="spec-form-label">Trải nghiệm hiện trên trang xưởng</h3>
+            <p className="p128-note">Chỉ ẩn trên trang xưởng. Khám phá, trang làng và gợi ý AI vẫn hiện trải nghiệm. Sửa chi tiết ở từng trải nghiệm.</p>
+            {experiences.length === 0
+              ? <p className="p128-hint">Xưởng chưa có trải nghiệm nào.</p>
+              : <ul className="p128-switches">{experiences.map(item => (
+                <li key={item.experience_id}>
+                  <label>
+                    <input type="checkbox" checked={visibility[item.experience_id] !== false} onChange={e => setVisibility(prev => ({ ...prev, [item.experience_id]: e.target.checked }))} />
+                    <span>{item.name}</span><span className="p128-hint"> · Hiện trên trang xưởng</span>
+                  </label>
+                </li>
+              ))}</ul>}
             {/* #218, screen-spec-PRF128 §3 #18 / §5 #4: Manage Experiences → EXP067 */}
             <Link href={`/provider/${params.providerId}/experiences`} className="spec-btn-white">
               Quản lý trải nghiệm

@@ -67,7 +67,7 @@ describe('D1 | shared v3 select, trash icon, no booking conditions', () => {
 
 describe('D1 | sections: no numbers, public-page order', () => {
   it('lists the sections in the order of the public page', () => {
-    expect(headings).toEqual(['Thông tin xưởng', 'Ảnh và tài liệu', 'Trải nghiệm của xưởng', 'Giờ hoạt động hằng tuần', 'Thông tin & liên hệ'])
+    expect(headings).toEqual(['Thông tin xưởng', 'Ảnh và tài liệu', 'Điểm nổi bật của xưởng', 'Trải nghiệm của xưởng', 'Giờ hoạt động hằng tuần', 'Thông tin & liên hệ'])
     expect(page).not.toMatch(/spec-section-num">\s*0\d/)
   })
   it('marks exactly the 7 completion fields with * and never forces them in the browser', () => {

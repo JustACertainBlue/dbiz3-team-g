@@ -31,6 +31,10 @@ export const ProviderProfilePatchSchema = z.object({
   // Public, non-versioned workshop facts on provider_profiles (migration 20261118120000): saved at once, no UBND review.
   parking_note: z.string().max(500).optional(),
   founded_year: z.number().int().min(1000).max(2100).nullable().optional(),
+  // provider_profiles.highlights (Xưởng D2): up to 4 {title, sub}; null or [] clears them and the page computes them again.
+  highlights: z.array(z.object({ title: z.string().trim().min(1).max(80), sub: z.string().trim().max(160).optional() })).max(4).nullable().optional(),
+  // experiences.show_on_profile (Xưởng D2): hides an experience on the workshop page (screens 24, 30) only.
+  experience_visibility: z.array(z.object({ experience_id: z.string().min(1), show_on_profile: z.boolean() })).max(200).optional(),
   phone_number: z.string().regex(/^[0-9+() -]{8,20}$/).optional(),
   business_email: z.string().email().optional(),
   operating_hours: z

@@ -11,8 +11,10 @@ import ExperienceTermsField from '../../ExperienceTermsField'
 import { readCancellationPolicy, cancellationPatch, type CancellationPolicy, type DiscountRule } from '@/lib/prf/experience-terms'
 import ExperienceImagesField, { toImagesPayload, type ExperienceImageItem } from '../../ExperienceImagesField'
 import ExperienceLocationField from '../../ExperienceLocationField'
-import { HighlightsCard, SuitableCard, InclusionsCard, ChildPolicyField, SlotsReadOnly, type SlotLine } from '../../ExperienceContentFields'
+import { HighlightsCard, SuitableCard, InclusionsCard, ChildPolicyField } from '../../ExperienceContentFields'
+import { type SlotLine } from '../../ExperienceSlotsField'
 import { contentFormFromRow, contentPayload, emptyContentForm } from '@/lib/prf/experience-content-form'
+import { slotProblem } from '@/lib/prf/slot-times'
 import { getAuthHeaders } from '@/lib/prf/client-session'
 import { readSessionContext } from '@/lib/auth/client-session'
 
@@ -27,6 +29,9 @@ export default function EditExperiencePage({
   const [craftLine, setCraftLine] = useState('')
   useEffect(() => { fetch(`/api/prf/provider/${params.providerId}/craft-line`).then(r => r.ok ? r.json() : null).then(d => setCraftLine(d?.craft_line ?? '')).catch(() => {}) }, [params.providerId])
   const [slots, setSlots] = useState<SlotLine[]>([])
+  // Slots are sent only when the list changed, so an old experience without slots can still be edited (E2, Q7).
+  const [initialSlots, setInitialSlots] = useState('')
+  const startsOf = (list: SlotLine[]) => list.map(slot => slot.start).join(',')
   const [policy, setPolicy] = useState<CancellationPolicy>({ rules: [] })
   const [group, setGroup] = useState<DiscountRule[]>([])
   const [special, setSpecial] = useState<DiscountRule[]>([])
@@ -76,7 +81,7 @@ export default function EditExperiencePage({
         })
         setHasActiveBookings(Boolean(data.has_active_bookings))
         setImages((data.images || []) as ExperienceImageItem[])
-        setContent(contentFormFromRow(data)); setSlots(data.slots || [])
+        setContent(contentFormFromRow(data)); setSlots(data.slots || []); setInitialSlots(startsOf(data.slots || []))
       }).catch(cause=>{if(alive)setLoadError(cause instanceof Error?cause.message:'Không thể tải trải nghiệm.')}).finally(() => { if (alive) setSessionReady(true) })
     const onRoleChanged = () => {
       readSessionContext()
@@ -101,6 +106,14 @@ export default function EditExperiencePage({
       return
     }
 
+    const slotsChanged = startsOf(slots) !== initialSlots
+    const slotIssue = slotsChanged ? slotProblem(slots.map(slot => slot.start), Number(formData.duration_minutes)) : null
+    if (slotIssue) {
+      setFeedback({ type: 'error', message: slotIssue })
+      setSaving(false)
+      return
+    }
+
     try {
       const payload = {
         name: formData.name,
@@ -116,6 +129,7 @@ export default function EditExperiencePage({
         ...cancellationPatch(initialPolicy, policy),
         group_discounts: group, special_rates: special,
         ...contentPayload(content),
+        ...(slotsChanged ? { slots: slots.map(slot => ({ start: slot.start })) } : {}),
         images: toImagesPayload(images),
       }
 
@@ -133,6 +147,7 @@ export default function EditExperiencePage({
       }
 
       setInitialPolicy(policy)
+      setInitialSlots(startsOf(slots))
       setFeedback({
         type: 'success',
         message: 'Trải nghiệm đã được cập nhật thành công!',
@@ -246,7 +261,7 @@ export default function EditExperiencePage({
 
       <form method="post" onSubmit={handleSubmit}>
         <ExperienceFormBody craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={hasActiveBookings} images={images} setImages={setImages} setUploading={setUploading}
-          content={content} setContent={setContent} slots={slots} policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
+          content={content} setContent={setContent} slots={slots} setSlots={setSlots} slotMode="edit" policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
 
         {/* Sticky Actions Bar */}
         <div className="prf-sticky-footer">

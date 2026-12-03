@@ -10,7 +10,7 @@ import { providerSession, SEED_IDS } from '../helpers/mockSession'
 const owner = providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId)
 const base: ExperienceInput = {
   name: 'Nặn gốm nội dung', description: 'Trải nghiệm nặn gốm có nghệ nhân hướng dẫn tận tình.', category: 'Workshop/Hands-on',
-  duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24,
+  duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, slots: [{ start: '09:00' }], 
   images: ['Activity', 'Space', 'Product'].map(category => ({ url: `https://img.test/${category}.jpg`, category, media_type: 'image/jpeg', file_size_bytes: 1000000, width_px: 1920, height_px: 1080 })) as ExperienceInput['images'],
 }
 

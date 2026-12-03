@@ -1,7 +1,6 @@
 'use client'
 // Screen 32 part A: blocks of the content columns, in the order of mockup 32 (hab-mockup-v3/source/FormTraiNghiem.dc.html).
 // Only columns that exist are shown: highlights, suitable_for, group_note, inclusions, guide_languages, child_policy.
-// "Các ca trong ngày" is read only (experience_slots has no write path).
 import React from 'react'
 import { SUITABLE_FOR } from '@/lib/explore/vocabulary'
 import { HIGHLIGHT_BOXES, type ContentForm } from '@/lib/prf/experience-content-form'
@@ -59,12 +58,4 @@ export function ChildPolicyField({ value, onChange }: Props) {
   return <div className="prf-field-group"><label className="prf-label" htmlFor="child-policy">Trẻ em</label>
     <input id="child-policy" className="prf-input" maxLength={200} value={value.child_policy} onChange={e => onChange({ ...value, child_policy: e.target.value })} />
     <span className="prf-field-helper">Một câu công ty lữ hành đọc ở mục Chính sách, ví dụ “Phù hợp với trẻ từ 6 tuổi”.</span></div>
-}
-
-export type SlotLine = { label: string; start: string; end: string; weekdays: number[] }
-/** Read only: slots are edited by the content team until the app role may write experience_slots. */
-export function SlotsReadOnly({ slots }: { slots: SlotLine[] }) {
-  return <div className="prf-field-group"><span className="prf-label">Các ca trong ngày</span>
-    {slots.length === 0 ? <p className="prf-field-helper">Chưa có ca nào.</p> : <ul className="pv3-slots">{slots.map(slot => <li key={`${slot.label}-${slot.start}`}><b>{slot.label}</b><span>{slot.start} – {slot.end}</span></li>)}</ul>}
-    <span className="prf-field-helper">Chỉ xem. Muốn đổi ca, nhắn đội nội dung.</span></div>
 }

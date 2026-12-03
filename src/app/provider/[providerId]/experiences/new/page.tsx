@@ -11,8 +11,10 @@ import ExperienceTermsField from '../ExperienceTermsField'
 import { readCancellationPolicy, type CancellationPolicy, type DiscountRule } from '@/lib/prf/experience-terms'
 import ExperienceImagesField, { toImagesPayload, type ExperienceImageItem } from '../ExperienceImagesField'
 import { missingCategories } from '@/lib/prf/experience-images'
-import { HighlightsCard, SuitableCard, InclusionsCard, ChildPolicyField, SlotsReadOnly, type SlotLine } from '../ExperienceContentFields'
+import { HighlightsCard, SuitableCard, InclusionsCard, ChildPolicyField } from '../ExperienceContentFields'
+import { type SlotLine } from '../ExperienceSlotsField'
 import { contentFormFromRow, contentPayload, emptyContentForm } from '@/lib/prf/experience-content-form'
+import { slotProblem } from '@/lib/prf/slot-times'
 import { getAuthHeaders } from '@/lib/prf/client-session'
 import { readSessionContext } from '@/lib/auth/client-session'
 
@@ -81,6 +83,18 @@ export default function AddExperiencePage({
       return
     }
 
+    if (slots.length === 0) {
+      setError('Thêm ít nhất một ca trong ngày để lưu trải nghiệm.')
+      setSaving(false)
+      return
+    }
+    const slotIssue = slotProblem(slots.map(slot => slot.start), Number(formData.duration_minutes))
+    if (slotIssue) {
+      setError(slotIssue)
+      setSaving(false)
+      return
+    }
+
     try {
       const payload = {
         name: formData.name,
@@ -94,6 +108,7 @@ export default function AddExperiencePage({
         cancellation_policy: policy,
         group_discounts: group, special_rates: special,
         ...contentPayload(content),
+        slots: slots.map(slot => ({ start: slot.start })),
         images: toImagesPayload(images),
       }
 
@@ -187,7 +202,7 @@ export default function AddExperiencePage({
 
       <form method="post" onSubmit={handleSubmit}>
         <ExperienceFormBody craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={false} images={images} setImages={setImages} setUploading={setUploading}
-          content={content} setContent={setContent} slots={slots} policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
+          content={content} setContent={setContent} slots={slots} setSlots={setSlots} slotMode="create" policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
 
         {/* Sticky Actions Bar */}
         <div className="prf-sticky-footer">

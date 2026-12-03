@@ -8,6 +8,7 @@ import type { DiscountRule } from './experience-terms'
 import { mediaUrl } from './media-urls'
 import { missingCategories, type ExperienceImageCategory } from './experience-images'
 import { parseSlots } from '../explore/vocabulary'
+import { lockedCount, parseSlotStarts, planSlotChanges, SlotRuleError, type SlotPlan } from './experience-slots'
 import { ZodError } from 'zod'
 import { ContentFieldError, parseExperienceContent, type ContentChanges } from './experience-content'
 import { recordAuditLog } from './audit-logger'
@@ -48,6 +49,8 @@ export interface ExperienceInput {
   inclusions?: unknown
   guide_languages?: unknown
   child_policy?: unknown
+  /** Screen 32 "Các ca trong ngày": the whole list of slots as { start: 'HH:MM' }; end, name and weekdays are derived (experience-slots.ts). */
+  slots?: unknown
 }
 
 function contentOf(input: object): ContentChanges {
@@ -119,6 +122,49 @@ async function actorProviderKeys(actorSession: SessionLike): Promise<string[]> {
   return actor.authenticated && actor.role === 'Local_Provider' && actor.providerId ? [providerKey(actor.providerId)] : []
 }
 
+
+const SLOTS_DENIED = 'Chưa lưu được các ca: hệ thống chưa cấp quyền ghi ca cho ứng dụng. Hãy liên hệ đội vận hành để được hỗ trợ.'
+type ClockOptions = { now?: () => Date }
+
+function slotError(error: unknown): never {
+  if (error instanceof SlotRuleError) throw new ExperienceError(error.message, error.statusCode)
+  throw error
+}
+
+/** Reads what the slot rules need (all keyed by Provider / Experience) and plans the change. Writes nothing. */
+async function planExperienceSlots(args: { experienceId: string; providerId: string; durationMinutes: number; durationChanged: boolean; starts: string[] | undefined }, options: ClockOptions = {}): Promise<SlotPlan | null> {
+  const repository = demoRepository()
+  let existing: Awaited<ReturnType<typeof repository.where>> = []
+  if (args.experienceId) { try { existing = await repository.where('experience_slots', { experience_id: args.experienceId }) } catch { existing = [] } }
+  const starts = args.starts ?? (args.durationChanged ? parseSlots(existing).map(slot => slot.start) : undefined)
+  if (starts === undefined || (args.starts === undefined && !starts.length)) return null
+  const now = (options.now ?? (() => new Date()))().getTime()
+  const [hours, bookings] = await Promise.all([
+    repository.where('provider_operating_hours', { provider_id: args.providerId }),
+    existing.length ? repository.where('bookings', { experience_id: args.experienceId }) : Promise.resolve([]),
+  ])
+  try {
+    return planSlotChanges({
+      experienceId: args.experienceId, starts, durationMinutes: args.durationMinutes, durationChanged: args.durationChanged,
+      hours, existing, futureBookings: bookings.filter(row => (row.status === 'On hold' || row.status === 'Booked') && Date.parse(row.start_at) > now),
+    })
+  } catch (error) { return slotError(error) }
+}
+
+/** Writes a plan inside the caller's unit of work. A missing write grant (42501) answers 503 with a clear message instead of an empty 500. */
+async function applySlotPlan(plan: SlotPlan | null): Promise<void> {
+  if (!plan) return
+  const repository = demoRepository()
+  try {
+    for (const slotId of plan.remove) await repository.removeWhere('experience_slots', { slot_id: slotId })
+    for (const change of plan.update) await repository.updateWhere('experience_slots', { slot_id: change.slot_id }, { end_time: change.end_time, weekdays: change.weekdays as unknown as string })
+    for (const slot of plan.insert) await repository.insert('experience_slots', { ...slot, weekdays: slot.weekdays as unknown as string })
+  } catch (error) {
+    if ((error as { code?: string })?.code === '42501') throw new ExperienceError(SLOTS_DENIED, 503)
+    throw error
+  }
+}
+
 /** T026: Create Experience */
 export async function createExperience(
   actorSession: SessionLike,
@@ -163,6 +209,10 @@ export async function createExperience(
   const expId = randomUUID()
   const now = new Date().toISOString()
   const providerId = actor.providerId || DEFAULT_OWNER_ID
+  // Q7: an Experience is created with at least one slot, checked before anything is written and saved in the same unit of work.
+  const requested = input.slots === undefined ? [] : (() => { try { return parseSlotStarts(input.slots) } catch (error) { return slotError(error) } })()
+  if (!requested.length) throw new ExperienceError('Cần ít nhất một ca trong ngày để công ty lữ hành gửi được yêu cầu đặt chỗ.', 400)
+  const slotPlan = await planExperienceSlots({ experienceId: expId, providerId, durationMinutes: parsed.duration_minutes, durationChanged: false, starts: requested })
   ;(await repository.insert('experiences', {
     experience_id: expId,
     provider_id: providerId,
@@ -188,6 +238,7 @@ export async function createExperience(
     }))
   })))
   ;(await saveDiscounts(expId, parsed))
+  ;(await applySlotPlan(slotPlan))
   ;(await recordAuditLog(
     actor.userId || 'unknown-user',
     'CREATE_EXPERIENCE',
@@ -213,6 +264,7 @@ export async function updateExperience(
   experienceId: string,
   actorSession: SessionLike,
   input: Partial<ExperienceInput>,
+  options: ClockOptions = {},
 ): Promise<{
   updated: boolean
   provider_verification_status: string
@@ -256,6 +308,16 @@ export async function updateExperience(
     }
   }
 
+  // E2: slots are planned (and refused) before anything is written; a duration change re-times every slot (Q2).
+  let slotPlan: SlotPlan | null = null
+  if (stored && (input.slots !== undefined || input.duration_minutes !== undefined)) {
+    const durationChanged = input.duration_minutes !== undefined && Number(input.duration_minutes) !== Number(stored.duration_minutes)
+    if (input.slots !== undefined || durationChanged) {
+      const starts = input.slots === undefined ? undefined : (() => { try { return parseSlotStarts(input.slots) } catch (error) { return slotError(error) } })()
+      slotPlan = await planExperienceSlots({ experienceId, providerId: stored.provider_id, durationMinutes: Number(input.duration_minutes ?? stored.duration_minutes), durationChanged, starts }, options)
+    }
+  }
+
   if (input.images && stored) { (await planImageUpdate(experienceId, input.images as unknown[])); (await Promise.all(parseUpdateImages(input.images).map(async image=>{if ('url' in image) (await assertUploadedImage(image,actor.userId || ''))}))) }
 
   ;(await recordAuditLog(
@@ -280,6 +342,7 @@ export async function updateExperience(
     ;(await repository.updateWhere('experiences', { experience_id: experienceId }, { ...changes, ...(content as Record<string, string>) }))
     if (input.images) (await applyImageUpdate(experienceId, stored.provider_id, input.images as unknown[], actor.userId || ''))
     ;(await saveDiscounts(experienceId, input))
+    ;(await applySlotPlan(slotPlan))
   }
 
   // BR-020: Experience edit does NOT trigger provider re-verification
@@ -406,11 +469,11 @@ export async function deleteExperience(
   })
 }
 
-export async function getExperienceById(experienceId: string): Promise<unknown> {
+export async function getExperienceById(experienceId: string, options: ClockOptions = {}): Promise<unknown> {
   const repository = demoRepository()
   const row = (await repository.find('experiences', item => item.experience_id === experienceId))
   if (!row) throw new ExperienceError('Experience not found', 404)
-  const bookings = (await repository.all('bookings')).filter(booking => booking.experience_id === experienceId)
+  const bookings = await repository.where('bookings', { experience_id: experienceId })
   const media = (await Promise.all((await repository.all('profile_media')).filter(item => item.experience_id === experienceId)
     .sort((a, b) => Number(a.display_order) - Number(b.display_order))
     .map(async item => {
@@ -432,14 +495,14 @@ export async function getExperienceById(experienceId: string): Promise<unknown> 
     group_discounts: (await repository.all('experience_discount_rules')).filter(item => item.experience_id === experienceId && item.rule_kind === 'Group Discount').map(item => ({ pax_threshold: Number(item.pax_threshold), discount_percentage: Number(item.discount_percentage) })),
     special_rates: (await repository.all('experience_discount_rules')).filter(item => item.experience_id === experienceId && item.rule_kind === 'Special Rate').map(item => ({ pax_threshold: Number(item.pax_threshold), discount_percentage: Number(item.discount_percentage) })),
     images: media,
-    slots: await readSlots(experienceId),
+    slots: (await readSlots(experienceId)).map(slot => ({ ...slot, locked_bookings: lockedCount(slot, bookings.filter(booking => (booking.status === 'On hold' || booking.status === 'Booked') && Date.parse(booking.start_at) > (options.now ?? (() => new Date()))().getTime())) })),
   }
 }
 
-/** experience_slots of one experience, read only (the app role has no write grant). */
+/** experience_slots of one experience (keyed read, not the whole table). */
 async function readSlots(experienceId: string) {
   try {
-    return parseSlots((await demoRepository().all('experience_slots')).filter(row => row.experience_id === experienceId))
+    return parseSlots(await demoRepository().where('experience_slots', { experience_id: experienceId }))
   } catch { return [] }
 }
 

@@ -25,8 +25,16 @@ interface Props {
   onPolicy: (v: CancellationPolicy) => void; onGroup: (v: DiscountRule[]) => void; onSpecial: (v: DiscountRule[]) => void
   /** Read only "Gốm sứ · Làng Bát Tràng" (GET /api/prf/provider/:id/craft-line). */
   craftLine?: string
-  aiRefining: boolean; aiDraft: string | null; onAiRefine: () => void; onApplyDraft: () => void; onDismissDraft: () => void
 }
+
+// Screen 32 (mockup): one card per Experience type; the stored values are the five of the data model (decision 21/11).
+const CATEGORY_CARDS = [
+  { value: 'Workshop/Hands-on', title: 'Tự tay làm', sub: 'Khách được hướng dẫn và làm sản phẩm' },
+  { value: 'Sightseeing', title: 'Tham quan làng nghề / Lò nung cổ', sub: 'Khách đi xem xưởng và lò nung' },
+  { value: 'Culinary/Tasting', title: 'Ẩm thực làng nghề & Trà đạo', sub: 'Khách thưởng thức món và trà của làng nghề' },
+  { value: 'Cultural Show', title: 'Xem biểu diễn', sub: 'Khách xem nghệ nhân trình diễn' },
+  { value: 'Combo', title: 'Combo Trọn gói Trải nghiệm', sub: 'Gộp nhiều hoạt động trong một chuyến' },
+] as const
 
 const Heading = ({ title, hint }: { title: string; hint?: string }) => <div className="prf-section-heading"><div><h2 className="pv3-sec-h">{title}</h2>{hint && <p className="prf-field-helper">{hint}</p>}</div></div>
 const Locked = ({ on }: { on: boolean }) => on ? <span className="prf-badge prf-badge-warning" style={{ marginLeft: '0.5rem' }}>Đang khóa</span> : null
@@ -45,14 +53,10 @@ export default function ExperienceFormBody(p: Props) {
           <input id="experience-craft" type="text" disabled readOnly value={p.craftLine ?? ''} className="prf-input prf-input-locked" />
           <span className="prf-field-helper">Lấy theo hồ sơ xưởng, không đổi được ở đây.</span></div>
       </div>
-      <div className="prf-field-group"><label className="prf-label" htmlFor="experience-field-2">Loại hoạt động *</label>
-        <select id="experience-field-2" value={formData.category} onChange={e => set('category', e.target.value)} className="prf-select">
-          <option value="Workshop/Hands-on">Tự tay làm</option>
-          <option value="Sightseeing">Tham quan làng nghề / Lò nung cổ</option>
-          <option value="Culinary/Tasting">Ẩm thực làng nghề & Trà đạo</option>
-          <option value="Cultural Show">Xem biểu diễn</option>
-          <option value="Combo">Combo Trọn gói Trải nghiệm</option>
-        </select></div>
+      <div className="prf-field-group" role="radiogroup" aria-labelledby="experience-category-label"><span className="prf-label" id="experience-category-label">Loại hoạt động *</span>
+        <div className="pv3-cards">{CATEGORY_CARDS.map(card => <label key={card.value} className={`pv3-card${formData.category === card.value ? ' pv3-card--on' : ''}`}>
+          <input type="radio" name="category" value={card.value} checked={formData.category === card.value} onChange={() => set('category', card.value)} />
+          <span className="pv3-card__t">{card.title}</span><span className="pv3-card__s">{card.sub}</span></label>)}</div></div>
       <ExperienceLocationField value={formData.experience_location_address} locked={locked} onChange={value => set('experience_location_address', value)} />
     </div>
 
@@ -65,18 +69,9 @@ export default function ExperienceFormBody(p: Props) {
 
     <div className="prf-section-card">
       <Heading title="Về trải nghiệm này" />
-      <div className="prf-field-group">
-        <div className="pv3-rowbetween"><label className="prf-label" htmlFor="experience-description">Mô tả *</label>
-          <button type="button" onClick={p.onAiRefine} disabled={p.aiRefining} className="prf-btn prf-btn-outline">{p.aiRefining ? 'Đang phân tích...' : '✦ Nhờ AI mô tả'}</button></div>
+      <div className="prf-field-group"><label className="prf-label" htmlFor="experience-description">Mô tả *</label>
         <textarea id="experience-description" rows={5} required value={formData.description} onChange={e => set('description', e.target.value)} className="prf-textarea" />
       </div>
-      {p.aiDraft && <div className="pv3-ai" role="status">
-        <p className="pv3-ai__t">✦ AI gợi ý</p><p className="pv3-ai__b">{p.aiDraft}</p>
-        <div className="pv3-ai__btns">
-          <button type="button" onClick={p.onApplyDraft} className="prf-btn prf-btn-primary">Dùng bản này</button>
-          <button type="button" onClick={p.onDismissDraft} className="prf-btn prf-btn-outline">Giữ bản của tôi</button>
-          <button type="button" onClick={p.onAiRefine} disabled={p.aiRefining} className="prf-btn prf-btn-outline">Viết lại</button>
-        </div></div>}
     </div>
     <SuitableCard value={p.content} onChange={p.setContent} />
 

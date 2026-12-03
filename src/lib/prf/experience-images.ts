@@ -1,11 +1,12 @@
 // Experience image rules shared by the API and the EXP069/EXP070 screens (slice B).
 // BR-008 + consistency-contract §Images: JPG/JPEG/PNG/WEBP, ≤ 10 MB, ≥ 1280×720.
+// Labels are the Vietnamese display names; stored values and spec wording are unchanged.
 // Categories are the data/ values (data/schema.sql profile_media_exp_category_chk; decision Q4 2026-11-04).
 
 export const EXPERIENCE_IMAGE_CATEGORIES = [
-  { value: 'Activity', label: 'Activity/Experience' },
-  { value: 'Space', label: 'Space/Location' },
-  { value: 'Product', label: 'Product/Result' },
+  { value: 'Activity', label: 'Ảnh hoạt động' },
+  { value: 'Space', label: 'Không gian xưởng' },
+  { value: 'Product', label: 'Sản phẩm' },
 ] as const
 
 export type ExperienceImageCategory = typeof EXPERIENCE_IMAGE_CATEGORIES[number]['value']

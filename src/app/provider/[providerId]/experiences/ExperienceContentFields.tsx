@@ -14,8 +14,8 @@ export function HighlightsCard({ value, onChange }: Props) {
     {heading('Điểm nổi bật của trải nghiệm', '4 ô hiện ngay dưới ảnh. Mỗi ô gồm tiêu đề ngắn và một dòng mô tả.')}
     <div className="pv3-grid2">{value.highlights.slice(0, HIGHLIGHT_BOXES).map((box, index) => <div key={index} className="prf-field-group">
       <label className="prf-label" htmlFor={`hl-title-${index}`}>Ô {index + 1} · Tiêu đề</label>
-      <input id={`hl-title-${index}`} className="prf-input" maxLength={80} value={box.title} onChange={e => onChange({ ...value, highlights: value.highlights.map((item, i) => i === index ? { ...item, title: e.target.value } : item) })} />
-      <input className="prf-input" aria-label={`Ô ${index + 1} · Mô tả`} maxLength={120} value={box.sub} onChange={e => onChange({ ...value, highlights: value.highlights.map((item, i) => i === index ? { ...item, sub: e.target.value } : item) })} />
+      <input id={`hl-title-${index}`} className="prf-input" maxLength={80} placeholder="Tiêu đề ngắn, vd Tự đan mây tre" value={box.title} onChange={e => onChange({ ...value, highlights: value.highlights.map((item, i) => i === index ? { ...item, title: e.target.value } : item) })} />
+      <input className="prf-input" aria-label={`Ô ${index + 1} · Mô tả`} maxLength={120} placeholder="Một dòng mô tả, vd Có người hướng dẫn từng bước" value={box.sub} onChange={e => onChange({ ...value, highlights: value.highlights.map((item, i) => i === index ? { ...item, sub: e.target.value } : item) })} />
     </div>)}</div>
   </div>
 }

@@ -81,7 +81,7 @@ describe('provider screens follow the mockup blocks, order and words', () => {
       formData: { name: 'Nặn gốm', category: 'Workshop/Hands-on', duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
       setFormData: noop, hasActiveBookings: false, images: [], setImages: noop, setUploading: noop, content: emptyContentForm(), setContent: noop, slots: [],
       policy: { rules: [] }, group: [], special: [], onPolicy: noop, onGroup: noop, onSpecial: noop,
-      aiRefining: false, aiDraft: null, onAiRefine: noop, onApplyDraft: noop, onDismissDraft: noop, craftLine: 'Gốm sứ · Làng Bát Tràng', ...extra,
+      craftLine: 'Gốm sứ · Làng Bát Tràng', ...extra,
     } as never))
   }
 

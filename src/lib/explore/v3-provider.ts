@@ -150,7 +150,7 @@ export interface CalendarDay { day: number; date: string; state: 'past' | 'free'
 export interface MonthCalendar { month: string; title: string; leading: number; days: CalendarDay[]; prev: string; next: string }
 
 /** Month grid (Monday first) of the workshop calendar: past, free, held, booked or closed day. */
-export function monthCalendar(seed: ExploreSeed, providerId: string, month: string, now: Date): MonthCalendar {
+export function monthCalendar(seed: Pick<ExploreSeed, 'provider_operating_hours' | 'bookings'>, providerId: string, month: string, now: Date): MonthCalendar {
   const [year, mon] = month.split('-').map(Number)
   const first = `${month}-01`
   const count = new Date(Date.UTC(year, mon, 0)).getUTCDate()
@@ -176,7 +176,7 @@ const addMonths = (month: string, offset: number) => { const [y, m] = month.spli
 
 /** Preselected day of "Lịch trống": the search date when it is free, else the nearest free day from today (within
  *  6 months); '' when there is none. */
-export function defaultCalendarDay(seed: ExploreSeed, providerId: string, searchDate: string, now: Date): string {
+export function defaultCalendarDay(seed: Pick<ExploreSeed, 'provider_operating_hours' | 'bookings'>, providerId: string, searchDate: string, now: Date): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(searchDate)) {
     const day = monthCalendar(seed, providerId, searchDate.slice(0, 7), now).days.find(item => item.date === searchDate)
     if (day?.state === 'free') return searchDate

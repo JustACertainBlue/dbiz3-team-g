@@ -46,6 +46,7 @@ describe('T025 | Experience Routes Integration Tests (US-5)', () => {
         price_per_person: 180000,
         max_participants: 8,
         notice_period_hours: 12,
+        slots: [{ start: '09:00' }],
         images: [
           { url: 'https://img.test/artisan.jpg', category: 'Activity', media_type: 'image/jpeg', file_size_bytes: 1000000, width_px: 1920, height_px: 1080 },
           { url: 'https://img.test/space.jpg', category: 'Space', media_type: 'image/jpeg', file_size_bytes: 1000000, width_px: 1920, height_px: 1080 },

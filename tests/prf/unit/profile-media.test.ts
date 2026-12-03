@@ -37,7 +37,7 @@ describe('Private Provider media storage and access',()=>{
   it('persists real image bytes, links them to an Experience and serves the same gallery to Explore',async()=>{
     const file=png(),uploaded=await uploadProfileMedia(owner,owner.providerId!,file)
     expect(uploaded).toMatchObject({width_px:1280,height_px:720,media_type:'image/png'})
-    const {experience_id}=await createExperience(owner,{name:'Synthetic gallery experience',description:'Synthetic description',category:'Workshop/Hands-on',duration_minutes:60,price_per_person:100000,max_participants:10,notice_period_hours:24,images:(['Activity','Space','Product'] as const).map(category=>({...uploaded,category}))})
+    const {experience_id}=await createExperience(owner,{slots:[{start:'09:00'}],name:'Synthetic gallery experience',description:'Synthetic description',category:'Workshop/Hands-on',duration_minutes:60,price_per_person:100000,max_participants:10,notice_period_hours:24,images:(['Activity','Space','Product'] as const).map(category=>({...uploaded,category}))})
     const detail=getExperienceDetail((await loadExploreRuntime()),experience_id,{kind:'guest'})
     const versioned=`${uploaded.url}?v=${uploaded.file_size_bytes}` // step 2B: Explore image URLs carry ?v= (the stored size)
     expect(detail?.gallery).toEqual([versioned,versioned,versioned])

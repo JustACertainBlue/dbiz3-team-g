@@ -8,7 +8,8 @@ import React from 'react'
 import { ExperienceCancellationField, ExperienceDiscountsField } from './ExperienceTermsField'
 import ExperienceLocationField from './ExperienceLocationField'
 import ExperienceImagesField, { type ExperienceImageItem } from './ExperienceImagesField'
-import { HighlightsCard, SuitableCard, InclusionsCard, ChildPolicyField, SlotsReadOnly, type SlotLine } from './ExperienceContentFields'
+import { HighlightsCard, SuitableCard, InclusionsCard, ChildPolicyField } from './ExperienceContentFields'
+import ExperienceSlotsField, { type SlotLine } from './ExperienceSlotsField'
 import { PROVIDER_HOLD_HOURS } from '@/lib/provider/hold-hours'
 import type { ContentForm } from '@/lib/prf/experience-content-form'
 import type { CancellationPolicy, DiscountRule } from '@/lib/prf/experience-terms'
@@ -20,7 +21,8 @@ export interface ExperienceFormData {
 interface Props {
   formData: ExperienceFormData; setFormData: (next: ExperienceFormData) => void; hasActiveBookings: boolean
   images: ExperienceImageItem[]; setImages: (next: ExperienceImageItem[]) => void; setUploading: (busy: boolean) => void
-  content: ContentForm; setContent: (next: ContentForm) => void; slots: SlotLine[]
+  content: ContentForm; setContent: (next: ContentForm) => void
+  slots: SlotLine[]; setSlots: (next: SlotLine[]) => void; slotMode: 'create' | 'edit'
   policy: CancellationPolicy; group: DiscountRule[]; special: DiscountRule[]
   onPolicy: (v: CancellationPolicy) => void; onGroup: (v: DiscountRule[]) => void; onSpecial: (v: DiscountRule[]) => void
   /** Read only "Gốm sứ · Làng Bát Tràng" (GET /api/prf/provider/:id/craft-line). */
@@ -86,7 +88,7 @@ export default function ExperienceFormBody(p: Props) {
           <input id="experience-field-5" type="number" required min={1} disabled={locked} value={formData.max_participants} onChange={e => set('max_participants', Number(e.target.value))} className="prf-input prf-input-locked" /></div>
       </div>
       <ExperienceDiscountsField group={p.group} special={p.special} onGroup={p.onGroup} onSpecial={p.onSpecial} />
-      <SlotsReadOnly slots={p.slots} />
+      <ExperienceSlotsField slots={p.slots} onChange={p.setSlots} duration={Number(p.formData.duration_minutes)} mode={p.slotMode} />
     </div>
 
     <InclusionsCard value={p.content} onChange={p.setContent} />

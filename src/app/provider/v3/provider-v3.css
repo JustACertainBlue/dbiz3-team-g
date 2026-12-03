@@ -108,6 +108,13 @@ a.pv3-upcoming__row:hover { background: var(--c-surface-green); }
 .pv3-chip input { width: 20px; height: 20px; accent-color: var(--c-primary); }
 .provider-workspace .pv3-form .pv3-ta { min-height: 120px; }
 .pv3-slots { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; } .pv3-slots li { display: flex; justify-content: space-between; padding: 12px 14px; border-radius: 8px; background: var(--c-border-soft); }
+/* Slot editor of screen 32 (Xưởng E2) */
+.pv3-slots--edit li { display: grid; grid-template-columns: 140px 1fr auto; align-items: center; gap: 12px; }
+.pv3-slots--edit .pv3-slots__time { min-height: 44px; }
+.pv3-slots__name { display: grid; gap: 2px; font: 400 16px/24px var(--font-body); } .pv3-slots__name span { color: var(--c-text-3); }
+.pv3-slots__note { grid-column: 2 / 4; font: 400 14px/20px var(--font-body); color: var(--c-text-3); }
+.pv3-slots__empty, .pv3-slots__err { margin: 8px 0; padding: 10px 14px; border-radius: 8px; font: 400 16px/24px var(--font-body); }
+.pv3-slots__empty { background: var(--c-border-soft); } .pv3-slots__err { background: #fdecea; color: #8a1f17; }
 .pv3-stack { display: grid; gap: 20px; } .pv3-rowbetween { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .pv3-ai { margin-top: 12px; padding: 18px 20px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-surface-green); }
 .pv3-ai__t { margin: 0 0 6px; font: 700 16px/24px var(--font-body); color: var(--c-primary-dark); } .pv3-ai__b { margin: 0 0 12px; font: 400 16px/24px var(--font-body); white-space: pre-line; } .pv3-ai__btns { display: flex; gap: 12px; flex-wrap: wrap; }

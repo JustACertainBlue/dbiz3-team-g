@@ -27,7 +27,7 @@ const upload = (category: string, over: Record<string, unknown> = {}) => ({
 })
 const experience = (images: unknown[]) => ({
   name: 'Vẽ men lam', description: 'Trải nghiệm vẽ men lam trên gốm mộc cùng nghệ nhân.', category: 'Workshop/Hands-on',
-  duration_minutes: 90, price_per_person: 200000, max_participants: 10, notice_period_hours: 24, images,
+  duration_minutes: 90, price_per_person: 200000, max_participants: 10, notice_period_hours: 24, slots: [{ start: '09:00' }], images,
 })
 const mediaOf = (experienceId: string) => demoRepository().all('profile_media').filter(row => row.experience_id === experienceId)
 

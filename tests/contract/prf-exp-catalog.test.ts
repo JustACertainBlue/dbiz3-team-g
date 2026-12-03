@@ -16,7 +16,7 @@ const image = (category: string) => ({ url: `https://img.test/${category}.jpg`, 
 const experienceBody = (category = 'Workshop/Hands-on') => ({
   name: 'Contract PRF→EXP trải nghiệm', description: 'Trải nghiệm dùng cho contract test PRF → EXP.', category,
   duration_minutes: 90, price_per_person: 180000, max_participants: 8, notice_period_hours: 12,
-  experience_location_address: 'Bát Tràng, Gia Lâm, Hà Nội', images: [image('Activity'), image('Space'), image('Product')],
+  experience_location_address: 'Bát Tràng, Gia Lâm, Hà Nội', slots: [{ start: '09:00' }], images: [image('Activity'), image('Space'), image('Product')],
 })
 const asProvider = (method: string, url: string, body?: unknown) => new Request(`http://localhost:3000${url}`, {
   method, headers: { cookie: 'hab_demo_account=provider', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),

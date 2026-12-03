@@ -60,7 +60,7 @@ Checks (read only). Load the `PG*` variables of **PROD** into this shell with th
 psql -X -f supabase/manual/20261203100000_hab_workshop_highlights_profile_visibility_check.sql
 ```
 
-Expected: 5 rows, `ok` = `t` on every one. Then the constraint check, which must fail and change nothing:
+Expected: 8 rows (5 on the columns, 3 on the `hab_app` role and its SELECT/UPDATE privilege on the two new columns), `ok` = `t` on every one. Then the constraint check, which must fail and change nothing:
 
 ```bash
 psql -X -c "BEGIN; UPDATE public.provider_profiles SET highlights = '[1]'::jsonb WHERE provider_id = (SELECT provider_id FROM public.provider_profiles LIMIT 1); ROLLBACK;"

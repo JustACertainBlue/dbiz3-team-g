@@ -101,9 +101,14 @@ dòng đó ẩn.
   date form, "Ghép tour AI") are drawn as the agency sees them inside `PreviewLock` (inert, not-allowed cursor); a "Xem trước" chip
   with an eye icon sits left of the pencil. Screen 33 now renders the same `ExperienceDetailBody` as 04/23 (so it also gains the
   "Gợi ý cho đoàn" block and the AI block), and the owner-only panel ("Mở lịch xưởng", "Muốn đổi ca hoặc giá? Sửa trải nghiệm")
-  is gone; mockup 33 had it. `OwnerSlotTable` is no longer used. Differences kept on purpose: the preview opens on the nearest day
-  with a free slot for 10 guests (04/23 shows a day only when the search gives one); the "Lịch trống" calendar of screen 30 is still
-  the owner's own component (decision A1), moving it to the agency's calendar in preview mode waits for the calendar PR.
+  is gone; mockup 33 had it. Differences kept on purpose: the preview opens on the nearest day
+  with a free slot for 10 guests (04/23 shows a day only when the search gives one).
+- Workshop preview round C3 (human decision A1, branch `fix/xuong-c3-lich-xem-truoc`): the "Lịch trống" of screen 30 is the calendar
+  of screen 24 (`explore/providers/[id]/MonthCalendar`) in preview mode: the day grid and "Gửi yêu cầu đặt ngày này" are inside
+  `PreviewLock`, the day buttons are disabled. The month arrows stay links (`?thang=`, they only read), so the owner can look at other
+  months; the human can ask to lock them too. The compact calendar of the owner (`provider/v3/MonthCalendar`, variant `compact`) is no
+  longer used by screen 30; screen 29 still uses the `full` variant. `OwnerSlotTable.tsx` is deleted. The calendar reads bookings and
+  opening hours by `provider_id` (`loadProviderCalendarSeed`).
 - PRF127 §3 #7 ("Experiences → EXP067", `screen-specs`): "Xem tất cả trải nghiệm ›" on screen 30 now shows only with more than 3
   experiences (human decision 30/11, same rule as screen 24); with 3 or fewer the owner reaches EXP067 through the header menu
   "Trải nghiệm". The link keeps going to `/provider/{id}/experiences`.

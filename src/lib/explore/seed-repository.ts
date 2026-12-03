@@ -51,3 +51,16 @@ export async function loadExploreRuntime(options: { sessions?: boolean } = {}): 
 export async function loadExperienceSlots(): Promise<CsvRow[]> {
   try { return (await cachedRows('experience_slots', () => demoRepository().all('experience_slots'))) as unknown as CsvRow[] } catch { return [] }
 }
+
+/**
+ * The two tables the workshop calendar reads (monthCalendar / defaultCalendarDay), scoped to one provider. Screen 30 (owner
+ * preview of the agency's calendar) uses this instead of reading every provider's bookings and opening hours.
+ */
+export async function loadProviderCalendarSeed(providerId: string): Promise<Required<Pick<ExploreSeed, 'provider_operating_hours' | 'bookings'>>> {
+  const repository = demoRepository();
+  const [provider_operating_hours, bookings] = await Promise.all([
+    repository.where('provider_operating_hours', { provider_id: providerId }),
+    repository.where('bookings', { provider_id: providerId }),
+  ]);
+  return { provider_operating_hours, bookings } as unknown as Required<Pick<ExploreSeed, 'provider_operating_hours' | 'bookings'>>;
+}

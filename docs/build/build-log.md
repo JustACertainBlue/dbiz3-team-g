@@ -1915,6 +1915,18 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Checks | After merging `origin/main` `473d025` (PR #321 of B; earlier the squash of C1 `beb98d4`, whose tree equalled C1 tip, so those conflicts were resolved by keeping this branch): `npx tsc --noEmit` clean; `npx vitest run` 402 files passed, 7 skipped (2899 passed, 37 skipped); `npm run build` compiled; `HAB_LOCAL_PG_URL=… npm run test:postgres:local` 14 passed, 1 skipped (throw-away local database `hab_tmp_xuong_c`, dropped afterwards). Looked at in the browser at 1440 px from static HTML rendered by the real pages with the test fixtures (the app needs TLS with the `hab_app` role, which local Postgres.app does not give): chips on the eyebrow row above the price, locks inert (nothing focusable inside, not-allowed cursor on the outer box), tab bar static. Photos did not load there (media comes from the database) |
 | Not done | Calendar of screen 30 in preview mode (after the calendar PR); `OwnerSlotTable.tsx` not deleted. Nothing pushed |
 
+### Entry 133: 03/12 Claude Code + human — Workshop preview C3: screen 30 "Lịch trống" is the calendar of screen 24 in preview (`fix/xuong-c3-lich-xem-truoc`)
+
+| Field | Value |
+|---|---|
+| Path and agent | A (Claude Code, Claude Sonnet 5.5); requested by linhkhanh-vu. Worktree `../dbiz3-xuong-c3` from `origin/main` `2e383f0` (C2, PR #322). PROD, DEV and `.env*` were not contacted |
+| Trigger | Decision A1 of the C2 review: the calendar of screen 30 reuses the agency's calendar of screen 24 in preview mode, every choose / book control drawn but locked |
+| Change | `explore/providers/[id]/MonthCalendar` gets a `preview` prop: the day grid is inside `PreviewLock` (block) and its buttons are `disabled`; "Gửi yêu cầu đặt ngày này" is inside `PreviewLock`; month arrows stay links (read only). Screen 30 renders it with `isAgency preview`, follows `?thang=`, and no longer builds the owner's compact cells. New `loadProviderCalendarSeed(providerId)` reads `provider_operating_hours` and `bookings` with `where({ provider_id })`; the page's four whole-table reads (bookings, experiences, hours, agencies) are gone. `monthCalendar` / `defaultCalendarDay` take `Pick<ExploreSeed, 'provider_operating_hours' | 'bookings'>` (wider type, same body). `OwnerSlotTable.tsx` deleted after grep: its only mention outside docs was a `.not.toContain('OwnerSlotTable')` line in `v3-owner-preview.test.ts` |
+| Wording | Test removed: that single assert line (reason: it guards a file that no longer exists; the new `OwnerSlotTable is gone` check covers it). No other test edited; no test existed only for `OwnerSlotTable`. New `tests/unit/v3-owner-calendar-preview.test.ts` written first: 7 of 9 failed for the right reason (`preview` prop ignored, `loadProviderCalendarSeed is not a function`, page still drew `pv3-cal`, file still present) |
+| DB / migration | None; no write path. Reads are narrower (two keyed reads instead of four full tables); `loadExploreRuntime` for the profile view is unchanged |
+| Checks | `npx tsc --noEmit` / `npm run lint` clean; `npx vitest run` 403 files passed, 7 skipped (2908 passed, 37 skipped); `npm run build` compiled. `npm run test:postgres:local` not run: the only new query is `where()`, which exists and is already covered. Not clicked in the browser (the dev server needs `.env`, which was not read) |
+| Not done | `provider/v3/MonthCalendar` variant `compact` is now unused (screen 29 uses `full`); left in place. Month arrows are not locked. Nothing pushed |
+
 ## 3. Spec issues found while building
 
 Every gap the build uncovers goes back to `docs/spec/` as an open question or a spec change. It

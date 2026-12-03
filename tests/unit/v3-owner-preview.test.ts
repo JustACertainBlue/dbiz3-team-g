@@ -137,6 +137,5 @@ describe('screen 33 as a preview of 04/23', () => {
   })
   it('the 04/23 page and the preview share one body component', () => {
     for (const file of ['src/app/explore/experiences/[id]/page.tsx', 'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx']) expect(readFileSync(file, 'utf8'), file).toContain('<ExperienceDetailBody ')
-    expect(readFileSync('src/app/provider/[providerId]/experiences/[experienceId]/page.tsx', 'utf8')).not.toContain('OwnerSlotTable')
   })
 })

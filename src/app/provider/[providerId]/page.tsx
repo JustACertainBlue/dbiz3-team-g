@@ -5,13 +5,10 @@ import React from 'react'
 import Link from 'next/link'
 import { Bus, Check, Clock, Info, Languages, Mail, MapPin, MessageSquareText, PencilLine, Phone, QrCode, Users, type LucideIcon } from 'lucide-react'
 import { currentServerSession } from '@/lib/auth/server-session'
-import { demoRepository } from '@/lib/db/application-store'
-import { hanoiDate } from '@/lib/booking/clock'
 import { paymentsEnabled } from '@/lib/flags'
-import { loadExploreRuntime } from '@/lib/explore/seed-repository'
+import { loadExploreRuntime, loadProviderCalendarSeed } from '@/lib/explore/seed-repository'
 import { providerView } from '@/lib/explore/v3-provider'
-import { hoursByWeekday, monthDays } from '@/lib/provider/month-calendar'
-import { monthWindow } from '@/lib/provider/month-window'
+import { defaultCalendarDay, monthCalendar } from '@/lib/explore/v3-provider'
 import Gallery from '@/app/explore/v3/Gallery'
 import HighlightGrid from '@/app/explore/v3/HighlightGrid'
 import PageTabs from '@/app/explore/v3/PageTabs'
@@ -21,7 +18,7 @@ import PreviewChip from '../v3/PreviewChip'
 import PreviewLock from '../v3/PreviewLock'
 import LegacyProviderProfile from './LegacyProviderProfile'
 import OwnerExperienceCard from '../v3/OwnerExperienceCard'
-import MonthCalendar from '../v3/MonthCalendar'
+import MonthCalendar from '@/app/explore/providers/[id]/MonthCalendar'
 import '@/app/explore/v3/explore-v3.css'
 import '../v3/provider-v3.css'
 
@@ -29,7 +26,7 @@ export const dynamic = 'force-dynamic'
 
 const INFO_ICONS: Record<string, LucideIcon> = { 'Địa chỉ': MapPin, 'Giờ nhận đoàn': Clock, 'Sức chứa': Users, 'Ngôn ngữ hướng dẫn': Languages, 'Đỗ xe': Bus, 'Thanh toán': QrCode, 'Điện thoại': Phone, 'Email': Mail }
 
-export default async function ProviderProfilePage({ params }: { params: { providerId: string } }) {
+export default async function ProviderProfilePage({ params, searchParams = {} }: { params: { providerId: string }; searchParams?: Record<string, string | string[] | undefined> }) {
   const session = await currentServerSession()
   const owner = session.authenticated && session.role === 'Local_Provider' && session.providerId === params.providerId
   const seed = owner ? await loadExploreRuntime() : null
@@ -38,12 +35,13 @@ export default async function ProviderProfilePage({ params }: { params: { provid
   if (!view) return <LegacyProviderProfile params={params} />
 
   const id = params.providerId
-  const repository = demoRepository()
-  const [bookings, experiences, allHours, agencies] = await Promise.all([repository.all('bookings'), repository.all('experiences'), repository.all('provider_operating_hours'), repository.all('agency_profiles')])
-  const today = hanoiDate(Date.now())
-  const { from, to } = monthWindow(today)
-  const hours = allHours.filter(row => row.provider_id === id)
-  const cells = monthDays({ hours, bookings: bookings.filter(row => row.provider_id === id), experiences: experiences.filter(row => row.provider_id === id), agencies }, from, to, today)
+  // "Lịch trống" is the calendar of screen 24 in preview mode (decision A1): bookings and opening hours of this provider only.
+  const calendarSeed = await loadProviderCalendarSeed(id)
+  const now = new Date()
+  const chosen = defaultCalendarDay(calendarSeed, id, '', now)
+  const thang = typeof searchParams.thang === 'string' && /^\d{4}-\d{2}$/.test(searchParams.thang) ? searchParams.thang
+    : (chosen || new Date(now.getTime() + 7 * 3_600_000).toISOString()).slice(0, 7)
+  const month = monthCalendar(calendarSeed, id, thang, now)
 
   return <div className="v3p pv3-root">
     <div className="hab-band"><nav aria-label="Đường dẫn" className="v3-crumbs"><Link href={`/provider/${id}/dashboard`}>Trang chủ</Link><span aria-hidden="true">›</span><Link href={`/village/${view.villageId}`}>{view.villageTitle}</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav></div>
@@ -89,7 +87,7 @@ export default async function ProviderProfilePage({ params }: { params: { provid
 
     <section id="lich" className="hab-band v3d-sec">
       <h2 className="v3-h2 v3d-mb">Lịch trống</h2>
-      <MonthCalendar cells={cells} today={today} variant="compact" hoursByWeekday={hoursByWeekday(hours)} bookingHref={`/provider/${id}/bookings/__ID__`} scheduleHref={`/provider/${id}/dashboard#lich`} />
+      <MonthCalendar month={month} basePath={`/provider/${id}`} isAgency preview initial={chosen} experiences={view.experiences.map(item => ({ id: item.id, name: item.name, max: Number(seed?.experiences.find(row => row.experience_id === item.id)?.max_participants) || undefined }))} />
     </section>
 
     {view.info.length > 0 && <section id="thong-tin" className="hab-band v3d-sec">

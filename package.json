@@ -23,7 +23,7 @@
     "db:provision-app": "node scripts/db/provision-app.mjs",
     "db:set-test-passwords": "node scripts/db/set-test-passwords.mjs",
     "test:postgres": "node scripts/db/test.mjs",
-    "test:postgres:local": "vitest run tests/postgres-local",
+    "test:postgres:local": "vitest run --no-file-parallelism tests/postgres-local",
     "db:audit": "node scripts/db/audit.mjs",
     "storage:setup": "node scripts/storage/setup.mjs",
     "storage:import-local": "node scripts/storage/import-local.mjs",

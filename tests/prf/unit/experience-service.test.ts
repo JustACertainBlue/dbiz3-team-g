@@ -27,6 +27,7 @@ describe('T024 | Experience Service Unit Tests (US-5)', () => {
     price_per_person: 250000,
     max_participants: 10,
     notice_period_hours: 24,
+    slots: [{ start: '09:00' }],
     images: [
       { url: 'https://img.test/artisan.jpg', category: 'Activity', media_type: 'image/jpeg', file_size_bytes: 1000000, width_px: 1920, height_px: 1080, caption: 'Nghệ nhân tạo hình' },
       { url: 'https://img.test/workshop.jpg', category: 'Space', media_type: 'image/jpeg', file_size_bytes: 1000000, width_px: 1920, height_px: 1080, caption: 'Xưởng làm gốm' },

@@ -6,6 +6,7 @@
 
 import React, { useState } from 'react'
 import { useParams } from 'next/navigation'
+import { TrashIcon, UploadIcon } from './ExperienceIcons'
 import {
   EXPERIENCE_IMAGE_CATEGORIES,
   canRemoveImage,
@@ -55,6 +56,7 @@ export default function ExperienceImagesField({
   const params=useParams<{providerId:string}>()
   const [uploading,setUploading]=useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const addFile = async (category: string, file: File | undefined) => {
     if (!file) return
@@ -89,49 +91,42 @@ export default function ExperienceImagesField({
     } catch(cause){setError(cause instanceof Error?cause.message:'Không thể tải ảnh.')} finally{setUploading(false);onBusyChange?.(false)}
   }
 
+  const LAST_IMAGE = 'Không xoá được: mỗi nhóm ảnh cần ít nhất một ảnh.'
   const remove = (index: number) => {
-    if (!canRemoveImage(images, index)) return
+    // aria-disabled (not disabled): the button can still be focused and pressed, so the reason is shown on hover, focus and press.
+    if (!canRemoveImage(images, index)) { setNotice(LAST_IMAGE); return }
+    setNotice(null)
     onChange(images.filter((_, i) => i !== index))
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <p style={{ fontSize: '0.75rem', color: '#6b7280', margin: 0 }}>
-        JPG/JPEG/PNG/WEBP, tối đa 10 MB, tối thiểu 1280×720. Mỗi danh mục cần ít nhất một ảnh.
-      </p>
-      {error && <div role="alert" style={{ color: '#991b1b', fontSize: '0.8rem', fontWeight: 600 }}>{error}</div>}
-      {EXPERIENCE_IMAGE_CATEGORIES.map(category => (
-        <div key={category.value} className="prf-field-group">
-          <label className="prf-label" htmlFor={`image-${category.value}`}>{category.label} *</label>
-          {uploading && <p role="status">Đang tải ảnh…</p>}
-          {images.map((image, index) => image.category !== category.value ? null : (
-            <div key={image.file_id ?? image.url} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.8rem', marginBottom: '0.35rem' }}>
-              {(image.previewUrl || image.url?.startsWith('/api/prf/media/'))
-                ? <img src={image.previewUrl || image.url} alt={image.file_name} style={{ width: 64, height: 36, objectFit: 'cover' }} />
-                : <span aria-hidden style={{ width: 64, height: 36, background: '#f3f4f6', display: 'inline-block' }} />}
-              <span>{image.file_name} · {image.width_px}×{image.height_px} · {mb(image.file_size_bytes)}</span>
-              <button
-                type="button"
-                onClick={() => remove(index)}
-                disabled={!canRemoveImage(images, index)}
-                title={canRemoveImage(images, index) ? 'Xóa ảnh' : 'Không thể xóa ảnh cuối cùng của danh mục'}
-                className="prf-btn prf-btn-outline"
-                style={{ fontSize: '0.72rem', padding: '0.2rem 0.5rem' }}
-              >
-                Xóa
-              </button>
-            </div>
-          ))}
-          <input
-            id={`image-${category.value}`}
-            disabled={uploading}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={e => { void addFile(category.value, e.target.files?.[0]); e.target.value = '' }}
-            className="prf-input"
-          />
+    <div className="pv3-images">
+      <p className="prf-field-helper">JPG/JPEG/PNG/WEBP, tối đa 10 MB, tối thiểu 1280×720. Mỗi nhóm cần ít nhất một ảnh.</p>
+      {error && <div role="alert" className="pv3-images__error">{error}</div>}
+      {notice && <div role="status" className="pv3-images__notice">{notice}</div>}
+      {uploading && <p role="status" className="prf-field-helper">Đang tải ảnh…</p>}
+      {EXPERIENCE_IMAGE_CATEGORIES.map(category => {
+        const inputId = `image-${category.value}`
+        return <div key={category.value} className="prf-field-group">
+          <span className="prf-label" id={`${inputId}-label`}>{category.label} *</span>
+          <ul className="pv3-images__list">
+            {images.map((image, index) => image.category !== category.value ? null : (
+              <li key={image.file_id ?? image.url} className="pv3-images__item">
+                {(image.previewUrl || image.url?.startsWith('/api/prf/media/'))
+                  ? <img src={image.previewUrl || image.url} alt="" className="pv3-images__thumb" />
+                  : <span aria-hidden="true" className="pv3-images__thumb pv3-images__thumb--empty" />}
+                <span className="pv3-images__meta"><b>{image.file_name}</b><span>{image.width_px}×{image.height_px} · {mb(image.file_size_bytes)}</span></span>
+                <button type="button" className="pv3-iconbtn pv3-iconbtn--danger" aria-label={`Xoá ảnh ${image.file_name}`}
+                  aria-disabled={canRemoveImage(images, index) ? undefined : true} title={canRemoveImage(images, index) ? 'Xoá ảnh' : LAST_IMAGE} onClick={() => remove(index)}><TrashIcon /></button>
+              </li>
+            ))}
+          </ul>
+          <input id={inputId} type="file" className="pv3-upload__input" disabled={uploading} aria-labelledby={`${inputId}-label`} accept="image/jpeg,image/png,image/webp"
+            onChange={e => { void addFile(category.value, e.target.files?.[0]); e.target.value = '' }} />
+          <label className={`pv3-upload${uploading ? ' pv3-upload--busy' : ''}`} htmlFor={inputId}
+            onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (!uploading) void addFile(category.value, e.dataTransfer.files?.[0]) }}><UploadIcon />Tải ảnh lên<span className="pv3-upload__hint">Kéo thả ảnh vào đây hoặc bấm để chọn</span></label>
         </div>
-      ))}
+      })}
     </div>
   )
 }

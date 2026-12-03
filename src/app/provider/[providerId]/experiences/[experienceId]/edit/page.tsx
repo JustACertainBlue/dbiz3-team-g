@@ -36,8 +36,6 @@ export default function EditExperiencePage({
   const [saving, setSaving] = useState(false)
   const [uploading,setUploading]=useState(false)
   const [loadError,setLoadError]=useState('')
-  const [aiRefining, setAiRefining] = useState(false)
-  const [aiDraft, setAiDraft] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
   const [hasActiveBookings, setHasActiveBookings] = useState(false)
@@ -88,30 +86,6 @@ export default function EditExperiencePage({
     window.addEventListener('hab_role_changed', onRoleChanged)
     return () => { alive = false; window.removeEventListener('hab_role_changed', onRoleChanged) }
   }, [])
-
-  const handleAiRefine = async () => {
-    setAiRefining(true)
-    try {
-      const response = await fetch('/api/prf/ai/description', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ original_description: formData.description, craft_type: formData.category, target_audience: 'general', language: 'vi' }),
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'AI refine unavailable')
-      setAiDraft(data.refined_description_draft)
-    } catch (reason) {
-      setFeedback({ type: 'error', message: reason instanceof Error ? reason.message : 'AI refine unavailable' })
-    } finally {
-      setAiRefining(false)
-    }
-  }
-
-  const handleApplyAiDraft = () => {
-    if (aiDraft) {
-      setFormData(prev => ({ ...prev, description: aiDraft }))
-      setAiDraft(null)
-    }
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -178,7 +152,7 @@ export default function EditExperiencePage({
   const isLocalProvider = authorized
 
   return (
-    <div className="prf-container pv3-form" style={{ paddingBottom: '7rem' }}>
+    <div className="prf-container pv3-form" style={{ paddingBottom: '2rem' }}>
       {/* Header (screen 32, mockup 32) */}
       <Breadcrumb items={[{ label: 'Tổng quan', href: `/provider/${params.providerId}/dashboard` }, { label: 'Trải nghiệm của xưởng', href: `/provider/${params.providerId}/experiences` }, { label: formData.name ? `Sửa “${formData.name}”` : 'Sửa trải nghiệm' }]} />
       <div className="prf-spec-header">
@@ -272,8 +246,7 @@ export default function EditExperiencePage({
 
       <form method="post" onSubmit={handleSubmit}>
         <ExperienceFormBody craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={hasActiveBookings} images={images} setImages={setImages} setUploading={setUploading}
-          content={content} setContent={setContent} slots={slots} policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial}
-          aiRefining={aiRefining} aiDraft={aiDraft} onAiRefine={handleAiRefine} onApplyDraft={handleApplyAiDraft} onDismissDraft={() => setAiDraft(null)} />
+          content={content} setContent={setContent} slots={slots} policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
 
         {/* Sticky Actions Bar */}
         <div className="prf-sticky-footer">

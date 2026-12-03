@@ -8,7 +8,7 @@ import { calculateAvailability } from './availability'
 import { cardView, experienceImage, listableRows, experienceImages, providerImages, type CardView } from './v3-home'
 import { resultView, type ResultView } from './v3-search'
 import { aboutParagraphs } from './v3-detail'
-import { craftLabel, parseDistance, parseStringList, SUITABLE_FOR, rowCraft } from './vocabulary'
+import { craftLabel, parseDistance, parseHighlights, parseStringList, SUITABLE_FOR, rowCraft } from './vocabulary'
 import { initials } from '../../app/components/nav/nav-model'
 import { landscapeFirst, uniqueImages, type ImageRef } from '../prf/media-urls'
 
@@ -61,7 +61,8 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
   const own = all.filter(row => row.provider.provider_id === providerId)
   // Cards without any image (own or village) are not listed (UI v3 integration 21/11).
   const listedIds = new Set(listableRows(seed).map(row => row.experience.experience_id))
-  const listed = own.filter(row => listedIds.has(row.experience.experience_id))
+  // show_on_profile (Xưởng D2): the owner can hide an experience on this page only; Explore, village page and AI use `own`/`all`.
+  const listed = own.filter(row => listedIds.has(row.experience.experience_id) && row.experience.show_on_profile !== 'false')
   const provider = seed.provider_profiles.find(row => row.provider_id === providerId)
   const version = provider && seed.provider_profile_versions.find(row => row.provider_id === providerId && row.version_no === provider.published_version_no)
   const village = provider && seed.villages.find(row => row.village_id === provider.village_id)
@@ -90,12 +91,16 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
     }
   }
 
-  const highlights = [
+  // provider_profiles.highlights (Xưởng D2): the owner's own 1–4 items; empty keeps the computed ones below.
+  const computedHighlights = [
     ...(founded > 0 ? [{ title: `Xưởng mở từ năm ${founded}`, sub: `${new Date(now).getUTCFullYear() - founded} năm làm nghề` }] : []),
     ...(max > 0 ? [{ title: `Nhận đoàn tới ${max} khách/ca`, sub: 'Đoàn đông hơn chia thành nhiều ca' }] : []),
     ...(languages.length ? [{ title: `Hướng dẫn ${languageText}`, sub: 'Ngôn ngữ hướng dẫn' }] : []),
     ...(hours ? [{ title: `Nhận đoàn ${hours.range}`, sub: hours.time }] : []),
   ]
+
+  const own4 = parseHighlights(provider.highlights).slice(0, 4)
+  const highlights = own4.length ? own4 : computedHighlights
 
   const info = [
     { label: 'Địa chỉ', value: [version.location_address, km !== null ? `cách trung tâm khoảng ${km.toLocaleString('vi-VN')} km` : ''].filter(Boolean).join(' · ') },

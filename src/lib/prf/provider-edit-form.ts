@@ -1,8 +1,12 @@
 // PRF128 Edit Provider Profile form helpers (slice A, US-4).
 // The form shows only FR-004 inputs, filled from the API (no hard-coded demo values, decision Q1
 // 2026-11-04), and Save sends only the fields the Provider changed.
+import { craftLabel } from '@/lib/explore/vocabulary'
 
 export const PROVIDER_CRAFT_TYPES = ['Ceramics', 'Silk/Textile', 'Woodcarving', 'Food/Culinary', 'Metalwork', 'Paper/Painting', 'Other'] as const
+
+/** Select options: stored English value, Vietnamese label (same labels as the public workshop page). */
+export const PROVIDER_CRAFT_OPTIONS = PROVIDER_CRAFT_TYPES.map(value => ({ value, label: craftLabel(value) }))
 
 /** ISO 8601 weekday labels (spec-BKG #28: 1 = Monday … 7 = Sunday). */
 export const WEEKDAY_LABELS: Record<number, string> = {
@@ -15,6 +19,9 @@ export interface OperatingHourRow {
   local_end: string
 }
 
+export const HIGHLIGHT_ROWS = 4
+export interface HighlightRow { title: string; sub: string }
+
 export interface ProviderEditForm {
   business_name: string
   craft_type: string
@@ -25,6 +32,12 @@ export interface ProviderEditForm {
   artisan_names: string
   phone_number: string
   business_email: string
+  /** Public workshop facts (provider_profiles, saved at once). */
+  parking_note: string
+  /** Digits as typed; '' = not set. */
+  founded_year: string
+  /** Always HIGHLIGHT_ROWS rows; blank rows are not saved. */
+  highlights: HighlightRow[]
   operating_hours: OperatingHourRow[]
 }
 
@@ -37,6 +50,13 @@ export interface ProviderProfileForForm {
   general_description?: string
   artisan_names?: string[]
   contact?: { phone_number?: string; business_email?: string }
+  parking_note?: string | null
+  founded_year?: string | number | null
+  /** villages.editorial_craft: what the public page shows as the craft. */
+  highlights?: Array<{ title: string; sub?: string }> | null
+  village_editorial_craft?: string
+  /** Facts the public page gathers from the workshop's experiences (read only here). */
+  from_experiences?: { capacity?: number; guide_languages: string[]; suitable_for: string[] }
 }
 
 /** F-SCHED-01 `operating_hours` (spec-BKG #78): ISO weekday keys, each an array of ranges. */
@@ -63,8 +83,28 @@ export function profileToForm(profile: ProviderProfileForForm, hours: OperatingH
     artisan_names: (profile.artisan_names ?? []).join(', '),
     phone_number: profile.contact?.phone_number ?? '',
     business_email: profile.contact?.business_email ?? '',
+    parking_note: profile.parking_note ?? '',
+    founded_year: profile.founded_year ? String(profile.founded_year) : '',
+    highlights: Array.from({ length: HIGHLIGHT_ROWS }, (_, index) => ({ title: profile.highlights?.[index]?.title ?? '', sub: profile.highlights?.[index]?.sub ?? '' })),
     operating_hours: operatingHoursToRows(hours),
   }
+}
+
+/** Rows to save: trimmed, blank titles dropped, "sub" only when typed. */
+const savedHighlights = (rows: HighlightRow[]) => rows
+  .map(row => ({ title: row.title.trim(), sub: row.sub.trim() }))
+  .filter(row => row.title)
+  .map(row => row.sub ? { title: row.title, sub: row.sub } : { title: row.title })
+
+/** '' when fine; a row with a description but no title cannot be saved. */
+export function highlightsError(rows: HighlightRow[]): string {
+  return rows.some(row => !row.title.trim() && row.sub.trim()) ? 'Mỗi điểm nổi bật cần có tiêu đề.' : ''
+}
+
+/** experience_visibility of the PATCH: only the switches that changed; undefined when none did. */
+export function buildVisibilityPatch(initial: Record<string, boolean>, current: Record<string, boolean>): Array<{ experience_id: string; show_on_profile: boolean }> | undefined {
+  const changed = Object.keys(current).filter(id => current[id] !== initial[id]).map(id => ({ experience_id: id, show_on_profile: current[id] }))
+  return changed.length ? changed : undefined
 }
 
 const splitNames = (value: string) => value.split(',').map(name => name.trim()).filter(Boolean)
@@ -80,6 +120,10 @@ export function buildProviderPatch(initial: ProviderEditForm, current: ProviderE
   for (const field of TEXT_FIELDS) {
     if (current[field] !== initial[field]) patch[field] = current[field]
   }
+  if (current.parking_note !== initial.parking_note) patch.parking_note = current.parking_note
+  if (current.founded_year !== initial.founded_year) patch.founded_year = current.founded_year.trim() === '' ? null : Number(current.founded_year)
+  const highlights = savedHighlights(current.highlights)
+  if (JSON.stringify(highlights) !== JSON.stringify(savedHighlights(initial.highlights))) patch.highlights = highlights.length ? highlights : null
   const names = splitNames(current.artisan_names)
   if (names.join('\n') !== splitNames(initial.artisan_names).join('\n')) patch.artisan_names = names
   if (!sameHours(initial.operating_hours, current.operating_hours)) {

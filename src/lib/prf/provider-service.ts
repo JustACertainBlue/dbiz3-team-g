@@ -12,6 +12,7 @@ import { filterProviderFields, type ProviderProfileInput } from './visibility'
 import { ProviderProfilePatchSchema } from './validators'
 import { recordAuditLog } from './audit-logger'
 import { demoRepository } from '../db/application-store'
+import { parseStringList } from '../explore/vocabulary'
 import { providerKey } from '../db/lock-keys'
 import { randomUUID } from 'node:crypto'
 import { mediaUrl } from './media-urls'
@@ -31,6 +32,18 @@ export class ForbiddenError extends Error {
   constructor(message = 'Forbidden: only owner can update provider profile') {
     super(message)
     this.name = 'ForbiddenError'
+  }
+}
+
+/** provider_profiles.highlights as stored (JSON text): [{title, sub?}], [] when empty or malformed. */
+function parseStoredHighlights(value: unknown): Array<{ title: string; sub?: string }> {
+  try {
+    const parsed = typeof value === 'string' && value ? JSON.parse(value) : []
+    if (!Array.isArray(parsed)) return []
+    return parsed.flatMap(item => item && typeof item === 'object' && typeof item.title === 'string' && item.title
+      ? [{ title: item.title, ...(typeof item.sub === 'string' && item.sub ? { sub: item.sub } : {}) }] : [])
+  } catch {
+    return []
   }
 }
 
@@ -155,6 +168,17 @@ export async function getProviderProfile(
     pricing,
     capacity,
     contact,
+    // Public, non-versioned facts of the workshop (provider_profiles); '' when not set.
+    parking_note: String(provider.parking_note ?? ''),
+    founded_year: String(provider.founded_year ?? ''),
+    highlights: parseStoredHighlights(provider.highlights),
+    // What the public page shows as the craft, and the facts it gathers from the experiences (read only in PRF128).
+    village_editorial_craft: String(village?.editorial_craft ?? '').trim(),
+    from_experiences: {
+      capacity,
+      guide_languages: [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.guide_languages)))],
+      suitable_for: [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.suitable_for)))],
+    },
     // FR-003 (#40): booking conditions of the shown version and the real weekly operating hours.
     booking_conditions: parseJsonObject(version?.booking_conditions),
     availability: { operating_hours: (await weeklyOperatingHours(providerId)) },
@@ -163,6 +187,8 @@ export async function getProviderProfile(
         experience_id: exp.experience_id, name: exp.name, category: exp.category,
         duration_minutes: exp.duration_minutes, max_participants: exp.max_participants, price_per_person: exp.price_per_person,
       })),
+    // Owner only (agencies get a whitelist): the switch "Hiện trên trang xưởng" of each experience (Xưởng D2).
+    experience_switches: activeExperiences.map(exp => ({ experience_id: exp.experience_id, name: exp.name, show_on_profile: String(exp.show_on_profile ?? 'true') !== 'false' })),
     quality_metrics: {
       total_bookings: (await demoRepository().all('bookings')).filter(row => experiences.some(exp => exp.experience_id === row.experience_id)).length,
       average_booking_value: 0,
@@ -233,6 +259,12 @@ export async function updateProviderProfile(
       const file=(await repository.find('stored_files',row=>row.file_id===image.file_id))!
       if (imageMetadataError({media_type:file.media_type,file_size_bytes:Number(file.file_size_bytes),width_px:Number(file.width_px),height_px:Number(file.height_px)})) throw new ForbiddenError('Invalid gallery image metadata')
     }
+  }
+
+  // Experience switches: every id must be an experience of this Provider (keyed read), checked before anything is written.
+  if (data.experience_visibility?.length) {
+    const own = new Set((await repository.where('experiences', { provider_id: providerId })).map(row => row.experience_id))
+    if (data.experience_visibility.some(item => !own.has(item.experience_id))) throw new ForbiddenError('Experience does not belong to this Provider')
   }
 
   // BR-007 (decision Q2, 2026-11-04): once a version is published, the review state of a later
@@ -332,6 +364,15 @@ export async function updateProviderProfile(
   if (data.profile_images) {
     ;(await repository.removeWhere('provider_version_media',{ provider_id: providerId, version_no: targetVersion }))
     ;(await Promise.all(data.profile_images.map(async (image,index)=>(await repository.insert('provider_version_media',{provider_id:providerId,version_no:targetVersion,file_id:image.file_id,category:image.category,display_order:String(index)})))))
+  }
+  // Public workshop facts: one keyed write on provider_profiles, inside the provider:<id> lock held by this function.
+  const publicFacts: Record<string, string> = {}
+  if (data.parking_note !== undefined) publicFacts.parking_note = data.parking_note.trim()
+  if (data.founded_year !== undefined) publicFacts.founded_year = data.founded_year === null ? '' : String(data.founded_year)
+  if (data.highlights !== undefined) publicFacts.highlights = data.highlights?.length ? JSON.stringify(data.highlights.map(item => item.sub ? { title: item.title, sub: item.sub } : { title: item.title })) : ''
+  if (Object.keys(publicFacts).length) (await repository.updateWhere('provider_profiles', { provider_id: providerId }, publicFacts))
+  for (const item of data.experience_visibility ?? []) {
+    ;(await repository.updateWhere('experiences', { experience_id: item.experience_id, provider_id: providerId }, { show_on_profile: String(item.show_on_profile) }))
   }
   if (data.operating_hours) {
     ;(await repository.removeWhere('provider_operating_hours', { provider_id: providerId }))

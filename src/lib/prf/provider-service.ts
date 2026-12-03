@@ -12,6 +12,7 @@ import { filterProviderFields, type ProviderProfileInput } from './visibility'
 import { ProviderProfilePatchSchema } from './validators'
 import { recordAuditLog } from './audit-logger'
 import { demoRepository } from '../db/application-store'
+import { parseStringList } from '../explore/vocabulary'
 import { providerKey } from '../db/lock-keys'
 import { randomUUID } from 'node:crypto'
 import { mediaUrl } from './media-urls'
@@ -155,6 +156,16 @@ export async function getProviderProfile(
     pricing,
     capacity,
     contact,
+    // Public, non-versioned facts of the workshop (provider_profiles); '' when not set.
+    parking_note: String(provider.parking_note ?? ''),
+    founded_year: String(provider.founded_year ?? ''),
+    // What the public page shows as the craft, and the facts it gathers from the experiences (read only in PRF128).
+    village_editorial_craft: String(village?.editorial_craft ?? '').trim(),
+    from_experiences: {
+      capacity,
+      guide_languages: [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.guide_languages)))],
+      suitable_for: [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.suitable_for)))],
+    },
     // FR-003 (#40): booking conditions of the shown version and the real weekly operating hours.
     booking_conditions: parseJsonObject(version?.booking_conditions),
     availability: { operating_hours: (await weeklyOperatingHours(providerId)) },
@@ -333,6 +344,11 @@ export async function updateProviderProfile(
     ;(await repository.removeWhere('provider_version_media',{ provider_id: providerId, version_no: targetVersion }))
     ;(await Promise.all(data.profile_images.map(async (image,index)=>(await repository.insert('provider_version_media',{provider_id:providerId,version_no:targetVersion,file_id:image.file_id,category:image.category,display_order:String(index)})))))
   }
+  // Public workshop facts: one keyed write on provider_profiles, inside the provider:<id> lock held by this function.
+  const publicFacts: Record<string, string> = {}
+  if (data.parking_note !== undefined) publicFacts.parking_note = data.parking_note.trim()
+  if (data.founded_year !== undefined) publicFacts.founded_year = data.founded_year === null ? '' : String(data.founded_year)
+  if (Object.keys(publicFacts).length) (await repository.updateWhere('provider_profiles', { provider_id: providerId }, publicFacts))
   if (data.operating_hours) {
     ;(await repository.removeWhere('provider_operating_hours', { provider_id: providerId }))
     ;(await Promise.all(data.operating_hours.filter(period => !period.is_closed).map(async period => (await repository.insert('provider_operating_hours', {

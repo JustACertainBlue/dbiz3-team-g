@@ -1,0 +1,23 @@
+/* PRF128 (Xưởng D1): sentence-case labels and buttons on this page only. The shared .spec-* classes keep their
+   uppercase style for the other screens. */
+.prf128 :is(.spec-form-label, .spec-btn-white, .spec-btn-black, .spec-section-num, .spec-form-section h2) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.prf128 .spec-form-label { font-size: 0.85rem; font-weight: 600; color: #374151; }
+.prf128 .p128-title { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 0 0 0.5rem; }
+.prf128 .p128-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem 2rem; align-items: start; }
+.prf128 .p128-grid > .p128-wide { grid-column: 1 / -1; }
+.prf128 .p128-field { min-width: 0; }
+.prf128 .p128-hint { font-size: 0.78rem; color: #6b7280; margin-top: 0.3rem; }
+.prf128 .p128-req { color: #b42318; }
+.prf128 .p128-note { font-size: 0.85rem; color: #4b5563; margin: 0 0 1rem; }
+.prf128 .p128-readonly { margin: 0; display: grid; gap: 0.2rem; }
+.prf128 .p128-readonly dt { font-size: 0.85rem; font-weight: 600; color: #374151; }
+.prf128 .p128-readonly dd { margin: 0; font-size: 0.9rem; color: #111827; }
+.prf128 .p128-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.4rem 0 0.75rem; padding: 0; list-style: none; }
+.prf128 .p128-chip { border: 1px solid #bbc7ba; border-radius: 8px; padding: 0.3rem 0.65rem; font-size: 0.85rem; background: #fffdf8; }
+.prf128 .p128-hours-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr auto; gap: 1rem; margin-bottom: 0.75rem; align-items: end; }
+.prf128 .p128-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1px solid #bbc7ba; border-radius: 10px; background: #fffdf8; color: #203229; cursor: pointer; }
+.prf128 .p128-icon-btn:hover { background: #f1f4ee; }
+.prf128 .p128-icon-btn svg { width: 18px; height: 18px; }

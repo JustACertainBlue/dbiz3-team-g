@@ -28,6 +28,9 @@ export const ProviderProfilePatchSchema = z.object({
   artisan_names: z.array(z.string()).optional(),
   location_address: z.string().max(500).optional(),
   general_description: z.string().max(3000).optional(),
+  // Public, non-versioned workshop facts on provider_profiles (migration 20261118120000): saved at once, no UBND review.
+  parking_note: z.string().max(500).optional(),
+  founded_year: z.number().int().min(1000).max(2100).nullable().optional(),
   phone_number: z.string().regex(/^[0-9+() -]{8,20}$/).optional(),
   business_email: z.string().email().optional(),
   operating_hours: z

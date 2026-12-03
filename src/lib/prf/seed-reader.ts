@@ -131,6 +131,8 @@ export interface SeedVillage {
   district: string
   city_province: string
   is_active: boolean
+  /** What the public workshop page shows as the craft (villages.editorial_craft). */
+  editorial_craft?: string
 }
 
 export async function loadVillages(): Promise<SeedVillage[]> {
@@ -143,6 +145,7 @@ export async function loadVillages(): Promise<SeedVillage[]> {
     district: r.district,
     city_province: r.city_province,
     is_active: r.is_active === 'true',
+    editorial_craft: r.editorial_craft || '',
   }))
 }
 

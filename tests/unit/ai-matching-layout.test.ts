@@ -1,13 +1,12 @@
 /**
- * Screen 22 uses the v2 layout of PR #286 (Khánh Linh, 25/11, replaces mockup v3 for this screen): the shared bar and
- * the chat frame stay in view, the history rail and the chat scroll on their own, the composer is a flex footer.
- * Old (mockup v3) -> new (v2) is listed in docs/build/ui-v3-spec-deviations.md.
+ * Screen 22 keeps its shared navigation in normal flow and fills the remaining viewport with the chat frame.
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
 const css = readFileSync('src/app/ai-matching/ai-matching.css', 'utf8')
+const composerSizing = readFileSync('src/app/ai-matching/composer-sizing.ts', 'utf8')
 const shell = readFileSync('src/app/shell.css', 'utf8')
 const rule = (selector: string) => css.split('}').map(r => r.trim()).filter(r => r.startsWith(selector + ' {') || r.startsWith(selector + '{')).join(';')
 
@@ -20,11 +19,12 @@ describe('suggestions only in the new-conversation state', () => {
 })
 
 describe('Screen 22 scroll behavior', () => {
-  it('keeps the shared bar in view for this screen only, and gives history and chat separate scroll areas', () => {
-    // The shared header file is not touched: the bar is made sticky by a rule that exists only while screen 22 is shown.
-    expect(css).toMatch(/body:has\(\.aim\)\s+\.hab-nav\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0/)
+  it('keeps the shared bar static for this screen only and fills the remaining viewport without a fixed subtraction', () => {
+    expect(css).toMatch(/body:has\(\.aim\)\s+\.hab-nav\s*\{[^}]*position:\s*static/)
     expect(shell).toMatch(/\.hab-nav\s*\{[^}]*position:\s*relative/)
-    expect(css).toMatch(/\.aim\s*\{[^}]*height:\s*calc\(100dvh\s*-\s*var\(--nav-h\)\)/)
+    expect(css).toMatch(/body:has\(\.aim\)\s+#page-content\s*\{[^}]*display:\s*flex;[^}]*flex:\s*1/)
+    expect(css).toMatch(/\.aim\s*\{[^}]*flex:\s*1/)
+    expect(css).not.toMatch(/height:\s*calc\(100dvh\s*-\s*var\(--nav-h\)\)/)
     expect(css).toMatch(/\.aim\s*\{[^}]*overflow:\s*hidden/)
     expect(rule('.aim__hist')).toMatch(/overflow-y:\s*auto/)
     expect(rule('.aim__stream')).toMatch(/overflow-y:\s*auto/)
@@ -34,7 +34,8 @@ describe('Screen 22 scroll behavior', () => {
   it('keeps the composer as a non-scrolling flex footer of the chat pane, with its note', () => {
     const dock = rule('.aim__dock')
     expect(dock).toMatch(/flex:\s*none/)
-    expect(dock).toMatch(/position:\s*relative/)
+    expect(dock).toMatch(/position:\s*sticky/)
+    expect(dock).toMatch(/bottom:\s*0/)
     expect(rule('.aim__pane')).toMatch(/min-height:\s*0/)
   })
   it('the history rail is a static column of the frame (no page-level sticky or 100vh rail)', () => {
@@ -45,23 +46,27 @@ describe('Screen 22 scroll behavior', () => {
 })
 
 describe('phone (< 768 px)', () => {
-  it('keeps the history and chat in the viewport without page-level scrolling', () => {
+  it('keeps the history and chat in the remaining viewport without adding a fixed frame height', () => {
     const phone = css.slice(css.indexOf('@media (max-width'))
-    expect(phone).toMatch(/\.aim\s*\{[^}]*height:\s*calc\(100dvh\s*-\s*var\(--nav-h\)\)/)
+    expect(phone).not.toMatch(/\.aim\s*\{[^}]*height:\s*calc\(/)
     expect(rule('.aim__side')).toMatch(/overflow:\s*hidden/)
     expect(rule('.aim__pane')).toMatch(/min-height:\s*0/)
     expect(rule('.aim__stream')).toMatch(/overflow-y:\s*auto/)
   })
-  it('chat composer: one-line textarea that grows while typing, send button on the same row', () => {
+  it('keeps one composer outside the scrolling stream in both initial and chat states', () => {
+    expect(page.match(/className="aim__col aim__dock"/g)).toHaveLength(1)
     expect(page).toMatch(/rows=\{1\}/)
-    expect(page).toMatch(/style\.height/)
-    expect(css).toMatch(/@media \(max-width: 767px\)[\s\S]*\.aim__dock \.aim__comp\s*\{[^}]*flex-direction:\s*row/)
-  })
-  it('gives mobile card actions room to stay readable and tappable', () => {
-    const phone = css.slice(css.lastIndexOf('@media (max-width: 767px)'))
-    expect(phone).toMatch(/\.aim__card-footer\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/)
-    expect(phone).toMatch(/\.aim__card-action:last-child\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/)
-    expect(phone).toMatch(/\.aim__card-action\s*\{[^}]*font-size:\s*13px/)
+    expect(page).toMatch(/resizeChatComposer/)
+    expect(composerSizing).toMatch(/scrollTop = scrollRegion\?\.scrollTop/)
+    expect(composerSizing).toMatch(/scrollRegion\.scrollTop = scrollTop/)
+    const streamStart = page.indexOf('className="aim__col aim__stream"')
+    const streamEnd = page.indexOf('</section>', streamStart)
+    const dock = page.indexOf('className="aim__col aim__dock"')
+    expect(dock).toBeGreaterThan(streamEnd)
+    expect(rule('.aim__comp textarea')).toMatch(/min-height:\s*0/)
+    expect(rule('.aim__comp textarea')).toMatch(/padding:\s*8\.5px\s+52px\s+8\.5px\s+0/)
+    expect(rule('.aim__send')).toMatch(/position:\s*absolute/)
+    expect(css).toMatch(/@media \(max-width: 767px\)[\s\S]*\.aim__dock \.aim__comp textarea\s*\{[^}]*padding:\s*10px\s+52px\s+10px\s+0/)
   })
 })
 
@@ -69,5 +74,53 @@ describe('independent history and chat scroll frames', () => {
   it('keeps both scroll regions bounded by the Screen 22 layout', () => {
     expect(rule('.aim__hist')).toMatch(/min-height:\s*0/)
     expect(rule('.aim__stream')).toMatch(/min-height:\s*0/)
+  })
+})
+
+describe('assistant turn layout', () => {
+  it('renders the intro before recommendations and sendable follow-up chips after them', () => {
+    const intro = page.indexOf('<p>{msg.text}</p>')
+    const cards = page.indexOf('className="aim__cards"')
+    const followUps = page.indexOf('className="aim__followups"')
+    expect(intro).toBeGreaterThanOrEqual(0)
+    expect(cards).toBeGreaterThan(intro)
+    expect(followUps).toBeGreaterThan(cards)
+    expect(page).toMatch(/handleSendMessage\(question\)/)
+  })
+
+  it('scrolls to the latest assistant message head, not the end of the stream', () => {
+    expect(page).toMatch(/latestAssistantRef\.current\?\.scrollIntoView\(\{\s*behavior:\s*'smooth',\s*block:\s*'start'\s*\}\)/)
+    expect(page).not.toMatch(/messagesEndRef\.current\?\.scrollIntoView/)
+  })
+
+  it('uses one full-width card per row at every viewport size', () => {
+    expect(rule('.aim__cards')).toMatch(/display:\s*flex/)
+    expect(rule('.aim__cards')).toMatch(/flex-direction:\s*column/)
+    expect(css).not.toContain('aim__village-cards')
+  })
+
+  it('keeps desktop card actions natural-width, right-aligned, and one row', () => {
+    expect(rule('.aim__card-actions')).toMatch(/display:\s*flex/)
+    expect(rule('.aim__card-actions')).toMatch(/justify-content:\s*flex-end/)
+    expect(rule('.aim__card-actions')).toMatch(/gap:\s*8px/)
+    expect(rule('.aim__card-action')).toMatch(/min-height:\s*36px/)
+    expect(rule('.aim__card-action')).toMatch(/flex:\s*none/)
+  })
+
+  it('uses the requested image sizes and a dedicated mobile primary-action row', () => {
+    expect(rule('.aim__card-row')).toMatch(/grid-template-columns:\s*128px\s+minmax\(0,\s*1fr\)\s+minmax\(190px,\s*240px\)/)
+    expect(rule('.aim__card-image')).toMatch(/width:\s*128px/)
+    expect(rule('.aim__card-image')).toMatch(/min-height:\s*88px/)
+    expect(rule('.aim__card-image .v3-cover')).toMatch(/object-fit:\s*cover/)
+    const mobile = css.slice(css.lastIndexOf('@media (max-width: 639px)'))
+    expect(mobile).toMatch(/\.aim__card-row\s*\{[^}]*grid-template-columns:\s*96px\s+minmax\(0,\s*1fr\)/)
+    expect(mobile).toMatch(/\.aim__card-image\s*\{[^}]*width:\s*96px;[^}]*height:\s*72px/)
+    expect(mobile).toMatch(/\.aim__card-price\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;[^}]*flex-direction:\s*column;[^}]*align-items:\s*flex-start;[^}]*text-align:\s*left/)
+    expect(mobile).toMatch(/\.aim__card-actions\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);[^}]*gap:\s*8px/)
+    expect(mobile).toMatch(/\.aim__card-action--primary\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;[^}]*grid-row:\s*1/)
+    expect(mobile).toMatch(/\.aim__card-action:first-child\s*\{[^}]*grid-column:\s*1;[^}]*grid-row:\s*2/)
+    expect(mobile).toMatch(/\.aim__card-action:last-child\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*2/)
+    expect(mobile).toMatch(/\.aim__card-action\s*\{[^}]*min-height:\s*40px/)
+    expect(mobile).toMatch(/\.aim__card-price\s*\{[^}]*flex-direction:\s*column/)
   })
 })

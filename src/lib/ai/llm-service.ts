@@ -1,7 +1,7 @@
 import { CloudflareAiClient, type CloudflareChatMessage } from './cloudflare-client'
 import { OpenRouterClient } from './openrouter-client'
 import { QuotaManager, type QuotaStatus } from './quota-manager'
-import { buildSystemPrompt, detectPromptInjection, detectUnauthorizedDataProbe } from './prompt-templates'
+import { buildRecommendationReasonsPrompt, buildSystemPrompt, detectPromptInjection, detectUnauthorizedDataProbe } from './prompt-templates'
 import { queryKnowledgeBase, type KnowledgeItem } from './knowledge-base'
 import type { TourContext } from '@/lib/matching/types'
 import { extractTourDate } from './tour-date'
@@ -162,6 +162,42 @@ export class ConversationalAiService {
     if (openRouter) this.openRouterClient = openRouter
   }
 
+  static async generateRecommendationReasons(input: {
+    customer_requirements: Record<string, unknown>
+    experiences: Array<{ experience_id: string; facts: Record<string, unknown> }>
+  }): Promise<Record<string, string>> {
+    const client = this.client.isConfigured() ? this.client : this.openRouterClient
+    if (!client.isConfigured()) throw new AiServiceUnavailableError()
+
+    let response: Awaited<ReturnType<typeof client.runChat>>
+    try {
+      response = await client.runChat([
+        { role: 'system', content: buildRecommendationReasonsPrompt() },
+        { role: 'user', content: JSON.stringify(input) },
+      ], { response_format: { type: 'json_object' } })
+    } catch {
+      throw new AiServiceUnavailableError()
+    }
+    if (!response.success || !response.text) throw new AiServiceUnavailableError()
+
+    let parsed: unknown
+    try {
+      parsed = this.cleanAndParseJson(response.text)
+    } catch {
+      throw new AiServiceUnavailableError()
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new AiServiceUnavailableError()
+    }
+
+    const ids = new Set(input.experiences.map(experience => experience.experience_id))
+    return Object.fromEntries(
+      Object.entries(parsed as Record<string, unknown>)
+        .filter(([id, reason]) => ids.has(id) && typeof reason === 'string' && reason.trim().length > 0)
+        .map(([id, reason]) => [id, (reason as string).trim()])
+    )
+  }
+
   /**
    * Processes a multi-turn conversation using Cloudflare Workers AI, with OpenRouter as a secondary provider.
    */
@@ -229,6 +265,7 @@ export class ConversationalAiService {
 
     const previousAssistantReplies: string[] = []
     const currentState = options?.state ?? {}
+    const previousFollowUps = options?.state?.previous_follow_up_questions?.slice(-12) ?? []
     const recentUserTurns = (options?.recentTurns ?? messages)
       .filter(message => message.sender?.toLowerCase() !== 'assistant')
       .slice(-2)
@@ -238,6 +275,10 @@ export class ConversationalAiService {
       {
         role: 'system',
         content: `Current structured conversation state (JSON): ${JSON.stringify(currentState)}`,
+      },
+      {
+        role: 'system',
+        content: `Follow-up chips already shown in earlier turns (do not repeat or closely paraphrase): ${JSON.stringify(previousFollowUps)}`,
       },
       {
         role: 'system',
@@ -365,7 +406,6 @@ export class ConversationalAiService {
       const followUps: string[] = Array.isArray(parsed.follow_up_questions)
         ? parsed.follow_up_questions.filter((question: unknown): question is string =>
           typeof question === 'string'
-          && !/(?:xuất phát|điểm đón|origin|from)/i.test(question)
         )
         : []
 
@@ -375,23 +415,6 @@ export class ConversationalAiService {
       const hasGroupSize = tourContext.group_size !== undefined && tourContext.group_size > 0
       const hasDate = Boolean(tourContext.target_date_or_range?.start_date)
       const hasBudget = tourContext.budget?.max_per_person !== undefined
-
-      if (!isPlatformOnlyGuidance && (!hasPreference || !hasGroupSize || !hasDate)) {
-        if (!hasGroupSize && !followUps.some(q => /số lượng khách|group size|pax|khách/i.test(q))) {
-          followUps.push(isVi ? 'Quý khách vui lòng cho biết số lượng khách dự kiến tham gia đoàn?' : 'Could you please specify your expected group size?')
-        }
-        if (!hasDate && !waivers.date && !followUps.some(q => /ngày|date|khi nào/i.test(q))) {
-          followUps.push(isVi ? 'Đoàn dự kiến khởi hành vào ngày nào (ví dụ: 25/11 hoặc Thứ Năm tuần tới)?' : 'What is your desired date or date range for the tour?')
-        }
-        if (!hasPreference && !waivers.craft && !followUps.some(q => /nghề|craft|trải nghiệm|thủ công/i.test(q))) {
-          followUps.push(isVi ? 'Đoàn quan tâm đến loại trải nghiệm làng nghề nào (ví dụ: gốm Bát Tràng, lụa Vạn Phúc, mộc Chàng Sơn, mây tre Phú Vinh)?' : 'Which craft or type of experience are you looking for (for example pottery, silk weaving, woodcarving)?')
-        }
-      }
-
-      // A missing budget is asked again, unless the Agency said the budget does not matter.
-      if (!isPlatformOnlyGuidance && !hasBudget && !waivers.budget && !followUps.some(q => /ngân sách|budget/i.test(q))) {
-        followUps.push(isVi ? 'Ngân sách dự kiến cho mỗi khách khoảng bao nhiêu?' : 'What is your expected budget per guest?')
-      }
 
       const finalContext = tourContext
       // If user has all 4 core fields, mark complete and match right away, but STILL keep follow-up questions to refine!

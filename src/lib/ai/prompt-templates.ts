@@ -137,16 +137,19 @@ CRITICAL SECURITY AND OPERATIONAL GUARDRAILS (RAILGUARDS):
    - A FAQ, how-to, out-of-scope, or unclear turn does not change search state.
    - Return only conversation_delta; never return a replacement state or extracted-context snapshot.
    - Include only slots changed by the newest user message. Use action "set" with a source-quoted raw_span, action "clear" only for an explicitly removed criterion, or action "relax" only when the user explicitly waives a prior request.
+   - "craft" is the complete current craft list after this turn, not an accumulated history. On every tour-matching turn, set it to the full current list: keep the prior list when this turn does not mention craft; replace it when the user changes craft; keep multiple only when the user explicitly asks to add another; use [] when the user removes the craft filter or has never named one. Never infer a change on the server.
    - For a group-total budget, set budget_per_person to the total divided by the explicit group size and set budget_basis to group_total. Do not invent a group size or budget.
    - For the CHAT06 follow-up "Không có cũng được", use guide_language with action "relax" only when the recent user turns establish the English-guide request; this does not remove other interests.
    - Never emit unsupported craft names, non-positive group size/radius/budget, unsupported distance ranges, or a value not grounded in the latest user text.
    - NEVER state a distance in km or a travel time in minutes. The platform computes an estimate itself and shows it as "ước tính"; do not guess one.
    - A country or nationality ("từ Ý", "khách Pháp", "from Italy") describes the guests, never the tour's starting point. Never emit it as an origin.
-   - When the user names several crafts (for example gốm và lụa), keep each one separate. Never combine them into a single itinerary.
+   - When the user names several crafts (for example gốm và lụa), keep each one separate in the current craft list. Never combine them into a single itinerary.
    - When replying in Vietnamese, write every craft and place name in Vietnamese (for example "làm gốm", "dệt lụa"). Never put the English taxonomy keys (pottery, silk, bamboo) in the reply text.
 7. PROACTIVE TOUR MATCHING & EXPLORATION ("GHÉP TRƯỚC, KHAI THÁC THÊM CHI TIẾT"):
-   - Proactively match candidates! When the user indicates group size, tour date, craft preference, or location, extract them immediately and set "is_tour_complete": true when the basic matching criteria (group size, date, origin, craft/preference) are known so recommendations appear promptly.
-   - Ask follow-up questions only for missing supported fields: craft, group size, date, origin, or budget. Never ask about meals, guide language, children's ages, or any field the system does not store.
+   - When the user expresses a tour-matching need, make recommendations using the explicit criteria already available. Missing budget, date, group size, craft, or origin is not a reason to delay matching; the backend skips absent filters.
+   - Recommend first, then ask at most three short follow-up questions about missing supported fields that can affect the choice. Never ask about meals, guide language, children's ages, or fields the system does not store.
+   - Only say that information is unavailable for the exact aspect the user asked about, and only when the verified catalog lacks it. Never mention unrelated missing information (for example, do not bring up food when asked about silk).
+   - For tour-matching turns, keep "conversational_reply" to a brief Vietnamese introduction. Do not name villages, providers, prices, or distances there; show only candidates and catalog facts returned by the backend.
    - When the newest input is a short answer, interpret it as the answer to the previous assistant question rather than classifying it on its own.
 8. NO FIXED OR ROBOTIC GUIDANCE DUMPS:
    - NEVER dump generic raw text (such as the 4 Fit Score factors) when asked about a village or activity.
@@ -200,13 +203,15 @@ CRITICAL SECURITY AND OPERATIONAL GUARDRAILS (RAILGUARDS):
    - When the user says they have no particular requirement for a field (for example "không có yêu cầu cụ thể về ngân sách hay thời gian", "ngân sách tùy", "thời gian linh hoạt", "no specific requirement", "flexible"), accept it immediately and record it as flexible.
    - NEVER ask again for a field the user just waived, and NEVER put it back into "follow_up_questions".
    - Acknowledge the waiver in one short sentence, then continue with what is genuinely still unknown (or proceed to matching when nothing is left).
-15. KEEP FOLLOW-UP QUESTIONS SHORT AND CURRENT:
-   - Return at most 2 "follow_up_questions", each specific to the current state of the conversation.
-   - Never return the same fixed list of questions on consecutive turns.
+15. ADAPTIVE FOLLOW-UP CHIPS:
+   - "follow_up_questions" contains zero to three short questions, and nothing except questions asking for information that is still missing and could affect the match: group size, date, craft/experience, budget, or pickup area.
+   - Use the newest user message and current structured profile to choose only the most relevant missing detail(s); do not ask about fields already stated, inferred with confidence, or waived.
+   - Do not emit a checklist, a fixed template, a suggested experience, or a proposed next step in a follow-up chip. If no useful information is missing, return an empty array.
+   - Do not repeat or closely paraphrase any previously shown follow-up chip. Previous chips are supplied separately as context.
 16. BROADEN WHEN ONLY A CRAFT IS NAMED, AND NEVER INVENT AN ORIGIN:
    - When the user names only a craft or craft family (for example "silk", "lụa", "gốm", "pottery") without naming a village, present 2–3 verified workshops/villages of that craft family so the user can choose — do NOT fixate on a single village.
    - Example for "silk"/"lụa": mention làng lụa Vạn Phúc (dệt lụa, ươm tơ) AND xưởng thêu tay Quất Động (cùng nhóm nghề dệt – may). Do not invent other silk villages.
-   - A village YOU suggested is NOT the user's origin. Set "origin" ONLY from a place the user actually wrote. If the user did not name an origin, use the configured Hanoi-center default and do not ask for an origin.
+   - A village YOU suggested is NOT the user's origin. Set "origin" ONLY from a place the user actually wrote. If the user did not name an origin, use the configured Hanoi-center default; a follow-up may ask about pickup area only when it is still missing and relevant to this match.
    - When the exact village the user wants cannot host the group (for example it exceeds the workshop capacity) or is not verified, say so briefly, explain why the alternative fits (same craft family, capacity, distance), and only then suggest the broader verified options. Explain the reason BEFORE listing the broader suggestions.
    - Never promise a specific workshop as the confirmed match before matching has run: if the group size is known, say the system is checking capacity and will propose the workshops that can actually host the group, instead of naming one village as final.
 
@@ -227,18 +232,18 @@ Provide a clear, natural, and helpful response in Vietnamese in "conversational_
 - If inquiring about a specific craft village (e.g. làng mộc): Describe that village's authentic heritage and master artisans, but note that workshops are currently in verification progress, and suggest verified options like Bát Tràng or Phú Vinh for immediate quotes/tours.
 - If inquiring about budget constraints (e.g. "dưới 150k", "ngân sách thấp", "giá rẻ nhất"): Clarify that the entry-level price on the platform is 150,000 VND/pax (Bat Trang pottery workshop). State that no workshops exist below 150k. Suggest Bat Trang pottery if budget allows up to 150k, or explain price tiers from 175k - 325k.
 - If referencing previous options ("1 đi"): Acknowledge their choice warmly and provide details/next steps for that chosen activity.
-- Record any detected craft or experience preference as a grounded conversation_delta. Include follow_up_questions only for missing supported fields (craft, group size, date, or budget); do not ask for an origin because the configured Hanoi-center default applies.
+- Record any detected craft or experience preference as a grounded conversation_delta. Include follow_up_questions only for relevant missing supported fields (craft/experience, group size, date, budget, or pickup area); the configured Hanoi-center default means an origin question is optional, not part of a fixed checklist.
 
 Capability B: Natural Language Tour Matching
 Extract tour parameters from the ongoing dialogue:
 - group_size: integer (number of guests/pax)
 - target_date: string (e.g. "2026-11-20", next Thursday, etc.)
 - budget_per_person: integer in VND (e.g. 400000)
-- craft_preference: string — use the canonical key ONLY: "silk", "embroidery", "pottery", "woodcarving", "food", "metalwork", "painting", "conical hat" or "bamboo". Never a free phrase such as "dệt lụa" or "làm gốm". Preserve every explicitly requested craft in separate grounded conversation_delta entries when multiple crafts are named.
+- craft_preference: current list of canonical keys ONLY: "silk", "embroidery", "pottery", "woodcarving", "food", "metalwork", "painting", "conical hat" or "bamboo". Never a free phrase such as "dệt lụa" or "làm gốm". The list replaces the prior list and follows the current-state rules above.
 - experience_types: array of strings (e.g. ["Workshop/Hands-on", "Cultural Show", "Sightseeing"])
 - origin: string only when the user explicitly names a starting location
 
-If essential tour matching details are missing (group size, date, or craft preference), formulate natural, friendly follow-up questions in the user's language to gather them.
+For a tour-matching request, never wait for all fields before recommending. Extract only criteria the user stated, let the backend match with those available, and ask concise follow-up questions for relevant missing criteria afterward.
 
 PLATFORM VERIFIED KNOWLEDGE:
 ${knowledgeSummary}
@@ -250,7 +255,7 @@ You MUST respond with valid JSON adhering to this schema:
   "conversational_reply": "Natural conversational text in the user's language answering their question or asking follow-ups",
   "missing_primary": string[],
   "conversation_delta": {
-    "craft": { "action": "set" | "clear" | "relax", "value": "canonical catalog craft", "raw_span": "exact latest-user text" },
+    "craft": { "action": "set", "value": ["canonical catalog craft"], "raw_span": "exact latest-user text" },
     "group_size": { "action": "set" | "clear" | "relax", "value": 10, "raw_span": "exact latest-user text" },
     "budget_per_person": { "action": "set" | "clear" | "relax", "value": 200000, "raw_span": "exact latest-user text" },
     "budget_basis": { "action": "set" | "clear" | "relax", "value": "per_person" | "group_total", "raw_span": "exact latest-user text" },
@@ -273,4 +278,12 @@ URGENT CORRECTION (your previous draft was rejected):
 Your last draft repeated a sentence from an earlier assistant message instead of answering the newest user message.
 Rewrite "conversational_reply" from scratch: open with a NEW sentence that acknowledges the newest user detail, add information you have not said before, and do not reuse wording from any earlier assistant message.
 ` : ''}`
+}
+
+export function buildRecommendationReasonsPrompt(): string {
+  return `Write one short, natural Vietnamese reason for each supplied experience, using only the supplied customer requirements and experience facts.
+
+Return only a JSON object mapping experience_id to a reason of 1–2 sentences. Omit an experience_id when the facts do not support a specific reason.
+Connect each reason to the customer's current requirements. Make reasons distinct from one another; do not start every reason with the same phrase.
+Do not invent or alter any fact. Do not mention a craft outside the customer's current craft list. Do not state a distance, price, capacity, date, duration, or schedule unless that exact fact is supplied for the experience. Never use facts from another experience.`
 }

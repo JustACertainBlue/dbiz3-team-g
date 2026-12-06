@@ -7,8 +7,9 @@ import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, handoffOutcome, matchResultsView
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
-import { conciseExplanation, perGuest, recommendationCardView } from './card-view'
+import { hasRecommendationDetails, recommendationCardView, recommendationPriceSummary } from './card-view'
 import { additionalSuggestionPrompt } from './suggestion-prompt'
+import { resizeChatComposer } from './composer-sizing'
 import { useAgencySession } from './agency-name'
 import { ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles } from 'lucide-react'
 import CoverImage from '../explore/v3/CoverImage'
@@ -25,6 +26,7 @@ interface Message {
   sent_at: string
   dateLine?: string
   clarificationQuestions?: string[]
+  followUps?: string[]
   recommendations?: any[]
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
   relaxationLines?: string[]
@@ -55,7 +57,8 @@ export default function AiMatchingScreen() {
   const [chips, setChips] = useState<string[]>([])
   const [history, setHistory] = useState<{ session_id: string; title: string; last_activity_at: string }[]>([])
   const [chatStatus, setChatStatus] = useState<Record<string, string>>({})
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const latestAssistantRef = useRef<HTMLDivElement>(null)
+  const chatStreamRef = useRef<HTMLElement>(null)
   const epochRef = useRef(0) // bumps when another conversation is opened: late answers of the old one are dropped
   const shownRef = useRef<string | null | undefined>(undefined) // session id of the URL the screen shows (null = new)
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
@@ -69,17 +72,21 @@ export default function AiMatchingScreen() {
     else startNew(false)
   }, [role, wanted])
 
-  // Chat composer: one line that grows with the text (phone), back to one line after sending.
   useEffect(() => {
-    const el = chatInputRef.current
-    if (!el) return
-    el.style.height = 'auto'
-    if (inputText) el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+    resizeChatComposer(chatInputRef.current, chatStreamRef.current)
   }, [inputText])
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, loading])
+    const resize = () => resizeChatComposer(chatInputRef.current, chatStreamRef.current)
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+
+  useEffect(() => {
+    if (messages[messages.length - 1]?.sender === 'Assistant') {
+      latestAssistantRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [messages])
 
   // A matching session is created when the first message is sent (not when the page or a new conversation opens).
   const initializeSession = async (): Promise<string | null> => {
@@ -214,10 +221,11 @@ export default function AiMatchingScreen() {
       if (outcome.kind === 'clarify') {
         addAssistant({ text: outcome.reply ?? 'Mình cần thêm một vài thông tin để tìm trải nghiệm hợp với đoàn của bạn:', clarificationQuestions: outcome.questions, dateLine })
       } else if (outcome.kind === 'match') {
+        const intro = [outcome.reply, dateLine].filter(Boolean).join(' ')
         if (outcome.profiles) {
-          for (const item of outcome.profiles) await fetchMatchingResults(item.profile, dateLine, id, item.label)
+          for (const item of outcome.profiles) await fetchMatchingResults(item.profile, id, item.label, intro, outcome.questions ?? [])
         } else {
-          await fetchMatchingResults(outcome.profile, dateLine, id)
+          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.questions ?? [])
         }
       } else if (outcome.kind === 'answer') {
         addAssistant({ text: outcome.text })
@@ -243,7 +251,13 @@ export default function AiMatchingScreen() {
    * Calls the real matching pipeline via the server API. A failure shows the #27 message with Retry;
    * no offline or fabricated result is ever shown (FR-003, BR-017).
    */
-  const fetchMatchingResults = async (profile: unknown, dateLine?: string, id: string | null = sessionId, craftLabel?: string) => {
+  const fetchMatchingResults = async (
+    profile: unknown,
+    id: string | null = sessionId,
+    craftLabel?: string,
+    intro?: string,
+    followUps: string[] = [],
+  ) => {
     const epoch = epochRef.current
     const result = await postJson('/api/ait/matching', { session_id: id, tour_preference_profile: profile })
     if (epoch !== epochRef.current) return
@@ -254,28 +268,26 @@ export default function AiMatchingScreen() {
     const { top: topMatches, additional } = matchResultsView(result.body)
     if (topMatches.length > 0) {
       addAssistant({
-        text: craftLabel
+        text: intro || (craftLabel
           ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
-          : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:',
-        dateLine,
+          : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:'),
         recommendations: topMatches,
         additionalSuggestions: additional,
+        followUps,
       })
     } else {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012)
       const view = noMatchView(result.body)
-      addAssistant({ text: view.prompt, relaxationLines: view.lines, dateLine })
+      addAssistant({ text: intro || view.prompt, relaxationLines: view.lines, followUps, })
     }
   }
 
-  // Request Quote / Chat: open Messages (COM048) with the Chat selected only after success (#31).
   const runHandoff = async (kind: 'quote' | 'chat', experienceId: string, statusKey: string) => {
     if (!sessionId) return
-    const setStatus = setChatStatus
-    setStatus(prev => ({ ...prev, [statusKey]: kind === 'quote' ? 'Đang gửi yêu cầu báo giá…' : 'Đang mở cuộc trò chuyện…' }))
+    setChatStatus(prev => ({ ...prev, [statusKey]: kind === 'quote' ? 'Đang gửi yêu cầu báo giá…' : 'Đang mở cuộc trò chuyện…' }))
     const outcome = handoffOutcome(await postJson(`/api/ait/sessions/${sessionId}/${kind}`, { experience_id: experienceId }))
     if (outcome.kind === 'success') router.push(outcome.navigateTo)
-    else setStatus(prev => ({ ...prev, [statusKey]: outcome.text }))
+    else setChatStatus(prev => ({ ...prev, [statusKey]: outcome.text }))
   }
 
   const handleRequestQuote = (experienceId: string) => runHandoff('quote', experienceId, experienceId)
@@ -305,220 +317,213 @@ export default function AiMatchingScreen() {
 
       <div className="aim__pane">
         {isNew ? (
-        <div className="aim__col aim__empty">
-          <h1 className="aim__hello"><Sparkles aria-hidden="true" />Chào {agencyName || 'bạn'}, đoàn tiếp theo cần gì?</h1>
-          <form className="aim__comp" method="post" onSubmit={e => { e.preventDefault(); handleSendMessage() }}>
-            <label className="v3-sr" htmlFor="matching-prompt-input">Tin nhắn cho Ghép tour AI</label>
-            <textarea
-              id="matching-prompt-input"
-              value={inputText}
-              maxLength={2000}
-              rows={2}
-              onChange={e => setInputText(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage() } }}
-              placeholder="Kể về đoàn của bạn: bao nhiêu khách, đi ngày nào, ngân sách, muốn làm gì…"
-            />
-            <div className="aim__cbar">
-              <button id="send-message-btn" type="submit" className="aim__send" aria-label="Gửi" disabled={!hydrated || !inputText.trim() || loading}><ArrowUp aria-hidden="true" /></button>
-            </div>
-          </form>
-          <div className="aim__sugg">
+          <section className="aim__col aim__stream aim__empty" aria-label="Bắt đầu ghép tour">
+            <h1 className="aim__hello"><Sparkles aria-hidden="true" />Chào {agencyName || 'bạn'}, đoàn tiếp theo cần gì?</h1>
+            <div className="aim__sugg">
             {/* Mockup 22 examples: they fill the input and are never sent automatically. */}
             {['25 học sinh, muốn tự làm sản phẩm', 'Khách Hàn Quốc 15 người', 'Team building 30 người', 'Tour nửa ngày, dưới 200.000 ₫/khách'].map(text => <button key={text} type="button" className="aim__sg" onClick={() => setInputText(text)}><Sparkles aria-hidden="true" />{text}</button>)}
-          </div>
-          <p className="aim__note">AI chỉ gợi ý trải nghiệm và ngày còn trống. Bạn tự chọn và gửi yêu cầu đặt chỗ cho xưởng.</p>
-        </div>
-        ) : (<>
-        {/* #188, screen-spec-AIT121 §3 #1: the screen heading; brand, navigation and account come from the shared shell. */}
-        <div className="aim__top"><div className="aim__col aim__topin">
-          <h1 className="aim__h1">Ghép tour AI</h1>
-          {chips.length > 0 && <><span className="aim__sub">AI đã hiểu:</span>{chips.map(chip => <span key={chip} className="aim__chip">{chip}</span>)}</>}
-        </div></div>
-
-        <section className="aim__col aim__stream" aria-label="Cuộc trò chuyện với AI">
-          {messages.map(msg => msg.sender === 'Agency' ? (
-            <div key={msg.id} className="aim__me">{msg.text}</div>
-          ) : (
-            <div key={msg.id} className="aim__ai" style={msg.recommendations?.length ? { width: '100%' } : undefined}>
-              {spark}
-              <div className="aim__b">
-                <p>{msg.text}</p>
-                {msg.recomputed && <p className="aim__cap">Gợi ý được tính lại theo giá và lịch hiện tại.</p>}
-                <div className="aim__meta">Trợ lý AI • {msg.sent_at}</div>
-
-                {/* #156: the date the assistant understood, so the Agency can correct it */}
-                {msg.dateLine && <p id="understood-date" className="aim__date">{msg.dateLine}</p>}
-
-                {/* Relaxation suggestions (BR-011, FR-012, #23, #24) */}
-                {msg.relaxationLines && msg.relaxationLines.length > 0 && (
-                  <ul id="relaxation-suggestions" className="aim__list">
-                    {msg.relaxationLines.map(line => <li key={line}>{line}</li>)}
-                  </ul>
-                )}
-
-                {/* Temporary AI Failure: Retry re-analyzes the saved conversation (#33) or resends an unsent message (#36) */}
-                {msg.retry && (
-                  <button
-                    id="retry-analysis-btn"
-                    className="aim__btn aim__btn--p aim__retry"
-                    onClick={() => analyze(msg.retry === 'resend' && msg.retryText ? { sender: 'Agency', text: msg.retryText } : { retry: true })}
-                    disabled={loading}
-                  >
-                    Thử lại
-                  </button>
-                )}
-
-                {/* Clarification questions follow-up list */}
-                {msg.clarificationQuestions && msg.clarificationQuestions.length > 0 && (
-                  <div id="clarification-box" className="aim__clar">
-                    <strong>Cần làm rõ thêm:</strong>
-                    <ul>{msg.clarificationQuestions.map((q, idx) => <li key={idx}>{q}</li>)}</ul>
-                  </div>
-                )}
-
-                {/* Result cards (v2 of PR #286): image, heading, facts, why, highlights, price, then Chat / schedule / quote */}
-                {msg.recommendations && msg.recommendations.length > 0 && (
-                  <div id="recommendations-container" className="aim__cards">
-                    {msg.recommendations.map((rec) => {
-                      const view = cardOf(rec)
-                      const tags = rec.card?.tags ?? view.tags
-                      const metadata = tags.filter((tag: string) =>
-                        /^(Tối đa|Đặt trước)\b/.test(tag) || /\d.*(phút|giờ)/i.test(tag)
-                      )
-                      const takeHome = tags.includes('Mang sản phẩm về')
-                      const quoteStatus = chatStatus[rec.experience_id]
-                      const providerStatus = chatStatus[rec.provider_id]
-                      return (
-                        <article key={rec.experience_id} className="v3-card aim__card">
-                          {rec.card && (
-                            <Link href={view.href} className="aim__card-media" tabIndex={-1} aria-hidden="true">
-                              <CoverImage image={rec.card.image} alt="" sizes={RESULT_SIZES} priority="lazy" />
-                            </Link>
-                          )}
-                          <div className="aim__card-main">
-                            <header className="aim__card-heading">
-                              <h3 className="aim__card-title v3r__name"><Link href={view.href}>{view.name}</Link></h3>
-                              <p className="aim__card-location v3r__where">
-                                {rec.card
-                                  ? <Link href={`/village/${rec.card.villageId}`} className="v3r__village">{rec.card.villageLine}</Link>
-                                  : view.where}
-                                {view.providerName && <><span className="v3r__dot"> · </span><span>{view.providerName}</span></>}
-                              </p>
-                              {rec.card?.craft && <p className="aim__card-craft v3r__craft">{rec.card.craft}</p>}
-                            </header>
-
-                            {metadata.length > 0 && (
-                              <ul className="aim__card-meta" aria-label="Thông tin trải nghiệm">
-                                {metadata.map((tag: string) => <li key={tag}>{tag}</li>)}
-                              </ul>
-                            )}
-
-                            {view.why && (
-                              <p className="aim__why">
-                                <b>Vì sao hợp:</b> {conciseExplanation(view.why)}
-                              </p>
-                            )}
-
-                            {rec.card?.highlights?.length > 0 && (
-                              <section className="aim__card-highlights" aria-label="Điểm nổi bật">
-                                <h4>Điểm nổi bật</h4>
-                                <ul className="v3-ben">
-                                  {rec.card.highlights.map((text: string) => <li key={text}><Check aria-hidden="true" /><span>{text}</span></li>)}
-                                </ul>
-                              </section>
-                            )}
-
-                            {(rec.card?.price.kind === 'group' || view.pricePerPerson) && (
-                              <section className="aim__card-price" aria-label="Giá trải nghiệm">
-                                <div className="aim__price-primary">
-                                  {rec.card?.price.kind === 'group' ? <>
-                                    <span className="aim__price-total"><b className="v3r__total">{vnd(rec.card.price.total)}</b></span>
-                                    {perGuest(rec.card.price) !== null && <span className="aim__price-perguest">{vnd(perGuest(rec.card.price)!)}/khách</span>}
-                                    <span className="aim__price-guests">{rec.card.price.guests} khách</span>
-                                  </> : <>
-                                    <span className="aim__price-label">Giá từ</span>
-                                    <b className="v3r__total">{view.pricePerPerson}<span className="aim__price-perguest">/khách</span></b>
-                                  </>}
-                                </div>
-                                <div className="aim__price-details">
-                                  {rec.card?.price.kind === 'group' && rec.card.price.old !== null && <span className="v3r__old">{vnd(rec.card.price.old)}</span>}
-                                  {rec.card?.price.kind === 'group' && rec.card.price.note && <span className={rec.card.price.old !== null ? 'v3r__disc' : 'v3r__nodisc'}>{rec.card.price.note}</span>}
-                                  {rec.card?.included && <span className="aim__included">Đã gồm vật liệu và người hướng dẫn</span>}
-                                  {takeHome && <span className="aim__included">Mang sản phẩm về</span>}
-                                </div>
-                              </section>
-                            )}
-
-                            <footer className="aim__card-footer">
-                              <button
-                                id={`chat-btn-${rec.provider_id}`}
-                                className="aim__btn aim__btn--s aim__card-action"
-                                onClick={() => handleChat(rec.experience_id, rec.provider_id)}
-                              >
-                                <MessageSquare aria-hidden="true" /><span>Chat</span>
-                              </button>
-                              <Link className="aim__btn aim__btn--p aim__card-action" href={view.scheduleHref}>
-                                Xem lịch trống <ChevronRight aria-hidden="true" />
-                              </Link>
-                              <button
-                                className="aim__btn aim__btn--s aim__card-action"
-                                onClick={() => handleRequestQuote(rec.experience_id)}
-                              >
-                                Xin báo giá
-                              </button>
-                            </footer>
-
-                            {providerStatus && (
-                              <div className="aim__status">
-                                {providerStatus === HANDOFF_FAILURE_TEXT ? (
-                                  <>{HANDOFF_FAILURE_TEXT}{' '}<button className="handoff-retry-btn" onClick={() => handleChat(rec.experience_id, rec.provider_id)}>Thử lại</button></>
-                                ) : providerStatus}
-                              </div>
-                            )}
-                            {quoteStatus && (
-                              <div className="aim__status">
-                                {quoteStatus === HANDOFF_FAILURE_TEXT ? (
-                                  <>{HANDOFF_FAILURE_TEXT}{' '}<button className="handoff-retry-btn" onClick={() => handleRequestQuote(rec.experience_id)}>Thử lại</button></>
-                                ) : quoteStatus}
-                              </div>
-                            )}
-                          </div>
-                        </article>
-                      )
-                    })}
-                  </div>
-                )}
-                {/* "Gợi ý thêm": choosing one sends a follow-up question through the composer path (additionalSuggestionPrompt) */}
-                {msg.additionalSuggestions && msg.additionalSuggestions.length > 0 && (
-                  <section className="aim__suggestions" aria-label="Gợi ý thêm">
-                    <h4>Gợi ý thêm</h4>
-                    <ul>
-                      {msg.additionalSuggestions.map((rec) => (
-                        <li key={rec.experience_id}>
-                          <button
-                            type="button"
-                            className="aim__suggestion"
-                            onClick={() => handleSendMessage(additionalSuggestionPrompt(rec))}
-                            disabled={loading}
-                          >
-                            <span>{rec.experience_name || 'Trải nghiệm được gợi ý'}{rec.village_name ? ` · ${rec.village_name}` : ''}</span>
-                            <ChevronRight aria-hidden="true" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
+            </div>
+          </section>
+        ) : (
+          <>
+            <div className="aim__top">
+              <div className="aim__col aim__topin">
+                <h1 className="aim__h1">Ghép tour AI</h1>
+                {chips.length > 0 && <><span className="aim__sub">AI đã hiểu:</span>{chips.map(chip => <span key={chip} className="aim__chip">{chip}</span>)}</>}
               </div>
             </div>
-          ))}
 
-          {loading && (
-            <div className="aim__loading"><span className="aim__dot" />{reloading ? 'Đang tải lại gợi ý…' : 'AI đang phân tích yêu cầu và đối chiếu các trải nghiệm đã xác minh…'}</div>
-          )}
+            <section ref={chatStreamRef} className="aim__col aim__stream" aria-label="Cuộc trò chuyện với AI">
+              {messages.map(msg => msg.sender === 'Agency' ? (
+                <div key={msg.id} className="aim__me">{msg.text}</div>
+              ) : (
+                <div
+                  key={msg.id}
+                  ref={msg.id === messages[messages.length - 1]?.id ? latestAssistantRef : undefined}
+                  className="aim__ai"
+                  style={msg.recommendations?.length ? { width: '100%' } : undefined}
+                >
+                  {spark}
+                  <div className="aim__b">
+                    <p>{msg.text}</p>
+                    {msg.recomputed && <p className="aim__cap">Gợi ý được tính lại theo giá và lịch hiện tại.</p>}
+                    {msg.dateLine && <p id="understood-date" className="aim__date">{msg.dateLine}</p>}
 
-          <div ref={messagesEndRef} />
-        </section>
+                    {msg.retry && (
+                      <button
+                        id="retry-analysis-btn"
+                        className="aim__btn aim__btn--p aim__retry"
+                        onClick={() => analyze(msg.retry === 'resend' && msg.retryText ? { sender: 'Agency', text: msg.retryText } : { retry: true })}
+                        disabled={loading}
+                      >
+                        Thử lại
+                      </button>
+                    )}
+
+                    {msg.clarificationQuestions && msg.clarificationQuestions.length > 0 && (
+                      <div id="clarification-box" className="aim__clar">
+                        <strong>Cần làm rõ thêm:</strong>
+                        <ul>{msg.clarificationQuestions.map((question, index) => <li key={index}>{question}</li>)}</ul>
+                      </div>
+                    )}
+
+                    {msg.relaxationLines && msg.relaxationLines.length > 0 && (
+                      <ul id="relaxation-suggestions" className="aim__list">
+                        {msg.relaxationLines.map(line => <li key={line}>{line}</li>)}
+                      </ul>
+                    )}
+
+                    {msg.recommendations && msg.recommendations.length > 0 && (
+                      <div id="recommendations-container" className="aim__cards">
+                        {msg.recommendations.map(rec => {
+                          const view = cardOf(rec)
+                          const price = view.price
+                          const priceSummary = recommendationPriceSummary(price, view.pricePerPerson)
+                          const metadata = [view.duration, view.capacity, view.booking, ...view.extraTags, view.distance].filter(Boolean)
+                          const quoteStatus = chatStatus[rec.experience_id]
+                          const chatStatusForProvider = chatStatus[rec.provider_id]
+
+                          return (
+                            <article key={rec.experience_id} className="aim__card">
+                              <div className="aim__card-row">
+                                <Link href={view.href} className="aim__card-image" aria-label={`Xem ${view.name}`}>
+                                  <CoverImage
+                                    image={view.image}
+                                    fallback={view.fallbackImage}
+                                    alt={view.name}
+                                    sizes={RESULT_SIZES}
+                                    priority="lazy"
+                                  />
+                                </Link>
+
+                                <div className="aim__card-main">
+                                  <div className="aim__card-heading">
+                                    <Link href={view.href} className="aim__card-title">{view.name}</Link>
+                                  </div>
+                                  <p className="aim__card-location">
+                                    {view.villageId
+                                      ? <Link href={`/village/${view.villageId}`}>{view.where}</Link>
+                                      : view.where}
+                                    {view.providerName && <> · {view.providerName}</>}
+                                  </p>
+                                  {metadata.length > 0 && <p className="aim__card-meta">{metadata.join(' · ')}</p>}
+                                </div>
+
+                                <div className="aim__card-price" aria-label="Giá trải nghiệm">
+                                  {priceSummary && (
+                                    <>
+                                      <span className="aim__price-label">{priceSummary.label}</span>
+                                      <strong className="aim__price-current">{vnd(priceSummary.primary)}</strong>
+                                      {priceSummary.perGuest !== null && (
+                                        <span className="aim__price-perguest">
+                                          {vnd(priceSummary.perGuest)}/khách · {priceSummary.guests} khách
+                                        </span>
+                                      )}
+                                      {priceSummary.old !== null && priceSummary.discountPercent !== null && (
+                                        <span className="aim__price-discount">
+                                          <del>{vnd(priceSummary.old)}</del>
+                                          <span>Giảm {priceSummary.discountPercent}%</span>
+                                        </span>
+                                      )}
+                                    </>
+                                  )}
+                                  {view.included && <p className="aim__included">Đã gồm vật liệu và người hướng dẫn</p>}
+                                </div>
+                              </div>
+
+                              <div className="aim__card-bottom">
+                                <div className="aim__card-actions">
+                                  <button
+                                    id={`chat-btn-${rec.provider_id}`}
+                                    className="aim__btn aim__btn--s aim__card-action"
+                                    onClick={() => handleChat(rec.experience_id, rec.provider_id)}
+                                  >
+                                    <MessageSquare aria-hidden="true" /><span>Chat</span>
+                                  </button>
+                                  <Link className="aim__btn aim__btn--p aim__card-action aim__card-action--primary" href={view.scheduleHref}>
+                                    Xem lịch trống <ChevronRight aria-hidden="true" />
+                                  </Link>
+                                  <button
+                                    className="aim__btn aim__btn--s aim__card-action"
+                                    onClick={() => handleRequestQuote(rec.experience_id)}
+                                  >
+                                    Xin báo giá
+                                  </button>
+                                </div>
+                              </div>
+
+                              {hasRecommendationDetails(view) && (
+                                <details className="aim__card-details">
+                                  <summary>Vì sao hợp và điểm nổi bật</summary>
+                                  <div className="aim__details-content">
+                                    {view.why.trim() && <p className="aim__details-why"><strong>Vì sao hợp:</strong> {view.why.trim()}</p>}
+                                    {view.highlights.length > 0 && (
+                                      <ul className="aim__card-highlights" aria-label="Điểm nổi bật">
+                                        {view.highlights.map(text => <li key={text}><Check aria-hidden="true" /><span>{text}</span></li>)}
+                                      </ul>
+                                    )}
+                                  </div>
+                                </details>
+                              )}
+
+                              {chatStatusForProvider && (
+                                <div className="aim__status">
+                                  {chatStatusForProvider === HANDOFF_FAILURE_TEXT ? (
+                                    <>{HANDOFF_FAILURE_TEXT}{' '}<button className="handoff-retry-btn" onClick={() => handleChat(rec.experience_id, rec.provider_id)}>Thử lại</button></>
+                                  ) : chatStatusForProvider}
+                                </div>
+                              )}
+                              {quoteStatus && (
+                                <div className="aim__status">
+                                  {quoteStatus === HANDOFF_FAILURE_TEXT ? (
+                                    <>{HANDOFF_FAILURE_TEXT}{' '}<button className="handoff-retry-btn" onClick={() => handleRequestQuote(rec.experience_id)}>Thử lại</button></>
+                                  ) : quoteStatus}
+                                </div>
+                              )}
+                            </article>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    {msg.followUps && msg.followUps.length > 0 && (
+                      <div className="aim__followups" aria-label="Câu hỏi tiếp theo">
+                        {msg.followUps.map(question => (
+                          <button key={question} type="button" className="aim__followup" onClick={() => handleSendMessage(question)} disabled={loading}>
+                            {question}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {msg.additionalSuggestions && msg.additionalSuggestions.length > 0 && (
+                      <section className="aim__suggestions" aria-label="Gợi ý thêm">
+                        <h4>Gợi ý thêm</h4>
+                        <ul>
+                          {msg.additionalSuggestions.map(rec => (
+                            <li key={rec.experience_id}>
+                              <button
+                                type="button"
+                                className="aim__suggestion"
+                                onClick={() => handleSendMessage(additionalSuggestionPrompt(rec))}
+                                disabled={loading}
+                              >
+                                <span>{rec.experience_name || 'Trải nghiệm được gợi ý'}{rec.village_name ? ` · ${rec.village_name}` : ''}</span>
+                                <ChevronRight aria-hidden="true" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {loading && <div className="aim__loading"><span className="aim__dot" />{reloading ? 'Đang tải lại gợi ý…' : 'AI đang phân tích yêu cầu và đối chiếu các trải nghiệm đã xác minh…'}</div>}
+            </section>
+          </>
+        )}
 
         <div className="aim__col aim__dock">
           <form
@@ -538,13 +543,14 @@ export default function AiMatchingScreen() {
               aria-label="Tin nhắn cho Ghép tour AI"
               onChange={e => setInputText(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage() } }}
-              placeholder="Hỏi thêm hoặc sửa yêu cầu…"
+              placeholder={isNew ? 'Kể về đoàn của bạn, hoặc hỏi trực tiếp về làng nghề…' : 'Hỏi thêm hoặc sửa yêu cầu…'}
             />
             <button id="send-message-btn" type="submit" className="aim__send" aria-label="Gửi" disabled={!hydrated || !inputText.trim() || loading}><ArrowUp aria-hidden="true" /></button>
           </form>
-          <p className="aim__note">AI có thể gợi ý chưa đúng. Kiểm tra lịch và giá ở trang trải nghiệm trước khi gửi yêu cầu.</p>
+          <p className="aim__note">{isNew
+            ? 'AI gợi ý trải nghiệm phù hợp; bạn có thể bổ sung thông tin sau.'
+            : 'AI có thể gợi ý chưa đúng. Kiểm tra lịch và giá ở trang trải nghiệm trước khi gửi yêu cầu.'}</p>
         </div>
-        </>)}
       </div>
     </div>
   )

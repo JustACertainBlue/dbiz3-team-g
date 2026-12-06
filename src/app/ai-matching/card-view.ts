@@ -2,31 +2,80 @@
 import type { RecommendationView } from './matching-view'
 import type { PriceView } from '@/lib/explore/v3-search'
 
-const vnd = (value: number) => `${value.toLocaleString('vi-VN')} ₫`
-
 export function recommendationCardView(rec: Partial<RecommendationView> & Pick<RecommendationView, 'experience_id' | 'provider_id'>) {
   const href = `/explore/experiences/${encodeURIComponent(rec.experience_id)}`
+  const card = rec.card
+  const tags = card?.tags ?? []
+  const duration = tags[0] ?? ''
+  const capacity = tags.find(tag => /^Tối đa\b/i.test(tag))
+    ?? (typeof rec.max_participants === 'number' ? `Tối đa ${rec.max_participants} khách/ca` : '')
+  const booking = tags.find(tag => /^Đặt trước\b/i.test(tag)) ?? ''
+  const excludedTags = new Set([duration, capacity, booking].filter(Boolean))
+  const distanceValue = card?.distance.match(/(?:khoảng\s+)?([\d.,]+)\s*km/i)?.[1]
+  const normalizedDistance = distanceValue
+    ? (distanceValue.includes(',') ? distanceValue.replace(/\./g, '').replace(',', '.') : distanceValue)
+    : ''
+  const distanceKm = normalizedDistance ? Number(normalizedDistance) : Number.NaN
   return {
     id: rec.experience_id,
     href,
     scheduleHref: `${href}#lich`,
-    providerHref: `/explore/providers/${encodeURIComponent(rec.provider_id)}`,
     name: rec.experience_name ?? '',
-    where: rec.village_name ?? '',
-    providerName: rec.provider_name ?? '',
-    tags: typeof rec.max_participants === 'number' ? [`Tối đa ${rec.max_participants} khách/ca`] : [],
+    where: card?.villageLine ?? rec.village_name ?? '',
+    villageId: card?.villageId ?? '',
+    providerName: card?.providerName ?? rec.provider_name ?? '',
+    image: card?.image ?? null,
+    fallbackImage: card?.fallbackImage ?? null,
+    craft: card?.craft ?? '',
+    distance: Number.isFinite(distanceKm) ? `Khoảng ${Math.round(distanceKm)} km` : '',
+    duration,
+    capacity,
+    booking,
+    extraTags: tags.filter(tag => !excludedTags.has(tag)),
+    included: card?.included ?? false,
+    highlights: (card?.highlights ?? []).map(text => text.trim()).filter(Boolean),
+    price: card?.price ?? null,
+    pricePerPerson: typeof rec.price_per_person === 'number' ? rec.price_per_person : null,
     why: rec.explanation ?? '',
-    pricePerPerson: typeof rec.price_per_person === 'number' ? vnd(rec.price_per_person) : null,
-    score: rec.match_score ?? null,
   }
 }
 
-/** Per-guest price shown under the group total (mockup 22): total ÷ guests after the discount; null when there is no group price. */
+export function hasRecommendationDetails(view: Pick<ReturnType<typeof recommendationCardView>, 'why' | 'highlights'>): boolean {
+  return Boolean(view.why.trim() || view.highlights.some(text => text.trim()))
+}
+
 export function perGuest(price: PriceView): number | null {
   return price.kind === 'group' && price.guests > 0 ? Math.round(price.total / price.guests) : null
 }
 
-/** Reasons shown on the card: drops the capacity and budget sentences, which the card already shows as facts and price. */
+export function recommendationPriceSummary(price: PriceView | null, fallbackPerPerson: number | null) {
+  if (price?.kind === 'group') {
+    const unitPrice = perGuest(price)
+    const discounted = price.old !== null && price.old > price.total
+    return {
+      label: `Tổng cho ${price.guests} khách`,
+      primary: price.total,
+      perGuest: unitPrice !== price.total ? unitPrice : null,
+      guests: price.guests,
+      old: discounted ? price.old : null,
+      discountPercent: discounted && price.old
+        ? Math.round((price.old - price.total) / price.old * 100)
+        : null,
+    }
+  }
+
+  const amount = price?.perPerson ?? fallbackPerPerson
+  return amount === null ? null : {
+    label: 'Giá chỉ từ',
+    primary: amount,
+    perGuest: null,
+    guests: null,
+    old: null,
+    discountPercent: null,
+  }
+}
+
+/** Keep the compact card's reason focused on fit rather than repeating capacity or budget details. */
 export function conciseExplanation(explanation: string): string {
   const sentences = explanation.trim().split(/(?<=\.)\s+(?=\p{Lu})/u)
   const distinctReasons = sentences.filter(sentence =>

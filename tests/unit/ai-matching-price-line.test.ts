@@ -1,12 +1,12 @@
-/** Screen 22 card (mockup): the per-guest line under the group total; "đã gồm vật liệu" only when the data says so. */
+/** Screen 22 helpers: a concise match reason and per-guest price calculation. */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { conciseExplanation, perGuest } from '@/app/ai-matching/card-view'
+import { conciseExplanation, perGuest, recommendationPriceSummary } from '@/app/ai-matching/card-view'
 
 const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
 
 describe('concise matching explanation (v2 card)', () => {
-  it('keeps distinct reasons while avoiding capacity and budget details shown elsewhere', () => {
+  it('keeps distinct reasons while excluding capacity and budget details from the compact reason', () => {
     expect(conciseExplanation(
       'Hợp sở thích làm nón của bạn. Sức chứa tối đa 25 khách cho đoàn 20 khách. 175.000đ/người, trong ngân sách 200.000đ/người. Cách Hồ Gươm khoảng 8,5 km.'
     )).toBe('Hợp sở thích làm nón của bạn. Cách Hồ Gươm khoảng 8,5 km.')
@@ -26,13 +26,30 @@ describe('per-guest price line', () => {
     expect(perGuest({ kind: 'group', guests: 3, total: 100000, old: null, note: '' })).toBe(33333)
     expect(perGuest({ kind: 'from', perPerson: 200000 })).toBeNull()
   })
-  it('is drawn right under the total, before the old price/note', () => {
-    const at = (text: string) => { const i = page.indexOf(text); expect(i, text).toBeGreaterThan(-1); return i }
-    expect(at('v3r__total')).toBeLessThan(at('aim__price-perguest'))
-    expect(at('aim__price-perguest')).toBeLessThan(at('v3r__old'))
-    expect(page).toMatch(/perGuest\(/)
+
+  it('hides a unit price that duplicates the main price and calculates an explicit discount', () => {
+    expect(recommendationPriceSummary({
+      kind: 'group', guests: 1, total: 210000, old: 250000, note: 'Giảm 16% giá đoàn',
+    }, null)).toEqual({
+      label: 'Tổng cho 1 khách', primary: 210000, perGuest: null, guests: 1,
+      old: 250000, discountPercent: 16,
+    })
+    expect(recommendationPriceSummary({ kind: 'from', perPerson: 210000 }, 250000)).toEqual({
+      label: 'Giá chỉ từ', primary: 210000, perGuest: null, guests: null,
+      old: null, discountPercent: null,
+    })
   })
-  it('"Đã gồm vật liệu" appears only behind the card.included flag', () => {
-    expect(page).toMatch(/rec\.card\?\.included && [^\n]*Đã gồm vật liệu/)
+
+  it('hides an original price that duplicates the main price', () => {
+    expect(recommendationPriceSummary({
+      kind: 'group', guests: 4, total: 840000, old: 840000, note: '',
+    }, null)).toMatchObject({ primary: 840000, perGuest: 210000, old: null, discountPercent: null })
+  })
+  it('renders the restored price, metadata and included-cost note', () => {
+    expect(page).toContain('aim__card-price')
+    expect(page).toContain('aim__card-meta')
+    expect(page).toContain('Đã gồm vật liệu và người hướng dẫn')
+    expect(page).toContain('priceSummary.old !== null')
+    expect(page).toContain('aim__price-discount')
   })
 })

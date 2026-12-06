@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import { ConversationalAiService } from '@/lib/ai/llm-service'
-import { CloudflareAiClient } from '@/lib/ai/cloudflare-client'
+import { CloudflareAiClient, type CloudflareChatMessage } from '@/lib/ai/cloudflare-client'
 import { OpenRouterClient } from '@/lib/ai/openrouter-client'
 
 // Fake AI providers for tests. No test ever calls a real model API.
@@ -15,7 +15,10 @@ export interface FakeModelAnswer {
 }
 
 export function installFakeModel(answer: FakeModelAnswer | (() => FakeModelAnswer)) {
-  const runChat = vi.fn(async () => {
+  const runChat = vi.fn(async (
+    _messages: CloudflareChatMessage[],
+    _options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: { type: 'json_object' } },
+  ) => {
     const value = typeof answer === 'function' ? answer() : answer
     return {
       success: true,

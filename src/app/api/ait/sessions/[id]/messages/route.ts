@@ -114,14 +114,18 @@ async function handlePost(
       }, { status: 503 })
     }
 
+    const latestAgencyText = allMessages
+      .filter(item => item.sender?.toLowerCase() !== 'assistant')
+      .at(-1)?.text ?? text
+    const isTourMatchingRequest = /\b(?:tour|trip|workshop|experience)\b|làng\s+nghề|trải\s+nghiệm|xưởng/iu.test(latestAgencyText)
     let tourPreferenceProfile = null
-    if (extraction.is_complete) {
+    if (Object.keys(extraction.tour_context).length > 0 || isTourMatchingRequest) {
       tourPreferenceProfile = await buildTourPreferenceProfile(extraction.tour_context)
     }
 
     return NextResponse.json({
       message,
-      extraction,
+      extraction: { ...extraction, follow_up_questions: extraction.follow_up_questions.slice(0, 3) },
       tour_preference_profile: tourPreferenceProfile,
     }, { status: isRetry ? 200 : 201 })
   } catch (err: any) {

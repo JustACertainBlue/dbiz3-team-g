@@ -31,6 +31,24 @@ describe('T047 | messageOutcome never shows fabricated results (FR-003, BR-017, 
     const outcome = messageOutcome({ ok: true, status: 201, body: { extraction: { is_complete: true, follow_up_questions: [] }, tour_preference_profile: profile } } as never)
     expect(outcome).toEqual({ kind: 'match', profile })
   })
+
+  it('incomplete with a partial profile → match plus follow-up questions and intro', () => {
+    const profile = { hard_constraints: { group_size: 10 } }
+    const outcome = messageOutcome({
+      ok: true,
+      status: 201,
+      body: {
+        extraction: { is_complete: false, conversational_reply: 'Mình có vài gợi ý trước.', follow_up_questions: ['Ngày đi dự kiến khi nào?'] },
+        tour_preference_profile: profile,
+      },
+    } as never)
+    expect(outcome).toEqual({
+      kind: 'match',
+      profile,
+      reply: 'Mình có vài gợi ý trước.',
+      questions: ['Ngày đi dự kiến khi nào?'],
+    })
+  })
 })
 
 describe('T047 / T049 | handoffOutcome (FR-011, #27, #31)', () => {

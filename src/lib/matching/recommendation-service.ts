@@ -1,5 +1,5 @@
-import { craftLabel as craftTypeLabel } from '../explore/vocabulary'
-import type { MatchFactors } from '@/lib/matching/scoring-engine'
+import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
+import { detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
 
 export interface RecommendationItem {
   experience_id: string
@@ -35,58 +35,162 @@ export function applyScoreThreshold<T extends { match_score?: number }>(candidat
 
 const viNumber = (amount: number) => amount.toLocaleString('vi-VN')
 
-// #25: only factors that the scoring actually evaluated (match_factors), never a craft the Agency did not ask for.
-function explain(item: any, _score: number): string {
-  const f: MatchFactors = item.match_factors || {}
-  const parts = []
-  if (f.craft) {
-    // Vietnamese label as on the card: the candidate's displayed craft when it matches, else the label of the wanted craft_type.
-    const label = (f.craft.matched ? item.craft_display : undefined) || (f.craft.craft_type ? craftTypeLabel(f.craft.craft_type) : '') || f.craft.label
-    parts.push(f.craft.matched ? `Hợp sở thích ${label} của bạn.` : `Gợi ý thêm, khác nghề ${label} bạn chọn.`)
+function foldName(value: string): string {
+  return value.toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+const NAME_STOP_WORDS = new Set(['combo', 'va', 'tham', 'quan', 'xuong', 'trainghiem', 'workshop'])
+
+function nameTokens(item: any): Set<string> {
+  return new Set(foldName(item.experience_name || item.name || '')
+    .split(' ')
+    .filter(word => word.length > 1 && !NAME_STOP_WORDS.has(word)))
+}
+
+function isNearDuplicate(candidate: any, existing: any[]): boolean {
+  return existing.some(item => {
+    if (candidate.experience_id === item.experience_id) return true
+    if (!candidate.provider_id || candidate.provider_id !== item.provider_id) return false
+    const candidateTokens = nameTokens(candidate)
+    const existingTokens = nameTokens(item)
+    if (candidateTokens.size === 0 || existingTokens.size === 0) return false
+    const shared = [...candidateTokens].filter(token => existingTokens.has(token)).length
+    return shared > 0 && shared / Math.min(candidateTokens.size, existingTokens.size) >= 0.3
+  })
+}
+
+function diversityScore(candidate: any, existing: any[]): number {
+  return Number(!existing.some(item => item.provider_id === candidate.provider_id))
+    + Number(!existing.some(item => item.village_id && item.village_id === candidate.village_id))
+}
+
+function currentCrafts(profile: any): string[] {
+  const attributes: unknown[] = Array.isArray(profile?.matching_attributes) ? profile.matching_attributes : []
+  const crafts = attributes.flatMap(attribute => {
+    if (!attribute || typeof attribute !== 'object') return []
+    const record = attribute as Record<string, unknown>
+    return record.type === 'craft_preference' && typeof record.value === 'string'
+      ? [record.value.toLowerCase()]
+      : []
+  })
+  return [...new Set(crafts)]
+}
+
+function requirementsFor(profile: any, crafts: string[]): Record<string, unknown> {
+  const hard = profile?.hard_constraints ?? {}
+  const date = hard.target_date_or_range ?? {}
+  const origin = hard.origin ?? {}
+  return {
+    craft_preferences: crafts,
+    group_size: hard.group_size ?? hard.min_group_size,
+    budget_per_person: hard.max_budget_per_person ?? hard.budget_per_person,
+    date: date.start_date ?? date.date ?? date.end_date,
+    area: origin.origin_address ?? origin.address,
+    experience_types: (profile?.matching_attributes ?? [])
+      .filter((attribute: any) => attribute?.type === 'experience_type')
+      .map((attribute: any) => attribute.value),
   }
-  if (f.experience_types) {
-    const types = f.experience_types.requested.join(' / ')
-    parts.push(f.experience_types.matched ? `Là trải nghiệm ${types}, đúng yêu cầu.` : `Không phải trải nghiệm ${types}.`)
+}
+
+function factsFor(item: any): Record<string, unknown> {
+  return item.recommendation_facts ?? {
+    experience_name: item.experience_name ?? item.name,
+    craft: item.craft_display ?? item.craft_type,
+    capacity: item.max_participants ?? item.max_capacity,
+    price_per_person: item.price_per_person,
+    distance_km: item.distance_km,
+    duration_minutes: item.duration_minutes,
+    schedule: item.availability?.text ?? item.schedule,
+    highlights: item.highlights,
   }
-  if (f.max_participants !== undefined && f.group_size !== undefined) {
-    parts.push(`Nhận tối đa ${f.max_participants} khách cho đoàn ${f.group_size} khách.`)
+}
+
+function normalizedAmount(value: string, unit: string): number {
+  const amount = Number(value.replace(/[.,]/g, ''))
+  return /^(?:k|nghìn|ngàn)$/i.test(unit) ? amount * 1000 : amount
+}
+
+function hasUnsupportedNumbers(reason: string, item: any): boolean {
+  const facts = factsFor(item)
+  const distance = typeof facts.distance_km === 'number' ? facts.distance_km : undefined
+  const distances = [...reason.matchAll(/(\d+(?:[.,]\d+)?)\s*km\b/giu)]
+  if (distances.some(match => distance === undefined || Number(match[1].replace(',', '.')) !== distance)) return true
+
+  const prices = new Set<number>()
+  for (const value of [
+    facts.price_per_person,
+    (facts.group_price as Record<string, unknown> | undefined)?.total,
+    (facts.group_price as Record<string, unknown> | undefined)?.old,
+  ]) {
+    if (typeof value === 'number' && Number.isFinite(value)) prices.add(value)
   }
-  if (f.budget_per_person !== undefined && f.price_per_person !== undefined) {
-    parts.push(`${viNumber(f.price_per_person)} ₫/khách, trong ngân sách ${viNumber(f.budget_per_person)} ₫/khách.`)
+  const money = [...reason.matchAll(/(\d[\d.,]*)\s*(₫|đồng|đ|vnd|nghìn|ngàn|k)(?![\p{L}])/giu)]
+  return money.some(match => !prices.has(normalizedAmount(match[1], match[2])))
+}
+
+function acceptedReason(reason: string, item: any, crafts: string[], usedReasons: Set<string>): string {
+  const text = reason.trim()
+  if (!text || hasUnsupportedNumbers(text, item)) return ''
+  if (detectAllCraftPreferences(text).some(preference => !crafts.includes(preference))) return ''
+  const key = foldName(text)
+  if (!key || usedReasons.has(key)) return ''
+  usedReasons.add(key)
+  return text
+}
+
+async function generateReasons(items: any[], profile: any): Promise<Map<string, string>> {
+  const reasons = new Map<string, string>()
+  if (items.length === 0 || !ConversationalAiService.isConfigured()) return reasons
+
+  try {
+    const crafts = currentCrafts(profile)
+    const generated = await ConversationalAiService.generateRecommendationReasons({
+      customer_requirements: requirementsFor(profile, crafts),
+      experiences: items.map(item => ({ experience_id: item.experience_id, facts: factsFor(item) })),
+    })
+    const usedReasons = new Set<string>()
+    for (const item of items) {
+      const reason = generated[item.experience_id]
+      if (reason) reasons.set(item.experience_id, acceptedReason(reason, item, crafts, usedReasons))
+    }
+  } catch (error) {
+    if (!(error instanceof AiServiceUnavailableError)) throw error
+    console.warn('[AIT] Could not generate grounded recommendation reasons; omitting them.')
   }
-  if (f.distance_km !== undefined) {
-    parts.push(`Cách ${f.origin ?? 'điểm xuất phát của bạn'} khoảng ${f.distance_km} km (ước tính).`)
-  }
-  // Every shown experience passed the hard constraints, so this is always true when no factor was evaluated (BR-007: never empty).
-  if (parts.length === 0) parts.push('Đáp ứng các yêu cầu bắt buộc của đoàn.')
-  return parts.join(' ')
+  return reasons
 }
 
 export async function buildRecommendations(
-  rankedCandidates: any[]
+  rankedCandidates: any[],
+  profile?: any
 ): Promise<RecommendationOutput> {
   const shown = applyScoreThreshold(rankedCandidates)
   const topMatchesRaw = shown.slice(0, 5)
-  const additionalRaw = shown.slice(5, 10)
-
-  const formatItem = (item: any, index: number, offset: number): RecommendationItem => {
-    const expName = item.experience_name || item.name || `Experience ${item.experience_id}`
-    const rank = item.rank || offset + index + 1
-    const score = item.match_score ?? 85
-
-    return {
-      experience_id: item.experience_id,
-      provider_id: item.provider_id,
-      experience_name: expName,
-      provider_name: item.provider_name,
-      rank,
-      match_score: score,
-      explanation: explain(item, score),
-    }
+  const selectedAdditional: any[] = []
+  for (const candidate of shown.slice(5).sort((a, b) => diversityScore(b, topMatchesRaw) - diversityScore(a, topMatchesRaw))) {
+    if (isNearDuplicate(candidate, [...topMatchesRaw, ...selectedAdditional])) continue
+    selectedAdditional.push(candidate)
+    if (selectedAdditional.length === 5) break
   }
 
+  const reasons = await generateReasons([...topMatchesRaw, ...selectedAdditional], profile)
+  const formatItem = (item: any, index: number, offset: number): RecommendationItem => ({
+    experience_id: item.experience_id,
+    provider_id: item.provider_id,
+    experience_name: item.experience_name || item.name || `Experience ${item.experience_id}`,
+    provider_name: item.provider_name,
+    rank: item.rank || offset + index + 1,
+    match_score: item.match_score ?? 85,
+    explanation: reasons.get(item.experience_id) ?? '',
+  })
+
   const top_matches = topMatchesRaw.map((item, idx) => formatItem(item, idx, 0))
-  const additional_suggestions = additionalRaw.map((item, idx) => formatItem(item, idx, 5))
+  const additional_suggestions = selectedAdditional.map((item, idx) => formatItem(item, idx, 5))
 
   return {
     top_matches,

@@ -100,6 +100,11 @@ function validateSet(
 
   switch (slot) {
     case 'craft':
+      if (Array.isArray(value)) {
+        return value.every(item => typeof item === 'string' && Boolean(craftTypeForPreference(item)))
+          ? undefined
+          : 'craft_not_in_catalog'
+      }
       if (typeof value !== 'string' || !craftTypeForPreference(value)) return 'craft_not_in_catalog'
       if (detectCraftPreference(rawSpan) !== value) return 'craft_not_supported_by_raw_span'
       return
@@ -252,6 +257,7 @@ function clearStateSlot(state: AitConversationState, slot: ConversationDeltaSlot
   switch (slot) {
     case 'craft':
       delete state.craft
+      delete state.crafts
       delete state.craft_no_data
       break
     case 'group_size': delete state.group_size; break
@@ -320,6 +326,12 @@ export function applyConversationDelta(
       case 'craft':
         if (typeof value === 'string') {
           next.craft = value
+          next.crafts = [value]
+          next.craft_no_data = false
+        } else if (Array.isArray(value) && value.every(item => typeof item === 'string')) {
+          next.crafts = [...new Set(value)]
+          if (next.crafts.length > 0) next.craft = next.crafts[0]
+          else delete next.craft
           next.craft_no_data = false
         }
         break
@@ -362,6 +374,7 @@ export function applyConversationDelta(
   for (const [slot, operation] of unsupportedEntries) {
     if (slot !== 'craft' || operation.action !== 'set' || typeof operation.value !== 'string') continue
     next.craft = operation.value
+    next.crafts = [operation.value]
     next.craft_no_data = true
     const entry = {
       value: operation.value,

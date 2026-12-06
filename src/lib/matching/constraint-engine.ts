@@ -1,4 +1,4 @@
-import { craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
+import { craftTypeForPreference, detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
 export interface LocationCoord {
   lat: number
   lng: number
@@ -14,6 +14,7 @@ export interface HardConstraintsInput {
   /** Villages and crafts the Agency asked to leave out of the result (AIT conversation exclusions). */
   excluded_village_ids?: string[]
   excluded_crafts?: string[]
+  craft_preferences?: string[]
   target_date_or_range?: {
     start_date?: string
     end_date?: string
@@ -46,6 +47,28 @@ export interface RouteFeasibleCandidate {
 
 export interface FilterResult extends Array<RouteFeasibleCandidate> {
   eligible_candidates: RouteFeasibleCandidate[]
+}
+
+const CRAFT_PREFERENCES_BY_TYPE = new Map<string, string[]>()
+for (const preference of ['silk', 'embroidery', 'pottery', 'woodcarving', 'food', 'metalwork', 'painting', 'conical hat', 'bamboo']) {
+  const craftType = craftTypeForPreference(preference)
+  if (craftType) CRAFT_PREFERENCES_BY_TYPE.set(craftType, [...(CRAFT_PREFERENCES_BY_TYPE.get(craftType) ?? []), preference])
+}
+
+export function matchesCraftPreferences(candidate: Partial<RouteFeasibleCandidate>, preferences: string[]): boolean {
+  if (preferences.length === 0) return true
+  const requested = new Set(preferences.map(value => value.toLowerCase()))
+  const namedCrafts = detectAllCraftPreferences([
+    candidate.name,
+    candidate.experience_name,
+    candidate.provider_name,
+    candidate.village_name,
+  ].filter(Boolean).join(' '))
+  if (namedCrafts.length > 0) return namedCrafts.some(preference => requested.has(preference))
+
+  const requestedForType = preferences.filter(preference => craftTypeForPreference(preference) === candidate.craft_type)
+  return requestedForType.length === 1
+    && CRAFT_PREFERENCES_BY_TYPE.get(candidate.craft_type ?? '')?.length === 1
 }
 
 function calculateDistance(
@@ -89,6 +112,7 @@ export async function applyHardConstraints(
     // 2b. Villages and crafts the Agency excluded in the conversation
     if (constraints.excluded_village_ids?.includes(c.village_id)) continue
     if (constraints.excluded_crafts?.some(craft => craftTypeForPreference(craft) === c.craft_type)) continue
+    if (!matchesCraftPreferences(c, constraints.craft_preferences ?? [])) continue
 
     // 3. Route / Distance calculation
     const route = calculateDistance(c.location, constraints.origin)

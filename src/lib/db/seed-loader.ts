@@ -89,7 +89,6 @@ export async function loadExperiences(): Promise<Experience[]> {
         provider_verification_status: 'Approved',
         has_published_profile_version: true,
         location: { lat: 20.9994, lng: 105.8888 },
-        distance_km: 12,
         travel_time_minutes: 30,
         provider_quality_rating: 0.95,
       })

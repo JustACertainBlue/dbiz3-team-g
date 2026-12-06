@@ -22,15 +22,14 @@ describe('ConversationalAiService with fake providers', () => {
     expect(result.tour_context.origin_or_route).toBeUndefined()
   })
 
-  it('a missing budget is asked again, and is not asked once the Agency gave one', async () => {
-    installFakeModel({ extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: '2026-12-10' } })
+  it('preserves the LLM-provided missing-budget question without synthesizing a checklist', async () => {
+    installFakeModel({
+      extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: '2026-12-10' },
+      follow_up_questions: ['Ngân sách dự kiến cho mỗi khách là bao nhiêu?'],
+    })
     const without = await ConversationalAiService.processConversation(turn('10 khách làm gốm ngày 10/12/2026'), { now: NOW })
     expect(without.is_complete).toBe(false)
-    expect(without.follow_up_questions.some(q => /ngân sách/i.test(q))).toBe(true)
-
-    const withBudget = await ConversationalAiService.processConversation(turn('10 khách làm gốm ngày 10/12/2026 ngân sách 500k'), { now: NOW })
-    expect(withBudget.is_complete).toBe(true)
-    expect(withBudget.follow_up_questions.some(q => /ngân sách/i.test(q))).toBe(false)
+    expect(without.follow_up_questions).toEqual(['Ngân sách dự kiến cho mỗi khách là bao nhiêu?'])
   })
 
   it('a fallback reply names the craft in Vietnamese, not as an English key', async () => {
@@ -81,5 +80,13 @@ describe('ConversationalAiService with fake providers', () => {
     const prompt = buildSystemPrompt()
     expect(prompt).toMatch(/NEVER state a distance in km or a travel time in minutes/)
     expect(prompt).not.toMatch(/village-coordinate/i)
+  })
+
+  it('the prompt requires suggestions before questions and scopes missing-data claims to the asked subject', async () => {
+    const { buildSystemPrompt } = await import('@/lib/ai/prompt-templates')
+    const prompt = buildSystemPrompt()
+    expect(prompt).toMatch(/recommendations using the explicit criteria already available/i)
+    expect(prompt).toMatch(/only say that information is unavailable for the exact aspect the user asked about/i)
+    expect(prompt).toMatch(/never mention unrelated missing information/i)
   })
 })

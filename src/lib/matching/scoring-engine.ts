@@ -59,7 +59,6 @@ export async function scoreCandidate(
   // Craft preference alignment by the Provider's published craft_type (#26, #32)
   const craftAttr = matchingAttr.find((a: any) => a.type === 'craft_preference')?.value?.toLowerCase()
   const expName = (candidate.name || candidate.experience_name || '').toLowerCase()
-  const villageName = (candidate.village_name || '').toLowerCase()
   const wantedCraftType = craftAttr ? craftTypeForPreference(craftAttr) : undefined
   const craftMatched = Boolean(wantedCraftType) && candidate.craft_type === wantedCraftType
 
@@ -68,20 +67,8 @@ export async function scoreCandidate(
   }
 
   // 2. Route Convenience Score (shorter distance -> higher score)
-  let distanceKm = candidate.distance_km ?? 15
-  if (villageName.includes('vạn phúc') || expName.includes('lụa')) {
-    distanceKm = 12
-  } else if (villageName.includes('bát tràng') || expName.includes('gốm')) {
-    distanceKm = 14
-  } else if (villageName.includes('phú vinh') || expName.includes('mây')) {
-    distanceKm = 24
-  } else if (villageName.includes('quất động') || expName.includes('thêu')) {
-    distanceKm = 28
-  } else if (villageName.includes('chuông') || expName.includes('nón')) {
-    distanceKm = 30
-  }
-
-  const routeScore = Math.max(20, Math.min(100, 100 - distanceKm * 2))
+  const distanceKm = typeof candidate.distance_km === 'number' ? candidate.distance_km : undefined
+  const routeScore = distanceKm === undefined ? 70 : Math.max(20, Math.min(100, 100 - distanceKm * 2))
 
   // 3. Agency Preferences Score
   const agencyPrefScore = (candidate.historical_agency_preference_weight ?? 0.8) * 100

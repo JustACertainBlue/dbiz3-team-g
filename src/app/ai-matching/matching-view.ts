@@ -13,7 +13,7 @@ export interface CraftProfileView { craft: string; label: string; profile: unkno
 
 export type MessageOutcome =
   | { kind: 'clarify'; questions: string[]; reply?: string }
-  | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[] }
+  | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[]; questions?: string[]; reply?: string }
   | { kind: 'failure'; text: string; retry: 'reanalyze' | 'resend' }
   | { kind: 'answer'; text: string }
 
@@ -42,17 +42,23 @@ export function messageOutcome(result: ApiResult): MessageOutcome {
     return { kind: 'answer', text: extraction.conversational_reply }
   }
   const questions: string[] = extraction.follow_up_questions ?? []
-  if (!extraction.is_complete) {
+  const profile = result.body.tour_preference_profile
+  if (!profile && !extraction.is_complete) {
     if (questions.length === 0) return AI_FAILURE
     return typeof extraction.conversational_reply === 'string' && extraction.conversational_reply
       ? { kind: 'clarify', questions, reply: extraction.conversational_reply }
       : { kind: 'clarify', questions }
   }
-  const profile = result.body.tour_preference_profile
   if (!profile) return AI_FAILURE
   // Several crafts are matched one by one, never merged into one itinerary.
   const profiles: CraftProfileView[] = Array.isArray(result.body.tour_preference_profiles) ? result.body.tour_preference_profiles : []
-  return profiles.length > 1 ? { kind: 'match', profile, profiles } : { kind: 'match', profile }
+  return {
+    kind: 'match',
+    profile,
+    ...(profiles.length > 1 ? { profiles } : {}),
+    ...(questions.length > 0 ? { questions: questions.slice(0, 3) } : {}),
+    ...(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply ? { reply: extraction.conversational_reply } : {}),
+  }
 }
 
 export function handoffOutcome(result: ApiResult): HandoffOutcome {

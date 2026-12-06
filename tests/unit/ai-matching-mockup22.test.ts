@@ -1,11 +1,4 @@
-/**
- * Screen 22 (AIT121): blocks, order and wording follow hab-mockup-v3 source/GhepTourAI.dc.html, except the result card and
- * its three actions, which follow the v2 interface of PR #286 (Khánh Linh, 25/11; see docs/build/ui-v3-spec-deviations.md).
- * The wording lists below are copied from that file. If the mockup folder is on this machine, they are also checked
- * against it. Accepted differences (human decision): no "Tìm cuộc trò chuyện" in the left rail, quick prompts instead of
- * follow-up chips, no "2 ca liên tiếp" text. 2026-11-21: the three pills (Số khách, Ngày đi, Ngân sách) were removed from the
- * mockup's new-conversation composer, so they are removed here too.
- */
+/** Screen 22 (AIT121): verifies complete expandable cards, sendable follow-ups and the always-visible composer. */
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -21,27 +14,24 @@ const mockupFile = join(homedir(), 'Desktop/hab-mockup-v3/source/GhepTourAI.dc.h
 const SIDEBAR = ['Các cuộc ghép tour', 'Cuộc ghép tour mới', 'Gần đây']
 const EMPTY_STATE = [
   'đoàn tiếp theo cần gì?',
-  'Tin nhắn cho Ghép tour AI',
-  'Kể về đoàn của bạn: bao nhiêu khách, đi ngày nào, ngân sách, muốn làm gì…',
-  'Gửi',
   '25 học sinh, muốn tự làm sản phẩm', 'Khách Hàn Quốc 15 người', 'Team building 30 người', 'Tour nửa ngày, dưới 200.000 ₫/khách',
-  'AI chỉ gợi ý trải nghiệm và ngày còn trống. Bạn tự chọn và gửi yêu cầu đặt chỗ cho xưởng.',
 ]
 const CHAT_STATE = [
   'AI đã hiểu:',
   'Cuộc trò chuyện với AI',
-  'Vì sao hợp:',
-  'Điểm nổi bật',
-  'Chat',
+  'aim__card-meta',
+  'aim__price-label',
+  'aim__price-current',
+  'aim__included',
   'Xem lịch trống',
   'Xin báo giá',
+  'aim__card-details',
+  'aim__followups',
   'Tin nhắn cho Ghép tour AI',
   'Hỏi thêm hoặc sửa yêu cầu…',
   'Gửi',
   'AI có thể gợi ý chưa đúng. Kiểm tra lịch và giá ở trang trải nghiệm trước khi gửi yêu cầu.',
 ]
-
-const V2_ACTIONS = ['Chat', 'Xin báo giá']
 
 function inOrder(source: string, texts: string[], from = 0) {
   let at = from
@@ -54,7 +44,7 @@ function inOrder(source: string, texts: string[], from = 0) {
 }
 
 describe('screen 22 follows mockup GhepTourAI.dc.html', () => {
-  it('left rail, then the new-conversation state, then the chat state, in the mockup order', () => {
+  it('left rail, then the new-conversation state, then the chat state', () => {
     const side = inOrder(page, SIDEBAR)
     const empty = inOrder(page, EMPTY_STATE, side)
     inOrder(page, CHAT_STATE, empty)
@@ -69,19 +59,43 @@ describe('screen 22 follows mockup GhepTourAI.dc.html', () => {
     inOrder(page, ['aim__top', 'AI đã hiểu:', 'aim__stream', 'aim__dock', 'aim__comp'])
   })
 
-  it('result cards use the v2 hierarchy and keep the three actions in the requested order', () => {
-    inOrder(page, ['aim__card-media', 'aim__card-heading', 'v3r__name', 'v3r__where', 'v3r__craft', 'aim__card-meta', 'Vì sao hợp:', 'aim__card-highlights', 'aim__card-price', 'v3r__total', 'aim__price-perguest', 'aim__price-guests', 'v3r__old', 'aim__card-footer', '<span>Chat</span>', 'Xem lịch trống', 'Xin báo giá'])
-    const footer = page.slice(page.indexOf('className="aim__card-footer"'), page.indexOf('</footer>'))
-    inOrder(footer, ['<span>Chat</span>', 'Xem lịch trống', 'Xin báo giá'])
+  it('renders each recommendation as its own card with all summary fields and three existing actions', () => {
+    const card = page.slice(page.indexOf('<article key={rec.experience_id} className="aim__card">'), page.indexOf('</article>', page.indexOf('<article key={rec.experience_id} className="aim__card">')))
+    expect(card).toContain('key={rec.experience_id}')
+    for (const field of ['view.href', 'view.image', 'view.name', 'view.where', 'view.providerName',
+      'view.highlights', 'view.included']) {
+      expect(card, field).toContain(field)
+    }
+    expect(card).not.toContain('view.craft')
+    expect(card).not.toContain('aim__card-craft')
+    expect(page).toContain('const price = view.price')
+    expect(page).toContain('const metadata = [view.duration, view.capacity, view.booking, ...view.extraTags, view.distance]')
+    expect(card.match(/className="aim__btn aim__btn--[sp] aim__card-action(?: aim__card-action--primary)?"/g)).toHaveLength(3)
+    expect(card).toContain('Xem lịch trống')
+    expect(card).toContain('Xin báo giá')
+    expect(card).toContain('handleChat(rec.experience_id, rec.provider_id)')
+    expect(card).toContain('handleRequestQuote(rec.experience_id)')
+    expect(page).not.toContain('aim__village-cards')
   })
 
-  it('the card actions call the existing flows: Chat and quote handoff, schedule link to the experience page', () => {
-    expect(page).toContain('handleChat(rec.experience_id, rec.provider_id)')
-    expect(page).toContain('handleRequestQuote(rec.experience_id)')
-    expect(page).toContain("runHandoff('quote'")
-    expect(page).toContain("runHandoff('chat'")
+  it('orders the price label, main price, distinct secondary price, and included-cost note inside the price column', () => {
+    const cardStart = page.indexOf('<article key={rec.experience_id} className="aim__card">')
+    const cardEnd = page.indexOf('</article>', cardStart)
+    const card = page.slice(cardStart, cardEnd)
+    const priceStart = card.indexOf('className="aim__card-price"')
+    const priceEnd = card.indexOf('</div>', priceStart)
+    const price = card.slice(priceStart, priceEnd)
+    inOrder(price, ['aim__price-label', 'aim__price-current', 'aim__price-perguest', 'aim__price-discount', 'aim__included'])
+    expect(card).toContain('priceSummary.perGuest !== null')
+    const actionsStart = card.indexOf('className="aim__card-actions"')
+    const actionsEnd = card.indexOf('</div>', actionsStart)
+    expect(card.slice(actionsStart, actionsEnd)).not.toContain('aim__included')
+  })
+
+  it('the image and experience title open the matched experience; schedule opens its availability section', () => {
+    expect(page).toContain('href={view.href} className="aim__card-image"')
+    expect(page).toContain('href={view.href} className="aim__card-title"')
     expect(page).toContain('href={view.scheduleHref}')
-    // No own booking or quotation flow on the screen: booking requests are sent from the experience page (slots).
     expect(pageCode).not.toMatch(/\/api\/bkg|\/api\/booking|booking-request/)
   })
 
@@ -89,12 +103,34 @@ describe('screen 22 follows mockup GhepTourAI.dc.html', () => {
     expect(page).not.toContain('Yêu cầu báo giá')
   })
 
-  it('lets long titles and explanations wrap and renders every available highlight', () => {
+  it('lets long titles and match explanations wrap naturally', () => {
     expect(screenCss).toMatch(/\.aim__card-title\s*\{[^}]*overflow-wrap:\s*anywhere/)
-    expect(screenCss).toMatch(/\.aim__card-location\s*\{[^}]*overflow-wrap:\s*anywhere/)
-    expect(screenCss).not.toMatch(/\.aim__card-title[^}]*line-clamp/)
-    expect(screenCss).not.toMatch(/\.aim__why[^}]*line-clamp/)
-    expect(page).toMatch(/rec\.card\.highlights\.map\(/)
+    expect(screenCss).toMatch(/\.aim__details-why\s*\{[^}]*font:/)
+  })
+
+  it('keeps the complete match reason and highlights inside a native collapsed details element', () => {
+    const cardStart = page.indexOf('<article key={rec.experience_id} className="aim__card">')
+    const cardEnd = page.indexOf('</article>', cardStart)
+    const card = page.slice(cardStart, cardEnd)
+    const detailsStart = card.indexOf('<details className="aim__card-details">')
+    const detailsEnd = card.indexOf('</details>', detailsStart)
+    const details = card.slice(detailsStart, detailsEnd)
+    expect(detailsStart).toBeGreaterThanOrEqual(0)
+    expect(details).toContain('<summary>Vì sao hợp và điểm nổi bật</summary>')
+    expect(details).toContain('{view.why.trim()}')
+    expect(details).toContain('view.highlights.map')
+    expect(card).toContain('{hasRecommendationDetails(view) && (')
+    expect(details).not.toMatch(/<details[^>]*\bopen(?:=|\s|>)/)
+  })
+
+  it('renders the desktop actions in chat, schedule, quote order, with schedule as the primary action', () => {
+    const cardStart = page.indexOf('<article key={rec.experience_id} className="aim__card">')
+    const cardEnd = page.indexOf('</article>', cardStart)
+    const card = page.slice(cardStart, cardEnd)
+    const actionsStart = card.indexOf('className="aim__card-actions"')
+    const actionsEnd = card.indexOf('</div>', actionsStart)
+    inOrder(card.slice(actionsStart, actionsEnd), ['Chat', 'Xem lịch trống', 'Xin báo giá'])
+    expect(card).toMatch(/className="aim__btn aim__btn--p aim__card-action aim__card-action--primary"/)
   })
 
   it('no English left in the visible texts of the page and the view', () => {
@@ -105,8 +141,7 @@ describe('screen 22 follows mockup GhepTourAI.dc.html', () => {
 
   it.skipIf(!existsSync(mockupFile))('every expected text exists in the mockup file', () => {
     const mockup = readFileSync(mockupFile, 'utf8')
-    // Card actions of v2 (accepted deviation, 25/11): these two labels are not in the mockup file.
-    for (const text of [...SIDEBAR.slice(1), ...EMPTY_STATE, ...CHAT_STATE.filter(t => !V2_ACTIONS.includes(t))]) {
+    for (const text of [...SIDEBAR.slice(1), ...EMPTY_STATE, ...CHAT_STATE.filter(t => !t.startsWith('aim__'))]) {
       if (text === 'Các cuộc ghép tour') continue
       expect(mockup, text).toContain(text)
     }

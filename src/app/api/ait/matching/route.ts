@@ -25,6 +25,8 @@ import { loadExperiences } from '@/lib/db/seed-loader'
 import { loadExploreRuntime } from '@/lib/explore/seed-repository'
 import { listableRows } from '@/lib/explore/v3-home'
 import { craftDisplay, matchingCardView, profileGuests } from '@/lib/matching/card-data'
+import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
+import { craftLabelVi } from '@/lib/ai/turn-guards'
 
 export async function POST(request: Request) {
   try {
@@ -62,12 +64,42 @@ export async function POST(request: Request) {
     const enrichedCandidates = rawCandidates.map(c => {
       const exp = expMap.get(c.experience_id)
       // Derive village name from experience_location_address (last 2 segments before city)
-      let village_name = exp?.experience_location_address?.split(',')[1]?.trim() ?? ''
-      return { ...c, village_name, provider_name: c.provider_name || '' }
+      const village_name = exp?.experience_location_address?.split(',')[1]?.trim() ?? ''
+      const card = matchingCardView(exploreSeed, c.experience_id, profileGuests(profile))
+      const distanceText = card?.distance.match(/([\d.,]+)\s*km/i)?.[1]
+      const distance_km = distanceText
+        ? Number(distanceText.replace(/\./g, '').replace(',', '.'))
+        : undefined
+      return {
+        ...c,
+        village_name,
+        provider_name: c.provider_name || '',
+        distance_km,
+        recommendation_facts: {
+          experience_name: card?.name || c.name,
+          craft: card?.craft || c.craft_type,
+          capacity: c.max_participants,
+          price_per_person: c.price_per_person,
+          group_price: card?.price,
+          distance_km,
+          duration_minutes: c.duration_minutes,
+          schedule: card?.availability?.text,
+          highlights: card?.highlights?.map(text => text.trim()).filter(Boolean) ?? [],
+        },
+      }
     })
 
     // 2. Apply hard constraints: capacity + budget (BR-005)
-    const constraints = profile.hard_constraints || {}
+    const matchingAttributes: unknown[] = Array.isArray(profile.matching_attributes) ? profile.matching_attributes : []
+    const requestedCrafts = [...new Set(matchingAttributes.flatMap(attribute => {
+      if (!attribute || typeof attribute !== 'object') return []
+      const record = attribute as Record<string, unknown>
+      return record.type === 'craft_preference' && typeof record.value === 'string'
+        ? [record.value.toLowerCase()]
+        : []
+    }))]
+    const constraints = { ...(profile.hard_constraints || {}), craft_preferences: requestedCrafts }
+    const craftCandidates = enrichedCandidates.filter(candidate => matchesCraftPreferences(candidate, requestedCrafts))
     const filtered = await applyHardConstraints(enrichedCandidates, constraints)
     const eligible = filtered.eligible_candidates
 
@@ -76,10 +108,22 @@ export async function POST(request: Request) {
 
     // 4. No candidate left → relaxation suggestions (BR-011, FR-012, #23, #24)
     if (ranked.length === 0) {
+      if (requestedCrafts.length > 0 && craftCandidates.length === 0) {
+        const label = requestedCrafts.map(craftLabelVi).join(' / ')
+        return NextResponse.json({
+          top_matches: [],
+          additional_suggestions: [],
+          relaxation_suggestions: {
+            relaxation_suggestions: [],
+            conversation_prompt: `Hiện chưa có trải nghiệm nghề ${label} trong danh sách xưởng đã xác minh.`,
+          },
+        })
+      }
       const { max_budget_per_person: _budget, budget_per_person: _legacyBudget, ...withoutBudget } = constraints
       const budgetFree = await applyHardConstraints(enrichedCandidates, withoutBudget)
       const budgetFreeRanked = await rankCandidates(budgetFree.eligible_candidates, profile)
-      const largestGroup = enrichedCandidates.reduce((max, c) => Math.max(max, Number(c.max_participants) || 0), 0)
+      const relevantCandidates = requestedCrafts.length > 0 ? craftCandidates : enrichedCandidates
+      const largestGroup = relevantCandidates.reduce((max, c) => Math.max(max, Number(c.max_participants) || 0), 0)
       const relaxation = await buildRelaxationSuggestions(budgetFreeRanked, constraints, {
         largest_group_size: enrichedCandidates.length > 0 ? largestGroup : undefined,
       })
@@ -94,7 +138,10 @@ export async function POST(request: Request) {
 
     // 5. Build recommendation output (FR-008, BR-007, #25)
     // Screen 22: card data of screen 02 added to every recommendation (additive; no existing field changes).
-    const recs = await buildRecommendations(ranked.map(c => ({ ...c, craft_display: craftDisplay(exploreSeed, c.experience_id) })))
+    const recs = await buildRecommendations(ranked.map(c => ({
+      ...c,
+      craft_display: craftDisplay(exploreSeed, c.experience_id),
+    })), profile)
     const withCard = <T extends { experience_id: string }>(m: T) => ({ ...m, card: matchingCardView(exploreSeed, m.experience_id, profileGuests(profile)) })
 
     return NextResponse.json({

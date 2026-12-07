@@ -78,11 +78,11 @@ describe('messages page source (screen 04)', () => {
     expect(page).not.toContain('message.message_kind}` : \'\'')
     expect(page).not.toContain('attachmentLine')
   })
-  it('the Send button is an icon with aria-label "Gửi" and a title; the attach button keeps its icon', () => {
-    expect(page).toMatch(/<button type="submit"[^>]*aria-label="Gửi"/)
-    expect(page).toContain('<Send ')
+  it('Send and attach are the shared IconButton (aria-label "Gửi" / "Đính kèm tệp"), not a text button', () => {
+    expect(page).toContain("import IconButton from '@/app/ui-v3/IconButton'")
+    expect(page).toMatch(/<IconButton icon="send" tone="primary" label="Gửi" type="submit"/)
+    expect(page).toMatch(/<IconButton icon="attach" label="Đính kèm tệp"/)
     expect(page).not.toMatch(/>\{pending \? 'Đang gửi…' : 'Gửi'\}</)
-    expect(page).toContain('aria-label="Đính kèm tệp"')
   })
   it('the thread has an in-page lightbox for images and keeps stable keys so a 15 s poll does not remount thumbnails', () => {
     expect(page).toContain('role="dialog"')
@@ -90,9 +90,8 @@ describe('messages page source (screen 04)', () => {
     expect(page).toContain('key={group.date}')
     expect(page).toContain('senderLabelIds(')
   })
-  it('CSS: thumbnail 300×170 cover, 36px download button, icon send button', () => {
+  it('CSS: thumbnail 300×170 cover and a 36px download button', () => {
     expect(css).toMatch(/\.ch9-thumb img \{[^}]*object-fit: cover/)
     expect(css).toMatch(/\.ch9-ib \{[^}]*width: 36px[^}]*height: 36px/)
-    expect(css).toMatch(/\.ch9-send--icon \{/)
   })
 })

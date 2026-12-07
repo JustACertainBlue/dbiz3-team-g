@@ -11,7 +11,8 @@ import { closedNotice } from './close-chat'
 import { ACCEPT_ATTRIBUTE, ATTACH_ERROR_TEXT, attachState } from './attach-state'
 import AttachmentCard from './AttachmentCard'
 import { senderLabelIds } from './message-view'
-import { ChevronLeft, Paperclip, Search, Send, X } from 'lucide-react'
+import { ChevronLeft, Search, X } from 'lucide-react'
+import IconButton from '@/app/ui-v3/IconButton'
 import { hanoiClock } from '@/lib/time/hanoi-time'
 import { chatActions, chatStatusLine, eventView, filterChats, groupByDay, initials, listTime, mergeLatestPage } from './chat-view'
 import { parseBookingRequest } from '@/lib/booking/request-card'
@@ -278,10 +279,10 @@ function MessagesContent() {
         {composer.readOnly
           ? <div className="ch9-closed"><p>{closed?.title ?? 'Hội thoại đã đóng — chỉ xem.'}</p><small>{closed?.hint}</small></div>
           : <form className="ch9-composer" method="post" onSubmit={submit}>
-            <button type="button" className="ch9-clip" onClick={() => setAttachOpen(true)} aria-label="Đính kèm tệp"><Paperclip size={22} aria-hidden="true" /></button>
+            <IconButton icon="attach" label="Đính kèm tệp" onClick={() => setAttachOpen(true)} />
             <div className="ch9-input"><textarea value={messageText} onChange={event => setMessageText(event.target.value)} placeholder="Nhập tin nhắn…" title="Hỗ trợ **đậm** và *nghiêng*" rows={1} aria-label="Nội dung tin nhắn" />
               <small className={composer.canSend || !messageText.trim() ? '' : 'is-over'}>{composer.counter}</small></div>
-            <button type="submit" className="ch9-btn ch9-btn--primary ch9-send ch9-send--icon" aria-label="Gửi" title="Gửi" disabled={!hydrated || !composer.canSend}><Send size={18} aria-hidden="true" /></button>
+            <IconButton icon="send" tone="primary" label="Gửi" type="submit" disabled={!hydrated || !composer.canSend} />
           </form>}
       </>}
       {lightbox && <div className="ch9-lightbox" role="dialog" aria-modal="true" aria-label="Xem ảnh" onClick={() => setLightbox(null)}>

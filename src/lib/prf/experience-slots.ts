@@ -2,7 +2,7 @@
 // rows inside the Provider lock (db/lock-keys.ts providerKey), asks planSlotChanges what to write, and writes in the same unit of work.
 //
 // The workshop sends only the start of each slot. The server derives:
-//   label     "Ca sáng" / "Ca chiều" / "Ca tối" from the start (same rule as booking/display.ts slotPeriod)
+//   label     "Ca sáng" / "Ca trưa" / "Ca chiều" / "Ca tối" from the start (same rule as booking/display.ts slotPeriod)
 //   end       start + duration_minutes of the Experience (never past 23:59)
 //   weekdays  the operating days of the Provider (provider_operating_hours) whose window contains the whole slot, computed at save
 //             time (Q1 option c: not every consumer of a slot also checks the operating hours, so a slot must never be offered on a

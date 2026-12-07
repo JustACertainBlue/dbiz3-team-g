@@ -42,7 +42,10 @@ describe('E2 create: at least one slot, written with the experience', () => {
     ])
   })
   it('the derived name is the same rule as the booking pages (slotPeriod)', () => {
-    for (const hour of ['06:00', '11:59', '12:00', '16:59', '17:00', '21:30']) expect(slotLabelFor(hour)).toBe(slotPeriod(`2026-12-14T${hour}:00+07:00`))
+    for (const hour of ['06:00', '10:59', '11:00', '11:59', '12:00', '13:59', '14:00', '16:59', '17:00', '21:30']) expect(slotLabelFor(hour)).toBe(slotPeriod(`2026-12-14T${hour}:00+07:00`))
+  })
+  it('H6a: 11:00–13:59 is "Ca trưa" (old rule: sáng before 12:00, chiều before 17:00)', () => {
+    expect(['10:59', '11:00', '12:00', '13:59', '14:00'].map(slotLabelFor)).toEqual(['Ca sáng', 'Ca trưa', 'Ca trưa', 'Ca trưa', 'Ca chiều'])
   })
   it('refuses an experience with no slot, and creates nothing', async () => {
     const before = demoRepository().all('experiences').length

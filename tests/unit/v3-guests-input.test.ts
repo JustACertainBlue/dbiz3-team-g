@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import GuestsInput, { guestsError } from '@/app/explore/v3/GuestsInput'
@@ -73,6 +73,8 @@ describe('guests field in the booking flow', () => {
 })
 
 describe('request form needs a free slot (21/11)', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-21T09:00:00+07:00')) })
+  afterEach(() => vi.useRealTimers())
   const render = (props: Record<string, unknown>) => renderToStaticMarkup(React.createElement(RequestButton, { experiences: [{ id: 'e', name: 'N', max: 12 }], date: '2026-11-30', guests: 5, initialOpen: true, ...props }))
   it('a day without a free slot: message, no slot select, submit disabled', () => {
     const markup = render({ initialSlots: [] })

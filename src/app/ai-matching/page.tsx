@@ -302,7 +302,7 @@ export default function AiMatchingScreen() {
           ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
           : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:'),
         recommendations: topMatches.map(rec => ({ ...rec, bookingContext })),
-        additionalSuggestions: additional.map(rec => ({ ...rec, bookingContext })),
+        additionalSuggestions: additional,
         followUpText,
       })
     } else {

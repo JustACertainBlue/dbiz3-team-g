@@ -1,18 +1,13 @@
 {
  "29-TongQuanXuong": {
-  "source": "29-TongQuanXuong.html",
+  "source": "thiet-ke-0712/03-tong-quan.html",
   "required": [
-   "Xem hồ sơ xưởng",
-   "Xem trải nghiệm",
-   "Đoàn sắp tới (30 ngày)",
-   "Đã nhận qua QR tháng",
-   "Trải nghiệm đang hiển thị",
-   "Lịch xưởng",
-   "+ Tạo đặt chỗ",
-   "Còn trống",
-   "Có đoàn giữ chỗ",
-   "Đã có đoàn",
-   "Xưởng nghỉ",
+   "Tạo đặt chỗ",
+   "Đoàn trong 30 ngày tới",
+   "Đã nhận tiền",
+   "Trải nghiệm đang hiện",
+   "Đoàn sắp tới",
+   "Lịch sử đặt chỗ ›",
    "T2",
    "T3",
    "T4",
@@ -20,7 +15,11 @@
    "T6",
    "T7",
    "CN",
-   "Giờ mở cửa"
+   "Mở cửa",
+   "Chờ thanh toán",
+   "Đã có đoàn",
+   "Nghỉ",
+   "Giờ nhận đoàn"
   ],
   "optional": []
  },

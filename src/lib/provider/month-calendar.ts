@@ -2,6 +2,7 @@
 // existing rows; the booking and availability logic is not changed (human instruction: the stat cells only read data).
 import { addDays, hanoiDate } from '@/lib/booking/clock'
 import { isoWeekdayInHanoi } from '@/lib/booking/operating-hours'
+import { slotPeriod } from '@/lib/booking/display'
 
 type Row = Record<string, string | undefined>
 export type DayState = 'free' | 'hold' | 'booked' | 'closed' | 'past'
@@ -43,11 +44,18 @@ export function providerStats(seed: { bookings: Row[]; experiences: Row[] }, pro
   return {
     upcomingGroups: upcoming.length,
     upcomingGuests: upcoming.reduce((sum, b) => sum + Number(b.group_size || 0), 0),
-    activeExperiences: seed.experiences.filter(e => e.provider_id === providerId && !e.archived_at).length,
+    // "Đang hiện" = not archived and not switched off on the workshop page (show_on_profile, Xưởng D2; a missing column counts as shown).
+    activeExperiences: seed.experiences.filter(e => e.provider_id === providerId && !e.archived_at && String(e.show_on_profile ?? 'true') !== 'false').length,
   }
 }
 
-export interface UpcomingBooking { bookingId: string; date: string; time: string; experience: string; company: string; guests: number; status: string; label: string }
+export interface UpcomingBooking {
+  bookingId: string; date: string; time: string; experience: string; company: string; guests: number; status: string; label: string
+  /** Card of screen 29 (design 07/12): "T4" / "09", "Ca chiều", "15:30". */
+  weekday: string; day: string; slot: string; endTime: string
+}
+const WEEKDAY_SHORT = ['', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+const clockOf = (at: number) => new Date(at).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false })
 
 /** Dashboard block "Đoàn sắp tới": this provider's On hold / Booked groups from `now` on, soonest first, at most `limit`. */
 export function upcomingBookings(seed: { bookings: Row[]; experiences: Row[]; agencies?: Row[] }, providerId: string, now: number, limit = 5): UpcomingBooking[] {
@@ -60,7 +68,9 @@ export function upcomingBookings(seed: { bookings: Row[]; experiences: Row[]; ag
       const at = Date.parse(b.start_at as string)
       return { bookingId: b.booking_id as string, date: hanoiDate(at), experience, company: seed.agencies?.find(a => a.agency_id === b.agency_id)?.company_name || experience,
         time: new Date(at).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }),
-        guests: Number(b.group_size || 0), status: b.status as string, label: b.status === 'On hold' ? 'Chờ thanh toán' : 'Đã thanh toán' }
+        guests: Number(b.group_size || 0), status: b.status as string, label: b.status === 'On hold' ? 'Chờ thanh toán' : 'Đã thanh toán',
+        weekday: WEEKDAY_SHORT[isoWeekdayInHanoi(b.start_at as string)], day: hanoiDate(at).slice(8), slot: slotPeriod(b.start_at as string),
+        endTime: clockOf(Number(b.duration_minutes) > 0 ? at + Number(b.duration_minutes) * 60_000 : Date.parse((b.end_at as string) || (b.start_at as string))) }
     })
 }
 

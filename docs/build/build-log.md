@@ -18,6 +18,19 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 149: 07/12 Claude Code + human — Xưởng H5: "Tổng quan xưởng" (screen 29) on the approved design of 07/12 (`feat/xuong-h5-tong-quan`)
+
+| Field | Value |
+|---|---|
+| Path and agent | Claude Code (Claude Sonnet 5.5), requested by linhkhanh-vu (07/12); worktree `../dbiz3-h5` from `origin/main` (`5d8fb4c`). Design: `~/Desktop/thiet-ke-0712/03-tong-quan.html` (+ README), which replaces mockup v3 29. No open PR touched these files at the start. |
+| Change | `dashboard/page.tsx` rebuilt: greeting + eye icon (tooltip) + "Tạo đặt chỗ"; yellow strip (`src/lib/provider/dashboard-h5.ts` `holdBanner`: live On hold only, earliest `hold_expires_at`, count, hours floored, "dưới 1 giờ"; "Xem" → the booking, or `?tab=hold` for several); "Tháng MM/YYYY" with three tiles (no ⓘ, "N đoàn · M khách", "Đã nhận tiền", "Trải nghiệm đang hiện", no link); "Đoàn sắp tới" cards (limit 5) and the empty sentence with the opening hours; right column: new `MonthCalendar` variant `mini` (36 px cells, dots, legend; the 30/11 day-click rules kept) and "Giờ nhận đoàn" with a pencil. `providerStats.activeExperiences` now excludes `show_on_profile = false` (missing = shown). `upcomingBookings` gained weekday, day, slot, endTime. Variants `full` / `compact` unchanged (the workshop profile page is untouched). Old dashboard-only CSS removed, `pv3-h5-*` added. The eye and pencil buttons use H1's shared `IconButton` (#335, 40 px, so 4 px larger than the drawing's 36 / 32); only the month arrows are a local class `pv3-h5-nav` (IconButton has no chevron). |
+| DB / migration / writes | None. Same keyed reads as before (`where(table, { provider_id })`); no new table scan, no polling. |
+| Deliberate deviations | `ui-v3-spec-deviations.md` row 37 ("theo thiết kế 07/12"). |
+| Tests (red first) | New `tests/unit/h5-tong-quan.test.ts` (19; 15 failed for the right reason before the code). |
+| Old → new asserts | `dsh018-upcoming-groups`: "Đoàn sắp tới (30 ngày)" → "Đoàn trong 30 ngày tới", "Đã nhận qua QR tháng" → "Đã nhận tiền", "Trải nghiệm đang hiển thị" → "Trải nghiệm đang hiện", `pv3-stat` → `pv3-h5-stat`, "Xem lịch sử đặt chỗ ›" → "Lịch sử đặt chỗ ›" (card title). `dsh018-module-links`: no link to `/experiences` any more. `egress-dashboard`: "Lịch xưởng" → "Giờ nhận đoàn". `provider-screens.json` 29 rewritten from the design. |
+| Not done | No browser check at 1440 px (checked by markup tests only). `hoursSummary` kept ("Thứ 4", nights grouped by run), so it differs slightly from the drawing's "Thứ Tư / Các ngày khác". |
+| Checks | `npm run lint` clean; `npm run build` OK; `npx vitest run` 417 files passed, 1 failed, 9 skipped (3103 passed, 1 failed, 43 skipped; includes `egress-budget` and `egress-dashboard`). The one failure is `tests/unit/ai-matching-mockup22.test.ts`, already failing on `origin/main` (see Entry 147), unrelated; `HAB_LOCAL_PG_URL=…/hab_tmp_h5 npm run test:postgres:local` (default 20 runs) 20 passed, 1 skipped (throw-away local database, migrations applied by hand). Nothing run on DEV or PROD. |
+
 ### Entry 147: 07/12 Claude Code + human — `storage:copy-from-old`: copy the linked, missing objects from the old PROD bucket to the new one (`feat/storage-copy-from-old`)
 
 | Field | Value |

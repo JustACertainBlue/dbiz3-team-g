@@ -89,11 +89,11 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
             <p className="v3a-sm">{pastBooked ? <><b className="v3a-warn">Chờ xưởng xác nhận</b> — Ngày tour ({view.dateLong}) đã qua; đang chờ {view.providerName} xác nhận đoàn đã đến.</> : <>{view.providerName} đã nhận {vnd(view.price.total)} và đang chờ đón đoàn {view.price.guests} khách lúc {view.range.slice(0, 5)}, {view.dateLong}.</>}</p></div>}
           {view.status === 'Booked' && <div className="v3a-card">
             <p className="v3a-ct">Việc tiếp theo</p>
-            <ol className="v3a-next">
+            {pastBooked ? <p className="v3a-sm">Đang chờ xưởng xác nhận đoàn đã đến. Nếu trạng thái chưa đúng, hãy nhắn xưởng để đối soát.</p> : <ol className="v3a-next">
               <li><b>Báo giờ xe đến cho xưởng</b> trước ngày trải nghiệm để xưởng chuẩn bị đón đoàn.</li>
               <li><b>Nhắc khách mặc trang phục phù hợp</b> với hoạt động thủ công tại xưởng.</li>
               <li><b>Đến đúng giờ</b> tại {view.providerName}{view.address ? `, ${view.address}` : ''}. Ca của đoàn bắt đầu lúc {view.range.slice(0, 5)}.</li>
-            </ol>
+            </ol>}
           </div>}
           {view.status === 'Completed' && <div className="v3a-banner"><b>Tour đã hoàn thành</b><p className="v3a-sm">Cảm ơn bạn đã đồng hành cùng làng nghề.</p></div>}
           <div className="v3a-card"><p className="v3a-ct">Thông tin người đặt</p>

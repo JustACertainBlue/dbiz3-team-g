@@ -43,7 +43,6 @@ describe('GuestsInput markup', () => {
 
 // Wiring: every guests field of the booking flow is the numeric input with the experience maximum.
 import { readFileSync } from 'node:fs'
-import { vi } from 'vitest'
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }))
 import CreateBookingForm from '@/app/provider/[providerId]/bookings/new/CreateBookingForm'
 import EditBookingForm from '@/app/provider/[providerId]/bookings/[bookingId]/edit/EditBookingForm'

@@ -13,6 +13,7 @@ export const metadata = {
 }
 
 import SessionHeader from './components/SessionHeader'
+import ToastProvider from './ui-v3/Toast'
 
 export default function RootLayout({
   children,
@@ -22,8 +23,10 @@ export default function RootLayout({
   return (
     <html lang="vi" className={fontVariables}>
       <body>
-        <SessionHeader />
-        <div id="page-content">{children}</div>
+        <ToastProvider>
+          <SessionHeader />
+          <div id="page-content">{children}</div>
+        </ToastProvider>
       </body>
     </html>
   )

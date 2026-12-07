@@ -1,9 +1,12 @@
 /* Shared v3 form controls (Xưởng forms): Select and Combobox. Same height, border, radius and green focus ring as the text inputs. */
 .v3c-select{position:relative;display:block}
-.v3c-select > select.v3c-select__el{appearance:none;-webkit-appearance:none;width:100%;min-height:44px;box-sizing:border-box;padding:8px 44px 8px 12px;border:1px solid #9AA39E;border-radius:6px;background:#fff;color:#1F2A25;font:inherit;font-size:16px;line-height:24px;cursor:pointer}
+.v3c-select > select.v3c-select__el{appearance:none;-webkit-appearance:none;width:100%;min-height:44px;box-sizing:border-box;padding:8px 48px 8px 12px;border:1px solid #9AA39E;border-radius:6px;background:#fff;color:#1F2A25;font:inherit;font-size:16px;line-height:24px;cursor:pointer}
 .v3c-select > select.v3c-select__el:focus,.v3c-combo .v3c-combo__input:focus{outline:0;border-color:#165235;box-shadow:0 0 0 3px rgba(22,82,53,.25)}
 .v3c-select > select.v3c-select__el:disabled{background:#F4F2EA;color:#7A857E;cursor:not-allowed}
-.v3c-select__icon{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:#4B5851}
+.v3c-select__icon{position:absolute;right:16px;top:50%;transform:translateY(-50%);pointer-events:none;color:#4B5851}
+/* size="sm": the select on a photo (Ảnh xưởng); the arrow is 10px from the edge (design 07/12). */
+.v3c-select--sm .v3c-select__icon{right:10px}
+.v3c-select--sm > select.v3c-select__el{padding-right:38px}
 
 .v3c-combo{position:relative;display:block}
 .v3c-combo .v3c-combo__input{width:100%;min-height:44px;box-sizing:border-box;padding:8px 40px 8px 12px;border:1px solid #9AA39E;border-radius:6px;background:#fff;color:#1F2A25;font:inherit;font-size:16px;line-height:24px}

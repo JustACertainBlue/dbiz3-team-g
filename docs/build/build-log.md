@@ -18,6 +18,95 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 146: 07/12 Antigravity agent + human — AIT121 conversation quality: 4-intent routing, reply validators, relative weekdays, deterministic follow-up & available-craft fallback
+
+| Field | Value |
+|---|---|
+| Change | (1) 4-intent schema (`tour_matching`, `platform_guidance`, `out_of_scope`, `sensitive_or_unavailable`) in `prompt-templates.ts` and `llm-service.ts`; non-`tour_matching` turns keep `AitConversationState` unchanged (preserving any active/unmatched craft filter), skip matching, return no profile/cards, and emit `follow_up_text: ''`. (2) Security deterministic guard `detectUnauthorizedDataProbe` expanded to cover agency partner lists with workshops, workshop/platform revenue, and claimed-authorization bypasses (`"tôi được sở cho phép..."`). (3) Canonical system matching description added to `prompt-templates.ts` and `knowledge-base.ts` (`how_matching_works`), plus reply validators in `postcheck.ts` blocking `"thuật toán phức tạp"`, out-of-scope promises/links/answers, `"không liên quan"`/fabricated stats, and `"?"` or ungrounded phrases (`"kiến trúc độc đáo"`, etc.) in `tour_matching` intros (`sanitizeTourMatchingIntro`). (4) `tour-date.ts` and `conversation-delta.ts` resolve relative dates in `Asia/Ho_Chi_Minh` (`hanoiTodayInfo` injected into prompt; `"thứ bảy này"`, `"thứ bảy tới"`/`"sau"`, `"cuối tuần"`, `"tuần sau"`). (5) `llm-turn.ts` uses deterministic `fallbackFollowUpText` without a second LLM call and omits follow-ups for `craft_no_data`; `POST /api/ait/matching` returns real `available_crafts` / `available_crafts_text` on 0 results; `matching-view.ts` and `page.tsx` omit `followUpText` when `top_matches` is empty. (6) After `candidate-repo.ts` was restored to `origin/main` (no demo-provider exclusion), updated the demo-only assertions in `ait-exp-br-gaps.test.ts`, `ait-quality-regressions.test.ts`, `ait-matching-api.test.ts`, `ait-conversation-quality.test.ts`, and updated `multi-turn-api.test.ts` to mock the LLM reason model when testing `explanation`. |
+| Changed files | `src/lib/ai/tour-date.ts`, `src/lib/ai/prompt-templates.ts`, `src/lib/ai/knowledge-base.ts`, `src/lib/ai/postcheck.ts`, `src/lib/ai/llm-service.ts`, `src/lib/ai/llm-turn.ts`, `src/lib/ait/conversation-delta.ts`, `src/app/api/ait/matching/route.ts`, `src/app/ai-matching/matching-view.ts`, `src/app/ai-matching/page.tsx`, `tests/helpers/ait-fake-clients.ts`, `tests/integration/ait-adaptive-followups.test.ts`, `tests/unit/ait-conversation-quality.test.ts`, `tests/integration/ait-conversation-quality.test.ts`, `tests/integration/ait-exp-br-gaps.test.ts`, `tests/unit/ait-quality-regressions.test.ts`, `tests/integration/ait-matching-api.test.ts`, `tests/integration/multi-turn-api.test.ts`. |
+| Updated tests | `tests/integration/ait-adaptive-followups.test.ts` (1 LLM call + built-in follow-up templates); `tests/integration/ait-exp-br-gaps.test.ts`, `tests/unit/ait-quality-regressions.test.ts`, `tests/integration/ait-matching-api.test.ts` (removed/updated assertions tied to the reverted demo-provider exclusion); `tests/integration/multi-turn-api.test.ts` (mocked reason LLM for `buildRecommendations`). |
+| Checks | AIT/UI suite (`npx.cmd vitest run tests/unit/ai-matching- tests/unit/ait- tests/unit/ait121- tests/integration/ait-`): 47 files passed, 332 passed, 1 skipped. `npm.cmd run lint`: clean (`tsc --noEmit` exit 0). Full `npm.cmd test`: 414 files passed, 9 skipped (3057 passed, 49 skipped); 2 failed: `tests/unit/postgres-config.test.ts` (local `scripts/db/config.mjs` patch) and `tests/unit/ai-matching-render.test.ts` (30s timeout under full-suite parallel load; passed in AIT/UI and standalone runs). |
+
+### Entry 145: 06/12 Copilot SDK — AIT follow-up text and additional-choice quality (`fix/ait-chat-ui`)
+
+| Field | Value |
+|---|---|
+| Scope | Replace clickable follow-up chips with one plain paragraph controlled by structured missing fields; improve additional suggestions without relaxing candidate constraints. |
+| What changed | Added a single batched follow-up-text generation call with server validation and a local, non-repeating fallback. Removed chip markup/styles and exposed no question buttons. Additional suggestions now remove exact IDs and same-workshop near-title duplicates while retaining distinct observation/workshop formats and prioritizing new workshops/villages, then formats, durations and rank. |
+| Tests | Full AIT/UI selection: 45 files, 320 passed, 1 skipped, 0 failed. `npm run lint` passed. Live confirmation is blocked: port 3000 was a pre-existing `next start`, and `next dev -p 3002` failed while reading an existing OneDrive reparse-point under `.next-dev` (`EINVAL`). No live result from the stale server is counted. |
+| Boundaries | No package, environment, database configuration, seed/data, storage/DB scripts, staging, commit or push changes. |
+
+### Entry 144: 06/12 Copilot SDK — AIT live craft and reason fixes (`fix/ait-chat-ui`)
+
+| Field | Value |
+|---|---|
+| Change | Fixed live-AI craft matching by preserving the captured “add craft” and “replace craft” deltas, canonicalizing fine-grain `water puppetry`, and removing the old A2 clear response fallback. Added nested `{ reasons: ... }` response unwrapping for batched recommendation explanations and relative-weekend date grounding. |
+| Root cause | Mock tests passed while live extraction sometimes returned a free-phrase craft, A2 clear/wrong intent, or a nested reason object. The live A9 response sometimes used `Cultural Show`/platform guidance instead of `water puppetry`; live card reasons were empty because the batched response wrapper was not unwrapped. |
+| Chip correction | Suppressed area follow-ups only when group size, date, budget and craft are already known, preserving missing-area questions for otherwise incomplete tours. |
+| Tests | Added live-response regressions for A1, A2, A4, unsupported A6/A6b, A9, nested reasons, “cuối tuần này” and live `300.000 đ/khách` per-person budget grounding. Full AIT/UI suite: 44 files, 311 passed, 1 skipped, 0 failed. `npm run lint` passed. Live A3 and A8 final runs produced both craft sets in both sessions; C3 pottery cards stayed on pottery and the unit guard now prevents the known live budget-chip drift; A9 produced only water-puppetry cards twice. |
+
+### Entry 143: 06/12 Copilot SDK — AIT suggestions and distance verification (`fix/ait-chat-ui`)
+
+| Field | Value |
+|---|---|
+| Change | Updated the AIT121 source assertion to match current JSX while retaining checks that top results render separately and additional suggestions remain text-action buttons under “Gợi ý thêm”. Kept real-distance scoring: use the candidate's supplied distance and a neutral route score when unavailable, rather than village-name guesses. |
+| Distance review | Removing `distance_km: 12` from `loadExperiences()` does not affect Explore, which reads its own Explore seed; AIT cards read distance from `matchingCardView`. `loadExperiences()` is also used by AIT candidate/preferences and ADM metrics; the latter does not consume distance, and preference reranking uses affinity/global rank, not this field. |
+| Verification | Full AIT/UI selection: 44 files, 294 passed, 1 skipped, 0 failed. `ait121-additional-suggestions`, `scoring-engine`, and `seed-data` focused tests: 25 passed. `npm run lint` passed. |
+| Boundaries | No DB/storage scripts, staging, commit, or push. |
+
+### Entry 142: 06/12 Copilot SDK — AIT recommendation quality (`fix/ait-chat-ui`)
+
+| Field | Value |
+|---|---|
+| Scope | Make current LLM craft preferences hard filters, generate grounded explanations in one batch, remove duplicate additional suggestions, and exclude demo experiences/providers from AIT candidates. |
+| What changed | Conversation craft state now replaces prior crafts; candidate filtering uses the existing taxonomy. Recommendation reasons are generated once per batch and omitted when invalid or unavailable. The fixed 12 km seed distance was removed; reason facts use each card's distance. Empty highlights/reasons no longer render empty details. |
+| Tests | Added mocked-LLM regressions for craft replacement/retention/removal, candidate filtering, demo exclusion, reason validation and duplicate suggestions. Prior clean baseline: 42 files, 274 passed, 1 skipped, 0 failed. First post-change AIT/UI run: 44 files, 293 passed, 1 skipped, 1 failed because `ait121-additional-suggestions.test.ts` still expected old page markup; updated the assertion in Entry 143. |
+| Checks | `npm run lint` passed; `git diff --check` clean. No dependency, environment, database configuration or storage/database script was changed or run. No commit, push or staging. |
+
+### Entry 140: 06/12 Copilot SDK — AIT recommendation card presentation (`fix/ait-chat-ui`)
+
+| Field | Value |
+|---|---|
+| Change | Updated only the result-card presentation: landscape image, no craft badge, ordered price summary with duplicate-price suppression, included-cost note inside the price column, desktop natural-width actions, and the requested mobile action rows. Existing links, handlers, disabled behavior, view-model craft data, and collapsed details are preserved. |
+| Tests (red first) | Baseline AIT/UI set: 9 files passed, 68 passed, 1 skipped. New/updated card assertions first failed against the old presentation. Updated the old craft-badge and equal-width mobile-button expectations to the requested behavior; added price-summary duplicate/discount cases. Final: 9 files passed, 73 passed, 1 skipped. |
+| Checks | `npm run lint` passed; `git diff --check` clean. No browser check run. No dependency, environment, database configuration, storage script, or database script was changed or run. Nothing pushed. |
+
+### Entry 141: 06/12 Copilot SDK — AIT composer auto-sizing (`fix/ait-chat-ui`)
+
+| Field | Value |
+|---|---|
+| Scope | Change only the `/ai-matching` composer height behavior; preserve the sticky dock, stream layout, message scroll-to-head behavior, cards, chips and suggestion area. |
+| What changed | Start at one line, grow using measured `scrollHeight`, cap at five computed line-heights plus vertical padding, then enable internal vertical scrolling. The Send button stays bottom-aligned inside the composer without covering text; resizing preserves the stream `scrollTop`. |
+| Test-first | Updated the layout regression assertion and verified it failed on the old `rows={isNew ? 2 : 1}` behavior before implementation. Added focused sizing tests for one, two, five and eight lines, including reset-to-one-line sizing. |
+| Verification | Baseline before the page markup changes: 42 files, 274 passed, 1 skipped, 0 failed. The later 43-file run had 282 passed, 1 skipped, 1 failure: `ait121-additional-suggestions.test.ts` still expected the old `msg.recommendations.map((rec) => {` markup. This was a regression from the page markup change, not a baseline failure; corrected in Entry 143. The new composer/layout tests pass (15/15); `npm run lint` and `git diff --check` pass. |
+| Boundaries | No card, chip, suggestion, page layout or AI-message scrolling behavior changed. No package/dependency, environment, database config or storage/database script was changed or run. No commit or push. |
+
+### Entry 139: Restore full AIT recommendation cards and remaining-height layout (`fix/ait-chat-ui`)
+
+| Field | Value |
+|---|---|
+| Path and agent | Copilot SDK; local UI implementation and CLI verification. |
+| Scope | On `/ai-matching` only, restore complete individual experience cards with compact summary rows and collapsed native details; keep the shared navigation static and the chat frame in the remaining viewport. |
+| What changed | `src/app/ai-matching/card-view.ts` maps all existing result-card fields and separate experience links without grouping by village. `page.tsx` renders image, craft/location/provider, metadata, complete current/group price, included-cost note, Chat/Schedule/Quote actions, and the full match reason/highlights inside `<details>`. `ai-matching.css` provides one card per row, the mobile price/action arrangement, a static navigation bar and flex-based remaining-height chat. Updated card, layout, mockup and price-line tests cover the restored fields/actions and closed details. |
+| Verification | `npx vitest run $files` with `$files` selecting `ai-matching*.test.ts` and `ait-*.test.ts` under `tests/`: 269 passed, 1 skipped across 41 files. `npm run lint` passed; `git diff --check` passed. |
+| UI verification | Responsive requirements are covered by source/layout regression tests; an authenticated manual desktop/mobile browser pass was not performed. |
+| Boundaries | No matching logic, shared shell CSS, database schema, API or prompt behavior changed in this run. |
+| Commit / remote | No commit, push or merge performed in this run. |
+
+### Entry 138: AIT chat partial matching and compact UI (`fix/ait-chat-ui`)
+
+| Field | Value |
+|---|---|
+| Path and agent | Copilot SDK; local implementation and CLI verification. |
+| Scope | Keep the current Next.js/PostgreSQL and AIT profile schema; recommend with available criteria, then ask concise follow-ups. |
+| Baseline | 41 AIT/UI test files: 264 passed, 1 skipped. Five targeted regression files were then run test-first: 39 passed, 11 failed on the requested behaviors. |
+| What changed | `src/lib/ai/llm-turn.ts`, `src/app/api/ait/sessions/[id]/messages/route.ts`, and `src/lib/ai/prompt-templates.ts` create partial profiles for tour requests, limit follow-ups, and guide recommendations-first replies. `src/app/ai-matching/page.tsx`, `matching-view.ts`, `card-view.ts`, and `ai-matching.css` render intro → grouped compact cards → sendable follow-up chips, keep one composer outside the scrolling message area, and scroll to the new assistant message head. Updated AIT route/UI tests cover broad requests and the new card/layout behavior. |
+| Tests | Final AIT/UI run: `npx vitest run $files` with `$files` selecting `ai-matching*.test.ts` and `ait-*.test.ts` under `tests/` — 269 passed, 1 skipped across 41 files. `npm run lint` passed; `git diff --check` passed. |
+| UI verification | Browser smoke reached `/login` because the local app redirects unauthenticated users; authenticated desktop/mobile interaction was not manually verified. The layout regression test checks a single composer outside the scrollable stream and responsive card columns. |
+| Test data | `ai_matching_testcases.json` is not present in the repository; the approved AIT route and UI suites were used instead. |
+| Boundaries | No D1/Vectorize migration or schema redesign. The pre-existing `scripts/db/config.mjs` worktree change was not edited. |
+| Commit / remote | No commit, push or merge performed in this run. |
+
 ### Entry 49: 07/11 Codex — Supabase development foundation (`codex/supabase-foundation`)
 
 | Field | Value |

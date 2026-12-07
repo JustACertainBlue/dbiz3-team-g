@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { demoRepository } from '@/lib/demo/json-repository'
 import { createMatchingSession } from '@/lib/matching/session-service'
+import { CloudflareAiClient, type CloudflareChatMessage } from '@/lib/ai/cloudflare-client'
+import { ConversationalAiService } from '@/lib/ai/llm-service'
+import { OpenRouterClient } from '@/lib/ai/openrouter-client'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
@@ -18,6 +21,7 @@ const POST_MESSAGES = (messagesRoute as unknown as { POST: Handler }).POST
 const POST_MATCHING = (matchingRoute as unknown as { POST: Handler }).POST
 const POST_QUOTE = (quoteRoute as unknown as { POST: Handler }).POST
 const POST_CHAT = (chatRoute as unknown as { POST: Handler }).POST
+afterEach(() => ConversationalAiService.setClients(new CloudflareAiClient(), new OpenRouterClient()))
 
 const VAN_PHUC = 'c8281688-2dc1-5cb1-9ff6-139df04ba562'
 const CHUONG = 'b70bd0fa-6a81-5aec-9ff6-5303210b2fad'
@@ -43,7 +47,7 @@ async function send(sessionId: string, text: string) {
   return call(POST_MESSAGES, `/api/ait/sessions/${sessionId}/messages`, 'agency', { sender: 'Agency', text }, { id: sessionId })
 }
 
-// One Agency turn as the UI runs it: message, then matching when the profile is complete.
+// One Agency turn as the UI runs it: message, then matching as soon as a profile is available.
 async function turn(sessionId: string, text: string) {
   const message = await send(sessionId, text)
   const profile = message.json.tour_preference_profile
@@ -66,17 +70,18 @@ describe('T034 | D8 AIT journey through the route handlers (FR-009, BR-008, AS-8
     const silk = await turn(id, 'Silk weaving')
     expect(silk.message.status).toBe(201)
     expect(silk.message.json.extraction.is_complete).toBe(false)
-    expect(silk.message.json.tour_preference_profile).toBeNull()
+    expect(silk.message.json.tour_preference_profile).not.toBeNull()
+    expect(villages(silk.matching)).toContain('Vạn Phúc')
 
     const ten = await turn(id, '10 pax on 2026-11-20 from Hoàn Kiếm')
-    expect(villages(ten.matching)).toHaveLength(5)
+    expect(villages(ten.matching)).toHaveLength(1)
     expect(villages(ten.matching)[0]).toBe('Vạn Phúc')
 
     const fifteen = await turn(id, 'Change to 15 pax')
-    expect(villages(fifteen.matching)).toEqual(['Quất Động', 'Chuông'])
+    expect(villages(fifteen.matching)).toEqual([])
 
     const thirteen = await turn(id, 'Change to 13 pax')
-    expect(villages(thirteen.matching)).toHaveLength(4)
+    expect(villages(thirteen.matching)).toHaveLength(1)
     expect(villages(thirteen.matching)).not.toContain('Bát Tràng')
 
     const twoHundred = await turn(id, 'Change to 200 pax')
@@ -183,23 +188,33 @@ describe('T055 | D11 Quote / Chat authorize before validate (BR-001, BR-002, les
 describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34, #35)', () => {
   beforeEach(() => { demoRepository().reset(); addVillageCovers(demoRepository()) })
 
-  it('T035: no profile until origin and an Experience preference are stated', async () => {
-    const noOrigin = await send(await openSession(), 'silk weaving, 10 pax on 2026-11-20')
-    expect(noOrigin.json.extraction.is_complete).toBe(false)
-    expect(noOrigin.json.tour_preference_profile).toBeNull()
-    expect(noOrigin.json.extraction.follow_up_questions.some((q: string) => /xuất phát/i.test(q))).toBe(true)
+  it('T035: profiles and recommendations are available before all criteria are stated', async () => {
+    const broadTour = await turn(await openSession(), 'Tour làng nghề cho đoàn học sinh')
+    expect(broadTour.message.json.extraction.is_complete).toBe(false)
+    expect(broadTour.message.json.extraction.follow_up_text).toBeTruthy()
+    expect(broadTour.message.json.extraction.follow_up_questions).toEqual([])
+    expect(villages(broadTour.matching).length).toBeGreaterThan(0)
 
-    const destinationOnly = await send(await openSession(), 'pottery workshop in Bat Trang, 10 pax on 2026-11-20')
-    expect(destinationOnly.json.extraction.is_complete).toBe(false)
-    expect(destinationOnly.json.tour_preference_profile).toBeNull()
+    const noOrigin = await turn(await openSession(), 'silk weaving, 10 pax on 2026-11-20')
+    expect(noOrigin.message.json.extraction.is_complete).toBe(false)
+    expect(noOrigin.message.json.tour_preference_profile).not.toBeNull()
+    expect(noOrigin.message.json.extraction.follow_up_text).toBeTruthy()
+    expect(villages(noOrigin.matching)).toContain('Vạn Phúc')
 
-    const noPreference = await send(await openSession(), '10 pax on 2026-11-20 from Hoàn Kiếm')
-    expect(noPreference.json.extraction.is_complete).toBe(false)
-    expect(noPreference.json.tour_preference_profile).toBeNull()
+    const destinationOnly = await turn(await openSession(), 'pottery workshop in Bat Trang, 10 pax on 2026-11-20')
+    expect(destinationOnly.message.json.extraction.is_complete).toBe(false)
+    expect(destinationOnly.message.json.tour_preference_profile).not.toBeNull()
+    expect(destinationOnly.message.json.extraction.tour_context.origin_or_route).toBeUndefined()
+    expect(villages(destinationOnly.matching)).toContain('Bát Tràng')
 
-    const workshop = await send(await openSession(), 'workshop, 10 pax on 2026-11-20 from Hoàn Kiếm')
-    expect(workshop.json.extraction.is_complete).toBe(true)
-    expect(workshop.json.tour_preference_profile).not.toBeNull()
+    const noPreference = await turn(await openSession(), '10 pax on 2026-11-20 from Hoàn Kiếm')
+    expect(noPreference.message.json.extraction.is_complete).toBe(false)
+    expect(noPreference.message.json.tour_preference_profile).not.toBeNull()
+    expect(villages(noPreference.matching).length).toBeGreaterThan(0)
+
+    const workshop = await turn(await openSession(), 'workshop, 10 pax on 2026-11-20 from Hoàn Kiếm')
+    expect(workshop.message.json.extraction.is_complete).toBe(true)
+    expect(workshop.message.json.tour_preference_profile).not.toBeNull()
   })
 
   it('T037: the Silk demo keeps Vạn Phúc #1 with craft matching by craft_type', async () => {
@@ -207,13 +222,63 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
     expect(result.matching!.top_matches[0].village_name).toBe('Vạn Phúc')
   })
 
-  it('T039: explanations name only evaluated factors; no craft the Agency did not ask for', async () => {
+  it('current craft is a hard filter, and unavailable crafts do not receive cross-craft cards', async () => {
+    const profile = (craft: string) => ({
+      hard_constraints: { group_size: 10 },
+      matching_attributes: [{ type: 'craft_preference', value: craft }],
+      preference_weights: { experience_fit: 0.4, route_convenience: 0.25, agency_preferences: 0.2, provider_quality: 0.15 },
+    })
+    const bamboo = await call(POST_MATCHING, '/api/ait/matching', 'agency', {
+      tour_preference_profile: profile('bamboo'),
+    })
+    expect(bamboo.json.top_matches).toHaveLength(1)
+    expect(bamboo.json.top_matches[0].experience_name).toMatch(/mây tre/i)
+    expect(bamboo.json.additional_suggestions).toEqual([])
+
+    const unavailable = await call(POST_MATCHING, '/api/ait/matching', 'agency', {
+      tour_preference_profile: profile('metalwork'),
+    })
+    expect(unavailable.json.top_matches).toEqual([])
+    expect(unavailable.json.relaxation_suggestions.conversation_prompt).toMatch(/chưa có trải nghiệm nghề.*đúc đồng/i)
+  })
+
+  it('uses the card distance as the LLM fact and keeps the reason distance identical to the card', async () => {
+    const phuVinh = demoRepository().find('provider_profiles', row => row.provider_id === '0858b5e8-89e1-577f-904a-562150c4fe4f')!
+    demoRepository().update('villages', row => row.village_id === phuVinh.village_id, { distance_km: '27' })
+    const runChat = vi.fn(async (messages: CloudflareChatMessage[]) => {
+      const request = JSON.parse(messages[1].content) as {
+        experiences: Array<{ experience_id: string; facts: { distance_km: number; craft: string } }>
+      }
+      const reasons = Object.fromEntries(request.experiences.map(item => [
+        item.experience_id,
+        `${item.facts.craft} phù hợp với đoàn và cách trung tâm Hà Nội ${item.facts.distance_km} km.`,
+      ]))
+      return { success: true, text: JSON.stringify(reasons), modelUsed: 'fake-reason-model' }
+    })
+    ConversationalAiService.setClients(
+      { isConfigured: () => true, runChat, fallbackModel: 'test' } as unknown as CloudflareAiClient,
+      { isConfigured: () => false } as unknown as OpenRouterClient,
+    )
+
+    const response = await call(POST_MATCHING, '/api/ait/matching', 'agency', {
+      tour_preference_profile: {
+        hard_constraints: { group_size: 10 },
+        matching_attributes: [{ type: 'craft_preference', value: 'bamboo' }],
+        preference_weights: { experience_fit: 0.4, route_convenience: 0.25, agency_preferences: 0.2, provider_quality: 0.15 },
+      },
+    })
+    const result = response.json.top_matches[0]
+    const cardDistance = result.card.distance.match(/([\d.,]+)\s*km/i)?.[1]
+    expect(runChat).toHaveBeenCalledTimes(1)
+    expect(cardDistance).toBeDefined()
+    expect(result.explanation).toContain(`${cardDistance} km`)
+  })
+
+  it('T039: no fixed explanation is used when the reason model is unavailable', async () => {
     const result = await turn(await openSession(), 'hands-on workshop, 10 pax on 2026-11-20 from Hoàn Kiếm')
     expect(result.matching!.top_matches.length).toBeGreaterThan(0)
     for (const match of result.matching!.top_matches) {
-      expect(match.explanation).not.toMatch(/silk|pottery|ceramic|embroider|conical|bamboo|lụa|gốm/i)
-      expect(match.explanation).toMatch(/đoàn 10 khách/)
-      expect(match.explanation).toMatch(/ước tính/)
+      expect(match.explanation).toBe('')
     }
   })
 
@@ -223,15 +288,15 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
     await turn(id, '10 pax on 2026-11-20 from Hoàn Kiếm')
     const tight = await turn(id, 'Change to 10 pax, budget 20,000 VND per person')
     expect(tight.matching!.top_matches).toEqual([])
-    expect(budgetSuggestion(tight.matching)?.suggested_value).toBe(150000)
+    expect(budgetSuggestion(tight.matching)?.suggested_value).toBe(175000)
 
-    const relaxed = await turn(id, 'Change budget to 150,000 VND per person')
-    expect(villages(relaxed.matching)).toContain('Bát Tràng')
+    const relaxed = await turn(id, 'Change budget to 175,000 VND per person')
+    expect(villages(relaxed.matching)).toContain('Vạn Phúc')
 
     const large = await turn(await openSession(), 'Silk weaving, 200 pax on 2026-11-20 from Hoàn Kiếm')
     expect(large.matching!.top_matches).toEqual([])
     expect(budgetSuggestion(large.matching)).toBeUndefined()
-    expect(large.matching!.relaxation_suggestions.conversation_prompt).toMatch(/16/)
+    expect(large.matching!.relaxation_suggestions.conversation_prompt).toMatch(/13/)
     expect(JSON.stringify(large.matching)).not.toContain('600000')
   })
 })

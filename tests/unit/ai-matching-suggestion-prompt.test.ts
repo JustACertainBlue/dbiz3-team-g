@@ -1,7 +1,16 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { additionalSuggestionPrompt } from '@/app/ai-matching/suggestion-prompt'
 
+const matchingPage = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
+
 describe('additional suggestion prompts', () => {
+  it('keeps additional suggestions separate and clickable without changing their send behavior', () => {
+    expect(matchingPage).toContain('className="aim__suggestions"')
+    expect(matchingPage).toContain('className="aim__suggestion"')
+    expect(matchingPage).toContain('handleSendMessage(additionalSuggestionPrompt(rec))')
+  })
+
   it('identifies the suggested experience and asks for detail using the current conversation criteria', () => {
     const prompt = additionalSuggestionPrompt({
       experience_name: 'Nghề làm nón lá',

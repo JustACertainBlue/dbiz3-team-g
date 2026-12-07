@@ -17,6 +17,7 @@ import {
   countBookingsForAgency,
 } from '@/lib/matching/handoff-service'
 import { saveAgencyPreferenceProfile } from '@/lib/preferences/preference-service'
+import { installUnavailableModel } from '../helpers/ait-fake-clients'
 
 describe('T030 | End-to-End Conversational AI Matching Journey (US-1)', () => {
   const agencyId = 'agency-hanoi-tours-001'
@@ -69,9 +70,10 @@ describe('T030 | End-to-End Conversational AI Matching Journey (US-1)', () => {
     expect(ranked[0].match_score).toBeLessThanOrEqual(100)
 
     // 7. Top recommendations & explanations (FR-008, BR-007)
+    installUnavailableModel()
     const recommendations = await buildRecommendations(ranked)
     expect(recommendations.top_matches.length).toBeLessThanOrEqual(5)
-    expect(recommendations.top_matches[0].explanation).toBeTruthy()
+    expect(recommendations.top_matches[0].explanation).toBe('')
 
     // 8. Commercial handoff: Request Quote (FR-011, BR-009, BR-010, BR-018)
     const topExp = recommendations.top_matches[0]

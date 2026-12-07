@@ -1,22 +1,26 @@
 import { vi } from 'vitest'
 import { ConversationalAiService } from '@/lib/ai/llm-service'
-import { CloudflareAiClient } from '@/lib/ai/cloudflare-client'
+import { CloudflareAiClient, type CloudflareChatMessage } from '@/lib/ai/cloudflare-client'
 import { OpenRouterClient } from '@/lib/ai/openrouter-client'
 
 // Fake AI providers for tests. No test ever calls a real model API.
 
 export interface FakeModelAnswer {
-  intent?: 'tour_matching' | 'platform_guidance' | 'mixed'
+  intent?: 'tour_matching' | 'platform_guidance' | 'out_of_scope' | 'sensitive_or_unavailable' | 'mixed'
   conversational_reply?: string
   extracted_context?: Record<string, unknown>
   conversation_delta?: Record<string, unknown>
   follow_up_questions?: string[]
+  follow_up_text?: string
   missing_primary?: string[]
 }
 
-export function installFakeModel(answer: FakeModelAnswer | (() => FakeModelAnswer)) {
-  const runChat = vi.fn(async () => {
-    const value = typeof answer === 'function' ? answer() : answer
+export function installFakeModel(answer: FakeModelAnswer | ((messages: CloudflareChatMessage[]) => FakeModelAnswer)) {
+  const runChat = vi.fn(async (
+    _messages: CloudflareChatMessage[],
+    _options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: { type: 'json_object' } },
+  ) => {
+    const value = typeof answer === 'function' ? answer(_messages) : answer
     return {
       success: true,
       text: JSON.stringify({

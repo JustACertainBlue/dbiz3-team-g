@@ -2,11 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { demoRepository } from '@/lib/demo/json-repository'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
+import * as matchingRoute from '@/app/api/ait/matching/route'
 import { installFailingModel, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { addVillageCovers } from '../helpers/village-covers'
 
 type Handler = (request: never, context?: never) => Promise<Response>
 const POST_SESSIONS = (sessionsRoute as unknown as { POST: Handler }).POST
 const POST_MESSAGES = (messagesRoute as unknown as { POST: Handler }).POST
+const POST_MATCHING = (matchingRoute as unknown as { POST: Handler }).POST
 
 async function post(handler: Handler, path: string, body: unknown, params?: Record<string, string>) {
   const request = new Request(`http://localhost:3000${path}`, {
@@ -29,7 +32,7 @@ const future = (() => {
 })()
 
 describe('messages route with the language model (fake providers only)', () => {
-  beforeEach(() => demoRepository().reset())
+  beforeEach(() => { demoRepository().reset(); addVillageCovers(demoRepository()) })
   afterEach(() => restoreRealClients())
 
   it('both providers failing → 503 "tạm gián đoạn", conversation kept, then Retry works without a new message', async () => {
@@ -60,7 +63,7 @@ describe('messages route with the language model (fake providers only)', () => {
     expect(result.json.extraction.conversational_reply).not.toMatch(/chưa có dữ liệu/i)
     expect(result.json.extraction.is_complete).toBe(false)
     expect(result.json.tour_preference_profile ?? null).toBeNull()
-    expect(result.json.extraction.follow_up_questions.length).toBeGreaterThan(0)
+    expect(result.json.extraction.follow_up_text).toMatch(/ngày đi|ngân sách|số khách/i)
   })
 
   it('two crafts → one suggestion target per craft, never one merged itinerary', async () => {
@@ -88,16 +91,74 @@ describe('messages route with the language model (fake providers only)', () => {
     expect(result.json.tour_preference_profile?.hard_constraints?.origin).toBeUndefined()
   })
 
-  it('without a budget the assistant asks again and does not match; with one it matches', async () => {
+  it('matches with the available constraints while asking for the missing budget', async () => {
     const id = await newSession()
-    installFakeModel({ extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: future.iso } })
+    installFakeModel({
+      extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: future.iso },
+      follow_up_questions: ['Ngân sách dự kiến cho mỗi khách là bao nhiêu?'],
+    })
     const asked = await send(id, `Đoàn 10 khách làm gốm ngày ${future.dmy}`)
     expect(asked.json.extraction.is_complete).toBe(false)
-    expect(asked.json.extraction.follow_up_questions.join(' ')).toMatch(/ngân sách/i)
-    expect(asked.json.tour_preference_profile ?? null).toBeNull()
+    expect(asked.json.extraction.follow_up_text).toMatch(/ngân sách/i)
+    expect(asked.json.tour_preference_profile).not.toBeNull()
+    expect(asked.json.tour_preference_profile.hard_constraints).not.toHaveProperty('max_budget_per_person')
 
     const answered = await send(id, 'Ngân sách 500k một khách')
     expect(answered.json.extraction.is_complete).toBe(true)
     expect(answered.json.tour_preference_profile).not.toBeNull()
+  })
+
+  it('a broad tour request without filter values still produces a profile and follow-up questions', async () => {
+    const id = await newSession()
+    installFakeModel({ follow_up_questions: ['Đoàn dự kiến có bao nhiêu khách?'] })
+    const result = await send(id, 'Tour làng nghề cho đoàn học sinh')
+    expect(result.status).toBe(201)
+    expect(result.json.extraction.is_complete).toBe(false)
+    expect(result.json.tour_preference_profile).not.toBeNull()
+    expect(result.json.extraction.follow_up_text).toBeTruthy()
+    const matching = await post(POST_MATCHING, '/api/ait/matching', {
+      session_id: id,
+      tour_preference_profile: result.json.tour_preference_profile,
+    })
+    expect(matching.status).toBe(200)
+    expect(matching.json.top_matches.length).toBeGreaterThan(0)
+  })
+
+  it('uses the LLM craft list as current state: replace, preserve on group update, add explicitly, and clear', async () => {
+    const id = await newSession()
+    const answers = [
+      { conversation_delta: { craft: { action: 'set', value: ['bamboo'], raw_span: 'mây tre' } } },
+      { conversation_delta: {
+        craft: { action: 'set', value: ['bamboo'], raw_span: 'Đoàn 12 khách' },
+        group_size: { action: 'set', value: 12, raw_span: 'Đoàn 12 khách' },
+      } },
+      { conversation_delta: { craft: { action: 'set', value: ['silk'], raw_span: 'Đổi sang lụa' } } },
+      { conversation_delta: { craft: { action: 'set', value: ['silk', 'embroidery'], raw_span: 'Thêm thêu' } } },
+      { conversation_delta: { craft: { action: 'set', value: [], raw_span: 'Bỏ lọc nghề' } } },
+    ]
+    installFakeModel(messages => {
+      if (messages.some(message => message.content.includes('missing_fields'))) {
+        return { follow_up_text: 'Nếu bạn cho mình biết ngày đi, mình sẽ lọc sát hơn.' }
+      }
+      return answers.shift() ?? {}
+    })
+
+    const bamboo = await send(id, 'Tìm trải nghiệm mây tre')
+    expect(bamboo.json.tour_preference_profile.matching_attributes).toContainEqual({ type: 'craft_preference', value: 'bamboo' })
+
+    const kept = await send(id, 'Đoàn 12 khách')
+    expect(kept.json.tour_preference_profile.hard_constraints.group_size).toBe(12)
+    expect(kept.json.tour_preference_profile.matching_attributes).toContainEqual({ type: 'craft_preference', value: 'bamboo' })
+
+    const replaced = await send(id, 'Đổi sang lụa')
+    expect(replaced.json.tour_preference_profile.matching_attributes).toContainEqual({ type: 'craft_preference', value: 'silk' })
+    expect(replaced.json.tour_preference_profile.matching_attributes).not.toContainEqual({ type: 'craft_preference', value: 'bamboo' })
+
+    const added = await send(id, 'Thêm thêu')
+    expect(added.json.tour_preference_profiles.map((item: { craft: string }) => item.craft)).toEqual(['silk', 'embroidery'])
+
+    const cleared = await send(id, 'Bỏ lọc nghề')
+    expect(cleared.json.extraction.tour_context).not.toHaveProperty('craft_preference')
+    expect(cleared.json.tour_preference_profile.matching_attributes.some((item: { type: string }) => item.type === 'craft_preference')).toBe(false)
   })
 })

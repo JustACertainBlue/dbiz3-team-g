@@ -1,4 +1,4 @@
-import { craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
+import { classifyCandidateCraft, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
 export interface LocationCoord {
   lat: number
   lng: number
@@ -14,6 +14,7 @@ export interface HardConstraintsInput {
   /** Villages and crafts the Agency asked to leave out of the result (AIT conversation exclusions). */
   excluded_village_ids?: string[]
   excluded_crafts?: string[]
+  craft_preferences?: string[]
   target_date_or_range?: {
     start_date?: string
     end_date?: string
@@ -46,6 +47,20 @@ export interface RouteFeasibleCandidate {
 
 export interface FilterResult extends Array<RouteFeasibleCandidate> {
   eligible_candidates: RouteFeasibleCandidate[]
+}
+
+export function matchesCraftPreferences(candidate: Partial<RouteFeasibleCandidate>, preferences: string[]): boolean {
+  if (preferences.length === 0) return true
+  const requested = new Set(preferences
+    .map(normalizeCraftPreference)
+    .filter((preference): preference is string => Boolean(preference)))
+  const craft = classifyCandidateCraft({
+    business_name: candidate.business_name,
+    provider_name: candidate.provider_name,
+    experience_name: candidate.experience_name ?? candidate.name,
+    craft_type: candidate.craft_type,
+  })
+  return Boolean(craft && requested.has(craft))
 }
 
 function calculateDistance(
@@ -88,7 +103,9 @@ export async function applyHardConstraints(
 
     // 2b. Villages and crafts the Agency excluded in the conversation
     if (constraints.excluded_village_ids?.includes(c.village_id)) continue
-    if (constraints.excluded_crafts?.some(craft => craftTypeForPreference(craft) === c.craft_type)) continue
+    const candidateCraft = classifyCandidateCraft(c)
+    if (candidateCraft && constraints.excluded_crafts?.some(craft => normalizeCraftPreference(craft) === candidateCraft)) continue
+    if (!matchesCraftPreferences(c, constraints.craft_preferences ?? [])) continue
 
     // 3. Route / Distance calculation
     const route = calculateDistance(c.location, constraints.origin)

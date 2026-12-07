@@ -5,6 +5,7 @@
  */
 import React from 'react'
 import { renderToString } from 'react-dom/server'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 
 // Server-side render never runs effects, so the role stays 'Guest'; start as Agency to render the new-conversation state.
@@ -45,5 +46,14 @@ describe('screen 22 new-conversation state renders', () => {
     const restricted = text(renderToString(React.createElement(Screen)))
     expect(restricted).toContain('Chỉ dành cho công ty lữ hành')
     expect(restricted).not.toMatch(/Tour Agencies|available only/)
+  })
+})
+
+describe('screen 22 assistant scroll alignment', () => {
+  it('aligns the new assistant message after the render settles instead of starting a smooth scroll', () => {
+    const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
+    expect(page).toContain('requestAnimationFrame')
+    expect(page).toContain('chatStream.scrollTo')
+    expect(page).not.toContain("behavior: 'smooth'")
   })
 })

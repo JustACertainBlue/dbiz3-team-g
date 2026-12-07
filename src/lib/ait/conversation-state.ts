@@ -16,6 +16,8 @@ export interface AitConversationState {
   relaxed_fields: string[]
   date?: string
   origin?: string
+  previous_follow_up_questions?: string[]
+  previous_follow_up_texts?: string[]
   dismissed_questions: PendingQuestionField[]
   exclusions: {
     villages: string[]
@@ -123,6 +125,8 @@ export function emptyConversationState(): AitConversationState {
     exclusions: { villages: [], crafts: [] },
     turn_count: 0,
     relaxed_fields: [],
+    previous_follow_up_questions: [],
+    previous_follow_up_texts: [],
     slots: {},
     turn_history: [],
   }
@@ -149,9 +153,13 @@ export function normalizeConversationState(value: unknown): AitConversationState
     'in_scope_offer',
   ]
 
-  if (typeof raw.craft === 'string') state.craft = raw.craft
-  if (Array.isArray(raw.crafts)) state.crafts = [...new Set(raw.crafts.filter((item): item is string => typeof item === 'string'))]
-  if (state.craft && !state.crafts?.includes(state.craft)) state.crafts = [...(state.crafts ?? []), state.craft]
+  if (Array.isArray(raw.crafts)) {
+    state.crafts = [...new Set(raw.crafts.filter((item): item is string => typeof item === 'string'))]
+    if (state.crafts.length > 0) state.craft = state.crafts[0]
+  } else if (typeof raw.craft === 'string') {
+    state.craft = raw.craft
+    state.crafts = [raw.craft]
+  }
   if (typeof raw.craft_no_data === 'boolean') state.craft_no_data = raw.craft_no_data
   if (typeof raw.group_size === 'number' && Number.isInteger(raw.group_size) && raw.group_size > 0) {
     state.group_size = raw.group_size
@@ -218,6 +226,12 @@ export function normalizeConversationState(value: unknown): AitConversationState
   if (typeof raw.date_or_duration === 'string') state.date_or_duration = raw.date_or_duration
   state.relaxed_fields = Array.isArray(raw.relaxed_fields)
     ? [...new Set(raw.relaxed_fields.filter((item): item is string => typeof item === 'string'))]
+    : []
+  state.previous_follow_up_questions = Array.isArray(raw.previous_follow_up_questions)
+    ? raw.previous_follow_up_questions.filter((item): item is string => typeof item === 'string').slice(-30)
+    : []
+  state.previous_follow_up_texts = Array.isArray(raw.previous_follow_up_texts)
+    ? raw.previous_follow_up_texts.filter((item): item is string => typeof item === 'string').slice(-30)
     : []
   if (Array.isArray(raw.interests) && raw.interests.every(item => typeof item === 'string')) {
     state.interests = raw.interests
@@ -594,8 +608,17 @@ export function mergeConversationState(
 
 export function applyConversationState(context: TourContext, state: AitConversationState): TourContext {
   const next: TourContext = { ...context }
-  if (state.craft) next.craft_preference = state.craft
-  if (state.crafts?.length) next.craft_preferences = [...new Set(state.crafts)]
+  if (state.crafts !== undefined) {
+    if (state.crafts.length > 0) {
+      next.craft_preference = state.crafts[0]
+      next.craft_preferences = [...new Set(state.crafts)]
+    } else {
+      delete next.craft_preference
+      delete next.craft_preferences
+    }
+  } else if (state.craft) {
+    next.craft_preference = state.craft
+  }
   if (state.group_size !== undefined) next.group_size = state.group_size
   if (state.budget_per_person !== undefined) {
     next.budget = { max_per_person: state.budget_per_person, currency: 'VND' }

@@ -1,7 +1,7 @@
 import { CloudflareAiClient, type CloudflareChatMessage } from './cloudflare-client'
 import { OpenRouterClient } from './openrouter-client'
 import { QuotaManager, type QuotaStatus } from './quota-manager'
-import { buildSystemPrompt, detectPromptInjection, detectUnauthorizedDataProbe } from './prompt-templates'
+import { buildFollowUpTextPrompt, buildRecommendationReasonsPrompt, buildSystemPrompt, detectPromptInjection, detectUnauthorizedDataProbe } from './prompt-templates'
 import { queryKnowledgeBase, type KnowledgeItem } from './knowledge-base'
 import type { TourContext } from '@/lib/matching/types'
 import { extractTourDate } from './tour-date'
@@ -13,9 +13,20 @@ import { parseExplicitBudgetAmount } from '@/lib/ait/budget'
 import type { AitConversationState } from '@/lib/ait/conversation-state'
 import { validateConversationDelta } from '@/lib/ait/conversation-delta'
 import type { ValidatedConversationDelta } from '@/lib/ait/conversation-delta-schema'
+import {
+  validateOutOfScopeReply,
+  validatePlatformGuidanceReply,
+  validateSensitiveOrUnavailableReply,
+} from './postcheck'
+
+export type ConversationIntent =
+  | 'tour_matching'
+  | 'platform_guidance'
+  | 'out_of_scope'
+  | 'sensitive_or_unavailable'
 
 export interface ConversationalAiResult {
-  intent: 'tour_matching' | 'platform_guidance' | 'mixed'
+  intent: ConversationIntent
   conversational_reply: string
   tour_context: TourContext
   is_complete: boolean
@@ -162,6 +173,79 @@ export class ConversationalAiService {
     if (openRouter) this.openRouterClient = openRouter
   }
 
+  static async generateFollowUpText(input: {
+    language: 'Vietnamese' | 'English'
+    missing_fields: string[]
+    known_fields: string[]
+    previous_texts: string[]
+  }): Promise<string> {
+    const client = this.client.isConfigured() ? this.client : this.openRouterClient
+    if (!client.isConfigured()) throw new AiServiceUnavailableError()
+
+    let response: Awaited<ReturnType<typeof client.runChat>>
+    try {
+      response = await client.runChat([
+        { role: 'system', content: buildFollowUpTextPrompt() },
+        { role: 'user', content: JSON.stringify(input) },
+      ], { response_format: { type: 'json_object' } })
+    } catch {
+      throw new AiServiceUnavailableError()
+    }
+    if (!response.success || !response.text) throw new AiServiceUnavailableError()
+
+    let parsed: unknown
+    try {
+      parsed = this.cleanAndParseJson(response.text)
+    } catch {
+      throw new AiServiceUnavailableError()
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new AiServiceUnavailableError()
+    }
+    const text = (parsed as Record<string, unknown>).follow_up_text
+    return typeof text === 'string' ? text : ''
+  }
+
+  static async generateRecommendationReasons(input: {
+    customer_requirements: Record<string, unknown>
+    experiences: Array<{ experience_id: string; facts: Record<string, unknown> }>
+  }): Promise<Record<string, string>> {
+    const client = this.client.isConfigured() ? this.client : this.openRouterClient
+    if (!client.isConfigured()) throw new AiServiceUnavailableError()
+
+    let response: Awaited<ReturnType<typeof client.runChat>>
+    try {
+      response = await client.runChat([
+        { role: 'system', content: buildRecommendationReasonsPrompt() },
+        { role: 'user', content: JSON.stringify(input) },
+      ], { response_format: { type: 'json_object' } })
+    } catch {
+      throw new AiServiceUnavailableError()
+    }
+    if (!response.success || !response.text) throw new AiServiceUnavailableError()
+
+    let parsed: unknown
+    try {
+      parsed = this.cleanAndParseJson(response.text)
+    } catch {
+      throw new AiServiceUnavailableError()
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new AiServiceUnavailableError()
+    }
+
+    const ids = new Set(input.experiences.map(experience => experience.experience_id))
+    const rawReasons = (parsed as Record<string, unknown>).reasons
+    const reasonsObject = rawReasons && typeof rawReasons === 'object' && !Array.isArray(rawReasons)
+      ? rawReasons as Record<string, unknown>
+      : parsed as Record<string, unknown>
+    return Object.fromEntries(
+      Object.entries(reasonsObject)
+        .filter(([id, reason]) => ids.has(id) && typeof reason === 'string' && reason.trim().length > 0)
+        .map(([id, reason]) => [id, (reason as string).trim()])
+    )
+  }
+
   /**
    * Processes a multi-turn conversation using Cloudflare Workers AI, with OpenRouter as a secondary provider.
    */
@@ -199,9 +283,9 @@ export class ConversationalAiService {
     // 2.1 Railguards: Multi-tenant Agency Isolation & Admin Privacy Protection
     const probe = detectUnauthorizedDataProbe(latestUserMsg)
     if (probe.isBlocked) {
-      const isVi = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(latestUserMsg)
+      const isVi = isVietnameseText(latestUserMsg)
       return {
-        intent: 'platform_guidance',
+        intent: 'sensitive_or_unavailable',
         conversational_reply: isVi ? probe.messageVi! : probe.messageEn!,
         tour_context: {},
         is_complete: false,
@@ -225,7 +309,8 @@ export class ConversationalAiService {
     // 4. Retrieve matching knowledge items for context grounding
     const relevantKnowledge = queryKnowledgeBase(latestUserMsg)
     const knowledge = relevantKnowledge.length > 0 ? relevantKnowledge : undefined
-    const systemPrompt = buildSystemPrompt(knowledge)
+    const currentNow = now()
+    const systemPrompt = buildSystemPrompt(knowledge, { now: currentNow })
 
     const previousAssistantReplies: string[] = []
     const currentState = options?.state ?? {}
@@ -257,7 +342,7 @@ export class ConversationalAiService {
 
     // 5. Try Cloudflare Workers AI first if available (with an anti-repetition retry)
     if (canUseCloudflare) {
-      aiResponse = await this.generateReply(cfMessages, knowledge, previousAssistantReplies, jsonMode)
+      aiResponse = await this.generateReply(cfMessages, knowledge, previousAssistantReplies, jsonMode, currentNow)
 
       // Handle confirmed Cloudflare Quota Exhaustion
       if (!aiResponse.success && aiResponse.isQuotaExhausted) {
@@ -340,32 +425,69 @@ export class ConversationalAiService {
 
     if (parsed && typeof parsed === 'object') {
       const isVi = isVietnameseText(latestUserMsg)
+      const rawIntent = parsed.intent || 'tour_matching'
+
+      if (rawIntent === 'out_of_scope') {
+        const rawReply = typeof parsed.conversational_reply === 'string'
+          ? sanitizeConversationalReply(parsed.conversational_reply)
+          : ''
+        return {
+          intent: 'out_of_scope',
+          conversational_reply: validateOutOfScopeReply(rawReply, isVi),
+          tour_context: {},
+          is_complete: false,
+          follow_up_questions: [],
+          missing_primary: [],
+          quota_status: quotaStatus,
+          usedLlm: true,
+          modelUsed: aiResponse.modelUsed,
+        }
+      }
+
+      if (rawIntent === 'sensitive_or_unavailable') {
+        const rawReply = typeof parsed.conversational_reply === 'string'
+          ? sanitizeConversationalReply(parsed.conversational_reply)
+          : ''
+        return {
+          intent: 'sensitive_or_unavailable',
+          conversational_reply: validateSensitiveOrUnavailableReply(rawReply, isVi),
+          tour_context: {},
+          is_complete: false,
+          follow_up_questions: [],
+          missing_primary: [],
+          quota_status: quotaStatus,
+          usedLlm: true,
+          modelUsed: aiResponse.modelUsed,
+        }
+      }
+
       const deltaValidation = validateConversationDelta(
         parsed.conversation_delta,
         latestUserMsg,
         recentUserTurns,
         options?.state,
-        now(),
+        currentNow,
       )
       const tourContext = parsed.conversation_delta === undefined
-        ? this.mapExtractedToTourContext(parsed.extracted_context, messages, now)
+        ? this.mapExtractedToTourContext(parsed.extracted_context, messages, () => currentNow)
         : {}
       // Intent handling: platform guidance vs tour matching
-      const rawIntent = parsed.intent || 'tour_matching'
       const isGuidance = rawIntent === 'platform_guidance' || detectedGuidance
       // Details counted for the intent are the ones in THIS message, not the ones remembered from earlier
       // turns; otherwise a question about the platform would always look like a tour request.
       const latestMessage = [...messages].reverse().find(m => m.sender?.toLowerCase() !== 'assistant')
       const hasTourDetails = parsed.conversation_delta === undefined
-        ? Object.keys(this.mapExtractedToTourContext(parsed.extracted_context, latestMessage ? [latestMessage] : [], now)).length > 0
-        : Object.keys(deltaValidation.accepted).length > 0
-      const isPlatformOnlyGuidance = isGuidance && !hasTourDetails
+        ? Object.keys(this.mapExtractedToTourContext(parsed.extracted_context, latestMessage ? [latestMessage] : [], () => currentNow)).length > 0
+        : Object.keys(deltaValidation.accepted).length > 0 || Object.keys(deltaValidation.unsupported).length > 0
+      const isPlatformOnlyGuidance = rawIntent === 'platform_guidance' || (isGuidance && !hasTourDetails)
       const hasTourIntent = !isPlatformOnlyGuidance && (rawIntent === 'tour_matching' || rawIntent === 'mixed' || hasTourDetails)
+      const resolvedIntent: ConversationIntent = isPlatformOnlyGuidance
+        ? 'platform_guidance'
+        : (hasTourIntent ? 'tour_matching' : 'platform_guidance')
       const waivers = detectWaivers(latestUserMsg)
       const followUps: string[] = Array.isArray(parsed.follow_up_questions)
         ? parsed.follow_up_questions.filter((question: unknown): question is string =>
           typeof question === 'string'
-          && !/(?:xuất phát|điểm đón|origin|from)/i.test(question)
         )
         : []
 
@@ -376,38 +498,26 @@ export class ConversationalAiService {
       const hasDate = Boolean(tourContext.target_date_or_range?.start_date)
       const hasBudget = tourContext.budget?.max_per_person !== undefined
 
-      if (!isPlatformOnlyGuidance && (!hasPreference || !hasGroupSize || !hasDate)) {
-        if (!hasGroupSize && !followUps.some(q => /số lượng khách|group size|pax|khách/i.test(q))) {
-          followUps.push(isVi ? 'Quý khách vui lòng cho biết số lượng khách dự kiến tham gia đoàn?' : 'Could you please specify your expected group size?')
-        }
-        if (!hasDate && !waivers.date && !followUps.some(q => /ngày|date|khi nào/i.test(q))) {
-          followUps.push(isVi ? 'Đoàn dự kiến khởi hành vào ngày nào (ví dụ: 25/11 hoặc Thứ Năm tuần tới)?' : 'What is your desired date or date range for the tour?')
-        }
-        if (!hasPreference && !waivers.craft && !followUps.some(q => /nghề|craft|trải nghiệm|thủ công/i.test(q))) {
-          followUps.push(isVi ? 'Đoàn quan tâm đến loại trải nghiệm làng nghề nào (ví dụ: gốm Bát Tràng, lụa Vạn Phúc, mộc Chàng Sơn, mây tre Phú Vinh)?' : 'Which craft or type of experience are you looking for (for example pottery, silk weaving, woodcarving)?')
-        }
-      }
-
-      // A missing budget is asked again, unless the Agency said the budget does not matter.
-      if (!isPlatformOnlyGuidance && !hasBudget && !waivers.budget && !followUps.some(q => /ngân sách|budget/i.test(q))) {
-        followUps.push(isVi ? 'Ngân sách dự kiến cho mỗi khách khoảng bao nhiêu?' : 'What is your expected budget per guest?')
-      }
-
-      const finalContext = tourContext
+      const finalContext = resolvedIntent === 'platform_guidance' ? {} : tourContext
       // If user has all 4 core fields, mark complete and match right away, but STILL keep follow-up questions to refine!
-      const isComplete = Boolean(!isPlatformOnlyGuidance && hasGroupSize && (hasDate || waivers.date) && (hasPreference || waivers.craft) && (hasBudget || waivers.budget))
+      const isComplete = Boolean(resolvedIntent === 'tour_matching' && hasGroupSize && (hasDate || waivers.date) && (hasPreference || waivers.craft) && (hasBudget || waivers.budget))
+
+      const rawResolvedReply = this.resolveReply(parsed.conversational_reply, previousAssistantReplies, finalContext, waivers, isVi)
+      const conversationalReply = resolvedIntent === 'platform_guidance'
+        ? validatePlatformGuidanceReply(rawResolvedReply)
+        : rawResolvedReply
 
       return {
-        intent: isPlatformOnlyGuidance ? 'platform_guidance' : (hasTourIntent ? 'tour_matching' : 'platform_guidance'),
-        conversational_reply: this.resolveReply(parsed.conversational_reply, previousAssistantReplies, finalContext, waivers, isVi),
+        intent: resolvedIntent,
+        conversational_reply: conversationalReply,
         tour_context: finalContext,
         is_complete: isComplete,
-        follow_up_questions: followUps,
-        missing_primary: groundedMissingPrimary(parsed.missing_primary, latestUserMsg),
+        follow_up_questions: resolvedIntent === 'platform_guidance' ? [] : followUps,
+        missing_primary: resolvedIntent === 'platform_guidance' ? [] : groundedMissingPrimary(parsed.missing_primary, latestUserMsg),
         quota_status: quotaStatus,
         usedLlm: true,
         modelUsed: aiResponse.modelUsed,
-        delta_validation: deltaValidation,
+        delta_validation: resolvedIntent === 'platform_guidance' ? undefined : deltaValidation,
       }
     }
 
@@ -423,7 +533,8 @@ export class ConversationalAiService {
     cfMessages: CloudflareChatMessage[],
     knowledge: KnowledgeItem[] | undefined,
     previousAssistantReplies: string[],
-    options?: { response_format: { type: 'json_object' } }
+    options?: { response_format: { type: 'json_object' } },
+    now?: Date,
   ): Promise<Awaited<ReturnType<CloudflareAiClient['runChat']>>> {
     const first = await this.client.runChat(cfMessages, options)
     if (!first.success || !first.text) return first
@@ -433,7 +544,7 @@ export class ConversationalAiService {
 
     console.warn('[AIT] The model repeated an earlier answer. Retrying once with the fallback model and an anti-repetition instruction.')
     const retry = await this.client.runChat(
-      [{ role: 'system', content: buildSystemPrompt(knowledge, { antiRepetition: true }) }, ...cfMessages.slice(1)],
+      [{ role: 'system', content: buildSystemPrompt(knowledge, { antiRepetition: true, now }) }, ...cfMessages.slice(1)],
       { model: this.client.fallbackModel, ...options }
     )
     if (!retry.success || !retry.text) return first
@@ -445,7 +556,7 @@ export class ConversationalAiService {
 
   private static validateStructuredResponse(value: any): void {
     if (!value || typeof value !== 'object' || Array.isArray(value)
-      || !['tour_matching', 'platform_guidance', 'mixed'].includes(value.intent)
+      || !['tour_matching', 'platform_guidance', 'out_of_scope', 'sensitive_or_unavailable', 'mixed'].includes(value.intent)
       || typeof value.conversational_reply !== 'string'
       || (value.conversation_delta === undefined
         && (!value.extracted_context || typeof value.extracted_context !== 'object' || Array.isArray(value.extracted_context)))

@@ -10,14 +10,14 @@ import {
   sanitizeUnsupportedFollowUpQuestions,
   isCompleteConversationState,
   mergeConversationState,
-  missingQuestions,
 } from '@/lib/ait/conversation-state'
 import { buildTourPreferenceProfile } from './extractor'
 import { loadConversationState, saveConversationState } from './conversation-store'
-import { ConversationalAiService } from './llm-service'
-import { postCheckReply } from './postcheck'
+import { ConversationalAiService, isVietnameseText } from './llm-service'
+import { postCheckReply, sanitizeTourMatchingIntro } from './postcheck'
 import { preCheckTurn } from './turn-validators'
 import { craftLabelVi, craftSuggestionTargets, pastDateNotice } from './turn-guards'
+import { fallbackFollowUpText, followUpFieldsForProfile } from './follow-up-text'
 
 export interface CraftProfile {
   craft: string
@@ -31,6 +31,7 @@ export interface LlmTurn {
     processing_status: 'Success'
     retry_available: false
     follow_up_questions: string[]
+    follow_up_text: string
     tour_context: TourContext
     conversational_reply: string
     intent: string
@@ -76,6 +77,7 @@ export async function runLlmTurn(
         processing_status: 'Success',
         retry_available: false,
         follow_up_questions: [],
+        follow_up_text: '',
         tour_context: applyConversationState({}, kept),
         conversational_reply: pre.reply,
         intent: 'platform_guidance',
@@ -88,19 +90,20 @@ export async function runLlmTurn(
 
   const result = await ConversationalAiService.processConversation(messages, { now, state: current, recentTurns: messages })
 
-  // A question about the platform is answered and nothing else: the criteria stay as they are and no
-  // matching runs again.
-  if (result.intent === 'platform_guidance') {
+  // Non-matching intents (platform guidance, out of scope, sensitive or unavailable) do not mutate
+  // search state, never run matching, and never emit follow-up questions.
+  if (result.intent !== 'tour_matching') {
     return {
       extraction: {
         is_complete: false,
         processing_status: 'Success',
         retry_available: false,
         follow_up_questions: [],
+        follow_up_text: '',
         tour_context: applyConversationState({}, current),
         conversational_reply: finalReply(result.conversational_reply),
         intent: result.intent,
-        missing_primary: result.missing_primary,
+        missing_primary: [],
       },
       tour_preference_profile: null,
       tour_preference_profiles: [],
@@ -122,15 +125,22 @@ export async function runLlmTurn(
     delete state.slots.date
   }
 
+  const followUpFields = followUpFieldsForProfile(null, state)
+  const previousFollowUpTexts = state.previous_follow_up_texts ?? []
+  const isVi = isVietnameseText(latest)
+  const language = isVi ? 'Vietnamese' : 'English'
+  const followUpText = state.craft_no_data
+    ? ''
+    : fallbackFollowUpText(followUpFields, previousFollowUpTexts, language)
+  if (followUpText) state.previous_follow_up_texts = [...previousFollowUpTexts, followUpText].slice(-30)
   await saveConversationState(sessionId, state)
-
-  const questions = missingQuestions(state).map(question => question.text)
   const isComplete = !pastNotice && isCompleteConversationState(state)
   const tourContext = applyConversationState({}, state)
 
   // One profile per craft the Agency named: crafts are suggested separately, never merged.
   const profiles: CraftProfile[] = []
-  if (isComplete) {
+  const shouldMatch = !pastNotice
+  if (shouldMatch) {
     for (const craft of craftSuggestionTargets(state)) {
       const context: TourContext = { ...tourContext, craft_preference: craft }
       delete context.craft_preferences
@@ -139,14 +149,18 @@ export async function runLlmTurn(
     if (profiles.length === 0) profiles.push({ craft: '', label: '', profile: await buildTourPreferenceProfile(tourContext, exclusionsOf(state), rankingOf(state)) })
   }
 
+  const conversationalReply = pastNotice
+    ?? sanitizeTourMatchingIntro(finalReply(result.conversational_reply), state, isVi)
+
   return {
     extraction: {
       is_complete: isComplete,
       processing_status: 'Success',
       retry_available: false,
-      follow_up_questions: pastNotice ? ['Bạn muốn đi vào ngày nào?'] : questions,
+      follow_up_questions: [],
+      follow_up_text: followUpText,
       tour_context: tourContext,
-      conversational_reply: pastNotice ?? finalReply(result.conversational_reply),
+      conversational_reply: conversationalReply,
       intent: result.intent,
       missing_primary: result.missing_primary,
     },

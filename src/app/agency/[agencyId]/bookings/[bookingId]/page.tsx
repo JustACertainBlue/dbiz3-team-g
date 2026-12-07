@@ -11,6 +11,7 @@ import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { isPastTourDate } from '@/lib/booking/list-tabs'
 import BookerForm from './BookerForm'
+import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import ExperienceCard from './ExperienceCard'
 import { resolveViewer } from '@/lib/explore/catalog'
 import { detailView } from '@/lib/explore/v3-detail'
@@ -72,7 +73,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
           {view.holdUntil && <p className="v3a-sm" style={{ marginTop: 12 }}>Giữ chỗ còn <b className="v3a-warn">{view.holdLeft}</b>, đến {view.holdUntil}</p>}
           <p className="v3a-lbl">Bạn đã chọn</p><p className="v3a-sm">1 ca, {view.price.guests} khách</p><p className="v3a-sm">{view.experienceName} · {view.period}</p>
           <p className="v3a-cap">Mã đặt chỗ: {view.code}</p>
-          <Link className="v3a-sm" href="/messages">Nhắn xưởng để đổi ngày hoặc số khách</Link>
+          <ChatOpenButton className="v3a-sm v3a-chat-link" bookingId={booking.booking_id} label="Nhắn xưởng để đổi ngày hoặc số khách" />
         </div>
         <div className="v3a-card">
           <p className="v3a-ct">Tóm tắt giá</p>
@@ -105,9 +106,9 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
               <p className="v3a-ct" style={{ marginBottom: 4 }}>Cần hỏi gì thêm?</p>
               <p className="v3a-sm">{ownerName ? `Nhắn trực tiếp cho ${ownerName}, chủ xưởng.` : `Nhắn trực tiếp cho ${view.providerName}.`}</p>
             </div>
-            <Link className="v3a-chat-icon" href="/messages" aria-label="Nhắn tin cho xưởng" title="Nhắn tin cho xưởng">
+            <ChatOpenButton className="v3a-chat-icon" bookingId={booking.booking_id} label="Nhắn tin cho xưởng">
               <MessageCircle size={20} aria-hidden="true" />
-            </Link>
+            </ChatOpenButton>
           </div>}
           <div className="v3a-actions"><Link className="v3a-btn v3a-btn--p" href="/explore">Tìm trải nghiệm cho đoàn khác</Link><Link className="v3a-btn v3a-btn--s" href={`/agency/${params.agencyId}/bookings`}>Về lịch sử đặt chỗ</Link></div>
         </div>}

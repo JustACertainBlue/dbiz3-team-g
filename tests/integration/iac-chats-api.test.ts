@@ -61,8 +61,14 @@ describe('T017 | /api/iac/chats', () => {
   })
 
   it('POST open from a Booking: 200 for the Agency, 400 other source, 403 other Provider, 404 unknown Booking', async () => {
+    const messagesBefore = JSON.stringify(repo().all('chat_messages'))
+    const booking = repo().find('bookings', row => row.booking_id === AGENCY_BOOKING)!
     const ok = await call(openRoute, '/api/iac/chats', 'agency', { method: 'POST', body: { source: 'Booking', booking_id: AGENCY_BOOKING } })
     expect(ok).toEqual({ status: 200, body: { data: { chat_session_id: AGENCY_CHAT, chat_status: 'Active', is_new_session: false } } })
+    expect(repo().find('chat_sessions', row => row.chat_session_id === ok.body.data.chat_session_id)).toMatchObject({
+      agency_id: booking.agency_id, provider_id: booking.provider_id, booking_id: AGENCY_BOOKING,
+    })
+    expect(JSON.stringify(repo().all('chat_messages'))).toBe(messagesBefore)
     expect((await call(openRoute, '/api/iac/chats', 'agency', { method: 'POST', body: { source: 'Explore', booking_id: AGENCY_BOOKING } })).status).toBe(400)
     expect((await call(openRoute, '/api/iac/chats', 'provider', { method: 'POST', body: { source: 'Booking', booking_id: AGENCY_BOOKING } })).status).toBe(403)
     expect((await call(openRoute, '/api/iac/chats', 'agency', { method: 'POST', body: { source: 'Booking', booking_id: 'no-such' } })).status).toBe(404)

@@ -499,6 +499,8 @@ This replaces the earlier specification `storage:copy-bucket` (whole-bucket list
 | Undo | `--undo <dir>/undo.json [--dry-run]` deletes only keys that file lists whose size is still the recorded one. |
 | Output rules | Counts only: no keys, names, e-mails or URLs. |
 
+**First real dry run (07/12):** `toCopy` 10 (document 1, chat 8, image 1), `sizeDrift` 0, `missingAtSource` 0, `unknownKey` 25 (document 17, chat 8). The 25 are expected and need no action: they are the seed rows with `seed/…` keys that never had an object (`data/seed/stored_files.csv`: 21 PDFs, of which 17 are linked as documents and 4 as chat attachments, plus 4 chat JPEGs; 17 + 8 matches the printed split). Checked against the seed CSVs and the script's key allowlist, not against the live rows or the old bucket.
+
 1. **Dry run** (run in `~/Desktop/dbiz3-prod`; `<old.env>` is the file with the old project's URL and secret key):
 
    ```bash

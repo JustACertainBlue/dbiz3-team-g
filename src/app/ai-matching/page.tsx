@@ -7,7 +7,7 @@ import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, handoffOutcome, matchResultsView
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
-import { hasRecommendationDetails, recommendationCardView, recommendationPriceSummary } from './card-view'
+import { bookingContextFromProfile, hasRecommendationDetails, recommendationCardView, recommendationPriceSummary } from './card-view'
 import { additionalSuggestionPrompt } from './suggestion-prompt'
 import { resizeChatComposer } from './composer-sizing'
 import { useAgencySession } from './agency-name'
@@ -295,13 +295,14 @@ export default function AiMatchingScreen() {
       return
     }
     const { top: topMatches, additional } = matchResultsView(result.body)
+    const bookingContext = bookingContextFromProfile(profile)
     if (topMatches.length > 0) {
       addAssistant({
         text: intro || (craftLabel
           ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
           : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:'),
-        recommendations: topMatches,
-        additionalSuggestions: additional,
+        recommendations: topMatches.map(rec => ({ ...rec, bookingContext })),
+        additionalSuggestions: additional.map(rec => ({ ...rec, bookingContext })),
         followUpText,
       })
     } else {

@@ -78,6 +78,7 @@ export function handoffOutcome(result: ApiResult): HandoffOutcome {
 }
 
 export interface RecommendationView {
+  bookingContext?: { date?: string; guests?: number }
   experience_id: string; provider_id: string; experience_name: string; provider_name: string; village_name: string
   rank: number; match_score: number; price_per_person: number; max_participants: number; explanation: string
   card?: ResultView | null // screen 22: card data of screen 02 added by /api/ait/matching

@@ -2,7 +2,7 @@
  * UI v3 screen 22: each recommendation remains an individual experience card with the data from screen 02.
  */
 import { describe, expect, it } from 'vitest'
-import { recommendationCardView } from '@/app/ai-matching/card-view'
+import { recommendationCardView, bookingContextFromProfile } from '@/app/ai-matching/card-view'
 
 const rec = {
   experience_id: 'e1', provider_id: 'p1', experience_name: 'Nặn gốm thủ công', provider_name: 'Xưởng Bát Tràng',
@@ -11,6 +11,21 @@ const rec = {
 }
 
 describe('recommendationCardView', () => {
+  it('preserves the understood date and guests in both detail and schedule links', () => {
+    const bookingContext = bookingContextFromProfile({ hard_constraints: { group_size: 20, target_date_or_range: { start_date: '2099-12-14' } } })
+    const view = recommendationCardView({ ...rec, bookingContext })
+    expect(view.href).toBe('/explore/experiences/e1?date=2099-12-14&guests=20')
+    expect(view.scheduleHref).toBe(view.href + '#lich')
+  })
+
+  it('keeps an expired date for explicit correction, never replaces it with today', () => {
+    expect(bookingContextFromProfile({ hard_constraints: { group_size: 20, target_date_or_range: { date: '2000-01-01' } } })).toEqual({ date: '2000-01-01', guests: 20 })
+  })
+
+  it('does not invent a day for a range or carry malformed values into the booking form', () => {
+    expect(bookingContextFromProfile({ hard_constraints: { group_size: -1, target_date_or_range: { start_date: '2026-02-30' } } })).toEqual({})
+    expect(bookingContextFromProfile({ hard_constraints: { group_size: 12, target_date_or_range: { start_date: '2099-12-14', end_date: '2099-12-16' } } })).toEqual({ guests: 12 })
+  })
   it('maps every experience-card field without grouping recommendations by village', () => {
     const view = recommendationCardView({
       ...rec,

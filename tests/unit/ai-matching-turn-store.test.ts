@@ -24,6 +24,19 @@ describe('turn store', () => {
     expect(turnKey('AG', 'S1')).toContain('AG')
     expect(turnKey('AG', 'S1')).toContain('S1')
   })
+  it('preserves each turn booking context and ignores v1 cards without that context', () => {
+    const storage = new FakeStorage()
+    storage.setItem('hab.ai-matching.v1:AG:S1', JSON.stringify(turns(1)))
+    expect(loadTurns(storage, 'AG', 'S1')).toBeNull()
+    const data = turns(2)
+    const contexts = [{ date: '2099-12-14', guests: 20 }, { date: '2099-12-15', guests: 25 }]
+    for (const [i, message] of data.messages.filter(m => m.sender === 'Assistant').entries()) {
+      Object.assign((message as any).recommendations[0], { bookingContext: contexts[i] })
+    }
+    saveTurns(storage, 'AG', 'S1', data)
+    const back = loadTurns(storage, 'AG', 'S1')!
+    expect(back.messages.filter(m => m.sender === 'Assistant').map(m => (m as any).recommendations[0].bookingContext)).toEqual(contexts)
+  })
   it('round-trips every turn with its cards (20 khách, then 25 khách)', () => {
     const storage = new FakeStorage()
     saveTurns(storage, 'AG', 'S1', turns(2), new Date('2026-11-21T09:00:00Z'))

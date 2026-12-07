@@ -78,18 +78,20 @@ describe('independent history and chat scroll frames', () => {
 })
 
 describe('assistant turn layout', () => {
-  it('renders the intro before recommendations and sendable follow-up chips after them', () => {
+  it('renders the intro, recommendations, and a plain follow-up text paragraph', () => {
     const intro = page.indexOf('<p>{msg.text}</p>')
     const cards = page.indexOf('className="aim__cards"')
-    const followUps = page.indexOf('className="aim__followups"')
+    const followUpText = page.indexOf('className="aim__followup-text"')
     expect(intro).toBeGreaterThanOrEqual(0)
     expect(cards).toBeGreaterThan(intro)
-    expect(followUps).toBeGreaterThan(cards)
-    expect(page).toMatch(/handleSendMessage\(question\)/)
+    expect(followUpText).toBeGreaterThan(cards)
+    expect(page).not.toContain('aim__followups')
+    expect(page).not.toMatch(/handleSendMessage\(question\)/)
   })
 
   it('scrolls to the latest assistant message head, not the end of the stream', () => {
-    expect(page).toMatch(/latestAssistantRef\.current\?\.scrollIntoView\(\{\s*behavior:\s*'smooth',\s*block:\s*'start'\s*\}\)/)
+    expect(page).toMatch(/chatStream\.scrollTo\(\{\s*top:\s*Math\.max\(0,\s*top\),\s*behavior:\s*'instant'\s*\}\)/)
+    expect(page).toMatch(/requestAnimationFrame\(\(\) => \{\s*requestAnimationFrame\(alignLatestAssistant\)/)
     expect(page).not.toMatch(/messagesEndRef\.current\?\.scrollIntoView/)
   })
 

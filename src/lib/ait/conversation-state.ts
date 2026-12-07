@@ -17,6 +17,7 @@ export interface AitConversationState {
   date?: string
   origin?: string
   previous_follow_up_questions?: string[]
+  previous_follow_up_texts?: string[]
   dismissed_questions: PendingQuestionField[]
   exclusions: {
     villages: string[]
@@ -125,6 +126,7 @@ export function emptyConversationState(): AitConversationState {
     turn_count: 0,
     relaxed_fields: [],
     previous_follow_up_questions: [],
+    previous_follow_up_texts: [],
     slots: {},
     turn_history: [],
   }
@@ -227,6 +229,9 @@ export function normalizeConversationState(value: unknown): AitConversationState
     : []
   state.previous_follow_up_questions = Array.isArray(raw.previous_follow_up_questions)
     ? raw.previous_follow_up_questions.filter((item): item is string => typeof item === 'string').slice(-30)
+    : []
+  state.previous_follow_up_texts = Array.isArray(raw.previous_follow_up_texts)
+    ? raw.previous_follow_up_texts.filter((item): item is string => typeof item === 'string').slice(-30)
     : []
   if (Array.isArray(raw.interests) && raw.interests.every(item => typeof item === 'string')) {
     state.interests = raw.interests

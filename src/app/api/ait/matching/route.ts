@@ -27,6 +27,7 @@ import { listableRows } from '@/lib/explore/v3-home'
 import { craftDisplay, matchingCardView, profileGuests } from '@/lib/matching/card-data'
 import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
 import { craftLabelVi } from '@/lib/ai/turn-guards'
+import { classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
 
 export async function POST(request: Request) {
   try {
@@ -108,11 +109,23 @@ export async function POST(request: Request) {
 
     // 4. No candidate left → relaxation suggestions (BR-011, FR-012, #23, #24)
     if (ranked.length === 0) {
+      const availableCraftKeys = [...new Set(
+        enrichedCandidates
+          .map(candidate => classifyCandidateCraft(candidate))
+          .filter((craft): craft is string => Boolean(craft))
+      )]
+      const availableCrafts = availableCraftKeys.map(craftLabelVi)
+      const availableCraftsText = availableCrafts.length > 0
+        ? `Hiện hệ thống đang có các nghề: ${availableCrafts.join(', ')}.`
+        : ''
+
       if (requestedCrafts.length > 0 && craftCandidates.length === 0) {
         const label = requestedCrafts.map(craftLabelVi).join(' / ')
         return NextResponse.json({
           top_matches: [],
           additional_suggestions: [],
+          available_crafts: availableCrafts,
+          available_crafts_text: availableCraftsText,
           relaxation_suggestions: {
             relaxation_suggestions: [],
             conversation_prompt: `Hiện chưa có trải nghiệm nghề ${label} trong danh sách xưởng đã xác minh.`,
@@ -129,6 +142,8 @@ export async function POST(request: Request) {
       })
       return NextResponse.json({
         top_matches: [],
+        available_crafts: availableCrafts,
+        available_crafts_text: availableCraftsText,
         relaxation_suggestions: {
           relaxation_suggestions: relaxation.relaxation_suggestions,
           conversation_prompt: relaxation.conversation_prompt,

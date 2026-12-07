@@ -24,9 +24,6 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__meta { margin-top: 2px; font: 400 14px/20px var(--font-body); color: var(--c-muted); }
 .aim__date { margin: 8px 0 0; font: 400 15px/22px var(--font-body); color: var(--c-warn); }
 .aim__list { margin: 10px 0 0; padding-left: 20px; font: 400 15px/22px var(--font-body); color: var(--c-text-2); }
-.aim__clar { margin-top: 12px; padding: 12px 14px; background: var(--c-surface-green); border-left: 3px solid var(--c-primary); border-radius: 4px; }
-.aim__clar strong { display: block; margin-bottom: 6px; font: 700 15px/22px var(--font-body); color: var(--c-primary-dark); }
-.aim__clar ul { margin: 0; padding-left: 18px; font: 400 15px/22px var(--font-body); }
 .aim__cards { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .aim__score { flex: none; padding: 3px 8px; border-radius: 4px; background: var(--c-surface-green); color: var(--c-success); font: 700 14px/20px var(--font-body); white-space: nowrap; }
 .aim__rank { font: 700 14px/20px var(--font-body); color: var(--c-accent); }
@@ -136,11 +133,7 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__card-highlights li { display: inline-flex; align-items: flex-start; gap: 5px; color: var(--c-text-2); font: 400 12px/17px var(--font-body); }
 .aim__card-highlights svg { width: 14px; height: 14px; flex: none; color: var(--c-primary); }
 .aim__status { overflow-wrap: anywhere; }
-.aim__followups { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.aim__followup { min-height: 38px; padding: 7px 12px; border: 1px solid #B5DDC1; border-radius: 18px; background: var(--c-surface-green); color: var(--c-primary-dark); font: 500 14px/20px var(--font-body); text-align: left; cursor: pointer; }
-.aim__followup:hover:not(:disabled) { background: #D9E8DD; }
-.aim__followup:disabled { cursor: wait; opacity: .65; }
-.aim__followup:focus-visible { outline: 3px solid var(--c-primary-dark); outline-offset: 2px; }
+.aim__followup-text { margin: 12px 0 0; color: var(--c-text-2); font: 400 15px/22px var(--font-body); }
 
 .aim__suggestions { margin-top: 16px; }
 .aim__suggestions h4 { margin: 0 0 5px; color: var(--c-text-3); font: 700 14px/20px var(--font-body); }

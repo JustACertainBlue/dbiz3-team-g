@@ -31,85 +31,75 @@ const future = (() => {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
 })()
 
-describe('AIT adaptive follow-up chips (fake LLM)', () => {
+describe('AIT follow-up text (deterministic templates, no extra LLM call)', () => {
   beforeEach(() => demoRepository().reset())
   afterEach(() => restoreRealClients())
 
-  it('does not ask for group size when the conversation already has it', async () => {
+  it('omits follow-up text when group size, date, budget and craft are known', async () => {
     const id = await openSession()
-    installFakeModel({
-      extracted_context: { group_size: 12 },
-      follow_up_questions: ['Đoàn dự kiến có bao nhiêu khách?', 'Bạn muốn chọn nghề hoặc trải nghiệm nào?'],
-    })
-
-    const result = await send(id, 'Tour làng nghề cho đoàn 12 khách')
-
-    expect(result.status).toBe(201)
-    expect(result.json.extraction.follow_up_questions).toEqual(['Bạn muốn chọn nghề hoặc trải nghiệm nào?'])
-  })
-
-  it('shows no chips when all relevant details are already known', async () => {
-    const id = await openSession()
-    installFakeModel({
-      extracted_context: { group_size: 12, craft_preference: 'pottery', target_date: future },
-      follow_up_questions: ['Bạn có thể chia sẻ số khách dự kiến không?', 'Ngân sách mỗi khách là bao nhiêu?'],
-    })
+    const model = installFakeModel({ extracted_context: {
+      group_size: 12,
+      craft_preference: 'pottery',
+      target_date: future,
+      budget: { max_per_person: 500000 },
+    } })
 
     const result = await send(id, `Đoàn 12 khách làm gốm ngày ${future} ngân sách 500k`)
 
     expect(result.status).toBe(201)
     expect(result.json.extraction.follow_up_questions).toEqual([])
+    expect(result.json.extraction.follow_up_text).toBe('')
+    expect(model).toHaveBeenCalledTimes(1)
   })
 
-  it('filters known fields before limiting the LLM output to three questions', async () => {
+  it('asks only for missing group size and date, never for a known budget or craft', async () => {
     const id = await openSession()
-    installFakeModel({
-      extracted_context: { group_size: 12, target_date: future },
-      follow_up_questions: [
-        'Đoàn dự kiến có bao nhiêu khách?',
-        'Ngày nào đoàn muốn khởi hành?',
-        'Bạn quan tâm đến nghề hoặc trải nghiệm nào?',
-        'Ngân sách dự kiến cho mỗi khách là bao nhiêu?',
-        'Đoàn muốn đón khách ở khu vực nào?',
-      ],
-    })
+    const model = installFakeModel({ extracted_context: { craft_preference: 'bamboo', budget: { max_per_person: 300000 } } })
 
-    const result = await send(id, `Tour làng nghề cho đoàn 12 khách ngày ${future}`)
-    const questions = result.json.extraction.follow_up_questions as string[]
+    const result = await send(id, 'Tìm trải nghiệm mây tre, ngân sách 300.000 đồng mỗi khách')
 
-    expect(questions).toHaveLength(3)
-    expect(questions.join(' ')).not.toMatch(/bao nhiêu khách|ngày nào/i)
-    expect(questions).toEqual([
-      'Bạn quan tâm đến nghề hoặc trải nghiệm nào?',
-      'Ngân sách dự kiến cho mỗi khách là bao nhiêu?',
-      'Đoàn muốn đón khách ở khu vực nào?',
-    ])
+    expect(model).toHaveBeenCalledTimes(1)
+    expect(result.json.extraction.follow_up_text).toContain('số khách')
+    expect(result.json.extraction.follow_up_text).toContain('ngày đi')
+    expect(result.json.extraction.follow_up_text).not.toContain('ngân sách')
   })
 
-  it('does not repeat a previous chip and supplies chip history to the next LLM call', async () => {
+  it('uses built-in templates without workshop suggestions or known fields', async () => {
     const id = await openSession()
-    let turn = 0
-    const model = installFakeModel(() => {
-      turn += 1
-      return turn === 1
-        ? { follow_up_questions: ['Bạn dự kiến đi vào ngày nào?', 'Ngân sách mỗi khách dự kiến bao nhiêu?'] }
-        : {
-          extracted_context: { group_size: 12 },
-          follow_up_questions: ['Bạn muốn chia sẻ ngày đi dự kiến nào?', 'Ngân sách cho mỗi khách khoảng bao nhiêu?'],
-        }
+    const model = installFakeModel({ extracted_context: { craft_preference: 'pottery', budget: { max_per_person: 300000 } } })
+
+    const result = await send(id, 'Tìm tour gốm, ngân sách 300.000 đồng mỗi khách')
+    const text = result.json.extraction.follow_up_text as string
+
+    expect(model).toHaveBeenCalledTimes(1)
+    expect(text).toContain('số khách')
+    expect(text).toContain('ngày đi')
+    expect(text).not.toMatch(/workshop|gốm|ngân sách/i)
+  })
+
+  it('builds server follow-up from missing fields without making a second LLM call', async () => {
+    const id = await openSession()
+    const model = installFakeModel({ extracted_context: { craft_preference: 'bamboo' } })
+
+    const result = await send(id, 'Tìm trải nghiệm mây tre')
+
+    expect(model).toHaveBeenCalledTimes(1)
+    expect(result.json.extraction.follow_up_text).toMatch(/số khách|ngày đi|ngân sách/i)
+  })
+
+  it('does not repeat the same follow-up text across turns', async () => {
+    const id = await openSession()
+    let call = 0
+    installFakeModel(() => {
+      call += 1
+      return { extracted_context: call === 1 ? {} : { group_size: 15 } }
     })
 
-    const first = await send(id, 'Tour làng nghề cho đoàn học sinh')
-    const second = await send(id, 'Đoàn 12 khách')
-    const questions = second.json.extraction.follow_up_questions as string[]
-    const secondMessages = model.mock.calls[1]?.[0] as Array<{ content?: string }> | undefined
+    const first = await send(id, 'Tìm tour làng nghề')
+    const second = await send(id, 'Đoàn 15 khách')
 
-    expect(first.json.extraction.follow_up_questions).toEqual([
-      'Bạn dự kiến đi vào ngày nào?',
-      'Ngân sách mỗi khách dự kiến bao nhiêu?',
-    ])
-    expect(questions).toEqual([])
-    expect(JSON.stringify(secondMessages)).toContain('Bạn dự kiến đi vào ngày nào?')
-    expect(JSON.stringify(secondMessages)).toContain('Ngân sách mỗi khách dự kiến bao nhiêu?')
+    expect(first.json.extraction.follow_up_text).toBeTruthy()
+    expect(second.json.extraction.follow_up_text).toBeTruthy()
+    expect(second.json.extraction.follow_up_text).not.toBe(first.json.extraction.follow_up_text)
   })
 })

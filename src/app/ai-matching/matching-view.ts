@@ -12,8 +12,8 @@ export type ApiResult = { networkError: true } | { ok: boolean; status: number; 
 export interface CraftProfileView { craft: string; label: string; profile: unknown }
 
 export type MessageOutcome =
-  | { kind: 'clarify'; questions: string[]; reply?: string }
-  | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[]; questions?: string[]; reply?: string }
+  | { kind: 'clarify'; followUpText?: string; reply?: string }
+  | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[]; followUpText?: string; reply?: string }
   | { kind: 'failure'; text: string; retry: 'reanalyze' | 'resend' }
   | { kind: 'answer'; text: string }
 
@@ -37,26 +37,36 @@ export function messageOutcome(result: ApiResult): MessageOutcome {
   }
   const extraction = result.body?.extraction
   if (!extraction || extraction.processing_status === 'Temporary AI Failure') return AI_FAILURE
-  // A question about the platform is answered in the conversation; it is not a failure and not a match.
-  if (extraction.intent === 'platform_guidance' && typeof extraction.conversational_reply === 'string' && extraction.conversational_reply) {
+  // Any non-matching turn (platform guidance, out of scope, sensitive/unavailable) is answered in
+  // the conversation without running matching, showing cards, or asking follow-ups.
+  if (
+    (extraction.intent === 'platform_guidance'
+      || extraction.intent === 'out_of_scope'
+      || extraction.intent === 'sensitive_or_unavailable')
+    && typeof extraction.conversational_reply === 'string'
+    && extraction.conversational_reply
+  ) {
     return { kind: 'answer', text: extraction.conversational_reply }
   }
-  const questions: string[] = extraction.follow_up_questions ?? []
+  const followUpText = typeof extraction.follow_up_text === 'string' ? extraction.follow_up_text : ''
   const profile = result.body.tour_preference_profile
   if (!profile && !extraction.is_complete) {
-    if (questions.length === 0) return AI_FAILURE
-    return typeof extraction.conversational_reply === 'string' && extraction.conversational_reply
-      ? { kind: 'clarify', questions, reply: extraction.conversational_reply }
-      : { kind: 'clarify', questions }
+    if (!followUpText && !(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply)) return AI_FAILURE
+    return {
+      kind: 'clarify',
+      ...(followUpText ? { followUpText } : {}),
+      ...(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply
+        ? { reply: extraction.conversational_reply }
+        : {}),
+    }
   }
   if (!profile) return AI_FAILURE
-  // Several crafts are matched one by one, never merged into one itinerary.
   const profiles: CraftProfileView[] = Array.isArray(result.body.tour_preference_profiles) ? result.body.tour_preference_profiles : []
   return {
     kind: 'match',
     profile,
     ...(profiles.length > 1 ? { profiles } : {}),
-    ...(questions.length > 0 ? { questions: questions.slice(0, 3) } : {}),
+    ...(followUpText ? { followUpText } : {}),
     ...(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply ? { reply: extraction.conversational_reply } : {}),
   }
 }
@@ -102,6 +112,12 @@ export function noMatchView(body: any): { prompt: string; lines: string[] } {
       ? `Ngân sách: ${s.suggested_value.toLocaleString('vi-VN')} ₫/khách`
       : `${CRITERION_LABELS[s.criterion] ?? s.criterion}: ${typeof s.suggested_value === 'string' ? VALUE_TEXT[s.suggested_value] ?? s.suggested_value : s.suggested_value}`)
   return { prompt: relaxation.conversation_prompt ?? '', lines }
+}
+
+export function noMatchText(body: any, fallbackPrompt = ''): string {
+  const base = noMatchView(body).prompt || fallbackPrompt
+  const availableCraftsText = typeof body?.available_crafts_text === 'string' ? body.available_crafts_text.trim() : ''
+  return [base, availableCraftsText].filter(Boolean).join(' ')
 }
 
 // #156: show the date the assistant understood, so the Agency can correct it with a new message

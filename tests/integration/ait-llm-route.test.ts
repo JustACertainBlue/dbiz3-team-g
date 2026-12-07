@@ -63,7 +63,7 @@ describe('messages route with the language model (fake providers only)', () => {
     expect(result.json.extraction.conversational_reply).not.toMatch(/chưa có dữ liệu/i)
     expect(result.json.extraction.is_complete).toBe(false)
     expect(result.json.tour_preference_profile ?? null).toBeNull()
-    expect(result.json.extraction.follow_up_questions.length).toBeGreaterThan(0)
+    expect(result.json.extraction.follow_up_text).toMatch(/ngày đi|ngân sách|số khách/i)
   })
 
   it('two crafts → one suggestion target per craft, never one merged itinerary', async () => {
@@ -99,7 +99,7 @@ describe('messages route with the language model (fake providers only)', () => {
     })
     const asked = await send(id, `Đoàn 10 khách làm gốm ngày ${future.dmy}`)
     expect(asked.json.extraction.is_complete).toBe(false)
-    expect(asked.json.extraction.follow_up_questions.join(' ')).toMatch(/ngân sách/i)
+    expect(asked.json.extraction.follow_up_text).toMatch(/ngân sách/i)
     expect(asked.json.tour_preference_profile).not.toBeNull()
     expect(asked.json.tour_preference_profile.hard_constraints).not.toHaveProperty('max_budget_per_person')
 
@@ -115,7 +115,7 @@ describe('messages route with the language model (fake providers only)', () => {
     expect(result.status).toBe(201)
     expect(result.json.extraction.is_complete).toBe(false)
     expect(result.json.tour_preference_profile).not.toBeNull()
-    expect(result.json.extraction.follow_up_questions.length).toBeGreaterThan(0)
+    expect(result.json.extraction.follow_up_text).toBeTruthy()
     const matching = await post(POST_MATCHING, '/api/ait/matching', {
       session_id: id,
       tour_preference_profile: result.json.tour_preference_profile,
@@ -136,7 +136,12 @@ describe('messages route with the language model (fake providers only)', () => {
       { conversation_delta: { craft: { action: 'set', value: ['silk', 'embroidery'], raw_span: 'Thêm thêu' } } },
       { conversation_delta: { craft: { action: 'set', value: [], raw_span: 'Bỏ lọc nghề' } } },
     ]
-    installFakeModel(() => answers.shift() ?? {})
+    installFakeModel(messages => {
+      if (messages.some(message => message.content.includes('missing_fields'))) {
+        return { follow_up_text: 'Nếu bạn cho mình biết ngày đi, mình sẽ lọc sát hơn.' }
+      }
+      return answers.shift() ?? {}
+    })
 
     const bamboo = await send(id, 'Tìm trải nghiệm mây tre')
     expect(bamboo.json.tour_preference_profile.matching_attributes).toContainEqual({ type: 'craft_preference', value: 'bamboo' })

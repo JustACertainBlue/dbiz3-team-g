@@ -1,4 +1,4 @@
-import { craftTypeForPreference, detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
+import { classifyCandidateCraft, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
 export interface LocationCoord {
   lat: number
   lng: number
@@ -49,26 +49,18 @@ export interface FilterResult extends Array<RouteFeasibleCandidate> {
   eligible_candidates: RouteFeasibleCandidate[]
 }
 
-const CRAFT_PREFERENCES_BY_TYPE = new Map<string, string[]>()
-for (const preference of ['silk', 'embroidery', 'pottery', 'woodcarving', 'food', 'metalwork', 'painting', 'conical hat', 'bamboo']) {
-  const craftType = craftTypeForPreference(preference)
-  if (craftType) CRAFT_PREFERENCES_BY_TYPE.set(craftType, [...(CRAFT_PREFERENCES_BY_TYPE.get(craftType) ?? []), preference])
-}
-
 export function matchesCraftPreferences(candidate: Partial<RouteFeasibleCandidate>, preferences: string[]): boolean {
   if (preferences.length === 0) return true
-  const requested = new Set(preferences.map(value => value.toLowerCase()))
-  const namedCrafts = detectAllCraftPreferences([
-    candidate.name,
-    candidate.experience_name,
-    candidate.provider_name,
-    candidate.village_name,
-  ].filter(Boolean).join(' '))
-  if (namedCrafts.length > 0) return namedCrafts.some(preference => requested.has(preference))
-
-  const requestedForType = preferences.filter(preference => craftTypeForPreference(preference) === candidate.craft_type)
-  return requestedForType.length === 1
-    && CRAFT_PREFERENCES_BY_TYPE.get(candidate.craft_type ?? '')?.length === 1
+  const requested = new Set(preferences
+    .map(normalizeCraftPreference)
+    .filter((preference): preference is string => Boolean(preference)))
+  const craft = classifyCandidateCraft({
+    business_name: candidate.business_name,
+    provider_name: candidate.provider_name,
+    experience_name: candidate.experience_name ?? candidate.name,
+    craft_type: candidate.craft_type,
+  })
+  return Boolean(craft && requested.has(craft))
 }
 
 function calculateDistance(
@@ -111,7 +103,8 @@ export async function applyHardConstraints(
 
     // 2b. Villages and crafts the Agency excluded in the conversation
     if (constraints.excluded_village_ids?.includes(c.village_id)) continue
-    if (constraints.excluded_crafts?.some(craft => craftTypeForPreference(craft) === c.craft_type)) continue
+    const candidateCraft = classifyCandidateCraft(c)
+    if (candidateCraft && constraints.excluded_crafts?.some(craft => normalizeCraftPreference(craft) === candidateCraft)) continue
     if (!matchesCraftPreferences(c, constraints.craft_preferences ?? [])) continue
 
     // 3. Route / Distance calculation

@@ -5,7 +5,7 @@ import { craftTypeForPreference, detectCraftPreference } from '@/lib/matching/cr
 const MAPPING: Record<string, string[]> = {
   'Silk/Textile': ['silk', 'lụa', 'embroidery', 'thêu', 'textile'],
   Ceramics: ['pottery', 'ceramic', 'gốm'],
-  Woodcarving: ['wood', 'woodcarving', 'carving', 'gỗ', 'tạc'],
+  Woodcarving: ['woodcarving', 'wood carving', 'carving', 'chạm gỗ', 'tạc'],
   'Food/Culinary': ['food', 'cooking', 'culinary', 'ẩm thực'],
   Metalwork: ['metal', 'bronze', 'đúc', 'đúc đồng', 'đồ đồng'],
   'Paper/Painting': ['lacquer', 'painting', 'paper', 'sơn mài', 'tranh'],
@@ -29,5 +29,24 @@ describe('T037 | #32 craft preference → craft_type', () => {
 describe('#37 | "đồng" alone is the currency, not a craft', () => {
   it.each(['budget 500.000 đồng per person', 'đồng'])('"%s" → no preference', text => {
     expect(detectCraftPreference(text)).toBeUndefined()
+  })
+
+  describe('fine-craft aliases and grounded name classification', () => {
+    it.each([
+      ['mây tre đan', 'bamboo'],
+      ['đan lát', 'bamboo'],
+      ['giỏ mây', 'bamboo'],
+      ['nón lá', 'conical hat'],
+      ['rối nước', 'water puppetry'],
+      ['múa rối', 'water puppetry'],
+    ])('normalizes "%s" to %s', (phrase, preference) => {
+      expect(detectCraftPreference(phrase)).toBe(preference)
+      expect(craftTypeForPreference(preference)).toBe('Other')
+    })
+
+    it('does not interpret wood as a craft when it only describes a material', () => {
+      expect(detectCraftPreference('lụa dệt trên khung cửi gỗ')).toBe('silk')
+      expect(detectCraftPreference('khung cửi gỗ')).toBeUndefined()
+    })
   })
 })

@@ -1,5 +1,5 @@
 import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
-import { detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
+import { classifyCandidateCraft, detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
 
 export interface RecommendationItem {
   experience_id: string
@@ -52,21 +52,92 @@ function nameTokens(item: any): Set<string> {
     .filter(word => word.length > 1 && !NAME_STOP_WORDS.has(word)))
 }
 
+const EXPERIENCE_ACTIONS = new Set([
+  'det', 'dan', 'nhuom', 'nan', 'khau', 've', 'son', 'theu', 'tac', 'dieu', 'khien', 'lam', 'tao',
+])
+
+function actionTokens(item: any): Set<string> {
+  return new Set([...nameTokens(item)].filter(token => EXPERIENCE_ACTIONS.has(token)))
+}
+
+function sameWorkshop(left: any, right: any): boolean {
+  if (left.provider_id && left.provider_id === right.provider_id) return true
+  const leftName = foldName(left.provider_name || '')
+  const rightName = foldName(right.provider_name || '')
+  return Boolean(leftName && rightName && leftName === rightName)
+}
+
+function experienceFormat(item: any): string {
+  const name = foldName(item.experience_name || item.name || '')
+  if (/^(xem|tham quan|nghe|quan sat|tim hieu|theo doi)\b/.test(name)) return 'observe'
+  if (/\b(lam|dan|nan|ve|khau|tap|son|thuc hanh|tao)\b/.test(name)) return 'hands-on'
+  return foldName(item.experience_type || item.category || '')
+}
+
 function isNearDuplicate(candidate: any, existing: any[]): boolean {
   return existing.some(item => {
     if (candidate.experience_id === item.experience_id) return true
-    if (!candidate.provider_id || candidate.provider_id !== item.provider_id) return false
+    if (!sameWorkshop(candidate, item) || experienceFormat(candidate) !== experienceFormat(item)) return false
     const candidateTokens = nameTokens(candidate)
     const existingTokens = nameTokens(item)
     if (candidateTokens.size === 0 || existingTokens.size === 0) return false
     const shared = [...candidateTokens].filter(token => existingTokens.has(token)).length
-    return shared > 0 && shared / Math.min(candidateTokens.size, existingTokens.size) >= 0.3
+    const candidateActions = actionTokens(candidate)
+    const existingActions = actionTokens(item)
+    const sharedAction = [...candidateActions].some(action => existingActions.has(action))
+    if (candidateActions.size > 0 && existingActions.size > 0 && !sharedAction) return false
+    return shared >= 2 || sharedAction
   })
 }
 
-function diversityScore(candidate: any, existing: any[]): number {
-  return Number(!existing.some(item => item.provider_id === candidate.provider_id))
-    + Number(!existing.some(item => item.village_id && item.village_id === candidate.village_id))
+function opensLocationChoice(candidate: any, existing: any[]): boolean {
+  return existing.every(item =>
+    (candidate.provider_id && item.provider_id && candidate.provider_id !== item.provider_id)
+    || (candidate.provider_name && item.provider_name && !sameWorkshop(candidate, item))
+    || (candidate.village_id && item.village_id && candidate.village_id !== item.village_id),
+  )
+}
+
+function opensFormatChoice(candidate: any, existing: any[]): boolean {
+  const format = experienceFormat(candidate)
+  return Boolean(format && existing.length > 0 && existing.every(item => experienceFormat(item) !== format))
+}
+
+function offersDifferentDuration(candidate: any, existing: any[]): boolean {
+  const duration = Number(candidate.duration_minutes)
+  return Number.isFinite(duration) && existing.every(item => Number(item.duration_minutes) !== duration)
+}
+
+function compareAdditionalCandidates(left: any, right: any, topMatches: any[]): number {
+  const leftPriority = [
+    Number(opensLocationChoice(left, topMatches)),
+    Number(opensFormatChoice(left, topMatches)),
+    Number(offersDifferentDuration(left, topMatches)),
+  ]
+  const rightPriority = [
+    Number(opensLocationChoice(right, topMatches)),
+    Number(opensFormatChoice(right, topMatches)),
+    Number(offersDifferentDuration(right, topMatches)),
+  ]
+  for (let index = 0; index < leftPriority.length; index += 1) {
+    if (leftPriority[index] !== rightPriority[index]) return rightPriority[index] - leftPriority[index]
+  }
+  return (Number(left.rank) || 0) - (Number(right.rank) || 0)
+}
+
+function topMatchesFor(profile: any, candidates: any[]): any[] {
+  if (currentCrafts(profile).length > 0) return candidates.slice(0, 5)
+
+  const remaining = [...candidates]
+  const selected: any[] = []
+  while (selected.length < 5 && remaining.length > 0) {
+    const index = remaining.findIndex(candidate => {
+      const craft = classifyCandidateCraft(candidate)
+      return Boolean(craft) && !selected.some(item => classifyCandidateCraft(item) === craft)
+    })
+    selected.push(remaining.splice(index < 0 ? 0 : index, 1)[0])
+  }
+  return selected
 }
 
 function currentCrafts(profile: any): string[] {
@@ -170,9 +241,12 @@ export async function buildRecommendations(
   profile?: any
 ): Promise<RecommendationOutput> {
   const shown = applyScoreThreshold(rankedCandidates)
-  const topMatchesRaw = shown.slice(0, 5)
+  const topMatchesRaw = topMatchesFor(profile, shown)
+  const topMatchIds = new Set(topMatchesRaw.map(item => item.experience_id))
   const selectedAdditional: any[] = []
-  for (const candidate of shown.slice(5).sort((a, b) => diversityScore(b, topMatchesRaw) - diversityScore(a, topMatchesRaw))) {
+  for (const candidate of shown
+    .filter(candidate => !topMatchIds.has(candidate.experience_id))
+    .sort((a, b) => compareAdditionalCandidates(a, b, topMatchesRaw))) {
     if (isNearDuplicate(candidate, [...topMatchesRaw, ...selectedAdditional])) continue
     selectedAdditional.push(candidate)
     if (selectedAdditional.length === 5) break

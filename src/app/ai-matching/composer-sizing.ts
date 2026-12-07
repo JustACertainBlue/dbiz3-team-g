@@ -9,14 +9,17 @@ export function calculateChatComposerSize(
   lineHeight: number,
   paddingTop: number,
   paddingBottom: number,
+  hasValue = true,
 ): ChatComposerSize {
   const verticalPadding = paddingTop + paddingBottom
   const maxHeight = lineHeight * 5 + verticalPadding
 
   return {
-    height: Math.max(lineHeight + verticalPadding, Math.min(scrollHeight, maxHeight)),
+    height: hasValue
+      ? Math.max(lineHeight + verticalPadding, Math.min(scrollHeight, maxHeight))
+      : lineHeight + verticalPadding,
     maxHeight,
-    overflowY: scrollHeight > maxHeight ? 'auto' : 'hidden',
+    overflowY: hasValue && scrollHeight > maxHeight ? 'auto' : 'hidden',
   }
 }
 
@@ -33,6 +36,7 @@ export function resizeChatComposer(textarea: HTMLTextAreaElement | null, scrollR
     lineHeight,
     Number.parseFloat(styles.paddingTop),
     Number.parseFloat(styles.paddingBottom),
+    Boolean(textarea.value),
   )
 
   textarea.style.maxHeight = `${size.maxHeight}px`

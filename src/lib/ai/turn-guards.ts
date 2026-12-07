@@ -33,6 +33,7 @@ const VI_LABELS: Record<string, string> = {
   painting: 'sơn mài và tranh',
   'conical hat': 'làm nón lá',
   bamboo: 'mây tre đan',
+  'water puppetry': 'múa rối nước',
 }
 
 /** Vietnamese craft name for the reply. Fixing it here means no English key is ever translated later. */

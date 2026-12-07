@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, handoffOutcome, matchResultsView, messageOutcome, noMatchView, understoodChips, understoodDateLine, type ApiResult } from './matching-view'
+import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, handoffOutcome, matchResultsView, messageOutcome, noMatchText, noMatchView, understoodChips, understoodDateLine, type ApiResult } from './matching-view'
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
@@ -25,8 +25,7 @@ interface Message {
   text: string
   sent_at: string
   dateLine?: string
-  clarificationQuestions?: string[]
-  followUps?: string[]
+  followUpText?: string
   recommendations?: any[]
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
   relaxationLines?: string[]
@@ -84,7 +83,33 @@ export default function AiMatchingScreen() {
 
   useEffect(() => {
     if (messages[messages.length - 1]?.sender === 'Assistant') {
-      latestAssistantRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const stream = chatStreamRef.current
+      const images = stream
+        ? Array.from(stream.querySelectorAll('img')).filter(image => !image.complete)
+        : []
+      const alignLatestAssistant = () => {
+        const assistant = latestAssistantRef.current
+        const chatStream = chatStreamRef.current
+        if (!assistant || !chatStream) return
+        const top = chatStream.scrollTop
+          + assistant.getBoundingClientRect().top
+          - chatStream.getBoundingClientRect().top
+        chatStream.scrollTo({ top: Math.max(0, top), behavior: 'instant' })
+      }
+      images.forEach(image => {
+        image.addEventListener('load', alignLatestAssistant)
+        image.addEventListener('error', alignLatestAssistant)
+      })
+      const firstFrame = requestAnimationFrame(() => {
+        requestAnimationFrame(alignLatestAssistant)
+      })
+      return () => {
+        cancelAnimationFrame(firstFrame)
+        images.forEach(image => {
+          image.removeEventListener('load', alignLatestAssistant)
+          image.removeEventListener('error', alignLatestAssistant)
+        })
+      }
     }
   }, [messages])
 
@@ -219,13 +244,17 @@ export default function AiMatchingScreen() {
       if ('body' in result) { const found = understoodChips(result.body); if (found.length > 0) setChips(found) }
       const dateLine = 'body' in result ? understoodDateLine(result.body) ?? undefined : undefined
       if (outcome.kind === 'clarify') {
-        addAssistant({ text: outcome.reply ?? 'Mình cần thêm một vài thông tin để tìm trải nghiệm hợp với đoàn của bạn:', clarificationQuestions: outcome.questions, dateLine })
+        addAssistant({
+          text: outcome.reply ?? 'Mình sẽ tìm trải nghiệm phù hợp với yêu cầu hiện tại của đoàn.',
+          followUpText: outcome.followUpText,
+          dateLine,
+        })
       } else if (outcome.kind === 'match') {
         const intro = [outcome.reply, dateLine].filter(Boolean).join(' ')
         if (outcome.profiles) {
-          for (const item of outcome.profiles) await fetchMatchingResults(item.profile, id, item.label, intro, outcome.questions ?? [])
+          for (const item of outcome.profiles) await fetchMatchingResults(item.profile, id, item.label, intro, outcome.followUpText ?? '')
         } else {
-          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.questions ?? [])
+          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '')
         }
       } else if (outcome.kind === 'answer') {
         addAssistant({ text: outcome.text })
@@ -256,7 +285,7 @@ export default function AiMatchingScreen() {
     id: string | null = sessionId,
     craftLabel?: string,
     intro?: string,
-    followUps: string[] = [],
+    followUpText = '',
   ) => {
     const epoch = epochRef.current
     const result = await postJson('/api/ait/matching', { session_id: id, tour_preference_profile: profile })
@@ -273,12 +302,12 @@ export default function AiMatchingScreen() {
           : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:'),
         recommendations: topMatches,
         additionalSuggestions: additional,
-        followUps,
+        followUpText,
       })
     } else {
-      // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012)
+      // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
-      addAssistant({ text: intro || view.prompt, relaxationLines: view.lines, followUps, })
+      addAssistant({ text: noMatchText(result.body, intro), relaxationLines: view.lines })
     }
   }
 
@@ -358,13 +387,6 @@ export default function AiMatchingScreen() {
                       >
                         Thử lại
                       </button>
-                    )}
-
-                    {msg.clarificationQuestions && msg.clarificationQuestions.length > 0 && (
-                      <div id="clarification-box" className="aim__clar">
-                        <strong>Cần làm rõ thêm:</strong>
-                        <ul>{msg.clarificationQuestions.map((question, index) => <li key={index}>{question}</li>)}</ul>
-                      </div>
                     )}
 
                     {msg.relaxationLines && msg.relaxationLines.length > 0 && (
@@ -486,16 +508,6 @@ export default function AiMatchingScreen() {
                       </div>
                     )}
 
-                    {msg.followUps && msg.followUps.length > 0 && (
-                      <div className="aim__followups" aria-label="Câu hỏi tiếp theo">
-                        {msg.followUps.map(question => (
-                          <button key={question} type="button" className="aim__followup" onClick={() => handleSendMessage(question)} disabled={loading}>
-                            {question}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
                     {msg.additionalSuggestions && msg.additionalSuggestions.length > 0 && (
                       <section className="aim__suggestions" aria-label="Gợi ý thêm">
                         <h4>Gợi ý thêm</h4>
@@ -516,6 +528,7 @@ export default function AiMatchingScreen() {
                         </ul>
                       </section>
                     )}
+                    {msg.followUpText && <p className="aim__followup-text">{msg.followUpText}</p>}
                   </div>
                 </div>
               ))}

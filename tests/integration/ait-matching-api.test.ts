@@ -191,21 +191,21 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
   it('T035: profiles and recommendations are available before all criteria are stated', async () => {
     const broadTour = await turn(await openSession(), 'Tour làng nghề cho đoàn học sinh')
     expect(broadTour.message.json.extraction.is_complete).toBe(false)
-    expect(broadTour.message.json.extraction.follow_up_questions.length).toBeGreaterThan(0)
-    expect(broadTour.message.json.extraction.follow_up_questions.length).toBeLessThanOrEqual(3)
+    expect(broadTour.message.json.extraction.follow_up_text).toBeTruthy()
+    expect(broadTour.message.json.extraction.follow_up_questions).toEqual([])
     expect(villages(broadTour.matching).length).toBeGreaterThan(0)
 
     const noOrigin = await turn(await openSession(), 'silk weaving, 10 pax on 2026-11-20')
     expect(noOrigin.message.json.extraction.is_complete).toBe(false)
     expect(noOrigin.message.json.tour_preference_profile).not.toBeNull()
-    expect(noOrigin.message.json.extraction.follow_up_questions.length).toBeGreaterThan(0)
+    expect(noOrigin.message.json.extraction.follow_up_text).toBeTruthy()
     expect(villages(noOrigin.matching)).toContain('Vạn Phúc')
 
     const destinationOnly = await turn(await openSession(), 'pottery workshop in Bat Trang, 10 pax on 2026-11-20')
     expect(destinationOnly.message.json.extraction.is_complete).toBe(false)
     expect(destinationOnly.message.json.tour_preference_profile).not.toBeNull()
-    expect(villages(destinationOnly.matching)).toEqual([])
-    expect(destinationOnly.matching?.relaxation_suggestions.conversation_prompt).toMatch(/chưa có trải nghiệm nghề.*gốm/i)
+    expect(destinationOnly.message.json.extraction.tour_context.origin_or_route).toBeUndefined()
+    expect(villages(destinationOnly.matching)).toContain('Bát Tràng')
 
     const noPreference = await turn(await openSession(), '10 pax on 2026-11-20 from Hoàn Kiếm')
     expect(noPreference.message.json.extraction.is_complete).toBe(false)
@@ -235,11 +235,11 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
     expect(bamboo.json.top_matches[0].experience_name).toMatch(/mây tre/i)
     expect(bamboo.json.additional_suggestions).toEqual([])
 
-    const pottery = await call(POST_MATCHING, '/api/ait/matching', 'agency', {
-      tour_preference_profile: profile('pottery'),
+    const unavailable = await call(POST_MATCHING, '/api/ait/matching', 'agency', {
+      tour_preference_profile: profile('metalwork'),
     })
-    expect(pottery.json.top_matches).toEqual([])
-    expect(pottery.json.relaxation_suggestions.conversation_prompt).toMatch(/chưa có trải nghiệm nghề.*gốm/i)
+    expect(unavailable.json.top_matches).toEqual([])
+    expect(unavailable.json.relaxation_suggestions.conversation_prompt).toMatch(/chưa có trải nghiệm nghề.*đúc đồng/i)
   })
 
   it('uses the card distance as the LLM fact and keeps the reason distance identical to the card', async () => {

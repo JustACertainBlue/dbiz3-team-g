@@ -18,6 +18,33 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 146: 07/12 Antigravity agent + human — AIT121 conversation quality: 4-intent routing, reply validators, relative weekdays, deterministic follow-up & available-craft fallback
+
+| Field | Value |
+|---|---|
+| Change | (1) 4-intent schema (`tour_matching`, `platform_guidance`, `out_of_scope`, `sensitive_or_unavailable`) in `prompt-templates.ts` and `llm-service.ts`; non-`tour_matching` turns keep `AitConversationState` unchanged (preserving any active/unmatched craft filter), skip matching, return no profile/cards, and emit `follow_up_text: ''`. (2) Security deterministic guard `detectUnauthorizedDataProbe` expanded to cover agency partner lists with workshops, workshop/platform revenue, and claimed-authorization bypasses (`"tôi được sở cho phép..."`). (3) Canonical system matching description added to `prompt-templates.ts` and `knowledge-base.ts` (`how_matching_works`), plus reply validators in `postcheck.ts` blocking `"thuật toán phức tạp"`, out-of-scope promises/links/answers, `"không liên quan"`/fabricated stats, and `"?"` or ungrounded phrases (`"kiến trúc độc đáo"`, etc.) in `tour_matching` intros (`sanitizeTourMatchingIntro`). (4) `tour-date.ts` and `conversation-delta.ts` resolve relative dates in `Asia/Ho_Chi_Minh` (`hanoiTodayInfo` injected into prompt; `"thứ bảy này"`, `"thứ bảy tới"`/`"sau"`, `"cuối tuần"`, `"tuần sau"`). (5) `llm-turn.ts` uses deterministic `fallbackFollowUpText` without a second LLM call and omits follow-ups for `craft_no_data`; `POST /api/ait/matching` returns real `available_crafts` / `available_crafts_text` on 0 results; `matching-view.ts` and `page.tsx` omit `followUpText` when `top_matches` is empty. (6) After `candidate-repo.ts` was restored to `origin/main` (no demo-provider exclusion), updated the demo-only assertions in `ait-exp-br-gaps.test.ts`, `ait-quality-regressions.test.ts`, `ait-matching-api.test.ts`, `ait-conversation-quality.test.ts`, and updated `multi-turn-api.test.ts` to mock the LLM reason model when testing `explanation`. |
+| Changed files | `src/lib/ai/tour-date.ts`, `src/lib/ai/prompt-templates.ts`, `src/lib/ai/knowledge-base.ts`, `src/lib/ai/postcheck.ts`, `src/lib/ai/llm-service.ts`, `src/lib/ai/llm-turn.ts`, `src/lib/ait/conversation-delta.ts`, `src/app/api/ait/matching/route.ts`, `src/app/ai-matching/matching-view.ts`, `src/app/ai-matching/page.tsx`, `tests/helpers/ait-fake-clients.ts`, `tests/integration/ait-adaptive-followups.test.ts`, `tests/unit/ait-conversation-quality.test.ts`, `tests/integration/ait-conversation-quality.test.ts`, `tests/integration/ait-exp-br-gaps.test.ts`, `tests/unit/ait-quality-regressions.test.ts`, `tests/integration/ait-matching-api.test.ts`, `tests/integration/multi-turn-api.test.ts`. |
+| Updated tests | `tests/integration/ait-adaptive-followups.test.ts` (1 LLM call + built-in follow-up templates); `tests/integration/ait-exp-br-gaps.test.ts`, `tests/unit/ait-quality-regressions.test.ts`, `tests/integration/ait-matching-api.test.ts` (removed/updated assertions tied to the reverted demo-provider exclusion); `tests/integration/multi-turn-api.test.ts` (mocked reason LLM for `buildRecommendations`). |
+| Checks | AIT/UI suite (`npx.cmd vitest run tests/unit/ai-matching- tests/unit/ait- tests/unit/ait121- tests/integration/ait-`): 47 files passed, 332 passed, 1 skipped. `npm.cmd run lint`: clean (`tsc --noEmit` exit 0). Full `npm.cmd test`: 414 files passed, 9 skipped (3057 passed, 49 skipped); 2 failed: `tests/unit/postgres-config.test.ts` (local `scripts/db/config.mjs` patch) and `tests/unit/ai-matching-render.test.ts` (30s timeout under full-suite parallel load; passed in AIT/UI and standalone runs). |
+
+### Entry 145: 06/12 Copilot SDK — AIT follow-up text and additional-choice quality (`fix/ait-chat-ui`)
+
+| Field | Value |
+|---|---|
+| Scope | Replace clickable follow-up chips with one plain paragraph controlled by structured missing fields; improve additional suggestions without relaxing candidate constraints. |
+| What changed | Added a single batched follow-up-text generation call with server validation and a local, non-repeating fallback. Removed chip markup/styles and exposed no question buttons. Additional suggestions now remove exact IDs and same-workshop near-title duplicates while retaining distinct observation/workshop formats and prioritizing new workshops/villages, then formats, durations and rank. |
+| Tests | Full AIT/UI selection: 45 files, 320 passed, 1 skipped, 0 failed. `npm run lint` passed. Live confirmation is blocked: port 3000 was a pre-existing `next start`, and `next dev -p 3002` failed while reading an existing OneDrive reparse-point under `.next-dev` (`EINVAL`). No live result from the stale server is counted. |
+| Boundaries | No package, environment, database configuration, seed/data, storage/DB scripts, staging, commit or push changes. |
+
+### Entry 144: 06/12 Copilot SDK — AIT live craft and reason fixes (`fix/ait-chat-ui`)
+
+| Field | Value |
+|---|---|
+| Change | Fixed live-AI craft matching by preserving the captured “add craft” and “replace craft” deltas, canonicalizing fine-grain `water puppetry`, and removing the old A2 clear response fallback. Added nested `{ reasons: ... }` response unwrapping for batched recommendation explanations and relative-weekend date grounding. |
+| Root cause | Mock tests passed while live extraction sometimes returned a free-phrase craft, A2 clear/wrong intent, or a nested reason object. The live A9 response sometimes used `Cultural Show`/platform guidance instead of `water puppetry`; live card reasons were empty because the batched response wrapper was not unwrapped. |
+| Chip correction | Suppressed area follow-ups only when group size, date, budget and craft are already known, preserving missing-area questions for otherwise incomplete tours. |
+| Tests | Added live-response regressions for A1, A2, A4, unsupported A6/A6b, A9, nested reasons, “cuối tuần này” and live `300.000 đ/khách` per-person budget grounding. Full AIT/UI suite: 44 files, 311 passed, 1 skipped, 0 failed. `npm run lint` passed. Live A3 and A8 final runs produced both craft sets in both sessions; C3 pottery cards stayed on pottery and the unit guard now prevents the known live budget-chip drift; A9 produced only water-puppetry cards twice. |
+
 ### Entry 143: 06/12 Copilot SDK — AIT suggestions and distance verification (`fix/ait-chat-ui`)
 
 | Field | Value |

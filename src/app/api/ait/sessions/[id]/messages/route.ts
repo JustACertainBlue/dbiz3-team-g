@@ -2,12 +2,14 @@ import { NextResponse } from 'next/server'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { addMessage, getMatchingSession, getMessages, withMatchingSessionWriteLock } from '@/lib/matching/session-service'
 import { extractTourContext, buildTourPreferenceProfile } from '@/lib/ai/extractor'
-import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
+import { AiServiceUnavailableError, ConversationalAiService, isVietnameseText } from '@/lib/ai/llm-service'
 import { runLlmTurn } from '@/lib/ai/llm-turn'
 import { isProductionRuntime } from '@/lib/ai/runtime-mode'
 import { sanitizeInput } from '@/lib/ai/guard'
 import { errorResponse } from '@/lib/ai/safe-error'
 import { checkAiRateLimit } from '@/lib/ai/ai-rate-limit'
+import { emptyConversationState } from '@/lib/ait/conversation-state'
+import { fallbackFollowUpText, followUpFieldsForProfile } from '@/lib/ai/follow-up-text'
 
 const AI_UNAVAILABLE_BODY = {
   error_code: 'AI_SERVICE_UNAVAILABLE',
@@ -123,9 +125,18 @@ async function handlePost(
       tourPreferenceProfile = await buildTourPreferenceProfile(extraction.tour_context)
     }
 
+    const followUpFields = followUpFieldsForProfile(tourPreferenceProfile, emptyConversationState())
     return NextResponse.json({
       message,
-      extraction: { ...extraction, follow_up_questions: extraction.follow_up_questions.slice(0, 3) },
+      extraction: {
+        ...extraction,
+        follow_up_questions: [],
+        follow_up_text: fallbackFollowUpText(
+          followUpFields,
+          [],
+          isVietnameseText(latestAgencyText) ? 'Vietnamese' : 'English',
+        ),
+      },
       tour_preference_profile: tourPreferenceProfile,
     }, { status: isRetry ? 200 : 201 })
   } catch (err: any) {

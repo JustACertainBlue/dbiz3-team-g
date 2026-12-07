@@ -15,6 +15,18 @@ describe('AI matching composer sizing', () => {
     })
   })
 
+  it('ignores a wrapped placeholder when sizing an empty textarea on mobile', () => {
+    const emptyWithWrappedPlaceholder = calculateChatComposerSize(
+      scrollHeightForLines(2),
+      lineHeight,
+      paddingTop,
+      paddingBottom,
+      false,
+    )
+
+    expect(emptyWithWrappedPlaceholder.height).toBe(44)
+  })
+
   it('grows to the measured height of a second line', () => {
     const secondLine = calculateChatComposerSize(scrollHeightForLines(2), lineHeight, paddingTop, paddingBottom)
 

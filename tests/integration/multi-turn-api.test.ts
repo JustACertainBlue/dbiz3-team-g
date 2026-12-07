@@ -8,7 +8,7 @@
  * 4. Idempotency of Request Quote (same quote ID for same agency + experience) (BR-018)
  * 5. Singleton Active Chat per Agency-Provider pair (same chat ID) (BR-019)
  */
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createMatchingSession, addMessage, getMessages } from '@/lib/matching/session-service'
 import { extractTourContext, buildTourPreferenceProfile } from '@/lib/ai/extractor'
 import { getVerifiedCandidates } from '@/lib/matching/candidate-repo'
@@ -16,6 +16,9 @@ import { applyHardConstraints } from '@/lib/matching/constraint-engine'
 import { rankCandidates } from '@/lib/matching/scoring-engine'
 import { buildRecommendations, buildRelaxationSuggestions } from '@/lib/matching/recommendation-service'
 import { createOrReuseQuoteRequest, openOrReuseChat } from '@/lib/matching/handoff-service'
+import { ConversationalAiService } from '@/lib/ai/llm-service'
+import { CloudflareAiClient, type CloudflareChatMessage } from '@/lib/ai/cloudflare-client'
+import { OpenRouterClient } from '@/lib/ai/openrouter-client'
 
 describe('Multi-Turn Session & API Flow Verification', () => {
   const agencyId = 'agency-multi-turn-001'
@@ -24,6 +27,10 @@ describe('Multi-Turn Session & API Flow Verification', () => {
   beforeEach(async () => {
     const session = await createMatchingSession({ agencyId })
     sessionId = session.session_id
+  })
+
+  afterEach(() => {
+    ConversationalAiService.setClients(new CloudflareAiClient(), new OpenRouterClient())
   })
 
   it('updates requirements across turns and excludes capacities < 15 on turn 3', async () => {
@@ -46,7 +53,22 @@ describe('Multi-Turn Session & API Flow Verification', () => {
     let candidates = await getVerifiedCandidates(profile)
     let filtered = await applyHardConstraints(candidates, profile.hard_constraints)
     let ranked = await rankCandidates(filtered.eligible_candidates, profile)
-    let recs = await buildRecommendations(ranked)
+    ConversationalAiService.setClients(
+      {
+        isConfigured: () => true,
+        fallbackModel: 'fake',
+        runChat: async (messages: CloudflareChatMessage[]) => {
+          const payload = JSON.parse(messages[1].content) as { experiences: Array<{ experience_id: string }> }
+          const reasons = Object.fromEntries(payload.experiences.map(item => [
+            item.experience_id,
+            'Trải nghiệm Dệt lụa truyền thống phù hợp với nhu cầu của đoàn.',
+          ]))
+          return { success: true, text: JSON.stringify(reasons), modelUsed: 'fake-reason-model' }
+        },
+      } as unknown as CloudflareAiClient,
+      { isConfigured: () => false } as unknown as OpenRouterClient,
+    )
+    let recs = await buildRecommendations(ranked, profile)
 
     // Silk preference places Vạn Phúc (Dệt lụa truyền thống) at rank #1
     expect(recs.top_matches[0].experience_name).toContain('lụa')

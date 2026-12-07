@@ -30,9 +30,9 @@ export const PLATFORM_KNOWLEDGE_BASE: KnowledgeItem[] = [
     titleVi: 'Quy trình hoạt động của AI Tour Matching',
     titleEn: 'How AI Tour Matching Works',
     contentVi:
-      'AI Tour Matching hoạt động theo quy trình 4 bước:\n1. Phân tích yêu cầu tự nhiên: Trợ lý AI trích xuất quy mô đoàn (group size), ngày đi (date), ngân sách (budget), ngành nghề yêu thích (craft preference), và điểm xuất phát (origin).\n2. Lọc ràng buộc cứng (Hard Constraints): Tự động loại trừ các xưởng không đủ sức chứa đoàn hoặc vượt ngân sách tối đa.\n3. Chấm điểm đa yếu tố (Multi-factor Fit Score): Xếp hạng các xưởng đủ điều kiện dựa trên độ phù hợp nghề, khoảng cách di chuyển, lịch sử hợp tác và chất lượng xưởng.\n4. Đề xuất & Handoff: Trả về Top 5 đề xuất tốt nhất kèm lý do phù hợp. Đại lý có thể bấm "Yêu cầu báo giá" hoặc "Nhắn tin" trực tiếp với xưởng.',
+      'Hệ thống lọc các xưởng đã xác minh dựa trên nghề, số khách, ngân sách và ngày đi mà bạn nêu, sau đó xếp hạng theo mức độ phù hợp và AI viết lý do gợi ý dựa trên dữ liệu thực tế của từng xưởng. Đại lý có thể xem lịch trống, nhắn tin (Chat) hoặc bấm "Xin báo giá" trực tiếp với xưởng.',
     contentEn:
-      'AI Tour Matching operates in 4 steps:\n1. Natural Language Requirement Analysis: Extracts group size, tour date, budget, craft preference, and origin location.\n2. Hard Constraint Filtering: Automatically filters out workshops with insufficient capacity or prices above budget.\n3. Multi-Factor Fit Scoring: Scores eligible workshops based on craft match, route convenience, agency preference, and provider quality.\n4. Recommendations & Handoff: Returns Top 5 ranked recommendations with explanations. Agencies can Request Quote or Chat directly with providers.',
+      'The system filters verified workshops based on the craft, group size, budget, and travel date you provide, ranks eligible options by fit, and uses AI to write recommendation reasons from actual workshop data. Agencies can check availability, chat, or request a quote directly.',
   },
   {
     id: 'fit_score_calculation',

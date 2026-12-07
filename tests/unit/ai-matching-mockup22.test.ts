@@ -1,4 +1,4 @@
-/** Screen 22 (AIT121): verifies complete expandable cards, sendable follow-ups and the always-visible composer. */
+/** Screen 22 (AIT121): verifies complete expandable cards, plain follow-up text and the always-visible composer. */
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -26,7 +26,7 @@ const CHAT_STATE = [
   'Xem lịch trống',
   'Xin báo giá',
   'aim__card-details',
-  'aim__followups',
+  'aim__followup-text',
   'Tin nhắn cho Ghép tour AI',
   'Hỏi thêm hoặc sửa yêu cầu…',
   'Gửi',

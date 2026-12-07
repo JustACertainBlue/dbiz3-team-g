@@ -28,8 +28,8 @@ describe('screen 22 outcomes for the language-model route', () => {
     expect(outcome).toEqual({ kind: 'match', profile: { p: 1 } })
   })
 
-  it('the model reply is shown with the clarifying questions when the route sends one', () => {
-    const outcome = messageOutcome({ ok: true, status: 201, body: { extraction: { is_complete: false, follow_up_questions: ['Bạn muốn đi ngày nào?'], conversational_reply: 'Ngày 10/10/2026 đã qua.' } } })
-    expect(outcome).toEqual({ kind: 'clarify', questions: ['Bạn muốn đi ngày nào?'], reply: 'Ngày 10/10/2026 đã qua.' })
+  it('the model reply is shown with the plain follow-up text when the route sends one', () => {
+    const outcome = messageOutcome({ ok: true, status: 201, body: { extraction: { is_complete: false, follow_up_text: 'Bạn muốn đi ngày nào?', conversational_reply: 'Ngày 10/10/2026 đã qua.' } } })
+    expect(outcome).toEqual({ kind: 'clarify', followUpText: 'Bạn muốn đi ngày nào?', reply: 'Ngày 10/10/2026 đã qua.' })
   })
 })

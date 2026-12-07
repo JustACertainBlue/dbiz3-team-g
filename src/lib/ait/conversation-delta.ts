@@ -1,7 +1,7 @@
-import { extractTourDate } from '@/lib/ai/tour-date'
+import { extractTourDate, isValidRelativeDateForSpan } from '@/lib/ai/tour-date'
 import { isNationalityOrigin } from '@/lib/ai/grounding'
 import { parseExplicitBudgetAmount } from '@/lib/ait/budget'
-import { craftTypeForPreference, detectCraftPreference } from '@/lib/matching/craft-taxonomy'
+import { craftTypeForPreference, detectAllCraftPreferences, detectCraftPreference, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
 import {
   type AitConversationState,
   type ConversationSlotName,
@@ -38,8 +38,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isGrounded(rawSpan: string, userText: string): boolean {
-  const span = normalizeText(rawSpan).trim()
-  return span.length > 0 && normalizeText(userText).includes(span)
+  const normalizeSpan = (value: string) => normalizeText(value).replace(/\bnganh nghe\b/g, 'nghe').trim()
+  const span = normalizeSpan(rawSpan)
+  return span.length > 0 && normalizeSpan(userText).includes(span)
 }
 
 function hasCue(text: string, pattern: RegExp): boolean {
@@ -75,7 +76,7 @@ function hasPriorEvidence(slot: ConversationDeltaSlot, recentTurns: string[]): b
     group_size: /(?:khach|nguoi|pax|doan)/iu,
     budget_per_person: /(?:ngan sach|kinh phi|chi phi|gia|dong|vnd|k\b)/iu,
     budget_basis: /(?:ngan sach|kinh phi|chi phi|gia|dong|vnd|k\b)/iu,
-    date: /(?:ngay|thoi gian|khoi hanh|cuoi tuan|\d{1,2}\/\d{1,2})/iu,
+    date: /(?:ngay|thoi gian|khoi hanh|cuoi tuan|tuan sau|hom nay|thu\s+(?:hai|ba|tu|nam|sau|bay|[2-7])|chu\s+nhat|\d{1,2}\/\d{1,2})/iu,
     duration: /(?:nua ngay|mot ngay|hai ngay|cuoi tuan)/iu,
     interests: /(?:uu tien|so thich|trai nghiem|thu cong)/iu,
     origin: /(?:xuat phat|diem don|gan|tu khu vuc)/iu,
@@ -125,6 +126,9 @@ function validateSet(
       if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 'budget_must_be_positive_number'
       const amount = parseExplicitBudgetAmount(rawSpan)
       if (amount === undefined) return 'budget_not_explicitly_stated'
+      if (/\/\s*(?:người|khách|pax)|mỗi\s*(?:người|khách)|per\s+person/iu.test(rawSpan)) {
+        return amount === value ? undefined : 'budget_value_does_not_match_raw_span'
+      }
       if (budgetBasis === 'group_total') {
         if (!groupSize) return 'group_total_requires_group_size'
         return Math.round(amount / groupSize) === value ? undefined : 'budget_value_does_not_match_basis'
@@ -133,6 +137,9 @@ function validateSet(
     }
     case 'budget_basis':
       if (value !== 'per_person' && value !== 'group_total') return 'invalid_budget_basis'
+      if (/\/\s*(?:người|khách|pax)|mỗi\s*(?:người|khách)|per\s+person/iu.test(rawSpan)) {
+        return undefined
+      }
       if (value === 'group_total' && !/(?:cả đoàn|toàn đoàn|tổng đoàn|cho cả đoàn)/iu.test(rawSpan)) {
         return 'group_total_basis_not_stated'
       }
@@ -143,7 +150,8 @@ function validateSet(
     case 'date': {
       if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'invalid_date'
       const parsed = extractTourDate(rawSpan, now)
-      return parsed === value ? undefined : 'date_not_supported_by_raw_span'
+      if (parsed && parsed === value) return undefined
+      return isValidRelativeDateForSpan(value, rawSpan, now) ? undefined : 'date_not_supported_by_raw_span'
     }
     case 'origin':
       if (typeof value === 'string' && isNationalityOrigin(value)) return 'origin_is_nationality'
@@ -222,17 +230,47 @@ export function validateConversationDelta(
       continue
     }
     if (operation.action === 'set') {
-      if (slot === 'craft'
-        && typeof operation.value === 'string'
-        && operation.value.trim().length > 0
-        && !craftTypeForPreference(operation.value)
-        && normalizeText(operation.raw_span).includes(normalizeText(operation.value))) {
-        unsupported.craft = operation
-        continue
+      let acceptedOperation = operation
+      if (slot === 'craft') {
+        const values = Array.isArray(operation.value)
+          ? operation.value
+          : typeof operation.value === 'string' ? [operation.value] : []
+        const normalized = values.map(value => normalizeCraftPreference(value))
+        const previousCrafts = new Set(
+          (currentState?.crafts?.length ? currentState.crafts : currentState?.craft ? [currentState.craft] : [])
+            .map(normalizeCraftPreference)
+            .filter((value): value is string => Boolean(value)),
+        )
+        const mentionedCrafts = new Set([
+          ...detectAllCraftPreferences(userText),
+          ...detectAllCraftPreferences(operation.raw_span),
+        ])
+        const normalizedCrafts = normalized.filter((value): value is string => Boolean(value))
+        const valuesAreGrounded = normalizedCrafts.length === values.length
+          && normalizedCrafts.every(value => previousCrafts.has(value) || mentionedCrafts.has(value))
+        if (values.length === 0 || valuesAreGrounded) {
+          acceptedOperation = {
+            ...operation,
+            value: Array.isArray(operation.value) ? [...new Set(normalizedCrafts)] : normalizedCrafts[0],
+          }
+        } else if (values.length === 1 && typeof values[0] === 'string' && values[0].trim().length > 0) {
+          const unsupportedValue = normalizeText(operation.raw_span).includes(normalizeText(values[0]))
+            ? values[0]
+            : operation.raw_span.trim()
+          unsupported.craft = { ...operation, value: unsupportedValue }
+          continue
+        } else {
+          rejected.push({ slot, reason: 'craft_not_in_catalog' })
+          continue
+        }
       }
-      const reason = validateSet(slot, operation, userText, groupSize, budgetBasis, now)
+      if (slot === 'budget_basis'
+        && /\/\s*(?:người|khách|pax)|mỗi\s*(?:người|khách)|per\s+person/iu.test(operation.raw_span)) {
+        acceptedOperation = { ...operation, value: 'per_person' }
+      }
+      const reason = validateSet(slot, acceptedOperation, userText, groupSize, budgetBasis, now)
       if (reason) rejected.push({ slot, reason })
-      else accepted[slot] = operation
+      else accepted[slot] = acceptedOperation
       continue
     }
     if (operation.action === 'clear') {

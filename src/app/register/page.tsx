@@ -6,6 +6,8 @@ import { CalendarCheck, MessageSquare, Sparkles, Tag } from "lucide-react";
 import { COMPANY_TYPES, TOUR_TYPES, registrationSchema } from "@/lib/auth/registration-validation";
 import { COMPANY_LABELS, TOUR_LABELS } from "../auth-v3/labels";
 import { useHydrated } from "../auth-v3/useHydrated";
+import { useRegistrationAvailability } from "./RegistrationAvailability";
+import Link from "next/link";
 import "../auth-v3/auth-v3.css";
 
 const FieldContext = React.createContext<{ errors: Record<string, string>; onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void }>({ errors: {}, onChange: () => {} });
@@ -28,6 +30,7 @@ function Field({ id, label, name, type = "text", value, placeholder, hint, full,
 export default function RegisterPage() {
   const router = useRouter();
   const hydrated = useHydrated();
+  const registrationAvailable = useRegistrationAvailability();
   const [agreed, setAgreed] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -113,6 +116,10 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!registrationAvailable) {
+      setGlobalError("Đăng ký tạm thời chưa khả dụng vì dịch vụ email chưa được cấu hình.");
+      return;
+    }
     setGlobalError(null);
     setErrors({});
 
@@ -236,7 +243,7 @@ export default function RegisterPage() {
           <section className="av3-section">
             <h2><span className="av3-num">1</span>Tài khoản đăng nhập</h2>
             <div className="av3-cols">
-              <Field id="email" label="Email đăng nhập" name="email" type="email" value={formData.email} placeholder="agency@example.com" hint="Mã OTP xác minh sẽ gửi về email này." autoComplete="email" />
+              <Field id="email" label="Email đăng nhập" name="email" type="email" value={formData.email} placeholder="agency@example.com" hint={registrationAvailable ? "Mã xác minh được lưu trong hộp thư thử nghiệm cục bộ, không gửi email thật." : "Chưa thể xác minh email; bạn chưa cần nhập thông tin đăng ký."} autoComplete="email" />
               <Field id="password" label="Mật khẩu" name="password" type="password" value={formData.password} hint="Ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt (!@#…)." autoComplete="new-password" />
               <Field id="confirm_password" label="Nhập lại mật khẩu" name="confirm_password" type="password" value={formData.confirm_password} autoComplete="new-password" />
             </div>
@@ -310,19 +317,19 @@ export default function RegisterPage() {
             <span>Tôi xác nhận thông tin trên là đúng và đồng ý với <span className="av3-link">điều khoản sử dụng</span> và <span className="av3-link">chính sách bảo mật</span>.</span>
           </label>
           <div className="av3-reg__submit">
-            <button type="submit" className="av3-btn av3-btn--primary" disabled={!hydrated || isSubmitting || !agreed}>{isSubmitting ? "Đang gửi…" : "Xác minh email ›"}</button>
+            <button type="submit" className="av3-btn av3-btn--primary" disabled={!hydrated || !registrationAvailable || isSubmitting || !agreed}>{!registrationAvailable ? "Đăng ký tạm thời chưa khả dụng" : isSubmitting ? "Đang gửi…" : "Tạo mã xác minh thử nghiệm ›"}</button>
           </div>
         </form>
         </FieldContext.Provider>
 
         <aside className="av3-reg__side" aria-label="Thông tin thêm">
           <div className="av3-after">
-            <h2>Sau khi gửi</h2>
-            <ol>
-              <li><strong>Nhập mã OTP</strong> gửi về email để xác minh.</li>
-              <li><strong>Sở Du lịch Hà Nội kiểm tra</strong> giấy tờ. Thường xong trong 2 ngày làm việc.</li>
-              <li><strong>Nhận email kết quả.</strong> Được duyệt là dùng được ngay.</li>
-            </ol>
+            <h2>{registrationAvailable ? "Kiểm thử đăng ký" : "Trong khi chờ đăng ký"}</h2>
+            {registrationAvailable ? <ol>
+              <li>Lấy mã xác minh trong hộp thư thử nghiệm cục bộ.</li>
+              <li>Nhập mã để tiếp tục kiểm thử hồ sơ và bước duyệt.</li>
+              <li>Xem trạng thái trên ứng dụng; môi trường này không gửi email thật.</li>
+            </ol> : <><p>Dịch vụ email chưa sẵn sàng nên chưa thể nhận đăng ký mới. Hãy quay lại sau.</p><Link className="av3-link" href="/explore">Tiếp tục khám phá trải nghiệm</Link></>}
           </div>
           <div className="av3-perks">
             <h2>Có tài khoản công ty lữ hành, bạn có thể</h2>

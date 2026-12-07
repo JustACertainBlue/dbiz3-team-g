@@ -1,0 +1,14 @@
+/* Toast area (design 07/12): top right under the menu bar, sticky while scrolling. Success hides itself; error stays. */
+.v3x-toasts { position: fixed; top: calc(var(--nav-h) + 12px); right: 24px; z-index: 1100; display: flex; flex-direction: column; gap: 12px; width: 340px; max-width: calc(100vw - 48px); }
+.v3x-toast { box-sizing: border-box; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: #fff; border: 1px solid #BFDCC3; border-radius: 12px; box-shadow: 0 8px 24px rgba(15, 61, 42, .12); }
+.v3x-toast--success { border-color: #BFDCC3; }
+.v3x-toast--error { border-color: #F1C2BD; }
+.v3x-toast__mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.v3x-toast--success .v3x-toast__mark { background: #E3F1E4; color: #1F5E36; }
+.v3x-toast--error .v3x-toast__mark { background: #FCE8E6; color: #B42318; }
+.v3x-toast__body { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.v3x-toast__title { font-size: 14px; font-weight: 600; color: #1E2F27; }
+.v3x-toast__detail { font-size: 13px; color: #5F6B65; }
+.v3x-toast__retry { align-self: flex-start; height: 28px; padding: 0 10px; border: 1px solid #B42318; border-radius: 8px; background: #fff; color: #B42318; font: 500 13px Inter, system-ui, sans-serif; cursor: pointer; }
+.v3x-toast__close { flex: none; display: inline-flex; padding: 2px; border: 0; background: none; color: #5F6B65; cursor: pointer; }
+.v3x-toast :is(button):focus-visible { outline: 3px solid #165235; outline-offset: 2px; }

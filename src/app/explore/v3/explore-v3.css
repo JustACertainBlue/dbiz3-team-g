@@ -253,6 +253,9 @@
 .v3d-owner__name { margin: 0; font-weight: 700; }
 .v3d-owner .v3-cap { margin: 0; }
 .v3d-owner__phone { margin: 0; font: 400 16px/23px var(--font-body); }
+.v3p-brk { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3p-kvi > div { min-width: 0; }
+.v3d-owner__mail { margin: 0; font: 400 16px/23px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v3d-avatar { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 999px; background: var(--c-green-soft); color: var(--c-primary-dark); font: 700 20px/1 var(--font-body); }
 .v3d-aimini { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-white); margin: 0; }
 .v3d-aimini__t { margin: 0; font: 400 16px/23px var(--font-body); }
@@ -366,7 +369,6 @@
 .v3p-mosaic__main { grid-column: span 2; grid-row: span 2; border-radius: 8px 4px 4px 8px !important; }
 .v3p-mosaic--one .v3p-mosaic__main { grid-column: 1 / -1; }
 .v3p-avatar { background: var(--c-accent-soft); color: var(--c-accent); }
-.v3p-brk { overflow-wrap: anywhere; }
 .v3p-together { padding: 20px; }
 .v3p-together__t { font-size: 17px; }
 .v3p-together__link { align-self: flex-end; font-size: 15px; }

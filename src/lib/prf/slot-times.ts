@@ -1,9 +1,9 @@
 // Pure helpers shared by the server rules (experience-slots.ts) and the form (screen 32): no Node imports, safe in the browser bundle.
 
-/** "Ca sáng" before 12:00, "Ca chiều" before 17:00, else "Ca tối" (start time HH:MM, Hanoi). Same rule as booking/display.ts slotPeriod. */
-export function slotLabelFor(start: string): 'Ca sáng' | 'Ca chiều' | 'Ca tối' {
+/** "Ca sáng" before 11:00, "Ca trưa" 11:00–13:59, "Ca chiều" before 17:00, else "Ca tối" (start time HH:MM, Hanoi). Same rule as booking/display.ts slotPeriod. */
+export function slotLabelFor(start: string): 'Ca sáng' | 'Ca trưa' | 'Ca chiều' | 'Ca tối' {
   const hour = Number(start.slice(0, 2))
-  return hour < 12 ? 'Ca sáng' : hour < 17 ? 'Ca chiều' : 'Ca tối'
+  return hour < 11 ? 'Ca sáng' : hour < 14 ? 'Ca trưa' : hour < 17 ? 'Ca chiều' : 'Ca tối'
 }
 export const SLOT_START = /^([01]\d|2[0-3]):[0-5]\d$/
 export const toMinutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))

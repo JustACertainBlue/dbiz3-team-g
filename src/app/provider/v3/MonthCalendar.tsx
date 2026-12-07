@@ -54,8 +54,8 @@ export default function MonthCalendar({ cells, today, variant, hoursByWeekday, b
     return <div className="pv3-cal--mini">
       <h2 className="pv3-h5-h2">Tháng {mm}/{year}
         <span className="pv3-h5-h2__tools">
-          <button type="button" className="pv3-h5-ib pv3-h5-ib--s" aria-label="Tháng trước" title="Tháng trước" disabled={index <= 0} onClick={() => setMonth(months[index - 1])}>{chevron('prev')}</button>
-          <button type="button" className="pv3-h5-ib pv3-h5-ib--s" aria-label="Tháng sau" title="Tháng sau" disabled={index >= months.length - 1} onClick={() => setMonth(months[index + 1])}>{chevron('next')}</button>
+          <button type="button" className="pv3-h5-nav" aria-label="Tháng trước" title="Tháng trước" disabled={index <= 0} onClick={() => setMonth(months[index - 1])}>{chevron('prev')}</button>
+          <button type="button" className="pv3-h5-nav" aria-label="Tháng sau" title="Tháng sau" disabled={index >= months.length - 1} onClick={() => setMonth(months[index + 1])}>{chevron('next')}</button>
         </span></h2>
       <div className="pv3-h5-wd">{WEEKDAYS.map(day => <span key={day}>{day}</span>)}</div>
       <div className="pv3-h5-grid" role="grid" aria-label={`Lịch tháng ${mm}/${year}`}>

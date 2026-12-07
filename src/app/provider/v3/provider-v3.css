@@ -150,9 +150,9 @@ div.pv3-cal__day { cursor: default; } .pv3-cal__day:disabled { cursor: default; 
 .pv3-h5 a { color: #24513A; } .pv3-h5 a:hover { color: #0F3D2A; }
 .pv3-h5-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .pv3-h5-h1 { margin: 0; margin-right: auto; font-size: 26px; font-weight: 700; color: #0F3D2A; }
-.pv3-h5-ib { width: 36px; height: 36px; border: 1px solid #CFCAC0; border-radius: 10px; background: #fff; display: inline-flex; align-items: center; justify-content: center; color: #3F4D46; padding: 0; flex: none; cursor: pointer; text-decoration: none; }
-.pv3-h5 a.pv3-h5-ib { color: #3F4D46; } .pv3-h5-ib:hover { background: #F4F6F2; } .pv3-h5-ib:disabled { opacity: .4; cursor: default; }
-.pv3-h5-ib--s { width: 32px; height: 32px; } .pv3-h5-ib svg { width: 16px; height: 16px; } .pv3-h5-head .pv3-h5-ib svg { width: 18px; height: 18px; }
+/* Eye and pencil are the shared IconButton (ui-v3, H1 #335); only the month arrows are local (it has no chevron). */
+.pv3-h5 a.v3x-icon { color: #3F4D46; } .pv3-h5-h2 > .v3x-icon { margin-left: auto; }
+.pv3-h5-nav { width: 32px; height: 32px; border: 1px solid #CFCAC0; border-radius: 10px; background: #fff; display: inline-flex; align-items: center; justify-content: center; color: #3F4D46; padding: 0; flex: none; cursor: pointer; } .pv3-h5-nav:hover { background: #F4F6F2; } .pv3-h5-nav:disabled { opacity: .45; cursor: not-allowed; } .pv3-h5-nav svg { width: 16px; height: 16px; }
 .pv3-h5 a.pv3-h5-primary { height: 40px; padding: 0 16px; border-radius: 10px; background: #24513A; color: #fff; text-decoration: none; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .pv3-h5 a.pv3-h5-primary:hover { background: #0F3D2A; color: #fff; }
 .pv3-h5-hold { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: #FDF0DC; color: #6B3D00; font-size: 14px; }
@@ -160,7 +160,7 @@ div.pv3-cal__day { cursor: default; } .pv3-cal__day:disabled { cursor: default; 
 .pv3-h5-month { display: flex; flex-direction: column; gap: 12px; }
 .pv3-h5-h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; color: #0F3D2A; }
 .pv3-h5-h2--plain { font-size: 18px; color: #1E2F27; }
-.pv3-h5-h2__tools { margin-left: auto; display: flex; gap: 6px; } .pv3-h5-more, .pv3-h5-h2 > .pv3-h5-ib { margin-left: auto; }
+.pv3-h5-h2__tools { margin-left: auto; display: flex; gap: 6px; } .pv3-h5-more, 
 .pv3-h5 .pv3-h5-more { font-size: 14px; font-weight: 500; }
 .pv3-h5-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .pv3-h5-stat { background: #fff; border: 1px solid #E2DED5; border-radius: 14px; padding: 20px 24px 26px; display: flex; flex-direction: column; gap: 12px; }

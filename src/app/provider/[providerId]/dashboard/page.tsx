@@ -9,6 +9,7 @@ import { holdBanner } from '@/lib/provider/dashboard-h5'
 import { hoursByWeekday, hoursSummary, monthDays, providerStats, upcomingBookings } from '@/lib/provider/month-calendar'
 import { monthWindow } from '@/lib/provider/month-window'
 import { receivedViaQr } from '@/lib/provider/qr-received'
+import IconButton from '@/app/ui-v3/IconButton'
 import MonthCalendar from '../../v3/MonthCalendar'
 import '../../v3/provider-v3.css'
 
@@ -47,7 +48,7 @@ export default async function ProviderDashboardPage({ params }: { params: { prov
   const openText = summary.filter(row => row.text !== 'Nghỉ').map(row => `${row.days} ${row.text}`).join('; ')
   return <main className="pv3-page pv3-h5">
     <div className="pv3-h5-head"><h1 className="pv3-h5-h1">{name ? `Chào ${name}` : 'Tổng quan xưởng'}</h1>
-      <Link className="pv3-h5-ib" href={`/provider/${id}`} aria-label="Xem hồ sơ xưởng" title="Xem hồ sơ xưởng">{svg(<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>)}</Link>
+      <IconButton href={`/provider/${id}`} icon="view" label="Xem hồ sơ xưởng" />
       <Link className="pv3-h5-primary" href={`/provider/${id}/bookings/new`}>{svg(<path d="M12 5v14M5 12h14" />, 16, 2)}Tạo đặt chỗ</Link></div>
     {revision && <p className="pv3-notice" role="status"><strong>UBND yêu cầu bổ sung hồ sơ:</strong> {revision.revision_comments} <Link className="pv3-link" href={`/provider/${id}/edit`}>Cập nhật hồ sơ ›</Link></p>}
     {banner && <div className="pv3-h5-hold" role="status">{svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16h.01" /></>)}
@@ -76,7 +77,7 @@ export default async function ProviderDashboardPage({ params }: { params: { prov
             bookingHref={`/provider/${id}/bookings/__ID__`} bookingsHref={`/provider/${id}/bookings`} scheduleHref={`/provider/${id}/dashboard`} />
         </section>
         <section className="pv3-h5-card">
-          <h2 className="pv3-h5-h2">Giờ nhận đoàn<Link className="pv3-h5-ib pv3-h5-ib--s" href={`/provider/${id}/edit`} aria-label="Sửa giờ nhận đoàn" title="Sửa giờ nhận đoàn">{svg(<path d="M4 20h4L19 9l-4-4L4 16z" />, 16)}</Link></h2>
+          <h2 className="pv3-h5-h2">Giờ nhận đoàn<IconButton href={`/provider/${id}/edit`} icon="edit" label="Sửa giờ nhận đoàn" /></h2>
           {summary.map(row => <div key={row.days} className={`pv3-h5-hrow${row.text === 'Nghỉ' ? ' is-off' : ''}`}><span>{row.days}</span><strong>{row.text}</strong></div>)}
         </section>
       </div>

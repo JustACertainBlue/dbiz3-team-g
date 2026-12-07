@@ -1,0 +1,19 @@
+/* Xưởng shared controls, design of 07/12/2026 (05-nut-icon.html, README "Quy tắc chung"). */
+.v3x-remove { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #5F6B65; cursor: pointer; border-radius: 8px; }
+.v3x-remove:hover { color: #1E2F27; }
+.v3x-remove--image { color: #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
+.v3x-remove--image:hover { color: #fff; }
+.v3x-remove:focus-visible, .v3x-add:focus-visible, .v3x-icon:focus-visible { outline: 3px solid #165235; outline-offset: 2px; }
+.v3x-remove:disabled, .v3x-add:disabled, .v3x-icon:disabled { opacity: .45; cursor: not-allowed; }
+
+.v3x-add { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 1px solid #9FB3A6; border-radius: 8px; background: #fff; color: #24513A; font: 500 13px Inter, system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.v3x-add:hover { background: #F4F6F2; }
+
+.v3x-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 40px; height: 40px; padding: 0; border: 1px solid #CFCAC0; border-radius: 10px; background: #fff; color: #3F4D46; cursor: pointer; text-decoration: none; }
+.v3x-icon:hover { background: #F4F6F2; }
+.v3x-icon--primary { background: #24513A; border-color: #24513A; color: #fff; }
+.v3x-icon--primary:hover { background: #1B3F2D; }
+
+.v3x-heading { display: flex; align-items: center; gap: 12px; }
+.v3x-heading__title { margin: 0; font: 600 18px/1.3 var(--font-body, Inter, system-ui, sans-serif); color: #0F3D2A; }
+.v3x-heading__action { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }

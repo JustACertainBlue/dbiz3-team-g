@@ -18,7 +18,7 @@ body { background: var(--c-white); color: var(--c-text); }
 .hab-nav__items { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .hab-nav__items a {
   display: inline-flex; align-items: center; padding: 8px 12px; border-radius: 8px;
-  color: var(--c-on-dark); text-decoration: none; font: 400 15px/20px var(--font-body); white-space: nowrap;
+  color: var(--c-on-dark); text-decoration: none; font: 500 15px/20px var(--font-body); white-space: nowrap;
 }
 .hab-nav__items a:hover { background: var(--c-nav-hover); color: var(--c-white); }
 .hab-nav__items a[aria-current="page"] { background: var(--c-nav-active); color: var(--c-white); }

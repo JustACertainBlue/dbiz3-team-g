@@ -205,7 +205,7 @@ describe('Header menu spacing, design 07/12 (one component, every role)', () => 
     const r = rule(shell, '.hab-nav__items a')
     expect(r).toMatch(/padding:\s*8px 12px/)
     expect(r).toMatch(/align-items:\s*center/)
-    expect(r).toMatch(/font:\s*400 15px\/20px/)
+    expect(r).toMatch(/font:\s*500 15px\/20px/)
     expect(r).not.toMatch(/min-height/)
   })
   it('the selected item differs only by background (no weight, size or padding change)', () => {

@@ -1,5 +1,5 @@
 'use client'
-// Month calendar of screens 29 (full: names and guests in the cells) and 30/33 (compact: day numbers only), with the
+// Month calendar of screens 29 (mini since the design of 07/12: 36 px cells + dots; full: names and guests in the cells, no longer used by the page) and 30/33 (compact: day numbers only), with the
 // "Ngày đã chọn" panel (compact only: the full variant of the dashboard has no panel, a day with a group links to it). Cells are computed on the server (src/lib/provider/month-calendar.ts); this only draws and navigates.
 import React, { useState } from 'react'
 import Link from 'next/link'
@@ -16,7 +16,7 @@ function longDate(date: string) {
 const isoWeekday = (date: string) => { const w = new Date(`${date}T12:00:00Z`).getUTCDay(); return w === 0 ? 7 : w }
 
 export default function MonthCalendar({ cells, today, variant, hoursByWeekday, bookingHref, scheduleHref, bookingsHref }: {
-  cells: DayCell[]; today: string; variant: 'full' | 'compact'
+  cells: DayCell[]; today: string; variant: 'full' | 'compact' | 'mini'
   /** ISO weekday (1-7) → "08:00 – 17:00"; missing = closed. */
   hoursByWeekday: Record<number, string>
   bookingHref: string; scheduleHref: string; bookingsHref?: string
@@ -37,6 +37,39 @@ export default function MonthCalendar({ cells, today, variant, hoursByWeekday, b
   const current = byDate.get(selected)
   const full = variant === 'full'
   const chevron = (dir: 'prev' | 'next') => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={dir === 'prev' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} /></svg>
+  if (variant === 'mini') {
+    // Xưởng H5 (design 07/12, 03-tong-quan): a day with a group links like the full variant (one → booking, several → list of the day); other days are not interactive.
+    const dayCells = monthCells.map(cell => {
+      const day = Number(cell.date.slice(8))
+      const open = cell.state === 'free' || (Boolean(cell.guests) && Boolean(hoursByWeekday[isoWeekday(cell.date)]))
+      const tone = cell.past ? 'past' : open ? 'open' : 'closed'
+      const stateText = { free: 'còn trống', hold: 'chờ thanh toán', booked: 'đã thanh toán', closed: 'xưởng nghỉ', past: 'đã qua' }[cell.state]
+      const label = `${longDate(cell.date)}, ${stateText}${cell.guests ? `, ${cell.guests} khách` : ''}`
+      const className = `pv3-h5-day pv3-h5-day--${tone}${cell.past ? ' is-past' : ''}${cell.date === today ? ' is-today' : ''}`
+      const inner = <><b>{day}</b>{cell.guests ? <i className={`pv3-h5-dot pv3-h5-dot--${cell.state === 'hold' ? 'hold' : 'booked'}`} aria-hidden="true" /> : null}</>
+      return cell.guests
+        ? <Link key={cell.date} role="gridcell" aria-label={label} className={className} href={dayHref(cell)}>{inner}</Link>
+        : <div key={cell.date} role="gridcell" aria-label={label} className={className}>{inner}</div>
+    })
+    return <div className="pv3-cal--mini">
+      <h2 className="pv3-h5-h2">Tháng {mm}/{year}
+        <span className="pv3-h5-h2__tools">
+          <button type="button" className="pv3-h5-ib pv3-h5-ib--s" aria-label="Tháng trước" title="Tháng trước" disabled={index <= 0} onClick={() => setMonth(months[index - 1])}>{chevron('prev')}</button>
+          <button type="button" className="pv3-h5-ib pv3-h5-ib--s" aria-label="Tháng sau" title="Tháng sau" disabled={index >= months.length - 1} onClick={() => setMonth(months[index + 1])}>{chevron('next')}</button>
+        </span></h2>
+      <div className="pv3-h5-wd">{WEEKDAYS.map(day => <span key={day}>{day}</span>)}</div>
+      <div className="pv3-h5-grid" role="grid" aria-label={`Lịch tháng ${mm}/${year}`}>
+        {Array.from({ length: offset }, (_, i) => <span key={`o${i}`} />)}
+        {dayCells}
+      </div>
+      <ul className="pv3-h5-legend">
+        <li><i className="pv3-h5-sw pv3-h5-sw--open" />Mở cửa</li>
+        <li><i className="pv3-h5-dot pv3-h5-dot--hold" />Chờ thanh toán</li>
+        <li><i className="pv3-h5-dot pv3-h5-dot--booked" />Đã có đoàn</li>
+        <li><i className="pv3-h5-sw pv3-h5-sw--closed" />Nghỉ</li>
+      </ul>
+    </div>
+  }
   return <div className={`pv3-cal pv3-cal--${variant}`}>
     <div className="pv3-cal__main">
       <div className="pv3-cal__nav">

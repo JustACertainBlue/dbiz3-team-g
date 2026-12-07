@@ -2173,7 +2173,7 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Old → new asserts | Creating an Experience now needs a slot, so seven success payloads got `slots: [{ start: '09:00' }]` (the demo workshop is open Monday 08:00–17:00): `experience-service`, `experience-routes`, `experience-images`, `experience-content-fields`, `profile-media`, `prf-exp-catalog` (contract), `demo-functional-flow`. No assert was loosened. `package.json` `test:postgres:local` gained `--no-file-parallelism`: all files share one throw-away database and each reseeds it, so two files in parallel clobbered each other (seen on the first run) |
 | Checks | `npm run lint` clean; `npx vitest run` 410 files passed, 9 skipped (2996 passed, 43 skipped; includes `egress-budget`); `npm run build` OK; `HAB_LOCAL_PG_URL=…/hab_tmp_xuong_e2 npm run test:postgres:local` (default 20 runs) 20 passed, 1 skipped. **Not done:** nothing run on DEV or PROD; no browser check at 1440 px (no seeded and provisioned database for the app), so the editor layout rests on render tests, not on a screenshot; the operating-hours check is server-only (the form has no hours data), so a slot outside the hours is refused on Save, not while typing. Nothing pushed |
 
-### Entry 138: 07/12 Claude Code + human — Xưởng H1: shared controls, toast and header menu (`feat/xuong-h1-nen-chung`)
+### Entry 148: 07/12 Claude Code + human — Xưởng H1: shared controls, toast and header menu (`feat/xuong-h1-nen-chung`)
 
 | Field | Value |
 |---|---|
@@ -2184,5 +2184,6 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | DB / write path | None: no migration, no write path, no new read, no polling. |
 | Tests (red first) | New `tests/unit/xuong-h1-shared-controls.test.ts` (29). First run failed on the missing modules (whole file could not load), then passed after the components. |
 | Old → new asserts | None changed: no existing test asserted the menu spacing (`app-header.test.ts` only checks the below-900px rules, which are unchanged). |
-| Checks | See the final report of the run. |
+| Numbering | Entry 138 was already taken on `origin/main` (AIT, entries 138–147), so this one is 148; deviations row 36 is the next free row (main ends at 35). |
+| Checks | `npm run lint` clean; `npx vitest run` all pass except `ai-matching-mockup22` (reads a mockup file on the author's Desktop; also fails on a clean main); `npm run build` OK. `test:postgres:local` on a fresh migrated database (16 migrations): 19 passed, 1 skipped, 1 failed: `experience-slots.test.ts` "edit and booking on the same slot, in parallel on real connections" timed out at 5000 ms (also on a cloned database). Treated as an E2 test problem, not fixed in H1 (H1 touches no DB code). Not checked in a browser at 1440 px. |
 

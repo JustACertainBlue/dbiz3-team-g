@@ -35,6 +35,8 @@ export function createStorageClient(config,request=fetch){
       if(!response.ok)failed(response)
     },
     async read(key){const response=await call(`object/authenticated/${config.bucket}/${objectPath(key)}`);if(!response.ok){if(await missing(response))return null;failed(response)};return Buffer.from(await response.arrayBuffer())},
+    /** Whole object plus its content-type; null when missing. Objects are capped at 10 MiB, so buffering is fine. */
+    async readObject(key){const response=await call(`object/authenticated/${config.bucket}/${objectPath(key)}`);if(!response.ok){if(await missing(response))return null;failed(response)};return {bytes:Buffer.from(await response.arrayBuffer()),contentType:response.headers.get('content-type')||'application/octet-stream'}},
     /** Response body as a stream (no full buffering); null when the object does not exist. */
     async readStream(key){const response=await call(`object/authenticated/${config.bucket}/${objectPath(key)}`);if(!response.ok){if(await missing(response))return null;failed(response)};const size=Number(response.headers.get('content-length'));return {body:response.body,size:Number.isFinite(size)&&size>0?size:null}},
     /** Stored size in bytes from a 1-byte range request (Content-Range: bytes 0-0/<size>); null when missing. */

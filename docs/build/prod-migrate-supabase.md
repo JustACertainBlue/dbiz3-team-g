@@ -475,29 +475,38 @@ UUIDs (`randomUUID()` in `import-seed-images.mjs`). What is missing is only the 
 | P1. Seed catalog photos: `npm run storage:catalog -- --refresh-seed-images`, then `-- --apply --refresh-seed-images` | The bundled seed photos (their file ids are in `data/seed/stored_files.csv`). `--refresh-seed-images` is required because the restored keys are `prf-media/<id>`, not `seed/…`. Review the printed plan first (it blocks `--apply` on unmapped files). | existing script; run the dry run to confirm it maps the restored rows **[UNVERIFIED]** |
 | P2. Then `npm run storage:media-variants` (dry run, `--target-prod`, `--apply`) | Variants for whatever originals now exist; it only creates missing variants. | existing script |
 | P3 (branch b, before 07/12). Photos of the 20/11 and 21/11 sets and workshop photos under their **existing** ids | Script `storage:restore-from-sets`, usage in §7.4.2. **Built 2026-11-28; not yet run on PROD.** | script, dry run first |
-| P4 (branch a, after 07/12). Copy the whole old bucket to the new bucket, same object keys | Also gives the user-uploaded files (below). Script `storage:copy-bucket`, specified in §7.4.1. **Not built.** | specification only |
+| P4 (branch a, after 07/12). Copy the linked objects the new bucket lacks from the old bucket, same object keys | Also gives the user-uploaded files (below). Script `storage:copy-from-old`, §7.4.1. **Built 2026-12-07; not yet run on PROD.** | script, dry run first |
 
 Until P3 or P4 is done, Explore cards whose photo has no object return 404/unavailable (the code returns "unavailable", never a fabricated file). Check the damage with
 `npm run storage:media-variants -- --target-prod` (dry run): it lists originals it cannot read **[UNVERIFIED output]**.
 
-### 7.4 The two image-restore branches (Path A; branch (b) is built, branch (a) is **specification only**)
+### 7.4 The two image-restore branches (Path A; both are built, neither has been run on PROD)
 
 Decision 2026-11-28: record both branches; branch (b) was then built at the human's request, branch (a) stays a specification until the human says to build it. They never run together on the same rows (both skip objects that already exist and neither replaces one).
 
-**7.4.1 Branch (a), after 07/12: `storage:copy-bucket` (copy the old bucket to the new bucket, keys unchanged)**
+**7.4.1 Branch (a), after 07/12: `storage:copy-from-old` (built 2026-12-07, `scripts/storage/copy-from-old.mjs`, tests `tests/unit/copy-from-old.test.ts`; **not yet run on PROD**)**
 
-| Item | Specification |
+This replaces the earlier specification `storage:copy-bucket` (whole-bucket listing copy). Human decision 2026-12-07: copy **only the objects the restored database still links to** and the new bucket lacks, so unlinked files (the 21/11 face-removal rows) are never brought back. The old organisation was reopened on 07/12.
+
+| Item | Behaviour |
 |---|---|
-| Purpose | Make `hab-private` of the new project hold every object of the old `hab-private` under the **same key**, so every restored `stored_files.storage_key` and every `.w400/.w800/.w1600.webp` variant resolves. Also brings the user-uploaded files (`chat-files/`, `registration-documents/`, `account-avatars/`, certificates under `prf-media/`). |
-| Source and destination | Source: the **retired** project, read only. It is the one place a retired ref is allowed, so the script takes it from its own variables `HAB_COPY_SOURCE_URL` and `HAB_COPY_SOURCE_KEY` (never `SUPABASE_URL`), requires the ref to be **in** `RETIRED_PROJECT_REFS`, and issues only list and GET requests (a test asserts no other method is ever used on the source). Destination: the usual `SUPABASE_URL`/`SUPABASE_SECRET_KEY`/bucket through `storageClient()`, which must name `PROD_PROJECT_REF`; real runs need `--target-prod` and `CONFIRM_PROJECT_REF=pdeioligjeksgfnodgzs` typed in the shell. Both checks run before any request. |
-| Keys | Only keys matching the existing allowlist of `scripts/storage/client.mjs` (`prf-media|chat-files|registration-documents|account-avatars` + 36-char id, and the three `.w*.webp` variants); any other key is listed as `skipped-unknown-key` and never copied. |
-| Dry run (default) | Lists the source bucket (paginated), lists the destination, and prints **only counts and byte totals**: per prefix and total (source objects, bytes), `to-copy`, `already-present-same-size`, `present-different-size` (reported, never overwritten), `unknown-key`. Cross-checks the restored DB: `stored_files` rows with no source object (`db-row-without-object`), source objects with no row (`object-without-row`, expected only for variants). Downloads nothing but listings. Prints the estimated egress (total bytes of `to-copy`) so it can be compared with the Free plan's limit **[limit UNVERIFIED]**. Writes the lists of ids to `.demo-data/copy-bucket/<UTC>/plan.json`. |
-| `--apply` | Streams each `to-copy` object source → destination with `x-upsert: false` (the client's default; an existing object is never replaced), retries 3 times, concurrency 4 (flag `--concurrency`). **Verification per object:** destination size equals source size (`size()` range request); `--verify-sha256` additionally reads both back and compares SHA-256 (costs the egress twice, so optional). Writes the list of keys created to `undo.json` **before** the first upload (appended per object). `--max-bytes <n>` stops cleanly when the budget is reached; a re-run resumes because present objects are skipped. |
-| Final report | Counts: copied, skipped-present, failed (with key ids only), total bytes, and the **count reconciliation**: `source objects = copied + already-present + unknown-key + failed`. Exit code 0 only when `failed = 0` and the reconciliation holds; 2 when objects remain. Then the dry run again must say `to-copy = 0`. |
-| Undo | `--undo <dir>/undo.json [--dry-run]` deletes only keys that file lists and that still have the size it recorded. |
-| Output rules | No names, emails, URLs with secrets, or object bodies are printed; keys are printed only as file ids. |
-| Tests first | Injectable fetch like `tests/unit/storage-client.test.ts`: refuses a non-retired source, refuses a retired destination, refuses a destination that is not PROD without the confirmation, never issues a write on the source, never upserts, dry run writes nothing, count reconciliation holds, size mismatch is reported not replaced, unknown key skipped, undo deletes only its own keys. |
-| Needs before it can run | 07/12 reached; the old project's secret key available in the old organisation; destination restored (Step 3). A large first pass can be run in chunks with `--max-bytes`. |
+| Source | The old project `euxclvszgiknjosbwjya`, **read only**. The ref must be given with `--source-retired-ref` and be in `RETIRED_PROJECT_REFS`; that opens the retired guard for the source role only (never for `DATABASE_URL`/`SUPABASE_URL`). URL and secret key are read from the file passed with `--source-env <path>` (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, optional `SUPABASE_STORAGE_BUCKET`), parsed by the script itself; the values never enter `process.env` and are never printed. The source client exposes only `size` (range GET) and `readObject` (GET), and its request wrapper throws on any non-GET method. |
+| Target | New PROD `pdeioligjeksgfnodgzs`: `--target-prod` and `CONFIRM_PROJECT_REF=pdeioligjeksgfnodgzs` typed in the shell; `DATABASE_URL` and `SUPABASE_URL` (from the `.env*` of the folder you run in, as every storage script) must name PROD. All checks run before any connection. |
+| Selection | One READ ONLY transaction, always rolled back: `stored_files` rows linked from `registration_documents`, `provider_version_documents` (group `document`), `chat_attachments` (`chat`), `user_accounts.avatar_file_id` (`avatar`), `profile_media`, `provider_version_media`, `villages.cover_image_id` (`image`), whose object is **not** in the target bucket. One group per row in that order. Unlinked rows are not selected. The database is never written. |
+| Key allowlist | Same as `scripts/storage/client.mjs`. A linked row with another key is counted as `unknownKey` and never requested. Variants (`.w400/.w800/.w1600.webp`) have no `stored_files` row: create them afterwards with `storage:media-variants`. |
+| Dry run (default) | Checks the target (`exists`) and the source (`size`, a 1-byte range GET): no object body is downloaded. Prints counts per group: `selected`, `toCopy`, `alreadyPresent`, `missingAtSource`, `sizeDrift` (source size ≠ `file_size_bytes`), plus `unknownKey` and the total bytes to copy (the egress to expect). Ids go to `plan.json` under `.demo-data/copy-from-old/copy-from-old-<UTC>/`. |
+| `--apply` | Writes `undo.json` (keys and sizes) **before** the first upload; downloads each object, re-checks its length against `file_size_bytes` (mismatch → `sizeDrift`, not copied), uploads to the **same key** with `replace:false` and the **source content-type**, retries 3 times, then checks the stored size. Concurrency at most 4. Exit code 2 when any upload failed. Run the dry run again: `toCopy` must be 0. |
+| Undo | `--undo <dir>/undo.json [--dry-run]` deletes only keys that file lists whose size is still the recorded one. |
+| Output rules | Counts only: no keys, names, e-mails or URLs. |
+
+1. **Dry run** (run in `~/Desktop/dbiz3-prod`; `<old.env>` is the file with the old project's URL and secret key):
+
+   ```bash
+   CONFIRM_PROJECT_REF=pdeioligjeksgfnodgzs npm run storage:copy-from-old -- --target-prod --source-retired-ref euxclvszgiknjosbwjya --source-env <old.env>
+   ```
+
+2. **Apply**: the same command with `--apply`. Then the dry run again (`toCopy` = 0), then `storage:media-variants -- --target-prod` (dry run, then `--apply`).
+3. **Undo**: `CONFIRM_PROJECT_REF=pdeioligjeksgfnodgzs npm run storage:copy-from-old -- --target-prod --undo .demo-data/copy-from-old/<folder>/undo.json` (add `--dry-run` to preview).
 
 **7.4.2 Branch (b), before 07/12: `storage:restore-from-sets` (built 2026-11-28, `scripts/storage/restore-from-sets.mjs`, tests `tests/unit/restore-from-sets.test.ts`)**
 
@@ -586,7 +595,7 @@ HTTP 402) until 07/12, so there is no real rollback before then; take the old va
 ## 10. Points that need Khánh Linh or Hoàng to confirm
 
 1. **Path:** can the old DB be dumped through the pooler (A.1)? If not, are you accepting Path B's 8-experience catalog and loss of tester data? Where did the experiences beyond the seed come from?
-2. **Images on Path A:** (b) `storage:restore-from-sets` is built (§7.4.2): run its dry run on PROD and check the `file_name` rule in "Open points" first; (a) `storage:copy-bucket` after 07/12 stays a specification and is the only way to get user uploads back.
+2. **Images on Path A:** (b) `storage:restore-from-sets` is built (§7.4.2): run its dry run on PROD and check the `file_name` rule in "Open points" first; (a) `storage:copy-from-old` (§7.4.1, after 07/12) is the only way to get user uploads back.
 3. **Step 0 PR (built, not pushed):** decided — `audit.mjs` stays at 47 for now (hand query used; fixing it to 49 is a **later task**). Still open: pin DEV in `migrationTarget()` (not done in this PR, any non-PROD, non-retired ref still migrates with no flag). Is there a `prod-smoke` script on another branch?
 4. **CA certificate** of the new project (same file or a new one that must be committed for Render).
 5. ~~Keep or drop `registration_resubmission_tokens`~~ **Decided 2026-11-28:** `sessions`, `registration_resubmission_tokens`, `password_reset_tokens`, `registration_otp_challenges` are not restored (empty on the new project); no foreign key points at them (§6.A.2).

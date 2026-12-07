@@ -130,7 +130,7 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
     </section>}
 
     <section id="chinh-sach" className="hab-band v3d-sec">
-      <div className="v3-head"><div><h2 className="v3-h2">Chính sách của xưởng</h2><p className="v3-sub">{view.providerLine.split(' · ')[0]} nhận yêu cầu riêng của đoàn, bạn ghi chú khi gửi yêu cầu đặt chỗ.</p></div>{lock(<a className="hab-btn hab-btn--primary" href="#lich">Xem lịch trống</a>)}</div>
+      <div className="v3-head"><div><h2 className="v3-h2">Chính sách của xưởng</h2><p className="v3-sub">{view.providerLine.split(' · ')[0]} nhận yêu cầu riêng của đoàn, bạn ghi chú khi gửi yêu cầu đặt chỗ.</p></div></div>
       <div className="v3-card v3d-pols"><dl>{view.policies.map(policy => <div key={policy.title} className="v3d-pol"><dt>{policy.title}</dt><dd>
         {policy.title === 'Hình thức thanh toán' && <div><span className="v3d-pay v3d-pay--g">Thanh toán QR</span><span className="v3d-pay">Tài khoản của xưởng</span></div>}
         {policy.rows.map((row, index) => <React.Fragment key={index}>{row.when && <span className="v3d-pst">{row.when}</span>}<span className="v3d-pdesc">{row.what}</span></React.Fragment>)}

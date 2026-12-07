@@ -2,7 +2,6 @@
 // Content stays inside the screen specs: element #5 Active / Closed, #3 list with unread count, #4 chronological
 // messages, COM048 #8–#10 (Close Chat, Bookings, Schedule), COM065 #8–#10 (Create booking, Close Chat, Bookings).
 import { hanoiClock, hanoiDate } from '@/lib/time/hanoi-time'
-import { sizeLabel } from './attach-state'
 import { fold } from '@/lib/text/fold'
 
 /** Avatar text from the organization name: first letters of the last two words ("Xưởng gốm Minh Châu" → "MC"). */
@@ -43,7 +42,7 @@ export function dayLabel(value: string, now: Date): string {
 }
 
 /** Splits the chronological history into Hanoi days without reordering it. */
-export function groupByDay<T extends { sent_at: string }>(messages: T[], now: Date): { label: string; items: T[] }[] {
+export function groupByDay<T extends { sent_at: string }>(messages: T[], now: Date): { date: string; label: string; items: T[] }[] {
   const groups: { date: string; label: string; items: T[] }[] = []
   for (const message of messages) {
     const date = hanoiDate(message.sent_at)
@@ -51,10 +50,8 @@ export function groupByDay<T extends { sent_at: string }>(messages: T[], now: Da
     if (last && last.date === date) last.items.push(message)
     else groups.push({ date, label: dayLabel(message.sent_at, now), items: [message] })
   }
-  return groups.map(({ label, items }) => ({ label, items }))
+  return groups
 }
-
-export const attachmentLine = (file: { file_name: string; file_size: number }) => `Đính kèm: ${file.file_name} · ${sizeLabel(file.file_size)}`
 
 export type ChatAction = { key: 'create_booking'; label: string; href: string }
 

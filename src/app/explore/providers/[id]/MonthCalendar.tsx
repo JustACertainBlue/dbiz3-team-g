@@ -17,7 +17,7 @@ export default function MonthCalendar({ month, basePath, isAgency, initial, expe
   const [selected, setSelected] = useState(month.days.some(day => day.date === initial && day.state !== 'past') ? initial : firstFree)
   const day = month.days.find(item => item.date === selected)
   const long = day ? `${LONG[new Date(`${day.date}T00:00:00Z`).getUTCDay()]}, ${day.date.slice(8, 10)}/${day.date.slice(5, 7)}/${day.date.slice(0, 4)}` : ''
-  const lockIf = (node: React.ReactElement) => preview ? <PreviewLock block>{node}</PreviewLock> : node
+  const lockIf = (node: React.ReactElement) => preview ? <PreviewLock block fade={false}>{node}</PreviewLock> : node
   return <div className="v3p-cal">
     <div className="v3-card v3p-cal__main">
       <div className="v3p-cal__head">

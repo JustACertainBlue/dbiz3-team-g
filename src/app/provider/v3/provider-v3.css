@@ -103,7 +103,8 @@ div.pv3-cal__day { cursor: default; } .pv3-cal__day:disabled { cursor: default; 
 .pv3-lock { display: inline-flex; cursor: not-allowed; }
 .pv3-lock--block { display: block; }
 .pv3-lock__in { display: contents; }
-.pv3-lock__in > * { pointer-events: none; }
+.pv3-lock__in > * { pointer-events: none; opacity: .5; }
+.pv3-lock--plain > .pv3-lock__in > * { opacity: 1; }
 .v3p-head__acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .v3d-titlebar--preview { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: end; }
 .v3d-titlebar--preview > .v3d-eyebrowrow { grid-column: 1 / -1; }

@@ -66,7 +66,7 @@ export default async function ProviderPage({ params, searchParams }: { params: {
           <div className="v3-card v3d-owner">
             <div className="v3d-owner__who"><span className="v3d-avatar v3p-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title}</p></div></div>
             {view.owner.phone && <p className="v3d-owner__phone v3-tnum">{view.owner.phone}</p>}
-            {view.owner.email && <p className="v3d-owner__phone v3p-brk">{view.owner.email}</p>}
+            {view.owner.email && <p className="v3d-owner__mail" title={view.owner.email}>{view.owner.email}</p>}
           </div>
           {view.together && <div className="v3d-perfect v3p-together">
             <p className="v3d-perfect__t v3p-together__t">Bạn và xưởng này</p>
@@ -102,7 +102,7 @@ export default async function ProviderPage({ params, searchParams }: { params: {
 
     {view.info.length > 0 && <section id="thong-tin" className="hab-band v3d-sec">
       <h2 className="v3-h2 v3d-mb">Thông tin &amp; liên hệ</h2>
-      <div className="v3-card v3p-kv"><div className="v3p-kvg">{view.info.map(row => { const Icon = INFO_ICONS[row.label] ?? Info; return <div key={row.label} className="v3p-kvi"><Icon aria-hidden="true" /><div><b>{row.label}</b><span className={row.label === 'Email' ? 'v3p-brk' : undefined}>{row.value}</span></div></div> })}</div></div>
+      <div className="v3-card v3p-kv"><div className="v3p-kvg">{view.info.map(row => { const Icon = INFO_ICONS[row.label] ?? Info; return <div key={row.label} className="v3p-kvi"><Icon aria-hidden="true" /><div><b>{row.label}</b><span className={row.label === 'Email' ? 'v3p-brk' : undefined} title={row.label === 'Email' ? row.value : undefined}>{row.value}</span></div></div> })}</div></div>
     </section>}
 
     {view.similar.length > 0 && <section className="hab-band v3d-sec" aria-labelledby="v3p-sim">

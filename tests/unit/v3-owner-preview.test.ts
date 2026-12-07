@@ -46,12 +46,16 @@ describe('PreviewChip and PreviewLock', () => {
   })
   it('the content of a lock is inert and the lock says so to assistive technology, content unchanged', () => {
     const html = renderToStaticMarkup(React.createElement(PreviewLock, null, React.createElement('button', { type: 'button' }, 'Gửi yêu cầu đặt chỗ')))
-    expect(html).toMatch(/^<span class="pv3-lock" aria-disabled="true"><span class="pv3-lock__in" inert=""><button type="button">Gửi yêu cầu đặt chỗ<\/button><\/span><\/span>$/)
-    expect(renderToStaticMarkup(React.createElement(PreviewLock, { block: true, children: 'x' }))).toMatch(/^<div class="pv3-lock pv3-lock--block" aria-disabled="true"><div class="pv3-lock__in" inert="">/)
+    expect(html).toMatch(/^<span class="pv3-lock" aria-disabled="true" title="Chỉ xem trước"><span class="pv3-lock__in" inert=""><button type="button">Gửi yêu cầu đặt chỗ<\/button><\/span><\/span>$/)
+    expect(renderToStaticMarkup(React.createElement(PreviewLock, { block: true, children: 'x' }))).toMatch(/^<div class="pv3-lock pv3-lock--block" aria-disabled="true" title="Chỉ xem trước"><div class="pv3-lock__in" inert="">/)
   })
   it('CSS: the lock shows the not-allowed cursor and lets no click through', () => {
     expect(css).toMatch(/\.pv3-lock \{[^}]*cursor: not-allowed/)
     expect(css).toMatch(/\.pv3-lock__in > \* \{[^}]*pointer-events: none/)
+    // H6a (design 07/12): a locked action looks locked: faded, with the tooltip "Chỉ xem trước".
+    expect(css).toMatch(/\.pv3-lock__in > \* \{[^}]*opacity: \.5/)
+    expect(css).toMatch(/\.pv3-lock--plain > \.pv3-lock__in > \* \{[^}]*opacity: 1/)
+    expect(renderToStaticMarkup(React.createElement(PreviewLock, { block: true, fade: false, children: 'x' }))).toContain('class="pv3-lock pv3-lock--block pv3-lock--plain"')
     expect(css).toMatch(/\.pv3-preview \{[^}]*border-radius: 999px/)
   })
 })
@@ -83,20 +87,29 @@ describe('SlotTable in preview', () => {
 describe('screen 30 as a preview of 24', () => {
   beforeEach(() => demoRepository().reset())
   const render = async () => renderToStaticMarkup(await ProviderProfilePage({ params: { providerId: BAT_TRANG } }))
-  it('"Xem trước" chip sits right before the pencil; the agency\'s "Nhắn tin cho xưởng" is shown but locked', async () => {
+  // H6a (design 07/12): the owner's own profile has no message icon in the header (old: shown but locked).
+  it('"Xem trước" chip sits right before the pencil; the header has no message icon', async () => {
     const html = await render()
     const head = html.match(/<div class="v3p-head__acts">([\s\S]*?)<\/div><\/div>\s*<div class="v3d-hero">/)?.[1] ?? ''
-    expect(head.indexOf('Nhắn tin cho xưởng')).toBeGreaterThanOrEqual(0)
-    expect(head.indexOf('Nhắn tin cho xưởng')).toBeLessThan(head.indexOf('Xem trước'))
+    expect(head).not.toContain('Nhắn tin cho xưởng')
     expect(head.indexOf('Xem trước')).toBeLessThan(head.indexOf('aria-label="Sửa hồ sơ xưởng"'))
     expect(head).toMatch(/Xem trước<\/span><a [^>]*aria-label="Sửa hồ sơ xưởng"/)
-    expect(locks(head).some(block => block.includes('Nhắn tin cho xưởng'))).toBe(true)
   })
   it('lists "Xem tất cả trải nghiệm ›" only with more than 3 experiences, linking to the owner\'s own list', async () => {
     const section = (await render()).match(/<section id="trai-nghiem"[\s\S]*?<\/section>/)?.[0] ?? ''
     const count = Number(section.match(/Trải nghiệm của xưởng \((\d+)\)/)?.[1])
     expect(section.includes('Xem tất cả trải nghiệm ›')).toBe(count > 3)
     expect(readFileSync('src/app/provider/[providerId]/page.tsx', 'utf8')).toMatch(/showAllExperiences\(view\.experiences\.length\) && .*href=\{`\/provider\/\$\{id\}\/experiences`\}/)
+  })
+  // H6a (design 07/12): the e-mail in the contact card is never broken inside the address: one line, cut with "…", full address in the tooltip.
+  it('the owner e-mail is one line cut with an ellipsis and carries the full address as its title', async () => {
+    const html = await render()
+    const mail = html.match(/<p class="v3d-owner__mail"[^>]*title="([^"]+)"[^>]*>([^<]+)<\/p>/)
+    expect(mail, 'e-mail row').not.toBeNull()
+    expect(mail![1]).toBe(mail![2])
+    expect(mail![1]).toContain('@')
+    const explore = readFileSync('src/app/explore/v3/explore-v3.css', 'utf8')
+    expect(explore).toMatch(/\.v3d-owner__mail \{[^}]*overflow: hidden[^}]*text-overflow: ellipsis[^}]*white-space: nowrap/)
   })
   it('has no "Trải nghiệm tương tự ở làng khác" block', async () => {
     const html = await render()
@@ -134,6 +147,15 @@ describe('screen 33 as a preview of 04/23', () => {
     expect(text(html)).not.toContain('Mở lịch xưởng')
     expect(text(html)).not.toContain('Muốn đổi ca hoặc giá?')
     expect(html).not.toMatch(/<a [^>]*href="\/provider\/[^"]*\/dashboard#lich"[^>]*>Xem lịch trống/)
+  })
+  // H6a (design 07/12): one "Xem lịch trống" (under "Bao gồm"); the second one under "Chính sách" is gone in every mode.
+  it('"Chính sách của xưởng" has no "Xem lịch trống" button, "Bao gồm" keeps its own', async () => {
+    const html = await render()
+    const policy = html.match(/<section id="chinh-sach"[\s\S]*?<\/section>/)?.[0] ?? ''
+    expect(policy).toContain('Chính sách của xưởng')
+    expect(policy).not.toContain('Xem lịch trống')
+    expect((html.match(/Xem lịch trống/g) ?? []).length).toBeGreaterThanOrEqual(1)
+    expect(html.match(/<section id="bao-gom"[\s\S]*?<\/section>/)?.[0] ?? '').toContain('Xem lịch trống')
   })
   it('the 04/23 page and the preview share one body component', () => {
     for (const file of ['src/app/explore/experiences/[id]/page.tsx', 'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx']) expect(readFileSync(file, 'utf8'), file).toContain('<ExperienceDetailBody ')

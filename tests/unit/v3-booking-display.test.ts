@@ -10,10 +10,14 @@ describe('booking display helpers (UI v3 decisions #8, #9)', () => {
     expect(slotRange('2026-11-24T08:30:00+07:00', '2026-11-24T09:30:00+07:00')).toBe('08:30–09:30')
     expect(slotRange('2026-11-24T01:30:00Z', '2026-11-24T02:30:00Z')).toBe('08:30–09:30')
   })
-  it('period comes from the start hour: <12 sáng, <17 chiều, else tối', () => {
+  // H6a (design 07/12): 11:00–13:59 is "Ca trưa". Old rule: <12 sáng, <17 chiều, else tối.
+  it('period comes from the start hour: <11 sáng, 11:00–13:59 trưa, <17 chiều, else tối', () => {
     expect(slotPeriod('2026-11-24T08:30:00+07:00')).toBe('Ca sáng')
-    expect(slotPeriod('2026-11-24T11:59:00+07:00')).toBe('Ca sáng')
-    expect(slotPeriod('2026-11-24T12:00:00+07:00')).toBe('Ca chiều')
+    expect(slotPeriod('2026-11-24T10:59:00+07:00')).toBe('Ca sáng')
+    expect(slotPeriod('2026-11-24T11:00:00+07:00')).toBe('Ca trưa')
+    expect(slotPeriod('2026-11-24T12:00:00+07:00')).toBe('Ca trưa')
+    expect(slotPeriod('2026-11-24T13:59:00+07:00')).toBe('Ca trưa')
+    expect(slotPeriod('2026-11-24T14:00:00+07:00')).toBe('Ca chiều')
     expect(slotPeriod('2026-11-24T16:59:00+07:00')).toBe('Ca chiều')
     expect(slotPeriod('2026-11-24T17:00:00+07:00')).toBe('Ca tối')
   })

@@ -5,11 +5,11 @@ export const EXPERIENCE_CATEGORIES = ['Workshop/Hands-on', 'Sightseeing', 'Culin
 export type ExperienceCategory = typeof EXPERIENCE_CATEGORIES[number]
 export const CATEGORY_OTHER_MAX = 60
 
-export const INVALID_CATEGORY_MESSAGE = `Invalid category: use one of ${EXPERIENCE_CATEGORIES.join(', ')}`
-export const NO_CATEGORY_MESSAGE = 'Choose at least one activity type'
-export const DUPLICATE_CATEGORY_MESSAGE = 'An activity type is listed twice'
-export const BLANK_OTHER_MESSAGE = 'The other activity type is empty'
-export const LONG_OTHER_MESSAGE = `The other activity type is at most ${CATEGORY_OTHER_MAX} characters`
+export const INVALID_CATEGORY_MESSAGE = 'Loại hoạt động không hợp lệ.'
+export const NO_CATEGORY_MESSAGE = 'Chọn ít nhất một loại hoạt động.'
+export const DUPLICATE_CATEGORY_MESSAGE = 'Mỗi loại hoạt động chỉ chọn một lần.'
+export const BLANK_OTHER_MESSAGE = 'Nhập loại hoạt động khác.'
+export const LONG_OTHER_MESSAGE = `Loại hoạt động khác tối đa ${CATEGORY_OTHER_MAX} ký tự.`
 
 const known = new Set<string>(EXPERIENCE_CATEGORIES)
 

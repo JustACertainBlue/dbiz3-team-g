@@ -48,9 +48,9 @@ describe('H4 readCategories / categoriesLiteral (the one reader and writer)', ()
 describe('H4 checkCategoryInput', () => {
   it('create needs at least one type; empty, unknown and duplicate are refused', () => {
     expect(checkCategoryInput({}, true)).toMatchObject({ ok: false })
-    expect(checkCategoryInput({ categories: [] }, true)).toMatchObject({ ok: false, message: 'Choose at least one activity type' })
+    expect(checkCategoryInput({ categories: [] }, true)).toMatchObject({ ok: false, message: 'Chọn ít nhất một loại hoạt động.' })
     expect(checkCategoryInput({ categories: ['Ceramics'] }, true)).toMatchObject({ ok: false })
-    expect(checkCategoryInput({ categories: ['Combo', 'Combo'] }, true)).toMatchObject({ ok: false, message: 'An activity type is listed twice' })
+    expect(checkCategoryInput({ categories: ['Combo', 'Combo'] }, true)).toMatchObject({ ok: false, message: 'Mỗi loại hoạt động chỉ chọn một lần.' })
     expect(checkCategoryInput({ categories: ['Combo', 'Sightseeing'] }, true)).toEqual({ ok: true, categories: ['Combo', 'Sightseeing'] })
   })
   it('the old single `category` still works, `categories` wins when both come', () => {
@@ -59,9 +59,10 @@ describe('H4 checkCategoryInput', () => {
   })
   it('"Khác": null clears, blank is refused, 60 is the limit, line breaks collapse', () => {
     expect(checkCategoryInput({ categories: ['Combo'], category_other: null }, true)).toEqual({ ok: true, categories: ['Combo'], category_other: '' })
-    for (const blank of ['', '   ', '\n\t']) expect(checkCategoryInput({ categories: ['Combo'], category_other: blank }, true), JSON.stringify(blank)).toMatchObject({ ok: false, message: 'The other activity type is empty' })
+    for (const blank of ['', '   ', '\n\t']) expect(checkCategoryInput({ categories: ['Combo'], category_other: blank }, true), JSON.stringify(blank)).toMatchObject({ ok: false, message: 'Nhập loại hoạt động khác.' })
     expect(checkCategoryInput({ categories: ['Combo'], category_other: 'x'.repeat(60) }, true)).toMatchObject({ ok: true })
-    expect(checkCategoryInput({ categories: ['Combo'], category_other: 'x'.repeat(61) }, true)).toMatchObject({ ok: false })
+    expect(checkCategoryInput({ categories: ['Combo'], category_other: 'x'.repeat(61) }, true)).toMatchObject({ ok: false, message: 'Loại hoạt động khác tối đa 60 ký tự.' })
+    expect(checkCategoryInput({ categories: ['Ceramics'] }, true)).toMatchObject({ ok: false, message: 'Loại hoạt động không hợp lệ.' })
     expect(checkCategoryInput({ categories: ['Combo'], category_other: ' Kể chuyện\nbên bếp  lửa ' }, true)).toMatchObject({ ok: true, category_other: 'Kể chuyện bên bếp lửa' })
   })
   it('update: nothing sent is fine; category_other alone is fine', () => {

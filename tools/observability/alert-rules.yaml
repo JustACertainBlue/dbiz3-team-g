@@ -1,0 +1,51 @@
+# Prometheus alerting rules for Hanoi Artisan Bridge (import into Grafana Cloud: Alerting > Alert rules > Import, or a
+# Mimir ruler). The `job` label of `up` must match the job name Grafana gives the Metrics Endpoint scrape.
+# severity: page = wake someone up; ticket = fix in working hours. Runbooks: docs/build/van-hanh-giam-sat.md (skeleton; see M3).
+groups:
+  - name: hanoi-artisan-bridge
+    rules:
+      - alert: AppDown
+        expr: up{job="hanoi-artisan-bridge"} == 0
+        for: 3m
+        labels: { severity: page }
+        annotations:
+          summary: "Grafana cannot scrape the app"
+          runbook_url: "docs/build/van-hanh-giam-sat.md#appdown"
+      - alert: DatabaseUnavailable
+        expr: hab_db_up == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "The database is unreachable (scanner tick or /readyz failed)"
+          runbook_url: "docs/build/van-hanh-giam-sat.md#databaseunavailable"
+      - alert: HighErrorRate
+        # The traffic floor stops one failed request on a quiet night from paging.
+        expr: |
+          100 * sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 2
+          and sum(rate(http_requests_total[10m])) > 0.01
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "More than 2% of requests answered 5xx for 10 minutes"
+          runbook_url: "docs/build/van-hanh-giam-sat.md#higherrorrate"
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route!="static"}[5m]))) > 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "p95 latency above 1 s for 10 minutes"
+          runbook_url: "docs/build/van-hanh-giam-sat.md#highlatencyp95"
+      - alert: HighEventLoopLag
+        expr: max(nodejs_eventloop_lag_p99_seconds) > 0.5
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Event-loop lag p99 above 0.5 s (CPU-bound work such as password hashing)"
+          runbook_url: "docs/build/van-hanh-giam-sat.md#higheventlooplag"
+      - alert: HoldExpiryStalled
+        expr: time() - hab_hold_expiry_last_success_timestamp_seconds > 300
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: "The hold-expiry scanner has not succeeded for over 5 minutes (reads still expire due holds)"
+          runbook_url: "docs/build/van-hanh-giam-sat.md#holdexpirystalled"

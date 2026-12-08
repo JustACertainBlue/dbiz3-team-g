@@ -2,18 +2,18 @@
 
 Đối chiếu checklist 10 mục ở trang 19 của tài liệu "Monitoring and Logging Standards" (25/11), theo đúng thứ tự và tên. Trạng thái: **Đạt**, **Thay thế** (làm bằng cách khác, có lý do), **Chưa**. Vận hành: [`van-hanh-giam-sat.md`](van-hanh-giam-sat.md). Công cụ: [`tools/observability/`](../../tools/observability/README.md). Build log: Entry 152 (M1), Entry 154 (M3).
 
-Ảnh chụp đặt trong [`docs/build/evidence/monitoring/`](evidence/monitoring/) (hiện trống, chỉ có `.gitkeep`; Khánh Linh dán ảnh theo danh sách ở cuối).
+Ảnh chụp màn hình được Khánh Linh nộp riêng, ngoài repo (không commit ảnh); danh sách ở cuối tài liệu. Trong bảng dưới, "ảnh NN" trỏ tới dòng NN của danh sách đó.
 
 | # | Mục checklist | Trạng thái | Bằng chứng |
 |---|---|---|---|
-| 1 | JSON logs with UTC time, level, service, message, request id | Đạt | `src/lib/log/index.ts`, `context.ts`; test `tests/unit/obs-logger.test.ts` (trường bắt buộc, `timestamp` UTC kết thúc `Z`, `request_id` chỉ trong ngữ cảnh request); PR #344. Ảnh `03-render-logs-json.png` |
+| 1 | JSON logs with UTC time, level, service, message, request id | Đạt | `src/lib/log/index.ts`, `context.ts`; test `tests/unit/obs-logger.test.ts` (trường bắt buộc, `timestamp` UTC kết thúc `Z`, `request_id` chỉ trong ngữ cảnh request); PR #344. Ảnh minh chứng 03 (nộp riêng) |
 | 2 | No secrets in logs: no passwords, tokens or personal data | Đạt | `src/lib/log/redact.ts`; tests `obs-redact.test.ts`, `obs-logger.test.ts` ("never writes secrets or chat content", message cũng được che); dòng truy cập không có query, người dùng, IP; M1 còn bỏ nội dung lỗi của OpenRouter và `quota-manager` khỏi log (Entry 152). Giới hạn: kiểm bằng test và rà code, chưa rà toàn bộ log thật trên Render |
 | 3 | Request id or traceparent passed on and logged | Đạt (phần nhận và ghi) | `src/lib/observability/request-id.ts`, `http-hook.ts`; tests `obs-request-id.test.ts`, `obs-http-hook.test.ts`: giữ `X-Request-Id` hợp lệ (≤ 64 ký tự `[A-Za-z0-9_-]`) hoặc `traceparent` W3C hợp lệ, thay nếu sai, trả lại trong phản hồi, ghi vào mọi dòng log của request. Giới hạn: app không gọi dịch vụ nào khác bằng HTTP mang `traceparent` đi tiếp (DB và Storage không nhận trace id) |
-| 4 | RED metrics per route with Prometheus names | Đạt | `http_requests_total{method,route,status}` và `http_request_duration_seconds{method,route}` (`src/lib/observability/metrics.ts`); `route` là template, tối đa 150 cặp (`route-label.ts`); tests `obs-metrics.test.ts`, `obs-route-label.test.ts`. Ảnh `02-metrics-curl-200.png`, `05-metrics-endpoint-overview.png` |
-| 5 | One dashboard: golden signals with p50, p95, p99 | Đạt | `tools/observability/grafana-dashboard.json` (12 ô: traffic, lỗi 5xx, p95, lag, p50/p95/p99, p95 theo route, 5xx theo route, pool DB, scanner, DB up, SLO, error budget). Ảnh `06-dashboard-golden-signals.png`. Ghi chú: JSON đã parse được; nhập vào Grafana của nhóm đã làm ngày 08/12 |
+| 4 | RED metrics per route with Prometheus names | Đạt | `http_requests_total{method,route,status}` và `http_request_duration_seconds{method,route}` (`src/lib/observability/metrics.ts`); `route` là template, tối đa 150 cặp (`route-label.ts`); tests `obs-metrics.test.ts`, `obs-route-label.test.ts`. Ảnh minh chứng 02, 05 (nộp riêng) |
+| 5 | One dashboard: golden signals with p50, p95, p99 | Đạt | `tools/observability/grafana-dashboard.json` (12 ô: traffic, lỗi 5xx, p95, lag, p50/p95/p99, p95 theo route, 5xx theo route, pool DB, scanner, DB up, SLO, error budget). Ảnh minh chứng 06 (nộp riêng). Ghi chú: JSON đã parse được; nhập vào Grafana của nhóm đã làm ngày 08/12 |
 | 6 | /livez and /readyz with honest status codes | Đạt | `src/app/livez/route.ts` (200, không DB), `src/app/readyz/route.ts` (`SELECT 1`, 503 khi lỗi hoặc timeout 2 s); test `obs-endpoints.test.ts`; Entry 152 ghi lần chạy thật: dừng proxy DB cục bộ thì `/readyz` 503, khôi phục thì 200 trong 10 s. Cảnh 4 của video 25/11 (DB sập mà trang vẫn 200) xử lý ở đây |
 | 7 | One SLO with an error budget | Đạt | `van-hanh-giam-sat.md` mục 7 (99,5% không 5xx trong 30 ngày, SLI PromQL, budget 0,5%, chính sách); ô 11 và 12 của dashboard. Giới hạn: Grafana Free chỉ lưu 14 ngày metrics nên ô 30 ngày chỉ đủ dữ liệu của 14 ngày |
-| 8 | Two or three symptom alerts, each with severity and runbook | Đạt (6 luật đã tạo tay; luật thứ 7 thêm tay sau) | `tools/observability/alert-rules.yaml` (7 luật, mỗi luật có `severity` page/ticket và `runbook_url`); runbook từng luật ở `van-hanh-giam-sat.md` mục 3. Trên Grafana Cloud 6 luật đã tạo tay ngày 08/12; `HoldExpiryStalledAbsent` là luật thứ 7, thêm tay sau. **Đã kiểm cả chuỗi** bằng cách tạm hạ ngưỡng `HighLatencyP95`: e-mail cảnh báo nhận được với A = 0,80 s; rồi trả về 1 s / 10 m. Ảnh `07-alert-rules-normal.png`, `08-alert-firing-email.png`, `09-alert-resolved-email.png` |
+| 8 | Two or three symptom alerts, each with severity and runbook | Đạt (6 luật đã tạo tay; luật thứ 7 thêm tay sau) | `tools/observability/alert-rules.yaml` (7 luật, mỗi luật có `severity` page/ticket và `runbook_url`); runbook từng luật ở `van-hanh-giam-sat.md` mục 3. Trên Grafana Cloud 6 luật đã tạo tay ngày 08/12; `HoldExpiryStalledAbsent` là luật thứ 7, thêm tay sau. **Đã kiểm cả chuỗi** bằng cách tạm hạ ngưỡng `HighLatencyP95`: e-mail cảnh báo nhận được với A = 0,80 s; rồi trả về 1 s / 10 m. Ảnh minh chứng 07, 08, 09 (nộp riêng) |
 | 9 | Errors with stack traces in an error tracker, e.g. Sentry | **Thay thế** | Không dùng error tracker. Lỗi được ghi ở mức ERROR dạng JSON với `error {type, message, stack}` (`src/lib/log/index.ts`, test `obs-logger.test.ts`), đọc trong Render Logs và lọc bằng `request_id`. **Lý do:** Render gói free, nhóm không thêm dịch vụ ngoài (thêm tài khoản, token, dữ liệu rời khỏi hạ tầng hiện có). Hạn chế: không gom nhóm lỗi, không đếm lần lặp, chỉ 7 ngày. Nếu sau này cần: Sentry Free là lựa chọn, phải xin duyệt dependency |
 | 10 | A written retention period for each kind of log | Đạt (có một chỗ còn mở) | `van-hanh-giam-sat.md` mục 6: log ứng dụng 7 ngày (Render); metrics 14 ngày (Grafana Free, link nguồn, cần kiểm lại trên trang trực tiếp); `audit_logs` 12 tháng, chưa có xoá tự động (quyết định nhóm 08/12, chưa có trong spec). **Còn mở:** log tương tác EXP (`explore_interactions`, spec-EXP FR-005) chưa có thời hạn được quyết |
 
@@ -41,20 +41,18 @@ Nguồn: build log Entry của M2 trên nhánh `fix/m2-bcrypt-off-main-thread` (
 
 Chưa làm: chạy thật 4 kịch bản k6 (`tools/k6/`), mẫu p99 phía server dưới tải, thử pool worker trên CPU thật của Render.
 
-### Chỗ dán ảnh
+### Ảnh minh chứng (nộp riêng, ngoài repo)
 
-Đường dẫn `docs/build/evidence/monitoring/`; Khánh Linh dán ảnh vào, tên đúng như dưới:
+Chín ảnh do Khánh Linh nộp riêng, không nằm trong repo. Tên file và nội dung:
 
-| Ảnh | Cho thấy | Có chưa |
-|---|---|---|
-| `01-metrics-401-browser.png` | Mở `/api/metrics` bằng trình duyệt, không token: 401 (đúng) | Chưa |
-| `02-metrics-curl-200.png` | `curl` có Bearer: 200, văn bản Prometheus | Chưa |
-| `03-render-logs-json.png` | Render Logs: dòng JSON có `timestamp`, `level`, `request_id` | Chưa |
-| `04-grafana-up.png` | Truy vấn `up` = 1 cho `scrape_job="hanoi-artisan-bridge"` | Chưa |
-| `05-metrics-endpoint-overview.png` | Trang Metrics Endpoint trong Grafana: đang kéo thành công | Chưa |
-| `06-dashboard-golden-signals.png` | Dashboard Golden Signals có số liệu | Chưa |
-| `07-alert-rules-normal.png` | Danh sách luật ở trạng thái Normal | Chưa |
-| `08-alert-firing-email.png` | E-mail khi luật kêu (lần hạ ngưỡng `HighLatencyP95`, A = 0,80 s) | Chưa |
-| `09-alert-resolved-email.png` | E-mail khi luật hồi phục (đã trả ngưỡng 1 s / 10 m) | Chưa |
-
-Lưu ý khi chụp: che token, địa chỉ e-mail người thật và chuỗi kết nối.
+| Ảnh | Chụp gì |
+|---|---|
+| `01-metrics-401-browser` | Mở `/api/metrics` bằng trình duyệt, không token: 401 (đúng) |
+| `02-metrics-curl-200` | `curl` có Bearer vào `/api/metrics`: 200, văn bản Prometheus |
+| `03-render-logs-json` | Render Logs: dòng JSON có `timestamp`, `level`, `request_id` |
+| `04-grafana-up` | Truy vấn `up` = 1 cho `scrape_job="hanoi-artisan-bridge"` |
+| `05-metrics-endpoint-overview` | Trang Metrics Endpoint trong Grafana: đang kéo thành công |
+| `06-dashboard-golden-signals` | Dashboard Golden Signals có số liệu |
+| `07-alert-rules-normal` | Danh sách luật alert ở trạng thái Normal |
+| `08-alert-firing-email` | E-mail khi luật kêu (lần tạm hạ ngưỡng `HighLatencyP95`, A = 0,80 s) |
+| `09-alert-resolved-email` | E-mail khi luật hồi phục (đã trả ngưỡng 1 s / 10 m) |

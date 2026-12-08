@@ -27,6 +27,8 @@ export interface ExperienceImageInput {
 /** On update, an existing image is kept by its stored file id (BR-015). */
 export interface KeptImageInput {
   file_id: string
+  /** Optional: moves the kept photo to another group (every group must still keep one photo, BR-015). */
+  category?: string
 }
 
 export interface ExperienceInput {
@@ -372,13 +374,13 @@ async function saveDiscounts(experienceId: string, input: Partial<ExperienceInpu
  */
 async function planImageUpdate(experienceId: string, images: unknown[]) {
   const parsed = parseUpdateImages(images)
-  const media = (await demoRepository().all('profile_media')).filter(row => row.experience_id === experienceId)
+  const media = await demoRepository().where('profile_media', { experience_id: experienceId }) // keyed read: only this Experience's photos can be kept or regrouped
   const categoryOf = new Map(media.map(row => [row.file_id, row.category]))
   const resolved = parsed.map(image => {
     if ('file_id' in image) {
       const category = categoryOf.get(image.file_id)
       if (!category) throw new ExperienceError(`Image ${image.file_id} does not belong to this Experience`, 400)
-      return { kept: image.file_id, category }
+      return { kept: image.file_id, category: image.category ?? category }
     }
     return { upload: image, category: image.category }
   })

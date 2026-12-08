@@ -1,51 +1,50 @@
 'use client'
 import React from 'react'
-import type { CancellationPolicy, DiscountRule } from '@/lib/prf/experience-terms'
-import { PlusIcon, TrashIcon } from './ExperienceIcons'
+import AddButton from '@/app/ui-v3/AddButton'
+import RemoveButton from '@/app/ui-v3/RemoveButton'
+import { policyRefund, policyWithRefund, type CancellationPolicy, type DiscountRule } from '@/lib/prf/experience-terms'
+import './experience-form.css'
 
-// Screen 32: the discounts belong to "Giá & ca", the cancellation rules to "Chính sách của xưởng" (mockup 32), so they are two
-// components; the default export still renders both, in the order it always did.
-// Groups are plain blocks (role="group" + a title), not <fieldset>/<legend>: a legend inside a grid fieldset was squeezed into a
-// one-word column on the edit screen. Styles: provider-v3.css (.pv3-terms).
-type Discounts = { group: DiscountRule[]; special: DiscountRule[]; onGroup: (value: DiscountRule[]) => void; onSpecial: (value: DiscountRule[]) => void }
+// Screen 32, design 07/12: every rule is one sentence with its numbers in small boxes and a ✕ ("Từ [ ] khách, giảm [ ] %",
+// "Báo trước [ ] giờ, hoàn [ ] %"). The "+ Thêm …" button sits on the right of the title row it adds to.
+// Discounts belong to "Giá và ca", cancellation to "Chính sách". Special rates only show when there are some (no add button in the design).
+type Discounts = { group: DiscountRule[]; special: DiscountRule[]; onGroup: (value: DiscountRule[]) => void; onSpecial: (value: DiscountRule[]) => void; disabled?: boolean }
 type Cancellation = { policy: CancellationPolicy; onPolicy: (value: CancellationPolicy) => void }
 
-const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }) => <button type="button" className="pv3-iconbtn pv3-iconbtn--danger" aria-label={label} title={label} onClick={onClick}><TrashIcon /></button>
-const AddButton = ({ onClick, children }: { onClick: () => void; children: string }) => <button type="button" className="pv3-addbtn" onClick={onClick}><PlusIcon />{children}</button>
+const num = (value: string) => value === '' ? 0 : Number(value)
 
-function discounts(id: string, label: string, removeLabel: string, values: DiscountRule[], change: (value: DiscountRule[]) => void) {
-  return <div className="pv3-terms__group" role="group" aria-labelledby={id}>
-    <h3 className="pv3-terms__title" id={id}>{label} (tùy chọn)</h3>
-    {values.map((rule, index) => <div className="pv3-terms__row" key={index}>
-      <label className="pv3-terms__field"><span>Từ số khách</span><input className="prf-input" type="number" min={1} required value={rule.pax_threshold} onChange={e => change(values.map((row, i) => i === index ? { ...row, pax_threshold: Number(e.target.value) } : row))} /></label>
-      <label className="pv3-terms__field"><span>Giảm giá (%)</span><input className="prf-input" type="number" min={0} max={100} step="0.01" required value={rule.discount_percentage} onChange={e => change(values.map((row, i) => i === index ? { ...row, discount_percentage: Number(e.target.value) } : row))} /></label>
+function discounts(id: string, title: string, removeLabel: string, values: DiscountRule[], change: (value: DiscountRule[]) => void, add?: React.ReactNode) {
+  return <div className="v3h3-sub" role="group" aria-labelledby={id}>
+    <div className="v3h3-lb v3h3-lb--head"><span id={id}>{title}</span>{add ? <span style={{ marginLeft: 'auto' }}>{add}</span> : null}</div>
+    {values.map((rule, index) => <div className="v3h3-row" key={index}>
+      Từ <input className="v3h3-num" type="number" min={1} required aria-label="Từ số khách" value={rule.pax_threshold} onChange={e => change(values.map((row, i) => i === index ? { ...row, pax_threshold: num(e.target.value) } : row))} /> khách, giảm <input className="v3h3-num" type="number" min={0} max={100} step="0.01" required aria-label="Phần trăm giảm" value={rule.discount_percentage} onChange={e => change(values.map((row, i) => i === index ? { ...row, discount_percentage: num(e.target.value) } : row))} /> %
       <RemoveButton label={removeLabel} onClick={() => change(values.filter((_, i) => i !== index))} />
     </div>)}
-    <div><AddButton onClick={() => change([...values, { pax_threshold: 1, discount_percentage: 0 }])}>Thêm mức giá</AddButton></div>
   </div>
 }
 
-export function ExperienceDiscountsField({ group, special, onGroup, onSpecial }: Discounts) {
-  return <section className="pv3-terms">{discounts('terms-group', 'Chiết khấu đoàn', 'Xoá mức chiết khấu đoàn', group, onGroup)}{discounts('terms-special', 'Giá đặc biệt', 'Xoá mức giá đặc biệt', special, onSpecial)}</section>
+export function ExperienceDiscountsField({ group, special, onGroup, onSpecial, disabled }: Discounts) {
+  return <>
+    {discounts('terms-group', 'Giảm giá theo đoàn', 'Xoá mức giảm', group, onGroup, <AddButton disabled={disabled} onClick={() => onGroup([...group, { pax_threshold: 1, discount_percentage: 0 }])}>Thêm mức giảm</AddButton>)}
+    {special.length > 0 ? discounts('terms-special', 'Giá đặc biệt', 'Xoá mức giá đặc biệt', special, onSpecial) : null}
+  </>
 }
 
 export function ExperienceCancellationField({ policy, onPolicy }: Cancellation) {
-  return <section className="pv3-terms"><div className="pv3-terms__group" role="group" aria-labelledby="terms-cancel">
-    <h3 className="pv3-terms__title" id="terms-cancel">Chính sách hủy</h3>
-    {policy.rules.map((rule, index) => <div className="pv3-terms__row" key={index}>
-      <label className="pv3-terms__field"><span>Báo trước (giờ)</span><input className="prf-input" type="number" min={0} required value={rule.threshold_hours} onChange={e => onPolicy({ ...policy, rules: policy.rules.map((row, i) => i === index ? { ...row, threshold_hours: Number(e.target.value) } : row) })} /></label>
-      <label className="pv3-terms__field"><span>Phí hủy (%)</span><input className="prf-input" type="number" min={0} max={100} step="0.01" required value={rule.fee_percentage} onChange={e => onPolicy({ ...policy, rules: policy.rules.map((row, i) => i === index ? { ...row, fee_percentage: Number(e.target.value) } : row) })} /></label>
-      <RemoveButton label="Xoá quy tắc hủy" onClick={() => onPolicy({ ...policy, rules: policy.rules.filter((_, i) => i !== index) })} />
+  // Old rows of the seed are stored as { before_hours, refund_percent } (the refund itself); new rows as { threshold_hours, fee_percentage }.
+  const legacy = policy.before_hours !== undefined
+  const dropLegacy = () => { const { before_hours: _hours, refund_percent: _refund, ...rest } = policy; onPolicy(rest as CancellationPolicy) }
+  return <div className="v3h3-sub" role="group" aria-labelledby="terms-cancel">
+    <div className="v3h3-lb v3h3-lb--l v3h3-lb--head"><span id="terms-cancel">Huỷ và hoàn tiền</span>
+      <span style={{ marginLeft: 'auto' }}><AddButton onClick={() => onPolicy({ ...policy, rules: [...policy.rules, { threshold_hours: 0, fee_percentage: 0 }] })}>Thêm quy tắc</AddButton></span></div>
+    {policy.rules.map((rule, index) => <div className="v3h3-row" key={index}>
+      Báo trước <input className="v3h3-num" type="number" min={0} required aria-label="Báo trước, giờ" value={rule.threshold_hours} onChange={e => onPolicy({ ...policy, rules: policy.rules.map((row, i) => i === index ? { ...row, threshold_hours: num(e.target.value) } : row) })} /> giờ, hoàn <input className="v3h3-num" type="number" min={0} max={100} step="0.01" required aria-label="Phần trăm hoàn" value={policyRefund(rule)} onChange={e => onPolicy(policyWithRefund(policy, index, num(e.target.value)))} /> %
+      <RemoveButton label="Xoá quy tắc" onClick={() => onPolicy({ ...policy, rules: policy.rules.filter((_, i) => i !== index) })} />
     </div>)}
-    {policy.before_hours !== undefined && <div className="pv3-terms__row">
-      <label className="pv3-terms__field"><span>Báo trước (quy tắc hiện có, giờ)</span><input className="prf-input" type="number" min={0} required value={Number(policy.before_hours)} onChange={e => onPolicy({ ...policy, before_hours: Number(e.target.value) })} /></label>
-      <label className="pv3-terms__field"><span>Hoàn tiền (%)</span><input className="prf-input" type="number" min={0} max={100} value={Number(policy.refund_percent ?? 0)} onChange={e => onPolicy({ ...policy, refund_percent: Number(e.target.value) })} /></label>
-    </div>}
-    <div><AddButton onClick={() => onPolicy({ ...policy, rules: [...policy.rules, { threshold_hours: 0, fee_percentage: 0 }] })}>Thêm quy tắc hủy</AddButton></div>
-    <label className="pv3-terms__field"><span>Ghi chú</span><textarea className="prf-textarea" value={policy.notes || ''} onChange={e => onPolicy({ ...policy, notes: e.target.value })} /></label>
-  </div></section>
-}
-
-export default function ExperienceTermsField(props: Discounts & Cancellation) {
-  return <><ExperienceCancellationField policy={props.policy} onPolicy={props.onPolicy} /><ExperienceDiscountsField group={props.group} special={props.special} onGroup={props.onGroup} onSpecial={props.onSpecial} /></>
+    {legacy ? <div className="v3h3-row">
+      Báo trước <input className="v3h3-num" type="number" min={0} required aria-label="Báo trước, giờ" value={Number(policy.before_hours)} onChange={e => onPolicy({ ...policy, before_hours: num(e.target.value) })} /> giờ, hoàn <input className="v3h3-num" type="number" min={0} max={100} aria-label="Phần trăm hoàn" value={Number(policy.refund_percent ?? 0)} onChange={e => onPolicy({ ...policy, refund_percent: num(e.target.value) })} /> %
+      <RemoveButton label="Xoá quy tắc" onClick={dropLegacy} />
+    </div> : null}
+    <input className="v3h3-in" aria-label="Ghi chú" placeholder="Ghi chú thêm về huỷ và hoàn tiền" maxLength={500} value={policy.notes || ''} onChange={e => onPolicy({ ...policy, notes: e.target.value })} />
+  </div>
 }

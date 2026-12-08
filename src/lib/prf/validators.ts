@@ -72,7 +72,7 @@ export const ExperienceImageSchema = z.object({
 })
 
 /** On update an existing image is kept by its stored file id (BR-015). */
-export const KeptImageSchema = z.object({ file_id: z.string().min(1) })
+export const KeptImageSchema = z.object({ file_id: z.string().min(1), category: z.enum(['Activity', 'Space', 'Product']).optional() }) // category: the photo moves to that group (H3)
 
 // spec-PRF FR-006 §5.1 / §10 Q19 (#88): the only Experience categories; PostgreSQL experience_category_chk matches.
 export const EXPERIENCE_CATEGORIES = ['Workshop/Hands-on', 'Sightseeing', 'Culinary/Tasting', 'Cultural Show', 'Combo'] as const

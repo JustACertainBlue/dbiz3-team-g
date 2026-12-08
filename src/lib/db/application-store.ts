@@ -10,7 +10,8 @@ export interface ApplicationStore {
   all(name:string):Promise<DemoRow[]>
   find(name:string,predicate:(row:DemoRow)=>boolean):Promise<DemoRow|undefined>
   /** Keyed read: equality on non-empty values, executed in SQL. Prefer it to all()/find() on any table that grows. */
-  where?(name:string,criteria:Readonly<Record<string,string>>):Promise<DemoRow[]>
+  /** A value may be a list (`column = ANY(list)`), so one query can read the rows of several keys. */
+  where?(name:string,criteria:Readonly<Record<string,string|readonly string[]>>):Promise<DemoRow[]>
   /** Only the named columns of every row (for example page data without password_hash). */
   project?(name:string,columns:readonly string[]):Promise<DemoRow[]>
   /** On hold bookings whose hold_expires_at is at or before `at`; the filter runs in SQL. */
@@ -31,7 +32,7 @@ export interface ApplicationStore {
   atomic<T>(keys:readonly string[],work:()=>Promise<T>):Promise<T>
 }
 
-const matches=(criteria:Readonly<Record<string,string>>)=>(row:DemoRow)=>matchesScope(row,criteria)
+const matches=(criteria:Readonly<Record<string,string|readonly string[]>>)=>(row:DemoRow)=>matchesScope(row,criteria)
 // Ordinary tests explicitly use isolated fixtures. Live failures never fall back to JSON.
 // Fixture rows for ordinary tests. Exported (PR #306, Vu Minh Thu); the live app never reads them as a fallback.
 // In-process lock keys for fixtures: the same keys and order as PostgreSQL advisory locks, re-entrant per async context.

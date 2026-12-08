@@ -13,6 +13,7 @@ import { ProviderProfilePatchSchema } from './validators'
 import { recordAuditLog } from './audit-logger'
 import { demoRepository } from '../db/application-store'
 import { parseStringList } from '../explore/vocabulary'
+import { computeWorkshopHighlights, workshopHours } from './workshop-highlights'
 import { providerKey } from '../db/lock-keys'
 import { randomUUID } from 'node:crypto'
 import { mediaUrl } from './media-urls'
@@ -146,6 +147,18 @@ export async function getProviderProfile(
     }
   }
 
+  // Owner view of the "Trải nghiệm trên trang xưởng" rows: the first image of each experience, one keyed read for all of them.
+  const firstImage = new Map<string, string>()
+  if (activeExperiences.length > 0) {
+    const media = await demoRepository().where('profile_media', { experience_id: activeExperiences.map(exp => exp.experience_id) })
+    for (const row of [...media].sort((a, b) => Number(a.display_order) - Number(b.display_order))) {
+      if (!firstImage.has(row.experience_id)) firstImage.set(row.experience_id, `/api/prf/media/${row.file_id}`)
+    }
+  }
+  const weekly = await weeklyOperatingHours(providerId)
+  const workshopOpen = workshopHours(Object.entries(weekly).flatMap(([weekday, ranges]) => ranges.map(range => ({ weekday, ...range }))))
+  const fromExperiencesLanguages = [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.guide_languages)))]
+
   const fullProfile: ProviderProfileInput = {
     provider_id: provider.provider_id,
     provider_name: version?.business_name || 'Local Provider',
@@ -176,19 +189,24 @@ export async function getProviderProfile(
     village_editorial_craft: String(village?.editorial_craft ?? '').trim(),
     from_experiences: {
       capacity,
-      guide_languages: [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.guide_languages)))],
+      guide_languages: fromExperiencesLanguages,
       suitable_for: [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.suitable_for)))],
     },
     // FR-003 (#40): booking conditions of the shown version and the real weekly operating hours.
     booking_conditions: parseJsonObject(version?.booking_conditions),
-    availability: { operating_hours: (await weeklyOperatingHours(providerId)) },
+    availability: { operating_hours: weekly },
     experiences: activeExperiences
       .map(exp => ({
         experience_id: exp.experience_id, name: exp.name, category: exp.category,
         duration_minutes: exp.duration_minutes, max_participants: exp.max_participants, price_per_person: exp.price_per_person,
       })),
     // Owner only (agencies get a whitelist): the switch "Hiện trên trang xưởng" of each experience (Xưởng D2).
-    experience_switches: activeExperiences.map(exp => ({ experience_id: exp.experience_id, name: exp.name, show_on_profile: String(exp.show_on_profile ?? 'true') !== 'false' })),
+    experience_switches: activeExperiences.map(exp => ({
+      experience_id: exp.experience_id, name: exp.name, show_on_profile: String(exp.show_on_profile ?? 'true') !== 'false',
+      duration_minutes: Number(exp.duration_minutes), max_participants: Number(exp.max_participants), image_url: firstImage.get(exp.experience_id) ?? null,
+    })),
+    // The four items the public page computes while `highlights` is empty: the edit page shows them and fills them in on the first edit.
+    computed_highlights: computeWorkshopHighlights({ founded: Number(provider.founded_year ?? 0), maxParticipants: capacity ?? 0, languages: fromExperiencesLanguages, hours: workshopOpen, year: new Date().getUTCFullYear() }),
     quality_metrics: {
       total_bookings: (await demoRepository().all('bookings')).filter(row => experiences.some(exp => exp.experience_id === row.experience_id)).length,
       average_booking_value: 0,

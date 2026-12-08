@@ -1,11 +1,12 @@
 # Prometheus alerting rules for Hanoi Artisan Bridge (import into Grafana Cloud: Alerting > Alert rules > Import, or a
-# Mimir ruler). The `job` label of `up` must match the job name Grafana gives the Metrics Endpoint scrape.
-# severity: page = wake someone up; ticket = fix in working hours. Runbooks: docs/build/van-hanh-giam-sat.md (skeleton; see M3).
+# Mimir ruler; if the import is not available create each rule by hand, see README). Grafana's Metrics Endpoint scrape sets
+# `job` to integrations/metrics_endpoint/<id>-metrics-endpoint-hanoi-artisan-bridge; our own name is in `scrape_job`.
+# severity: page = wake someone up; ticket = fix in working hours. Runbooks: docs/build/van-hanh-giam-sat.md.
 groups:
   - name: hanoi-artisan-bridge
     rules:
       - alert: AppDown
-        expr: up{job="hanoi-artisan-bridge"} == 0
+        expr: up{scrape_job="hanoi-artisan-bridge"} == 0
         for: 3m
         labels: { severity: page }
         annotations:
@@ -43,9 +44,18 @@ groups:
           summary: "Event-loop lag p99 above 0.5 s (CPU-bound work such as password hashing)"
           runbook_url: "docs/build/van-hanh-giam-sat.md#higheventlooplag"
       - alert: HoldExpiryStalled
-        expr: time() - hab_hold_expiry_last_success_timestamp_seconds > 300
+        expr: time() - max(hab_hold_expiry_last_success_timestamp_seconds) > 300
         for: 5m
         labels: { severity: ticket }
         annotations:
           summary: "The hold-expiry scanner has not succeeded for over 5 minutes (reads still expire due holds)"
           runbook_url: "docs/build/van-hanh-giam-sat.md#holdexpirystalled"
+      - alert: HoldExpiryStalledAbsent
+        # The gauge is absent until the first success, and absent forever if the scanner never ran (flag off, crash loop).
+        # HoldExpiryStalled cannot see that case because its expression has no series; this one fires on the missing series.
+        expr: absent(hab_hold_expiry_last_success_timestamp_seconds)
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "No hold-expiry success timestamp at all for 10 minutes (scanner never ran, or the app is not scraped)"
+          runbook_url: "docs/build/van-hanh-giam-sat.md#holdexpirystalledabsent"

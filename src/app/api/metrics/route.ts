@@ -10,7 +10,7 @@ const digest = (value: string) => createHash('sha256').update(value).digest()
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
 export async function GET(request: Request) {
-  const token = process.env.METRICS_TOKEN
+  const token = process.env.METRICS_TOKEN?.trim() // a pasted token often ends in a newline
   if (!token) return new Response('Not Found', { status: 404, headers: NO_STORE })
   const given = /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1]
   if (!given || !timingSafeEqual(digest(given), digest(token))) {

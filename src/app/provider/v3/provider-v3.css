@@ -1,5 +1,5 @@
 /* Provider screens 29-33 (UI v3). Tokens only from tokens.css; nothing here touches shared files. */
-.pv3-page { max-width: 1100px; margin: 0 auto; padding: 28px 24px 72px; color: var(--c-text); font-family: var(--font-body); background: #FAF9F6; box-shadow: 0 0 0 100vmax #FAF9F6; clip-path: inset(0 -100vmax); }
+.pv3-page { max-width: 1100px; margin: 0 auto; padding: 28px 24px 72px; color: var(--c-text); font-family: var(--font-body); }
 .pv3-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
 .pv3-h1 { margin: 0; font: 700 36px/44px var(--font-body); color: var(--c-primary-dark); }
 .pv3-empty { padding: 32px; border: 1px dashed var(--c-border); border-radius: 8px; color: var(--c-text-3); }

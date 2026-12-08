@@ -85,12 +85,27 @@ describe('AttachmentCard fallback', () => {
   })
 })
 
+describe('own file card (seen on the Agency side)', () => {
+  it('the download icon keeps a dark colour on the white card of an own message', () => {
+    expect(css).toMatch(/\.ch9-msg--file a\.ch9-ib \{[^}]*color: #3F4D46/)
+  })
+})
+
+describe('conversation avatar (design 07/12)', () => {
+  it('40px, #F3E3DA background, #9A4A2A text', () => {
+    expect(css).toMatch(/\.ch9-avatar \{ width: 40px; height: 40px; background: #F3E3DA; color: #9A4A2A;/)
+  })
+})
+
 describe('overview (screen 03)', () => {
   const provider = readFileSync('src/app/provider/v3/provider-v3.css', 'utf8')
   it('"Lịch sử đặt chỗ ›" is pushed to the right of the heading row', () => {
     expect(provider).toMatch(/\.pv3-h5 \.pv3-h5-more \{[^}]*margin-left: auto/)
   })
-  it('page background #FAF9F6 on .pv3-page', () => {
-    expect(provider).toMatch(/\.pv3-page \{[^}]*background: #FAF9F6/)
+  it('background #FAF9F6 is on the provider layout wrapper (full width, no box-shadow trick, no white strip)', () => {
+    const workspace = readFileSync('src/app/provider/provider-ui.css', 'utf8').split('\n')[0]
+    expect(workspace).toMatch(/^\.provider-workspace\{[^}]*background:#FAF9F6/)
+    expect(workspace).not.toContain('background:var(--c-white)')
+    expect(provider).not.toMatch(/\.pv3-page \{[^}]*(box-shadow|clip-path|background)/)
   })
 })

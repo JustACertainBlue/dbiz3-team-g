@@ -21,7 +21,7 @@ const base = 'src/app/provider/[providerId]/experiences'
 const css = readFileSync('src/app/provider/v3/provider-v3.css', 'utf8')
 const noop = () => {}
 const body = (extra: Record<string, unknown> = {}) => renderToStaticMarkup(React.createElement(ExperienceFormBody, {
-  formData: { name: 'Nặn gốm', category: 'Sightseeing', duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
+  formData: { name: 'Nặn gốm', categories: ['Sightseeing'], category_other: null, duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
   setFormData: noop, hasActiveBookings: false, images: [], setImages: noop, setUploading: noop, content: emptyContentForm(), setContent: noop, slots: [],
   policy: { rules: [{ threshold_hours: 24, fee_percentage: 10 }] }, group: [{ pax_threshold: 7, discount_percentage: 7 }], special: [], onPolicy: noop, onGroup: noop, onSpecial: noop,
   craftLine: 'Gốm sứ · Làng Bát Tràng', ...extra,
@@ -100,11 +100,11 @@ describe('A5 highlights (H3 part 2: H2\'s HighlightsField of design 07/12 replac
   })
 })
 
-describe('A6 category chips (H3: chips of design 07/12, still one choice, five stored values)', () => {
+describe('A6 category chips (H4: chips of design 07/12, several choices + "Khác", five stored values)', () => {
   const markup = body()
-  it('five chips, the current one is pressed', () => {
+  it('five type chips and the "Khác" chip; the chosen one is pressed', () => {
     const area = markup.slice(markup.indexOf('Loại hoạt động'), markup.indexOf('Địa điểm tổ chức'))
-    expect(area.match(/<button[^>]*class="v3x-chip"/g)).toHaveLength(5)
+    expect(area.match(/<button[^>]*class="v3x-chip"/g)).toHaveLength(6)
     expect(area.match(/aria-pressed="true"/g)).toHaveLength(1)
     expect(area).toMatch(/aria-pressed="true"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Tham quan xưởng, lò nung/)
   })

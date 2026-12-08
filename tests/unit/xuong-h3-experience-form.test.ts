@@ -22,7 +22,7 @@ const image = (category: string, name: string) => ({ file_id: `f-${name}`, url: 
 const slot = (start: string, extra: Record<string, unknown> = {}) => ({ label: '', start, end: '', weekdays: [1], ...extra })
 const content = (extra: Record<string, unknown> = {}) => ({ ...emptyContentForm(), ...extra })
 const body = (extra: Record<string, unknown> = {}) => renderToStaticMarkup(React.createElement(ExperienceFormBody, {
-  formData: { name: 'Đan mây tre', category: 'Workshop/Hands-on', duration_minutes: 90, price_per_person: 200000, max_participants: 14, notice_period_hours: 24, experience_location_address: 'Phú Vinh, Chương Mỹ', cancellation_rules_text: '', description: '' },
+  formData: { name: 'Đan mây tre', categories: ['Workshop/Hands-on'], category_other: null, duration_minutes: 90, price_per_person: 200000, max_participants: 14, notice_period_hours: 24, experience_location_address: 'Phú Vinh, Chương Mỹ', cancellation_rules_text: '', description: '' },
   setFormData: noop, hasActiveBookings: false, images: [image('Activity', 'a.jpg'), image('Space', 's.jpg'), image('Product', 'p.jpg')], setImages: noop, setUploading: noop,
   content: content(), setContent: noop, slots: [slot('08:30'), slot('12:00')], slotMode: 'edit',
   policy: { rules: [{ threshold_hours: 24, fee_percentage: 20 }] }, group: [{ pax_threshold: 7, discount_percentage: 7 }], special: [], onPolicy: noop, onGroup: noop, onSpecial: noop,
@@ -47,7 +47,7 @@ describe('wording: the text of the design, the old explanations are gone', () =>
     expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
   it('placeholders carry the hints', () => {
-    expect(body({ formData: { name: '', category: 'Workshop/Hands-on', duration_minutes: 90, price_per_person: 1, max_participants: 1, notice_period_hours: 24, experience_location_address: '', cancellation_rules_text: '', description: '' } }))
+    expect(body({ formData: { name: '', categories: ['Workshop/Hands-on'], category_other: null, duration_minutes: 90, price_per_person: 1, max_participants: 1, notice_period_hours: 24, experience_location_address: '', cancellation_rules_text: '', description: '' } }))
       .toContain('placeholder="Bắt đầu bằng việc khách sẽ làm, VD Tự đan giỏ mây"')
     expect(html).toContain('placeholder="Đoàn sẽ làm gì, theo thứ tự nào, mang về gì"')
     expect(html).toContain('placeholder="VD: Đoàn gia đình có trẻ từ 8 tuổi"')
@@ -58,23 +58,37 @@ describe('wording: the text of the design, the old explanations are gone', () =>
   })
 })
 
-describe('Loại hoạt động: chips with one choice (H4 will make it multiple)', () => {
+describe('Loại hoạt động: chips with one or more choices + "Khác" (H4)', () => {
   const html = body()
+  const area = (markup: string) => markup.slice(markup.indexOf('Loại hoạt động'), markup.indexOf('Địa điểm tổ chức'))
   const chips = [...html.matchAll(/<button[^>]*class="v3x-chip[^"]*"[^>]*>/g)].map(match => match[0])
-  it('the five stored values, with the names of the design', () => {
-    const area = html.slice(html.indexOf('Loại hoạt động'), html.indexOf('Địa điểm tổ chức'))
-    for (const label of ['Tự tay làm', 'Tham quan xưởng, lò nung', 'Ẩm thực, trà', 'Xem biểu diễn', 'Trọn gói']) expect(area).toContain(label)
-    expect(area).not.toContain('type="radio"')
-    expect(area).not.toContain('Khác')
+  it('the five stored values and "Khác", with the names of the design', () => {
+    for (const label of ['Tự tay làm', 'Tham quan xưởng, lò nung', 'Ẩm thực, trà', 'Xem biểu diễn', 'Trọn gói', 'Khác']) expect(area(html)).toContain(label)
+    expect(area(html)).not.toContain('type="radio"')
   })
-  it('exactly one chip of the category group is on', () => {
-    const area = html.slice(html.indexOf('Loại hoạt động'), html.indexOf('Địa điểm tổ chức'))
-    expect(area.match(/aria-pressed="true"/g)).toHaveLength(1)
-    expect(area.match(/aria-pressed="false"/g)).toHaveLength(4)
+  it('the chosen types are on, the others off; "Khác" is off when there is no text', () => {
+    expect(area(html).match(/aria-pressed="true"/g)).toHaveLength(1)
+    expect(area(html).match(/aria-pressed="false"/g)).toHaveLength(5)
+    expect(area(html)).not.toContain('Nhập loại hoạt động khác')
+  })
+  it('two types on at once', () => {
+    const two = body({ formData: { name: 'x', categories: ['Workshop/Hands-on', 'Sightseeing'], category_other: null, duration_minutes: 90, price_per_person: 1, max_participants: 1, notice_period_hours: 0, experience_location_address: 'x', cancellation_rules_text: '', description: 'y' } })
+    expect(area(two).match(/aria-pressed="true"/g)).toHaveLength(2)
+  })
+  it('"Khác" on shows the text box with the label and placeholder of the design, holding the typed text', () => {
+    const other = body({ formData: { name: 'x', categories: ['Combo'], category_other: 'Kể chuyện nghề bên bếp lửa', duration_minutes: 90, price_per_person: 1, max_participants: 1, notice_period_hours: 0, experience_location_address: 'x', cancellation_rules_text: '', description: 'y' } })
+    expect(area(other).match(/aria-pressed="true"/g)).toHaveLength(2)
+    expect(area(other)).toMatch(/<input[^>]*aria-label="Loại hoạt động khác"[^>]*placeholder="Nhập loại hoạt động khác"[^>]*maxLength="60"|<input[^>]*placeholder="Nhập loại hoạt động khác"[^>]*maxLength="60"[^>]*aria-label="Loại hoạt động khác"/)
+    expect(area(other)).toContain('value="Kể chuyện nghề bên bếp lửa"')
+  })
+  it('"Khác" chosen but still empty: the box is shown and empty', () => {
+    const empty = body({ formData: { name: 'x', categories: ['Combo'], category_other: '', duration_minutes: 90, price_per_person: 1, max_participants: 1, notice_period_hours: 0, experience_location_address: 'x', cancellation_rules_text: '', description: 'y' } })
+    expect(area(empty)).toContain('Nhập loại hoạt động khác')
   })
   it('there are chip buttons (also used by "Rất hợp cho")', () => expect(chips.length).toBeGreaterThan(5))
-  it('the label has a red star and no hint line', () => {
+  it('the label has a red star and the hint "Chọn một hoặc nhiều"', () => {
     expect(html).toContain('Loại hoạt động <span class="v3x-req">*</span>')
+    expect(area(html)).toContain('Chọn một hoặc nhiều')
   })
 })
 
@@ -130,7 +144,7 @@ describe('Ảnh: one grid', () => {
 describe('Giới thiệu', () => {
   it('the description has a counter n/1000 (counted, not enforced: spec-EXP has no limit)', () => {
     expect(body()).toContain('0/1000')
-    expect(body({ formData: { name: 'x', category: 'Combo', duration_minutes: 90, price_per_person: 1, max_participants: 1, notice_period_hours: 0, experience_location_address: 'x', cancellation_rules_text: '', description: 'Đan giỏ' } })).toContain('7/1000')
+    expect(body({ formData: { name: 'x', categories: ['Combo'], category_other: null, duration_minutes: 90, price_per_person: 1, max_participants: 1, notice_period_hours: 0, experience_location_address: 'x', cancellation_rules_text: '', description: 'Đan giỏ' } })).toContain('7/1000')
     expect(body()).not.toMatch(/<textarea[^>]*maxLength/i)
   })
   it('"Rất hợp cho" chips toggle, no checkbox', () => {

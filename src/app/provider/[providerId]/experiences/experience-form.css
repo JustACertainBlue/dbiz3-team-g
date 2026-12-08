@@ -20,6 +20,7 @@
 .v3h3 .v3x-req { color: #B42318; }
 .v3h3-in, .v3h3-ta { box-sizing: border-box; width: 100%; border: 1px solid #CFCAC0; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 15px; color: #1E2F27; background: #fff; }
 .v3h3-in { height: 44px; }
+.v3h3-in--other { max-width: 420px; }
 .v3h3-ta { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .v3h3-in:focus, .v3h3-ta:focus, .v3h3-num:focus { outline: 0; border-color: #165235; box-shadow: 0 0 0 3px rgba(22, 82, 53, .25); }
 .v3h3-in:disabled, .v3h3-num:disabled { background: #F4F2EA; color: #7A857E; cursor: not-allowed; }

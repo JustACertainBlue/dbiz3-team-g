@@ -1,8 +1,8 @@
 'use client'
 // Screens 32 (EXP069 add, EXP070 edit) on the design of 07/12/2026 (02-sua-trai-nghiem.html): Thông tin chung · Ảnh · Điểm nổi bật ·
 // Giới thiệu · Giá và ca · Bao gồm · Chính sách. Shared by the add and the edit page; the page keeps state, save and rules.
-// Not shown (no column to store them): "Câu hỏi thường gặp", "Người hướng dẫn", child ages. "Loại hoạt động" is still one choice
-// (the five stored values), built from chips so H4 can make it multiple + "Khác".
+// Not shown (no column to store them): "Câu hỏi thường gặp", "Người hướng dẫn", child ages. "Loại hoạt động" (H4): chips of the five
+// stored values, one or more at once, plus a "Khác" chip that opens a text box (`category_other`; null = the chip is off).
 import React from 'react'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
 import { ExperienceCancellationField, ExperienceDiscountsField } from './ExperienceTermsField'
@@ -13,6 +13,7 @@ import { SuitableCard, InclusionsCard, ChildPolicyField } from './ExperienceCont
 import ExperienceUnitInput from './ExperienceUnitInput'
 import HighlightsField from '@/app/ui-v3/HighlightsField'
 import { parseWholeNumber } from '@/lib/prf/number-format'
+import { CATEGORY_OTHER_MAX } from '@/lib/prf/experience-categories'
 import ExperienceSlotsField, { type SlotLine } from './ExperienceSlotsField'
 import { PROVIDER_HOLD_HOURS } from '@/lib/provider/hold-hours'
 import type { ContentForm } from '@/lib/prf/experience-content-form'
@@ -20,7 +21,7 @@ import type { CancellationPolicy, DiscountRule } from '@/lib/prf/experience-term
 import './experience-form.css'
 
 export interface ExperienceFormData {
-  name: string; category: string; duration_minutes: number; price_per_person: number; max_participants: number; notice_period_hours: number
+  name: string; categories: string[]; category_other: string | null; duration_minutes: number; price_per_person: number; max_participants: number; notice_period_hours: number
   experience_location_address: string; cancellation_rules_text: string; description: string
 }
 interface Props {
@@ -57,8 +58,13 @@ export default function ExperienceFormBody(p: Props) {
         <input id="experience-field-1" className="v3h3-in" type="text" required placeholder="Bắt đầu bằng việc khách sẽ làm, VD Tự đan giỏ mây" value={formData.name} onChange={e => set('name', e.target.value)} />
       </label>
       <div className="v3h3-field" role="group" aria-labelledby="experience-category-label">
-        <span className="v3h3-lb" id="experience-category-label">Loại hoạt động <Req /></span>
-        <div className="v3h3-chips">{CATEGORIES.map(item => <ExperienceChip key={item.value} check on={formData.category === item.value} onToggle={() => set('category', item.value)}>{item.label}</ExperienceChip>)}</div>
+        <span className="v3h3-lb" id="experience-category-label">Loại hoạt động <Req /><span className="v3h3-lb__aside">Chọn một hoặc nhiều</span></span>
+        <div className="v3h3-chips">
+          {CATEGORIES.map(item => <ExperienceChip key={item.value} check on={formData.categories.includes(item.value)}
+            onToggle={() => set('categories', formData.categories.includes(item.value) ? formData.categories.filter(value => value !== item.value) : [...formData.categories, item.value])}>{item.label}</ExperienceChip>)}
+          <ExperienceChip check on={formData.category_other !== null} onToggle={() => set('category_other', formData.category_other === null ? '' : null)}>Khác</ExperienceChip>
+        </div>
+        {formData.category_other !== null && <input className="v3h3-in v3h3-in--other" aria-label="Loại hoạt động khác" placeholder="Nhập loại hoạt động khác" maxLength={CATEGORY_OTHER_MAX} value={formData.category_other} onChange={e => set('category_other', e.target.value)} />}
       </div>
       <ExperienceLocationField value={formData.experience_location_address} locked={locked} onChange={value => set('experience_location_address', value)} />
     </section>

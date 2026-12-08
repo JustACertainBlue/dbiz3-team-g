@@ -1,4 +1,5 @@
 import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
+import { activityOther, activityTypesOf } from './activity-types'
 import { classifyCandidateCraft, detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
 import { logger } from '../log'
 
@@ -72,7 +73,7 @@ function experienceFormat(item: any): string {
   const name = foldName(item.experience_name || item.name || '')
   if (/^(xem|tham quan|nghe|quan sat|tim hieu|theo doi)\b/.test(name)) return 'observe'
   if (/\b(lam|dan|nan|ve|khau|tap|son|thuc hanh|tao)\b/.test(name)) return 'hands-on'
-  return foldName(item.experience_type || item.category || '')
+  return foldName(activityTypesOf(item)[0] ?? '')
 }
 
 function isNearDuplicate(candidate: any, existing: any[]): boolean {
@@ -169,7 +170,9 @@ function requirementsFor(profile: any, crafts: string[]): Record<string, unknown
   }
 }
 
-function factsFor(item: any): Record<string, unknown> {
+export function factsFor(item: any): Record<string, unknown> {
+  const other = activityOther(item)
+  const types = activityTypesOf(item)
   return item.recommendation_facts ?? {
     experience_name: item.experience_name ?? item.name,
     craft: item.craft_display ?? item.craft_type,
@@ -179,6 +182,8 @@ function factsFor(item: any): Record<string, unknown> {
     duration_minutes: item.duration_minutes,
     schedule: item.availability?.text ?? item.schedule,
     highlights: item.highlights,
+    ...(types.length ? { activity_types: types } : {}),
+    ...(other ? { activity_other: other } : {}),
   }
 }
 

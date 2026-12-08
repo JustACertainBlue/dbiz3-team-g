@@ -16,6 +16,8 @@ import { contentFormFromRow, contentPayload, emptyContentForm } from '@/lib/prf/
 import { slotProblem } from '@/lib/prf/slot-times'
 import { getAuthHeaders } from '@/lib/prf/client-session'
 import { readSessionContext } from '@/lib/auth/client-session'
+import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
+import useExperienceChanges from '../useExperienceChanges'
 
 export default function AddExperiencePage({
   params,
@@ -51,6 +53,8 @@ export default function AddExperiencePage({
   })
 
   const [images, setImages] = useState<ExperienceImageItem[]>([])
+  const { changes } = useExperienceChanges({ form: formData, content, slots: slots.map(slot => slot.start), policy, group, special, images }, true)
+  const { leaveDialog, leaveAfterSave } = useLeaveGuard(changes > 0)
 
   useEffect(() => {
     const applySession = async () => {
@@ -100,7 +104,7 @@ export default function AddExperiencePage({
         throw new Error(data.error || 'Lỗi khi tạo trải nghiệm')
       }
       toast.success('Đã lưu thay đổi', 'Công ty lữ hành thấy ngay.')
-      router.push(`/provider/${params.providerId}/experiences`)
+      leaveAfterSave(`/provider/${params.providerId}/experiences`)
     } catch (err: unknown) {
       fail(err instanceof Error ? err.message : 'Đã có lỗi xảy ra', true)
     }
@@ -124,9 +128,11 @@ export default function AddExperiencePage({
         </div>
       </div>
       <div className="v3h3-bar"><div className="v3h3-bar__in">
+        {changes > 0 && <span className="v3h3-bar__count">Có {changes} thay đổi chưa lưu</span>}
         <Link href={`/provider/${params.providerId}/experiences`} className="v3h3-btn">Huỷ</Link>
-        <button type="submit" disabled={saving || uploading || !hydrated} className="v3h3-btn v3h3-btn--main">{saving ? 'Đang tạo...' : 'Tạo trải nghiệm'}</button>
+        <button type="submit" disabled={saving || uploading || !hydrated || changes === 0} className="v3h3-btn v3h3-btn--main">{saving ? 'Đang tạo...' : 'Tạo trải nghiệm'}</button>
       </div></div>
+      {leaveDialog}
     </form>
   )
 }

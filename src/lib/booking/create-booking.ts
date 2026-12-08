@@ -182,9 +182,7 @@ export async function createBooking(
   const agencyUser = (await repository.where('user_accounts', { user_id: agency.user_id }))[0]
   if (agencyUser?.account_status !== 'Approved') throw new BookingError('AGENCY_NOT_ELIGIBLE', 'The Agency account is not Approved')
 
-  // UI v3 decision #1: a Provider books only for an Agency that has already chatted with it (any Chat of the pair).
-  const chatted = (await repository.where('chat_sessions', { agency_id: request.agency_id, provider_id: providerId }))[0]
-  if (!chatted) throw new BookingError('FORBIDDEN', 'The Agency has not chatted with this Provider')
+  // Xưởng H8 (decision 08/12): any Approved Agency can be booked, with or without a chat; a request card (below) still needs a chat of the pair.
 
   // Screen 35 (UI v3): the request note of 04/24 is copied to bookings.note; only a Quote Request of this pair counts.
   let requestNote = ''

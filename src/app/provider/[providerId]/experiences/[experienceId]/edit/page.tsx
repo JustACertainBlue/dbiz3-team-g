@@ -17,6 +17,8 @@ import { contentFormFromRow, contentPayload, emptyContentForm } from '@/lib/prf/
 import { slotProblem } from '@/lib/prf/slot-times'
 import { getAuthHeaders } from '@/lib/prf/client-session'
 import { readSessionContext } from '@/lib/auth/client-session'
+import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
+import useExperienceChanges from '../../useExperienceChanges'
 
 export default function EditExperiencePage({
   params,
@@ -59,6 +61,8 @@ export default function EditExperiencePage({
   })
 
   const [images, setImages] = useState<ExperienceImageItem[]>([])
+  const { changes, markSaved } = useExperienceChanges({ form: formData, content, slots: slots.map(slot => slot.start), policy, group, special, images }, sessionReady && !loadError)
+  const { leaveDialog } = useLeaveGuard(changes > 0)
 
   useEffect(() => {
     let alive = true
@@ -131,6 +135,7 @@ export default function EditExperiencePage({
       }
       setInitialPolicy(policy)
       setInitialSlots(startsOf(slots))
+      markSaved()
       toast.success('Đã lưu thay đổi', 'Công ty lữ hành thấy ngay.')
       setSaving(false)
     } catch (err: unknown) {
@@ -158,9 +163,11 @@ export default function EditExperiencePage({
         </div>
       </div>
       <div className="v3h3-bar"><div className="v3h3-bar__in">
+        {changes > 0 && <span className="v3h3-bar__count">Có {changes} thay đổi chưa lưu</span>}
         <Link href={`/provider/${params.providerId}/experiences`} className="v3h3-btn">Huỷ</Link>
-        <button type="submit" disabled={saving || uploading || !hydrated} className="v3h3-btn v3h3-btn--main">{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
+        <button type="submit" disabled={saving || uploading || !hydrated || changes === 0} className="v3h3-btn v3h3-btn--main">{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
       </div></div>
+      {leaveDialog}
     </form>
   )
 }

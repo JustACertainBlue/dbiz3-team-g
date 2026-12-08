@@ -93,7 +93,7 @@ describe('"Điểm nổi bật của trải nghiệm" uses the shared Highlights
   })
 })
 
-import ExperienceUnitInput from '@/app/provider/[providerId]/experiences/ExperienceUnitInput'
+import ExperienceUnitInput from '@/app/ui-v3/ExperienceUnitInput'
 describe('typing in a unit box (handler called as the browser would)', () => {
   const typed = (text: string) => {
     const got: number[] = []

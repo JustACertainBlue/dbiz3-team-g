@@ -5,8 +5,12 @@ import React from 'react'
 import { adjustmentLine } from '@/lib/booking/display'
 import { agreedTotal, ruleDiscountPct } from '@/lib/booking/agreed-price'
 import { priceBreakdown, type DiscountRule } from '@/lib/booking/group-price'
+import ExperienceUnitInput from '@/app/ui-v3/ExperienceUnitInput'
 
 const vnd = (value: number) => `${value.toLocaleString('vi-VN')} ₫`
+
+/** Price per guest as a whole number of đồng (Xưởng H8): a stored fraction shows rounded down. */
+export const wholePerGuest = (value: number): string => String(Math.floor(value))
 
 /** The discount typed as a whole number 0–100, or null. */
 export const parseDiscount = (text: string): number | null => /^\d{1,3}$/.test(text.trim()) && Number(text) <= 100 ? Number(text) : null
@@ -29,7 +33,7 @@ export default function PriceFields({ perGuest, onPerGuest, discount, onDiscount
   const rulePct = guests > 0 ? ruleDiscountPct(guests, rules) : 0
   return <div className="v3b-row">
     <div className="v3b-f"><label htmlFor="pp">Giá mỗi khách <span className="v3b-req">*</span></label>
-      <input id="pp" type="number" min={1} step="any" value={perGuest} onChange={event => onPerGuest(event.target.value)} required />
+      <ExperienceUnitInput id="pp" unit="₫" value={Math.trunc(Number(perGuest)) || 0} onValue={value => onPerGuest(value > 0 ? String(value) : '')} />
       {perGuestHelp && <p className="v3b-help">{perGuestHelp}</p>}</div>
     <div className="v3b-f"><label htmlFor="dc">Giảm giá (%) <span className="v3b-req">*</span></label>
       <input id="dc" type="number" inputMode="numeric" min={0} max={100} step={1} value={discount} onChange={event => onDiscount(event.target.value)} aria-invalid={pct === null ? true : undefined} required />

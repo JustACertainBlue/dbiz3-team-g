@@ -52,7 +52,7 @@ import RequestButton from '@/app/explore/v3/RequestButton'
 describe('guests field in the booking flow', () => {
   const experience = { experience_id: 'e1', name: 'N', duration_minutes: 60, max_participants: 12, price_per_person: 1, conditions: { notice_period: 1, cancellation_policy: { a: 1 } } }
   it('35 create: numeric input, max = max_participants, message under the field for 20 guests', () => {
-    const markup = renderToStaticMarkup(React.createElement(CreateBookingForm, { providerId: 'p', agencies: [{ agency_id: 'a', company_name: 'A' }], experiences: [experience], initial: { guests: '20' } }))
+    const markup = renderToStaticMarkup(React.createElement(CreateBookingForm, { providerId: 'p', initialAgency: { agency_id: 'a', company_name: 'A' }, experiences: [experience], initial: { experienceId: experience.experience_id, guests: '20' } }))
     expect(markup).toMatch(/<input[^>]*id="gs"[^>]*type="number"[^>]*inputMode="numeric"|<input[^>]*id="gs"[^>]*inputMode="numeric"[^>]*type="number"/)
     expect(markup).toContain('max="12"'); expect(markup).toContain('Tối đa 12 khách mỗi ca')
   })

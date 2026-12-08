@@ -73,5 +73,7 @@ export function countingStore(): { store: ApplicationStore; meter: Meter } {
       return rows
     }
   }
+  // One SQL query that returns only the matching rows (like where): charged by what comes back.
+  store.activeAgencies = async (text: string, limit: number) => { const rows = await inner.activeAgencies!(text, limit); charge('agency_profiles', rows, false); return rows }
   return { store: store as unknown as ApplicationStore, meter }
 }

@@ -84,7 +84,7 @@ describe('"Gợi ý thêm" goes beyond the current craft', () => {
     preference_weights: { experience_fit: 0.4, route_convenience: 0.25, agency_preferences: 0.2, provider_quality: 0.15 },
   })
 
-  it('adds at least 3 other-craft experiences with a stable per-session-turn order', async () => {
+  it('adds at least 3 other-craft experiences and does not repeat results in the session', async () => {
     const sessionId = await openSession()
     installFakeModel({
       intent: 'tour_matching',
@@ -101,10 +101,14 @@ describe('"Gợi ý thêm" goes beyond the current craft', () => {
     const repeatedExtra = repeated.json.additional_suggestions as Json[]
     expect(extra.length).toBeGreaterThanOrEqual(3)
     expect(extra.length).toBeLessThanOrEqual(5)
-    expect(extra.map(item => item.experience_id)).toEqual(repeatedExtra.map(item => item.experience_id))
-    const shownIds = (result.json.top_matches as Json[]).map(item => item.experience_id)
-    expect(extra.map(item => item.experience_id).some(id => shownIds.includes(id))).toBe(false)
+    const topIds = (result.json.top_matches as Json[]).map(item => item.experience_id)
+    expect(extra.some(item => topIds.includes(item.experience_id))).toBe(false)
+    const shownIds = [...topIds, ...extra.map(item => item.experience_id)]
     expect(new Set(extra.map(item => item.experience_id)).size).toBe(extra.length)
+    expect([
+      ...(repeated.json.top_matches as Json[]),
+      ...repeatedExtra,
+    ].some(item => shownIds.includes(item.experience_id))).toBe(false)
     for (const item of extra) expect(item.card).toBeTruthy()
   })
 
@@ -118,6 +122,52 @@ describe('"Gợi ý thêm" goes beyond the current craft', () => {
     expect(sameCraft.length).toBeLessThanOrEqual(2)
     expect(extra.length - sameCraft.length).toBeGreaterThanOrEqual(3)
     expect(extra.length).toBeLessThanOrEqual(5)
+  })
+
+  it('nearest expands the candidate pool across crafts and orders displayed cards by distance', async () => {
+    const sessionId = await openSession()
+    const result = await call(POST_MATCHING, '/api/ait/matching', {
+      session_id: sessionId,
+      tour_preference_profile: {
+        ...profile('silk'),
+        ranking_preferences: { nearest: true },
+      },
+    })
+    const cards = result.json.top_matches as Json[]
+    const requested = result.json.requested_crafts as string[]
+    const distances = cards.map(item => {
+      const match = String(item.card?.distance ?? '').match(/([\d.,]+)\s*km/i)
+      return match ? Number(match[1].replace(',', '.')) : Number.POSITIVE_INFINITY
+    })
+    expect(result.json.expanded_by_nearest).toBe(true)
+    expect(cards.some(item => item.craft_preference && !requested.includes(item.craft_preference))).toBe(true)
+    expect(cards.every(item => /km/i.test(item.explanation))).toBe(true)
+    expect(distances).toEqual([...distances].sort((a, b) => a - b))
+  })
+
+  it('splits the five-card top list across named crafts and never fills a missing quota with another craft', async () => {
+    const sessionId = await openSession()
+    const result = await call(POST_MATCHING, '/api/ait/matching', {
+      session_id: sessionId,
+      tour_preference_profile: {
+        ...profile('pottery'),
+        matching_attributes: [
+          { type: 'craft_preference', value: 'pottery' },
+          { type: 'craft_preference', value: 'silk' },
+        ],
+      },
+    })
+    const cards = result.json.top_matches as Json[]
+    const counts = new Map<string, number>()
+    for (const card of cards) {
+      expect(['pottery', 'silk']).toContain(card.craft_preference)
+      counts.set(card.craft_preference, (counts.get(card.craft_preference) ?? 0) + 1)
+    }
+    expect(counts.get('pottery') ?? 0).toBeLessThanOrEqual(3)
+    expect(counts.get('silk') ?? 0).toBeLessThanOrEqual(2)
+    if (result.json.craft_shortfalls.length > 0) {
+      expect(result.json.craft_shortfalls.join(' ')).toMatch(/gốm|lụa/i)
+    }
   })
 
   it('does not widen the search when the Agency set budget and group size: other crafts must fit too', async () => {
@@ -170,7 +220,6 @@ describe('"Gợi ý thêm" goes beyond the current craft', () => {
     const next = await call(POST_MATCHING, '/api/ait/matching', {
       session_id: sessionId,
       suggestions_only: true,
-      exclude_experience_ids: shownIds,
     })
     const nextIds = (next.json.additional_suggestions as Json[]).map(item => item.experience_id)
     expect(nextIds.some((id: string) => shownIds.includes(id))).toBe(false)

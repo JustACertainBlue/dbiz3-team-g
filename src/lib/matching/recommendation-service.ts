@@ -1,4 +1,6 @@
 import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
+import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
+import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 import { CATALOG_CRAFTS, classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
 
 export interface RecommendationItem {
@@ -6,6 +8,8 @@ export interface RecommendationItem {
   provider_id?: string
   experience_name?: string
   provider_name?: string
+  craft_label?: string
+  craft_preference?: string
   rank: number
   match_score: number
   explanation: string
@@ -183,7 +187,16 @@ function pickOtherCraftSuggestions(pool: any[], used: any[], recentCrafts: strin
 }
 
 function topMatchesFor(profile: any, candidates: any[]): any[] {
-  if (currentCrafts(profile).length > 0) return candidates.slice(0, 5)
+  const crafts = currentCrafts(profile)
+  if (profile?.ranking_preferences?.nearest === true) return candidates.slice(0, 5)
+  if (crafts.length > 0) {
+    const quotas = allocateCraftQuotas(crafts.length)
+    return crafts.flatMap((craft, index) =>
+      candidates
+        .filter(candidate => matchesCraftPreferences(candidate, [craft]))
+        .slice(0, quotas[index]),
+    )
+  }
 
   const remaining = [...candidates]
   const selected: any[] = []
@@ -362,6 +375,7 @@ export async function buildRecommendations(
     provider_id: item.provider_id,
     experience_name: item.experience_name || item.name || `Experience ${item.experience_id}`,
     provider_name: item.provider_name,
+    craft_preference: classifyCandidateCraft(item),
     rank: item.rank || offset + index + 1,
     match_score: item.match_score ?? 85,
     explanation: reasons.get(item.experience_id) ?? '',

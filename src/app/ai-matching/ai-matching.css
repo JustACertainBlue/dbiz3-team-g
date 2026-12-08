@@ -26,6 +26,7 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__date { margin: 8px 0 0; font: 400 15px/22px var(--font-body); color: var(--c-warn); }
 .aim__list { margin: 10px 0 0; padding-left: 20px; font: 400 15px/22px var(--font-body); color: var(--c-text-2); }
 .aim__cards { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.aim__craft-group { margin: 12px 0 0; color: var(--c-primary-dark); font: 700 15px/22px var(--font-body); }
 .aim__score { flex: none; padding: 3px 8px; border-radius: 4px; background: var(--c-surface-green); color: var(--c-success); font: 700 14px/20px var(--font-body); white-space: nowrap; }
 .aim__rank { font: 700 14px/20px var(--font-body); color: var(--c-accent); }
 .aim__why { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 12px; background: var(--c-surface-green); border-radius: 6px; font: 400 15px/22px var(--font-body); color: var(--c-primary-dark); }

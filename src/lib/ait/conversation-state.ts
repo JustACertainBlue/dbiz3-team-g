@@ -31,6 +31,7 @@ export interface AitConversationState {
     cheapest?: boolean
   }
   radius_km?: number
+  shown_experience_ids?: string[]
   turn_count: number
   slots: Partial<Record<ConversationSlotName, ConversationSlot>>
   turn_history: Array<{ turn: number; slots: Partial<Record<ConversationSlotName, ConversationSlot>> }>
@@ -128,6 +129,7 @@ export function emptyConversationState(): AitConversationState {
     exclusions: { villages: [], crafts: [] },
     turn_count: 0,
     relaxed_fields: [],
+    shown_experience_ids: [],
     previous_follow_up_questions: [],
     previous_follow_up_texts: [],
     slots: {},
@@ -274,6 +276,9 @@ export function normalizeConversationState(value: unknown): AitConversationState
         Boolean(turn && typeof turn === 'object' && typeof (turn as Record<string, unknown>).turn === 'number')
       )
       .slice(-20)
+    : []
+  state.shown_experience_ids = Array.isArray(raw.shown_experience_ids)
+    ? [...new Set(raw.shown_experience_ids.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(-500)
     : []
   return state
 }

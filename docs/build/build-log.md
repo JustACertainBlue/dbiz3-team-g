@@ -18,6 +18,15 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 157: 08/12 Copilot SDK — AIT121 multi-craft selection, deduplication and price consistency (`working tree`)
+
+| Field | Value |
+|---|---|
+| Change | Added five-card craft quotas for multi-craft requests, candidate expansion and distance-first ordering for "nearest", per-conversation card deduplication, consistent per-person pricing with group estimates, and evidence-based same-day conflict messaging. |
+| Tests first | Added focused assertions for multi-craft quotas, nearest ranking, persistent deduplication, price formatting, and same-day availability evidence; the targeted tests failed before their implementations were added. |
+| Checks | `npx.cmd vitest run tests/integration/ait-budget-and-suggestions.test.ts tests/unit/ait121-additional-suggestions.test.ts tests/unit/ai-matching-price-line.test.ts tests/unit/ait-same-day-availability.test.ts`: passed, 4 files / 28 tests. `npm.cmd run lint`: passed. `git diff --check`: passed. Tests used local fixtures and fake AI clients; no real inference or replay was run. |
+| Changed files | `src/app/ai-matching/page.tsx`, `src/app/ai-matching/matching-view.ts`, `src/app/ai-matching/card-view.ts`, `src/app/ai-matching/ai-matching.css`, `src/app/api/ait/matching/route.ts`, `src/lib/ait/conversation-state.ts`, `src/lib/matching/recommendation-service.ts`, new `src/lib/matching/craft-quota.ts`, new `src/lib/matching/same-day-availability.ts`, `tests/integration/ait-budget-and-suggestions.test.ts`, `tests/unit/ait121-additional-suggestions.test.ts`, `tests/unit/ai-matching-price-line.test.ts`, and new `tests/unit/ait-same-day-availability.test.ts`. `scripts/db/config.mjs` remained pre-existing and untouched. |
+
 ### Entry 155: 08/12 Antigravity — AIT121 user-driven scrolling (`fix/ait-discovery-safety-net`, commit `6ba2174`)
 
 | Field | Value |

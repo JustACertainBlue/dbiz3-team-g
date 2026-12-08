@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, handoffOutcome, matchResultsView, messageOutcome, noMatchText, noMatchView, understoodChips, understoodDateLine, type ApiResult } from './matching-view'
+import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, messageOutcome, noMatchText, noMatchView, understoodChips, understoodDateLine, type ApiResult } from './matching-view'
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
@@ -29,6 +29,7 @@ interface Message {
   dateLine?: string
   followUpText?: string
   recommendations?: any[]
+  recommendationGroups?: string[]
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
   suggestionsLoaded?: boolean
   suggestionsExhausted?: boolean
@@ -290,9 +291,14 @@ export default function AiMatchingScreen() {
           ? body.selected_experience_id
           : undefined
         if (outcome.profiles) {
-          for (const item of outcome.profiles) {
-            await fetchMatchingResults(item.profile, id, item.label, intro, outcome.followUpText ?? '', selectedExperienceId)
+          const combinedProfile = selectedExperienceId
+            ? combineCraftProfiles(outcome.profiles.slice(0, 1))
+            : combineCraftProfiles(outcome.profiles)
+          if (!combinedProfile) {
+            addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
+            return
           }
+          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId)
         } else {
           await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId)
         }
@@ -363,16 +369,39 @@ export default function AiMatchingScreen() {
       addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
       return
     }
-    const { top: topMatches, additional } = matchResultsView(result.body)
+    const { top: rawTopMatches, additional } = matchResultsView(result.body)
+    const topMatches = groupRecommendationsByCraft(rawTopMatches)
     for (const item of [...topMatches, ...additional]) {
       if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
     }
+    const notices = [
+      ...(Array.isArray(result.body.missing_crafts) && result.body.missing_crafts.length > 0
+        ? [`Chưa có hoạt động phù hợp cho nghề ${result.body.missing_crafts.join(', ')}; không thay bằng hoạt động khác.`]
+        : []),
+      ...(Array.isArray(result.body.craft_shortfalls) && result.body.craft_shortfalls.length > 0
+        ? [`Chưa đủ thẻ cho nghề ${result.body.craft_shortfalls.join(', ')}; không thêm hoạt động nghề khác để lấp quota.`]
+        : []),
+      ...(result.body.expanded_by_nearest
+        ? ['Đang ưu tiên khoảng cách gần nhất nên có thêm lựa chọn ở nghề khác; khoảng cách được nêu trong lý do từng thẻ.']
+        : []),
+      ...(result.body.same_day_combination === 'conflict'
+        ? ['Lịch đã xác nhận cho ngày yêu cầu không cho phép kết hợp các nghề trong cùng ngày.']
+        : result.body.same_day_combination === 'unconfirmed'
+          ? ['Chưa đủ dữ liệu để xác nhận các nghề có thể kết hợp trong cùng ngày.']
+          : []),
+    ]
     if (topMatches.length > 0) {
       addAssistant({
-        text: intro || (craftLabel
+        text: [
+          intro || (craftLabel
           ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
           : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:'),
+          ...notices,
+        ].filter(Boolean).join(' '),
         recommendations: topMatches,
+        recommendationGroups: [...new Set(topMatches
+          .map(item => item.craft_label)
+          .filter((label): label is string => typeof label === 'string' && label.length > 0))],
         additionalSuggestions: additional,
         suggestionsLoaded: true,
         suggestionsExhausted: additional.length === 0,
@@ -382,7 +411,7 @@ export default function AiMatchingScreen() {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
       addAssistant({
-        text: noMatchText(result.body, intro),
+        text: [noMatchText(result.body, intro), ...notices].filter(Boolean).join(' '),
         relaxationLines: view.lines,
         additionalSuggestions: [],
         suggestionsLoaded: true,
@@ -535,16 +564,23 @@ export default function AiMatchingScreen() {
                         ref={msg.id === latestRecommendationId ? resultsAnchorRef : undefined}
                         className="aim__cards"
                       >
-                        {msg.recommendations.map(rec => {
+                        {msg.recommendations.map((rec, index) => {
                           const view = cardOf(rec)
                           const price = view.price
-                          const priceSummary = recommendationPriceSummary(price, view.pricePerPerson)
+                          const priceSummary = recommendationPriceSummary(price, view.pricePerPerson, rec.group_size)
                           const metadata = [view.duration, view.capacity, view.booking, ...view.extraTags, view.distance].filter(Boolean)
                           const quoteStatus = chatStatus[rec.experience_id]
                           const chatStatusForProvider = chatStatus[rec.provider_id]
+                          const previous = msg.recommendations?.[index - 1]
+                          const startsCraftGroup = Boolean(rec.craft_label)
+                            && (index === 0 || previous?.craft_label !== rec.craft_label)
 
                           return (
-                            <article key={rec.experience_id} className="aim__card">
+                            <React.Fragment key={rec.experience_id}>
+                            {startsCraftGroup && msg.recommendationGroups?.includes(rec.craft_label) && (
+                              <h3 className="aim__craft-group">{rec.craft_label}</h3>
+                            )}
+                            <article className="aim__card">
                               <div className="aim__card-row">
                                 <Link href={view.href} className="aim__card-image" aria-label={`Xem ${view.name}`}>
                                   <CoverImage
@@ -573,16 +609,10 @@ export default function AiMatchingScreen() {
                                   {priceSummary && (
                                     <>
                                       <span className="aim__price-label">{priceSummary.label}</span>
-                                      <strong className="aim__price-current">{vnd(priceSummary.primary)}</strong>
-                                      {priceSummary.perGuest !== null && (
+                                      <strong className="aim__price-current">{vnd(priceSummary.primary)}/người</strong>
+                                      {priceSummary.estimate !== null && priceSummary.guests !== null && (
                                         <span className="aim__price-perguest">
-                                          {vnd(priceSummary.perGuest)}/khách · {priceSummary.guests} khách
-                                        </span>
-                                      )}
-                                      {priceSummary.old !== null && priceSummary.discountPercent !== null && (
-                                        <span className="aim__price-discount">
-                                          <del>{vnd(priceSummary.old)}</del>
-                                          <span>Giảm {priceSummary.discountPercent}%</span>
+                                          Ước tính ~{vnd(priceSummary.estimate)} cho {priceSummary.guests} người
                                         </span>
                                       )}
                                     </>
@@ -641,6 +671,7 @@ export default function AiMatchingScreen() {
                                 </div>
                               )}
                             </article>
+                            </React.Fragment>
                           )
                         })}
                       </div>

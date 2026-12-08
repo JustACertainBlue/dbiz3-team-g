@@ -89,15 +89,9 @@ export class CloudflareAiClient {
   static isQuotaExhaustionError(status: number, errorBodyText: string): boolean {
     if (status !== 429) return false
     const lower = errorBodyText.toLowerCase()
-    return (
-      lower.includes('10016') || // Cloudflare error code for Workers AI rate/quota limit
-      lower.includes('quota') ||
-      lower.includes('exceeded') ||
-      lower.includes('neurons') ||
-      lower.includes('out of credits') ||
-      lower.includes('usage limit') ||
-      lower.includes('free tier limit')
-    )
+    const indicatesDailyAllocation = /\b(?:daily|per day|each day|24[- ]hour)\b/.test(lower)
+    const indicatesAllocation = /\b(?:quota|neuron|allocation|usage limit|free tier limit|10016|4006)\b/.test(lower)
+    return indicatesDailyAllocation && indicatesAllocation
   }
 
   async runChat(
@@ -121,7 +115,7 @@ export class CloudflareAiClient {
       const response = await this.executeRequest(model, messages, options)
       if (response.success && response.text?.trim()) return response
       lastFailure = response
-      if (response.isQuotaExhausted) break
+      if (response.isQuotaExhausted || response.status === 503) break
     }
 
     return lastFailure ?? {

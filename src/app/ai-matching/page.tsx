@@ -3,13 +3,14 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, messageOutcome, noMatchText, noMatchView, understoodChips, understoodDateLine, type ApiResult } from './matching-view'
+import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, messageOutcome, noMatchText, noMatchView, understoodChips, understoodDateLine } from './matching-view'
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
 import { hasRecommendationDetails, recommendationCardView, recommendationPriceSummary } from './card-view'
 import { additionalSuggestionPrompt } from './suggestion-prompt'
 import { resizeChatComposer } from './composer-sizing'
+import { postJsonWithTimeout } from './request'
 import { useAgencySession } from './agency-name'
 import { ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles } from 'lucide-react'
 import CoverImage from '../explore/v3/CoverImage'
@@ -251,19 +252,6 @@ export default function AiMatchingScreen() {
     return id
   }
 
-  const postJson = async (url: string, body: unknown): Promise<ApiResult> => {
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) }
-    } catch {
-      return { networkError: true }
-    }
-  }
-
   // Analyze a new Agency message, or on Retry the stored conversation without adding a message (#33).
   const analyze = async (body: Record<string, unknown>, idArg: string | null = null) => {
     const epoch = epochRef.current
@@ -271,8 +259,16 @@ export default function AiMatchingScreen() {
     try {
       const id = idArg ?? sessionId ?? await initializeSession()
       if (epoch !== epochRef.current) return
-      if (!id) { addAssistant({ text: AI_FAILURE_TEXT, retry: 'resend', retryText: typeof body.text === 'string' ? body.text : undefined }); return }
-      const result = await postJson(`/api/ait/sessions/${id}/messages`, body)
+      if (!id) {
+        addAssistant({
+          text: AI_FAILURE_TEXT,
+          retry: 'resend',
+          retryText: typeof body.text === 'string' ? body.text : undefined,
+          retryBody: body,
+        })
+        return
+      }
+      const result = await postJsonWithTimeout(`/api/ait/sessions/${id}/messages`, body)
       if (epoch !== epochRef.current) return
       const outcome = messageOutcome(result)
       // #156: show the date understood so the Agency can correct it.
@@ -358,7 +354,7 @@ export default function AiMatchingScreen() {
     selectedExperienceId?: string,
   ) => {
     const epoch = epochRef.current
-    const result = await postJson('/api/ait/matching', {
+    const result = await postJsonWithTimeout('/api/ait/matching', {
       session_id: id,
       tour_preference_profile: profile,
       exclude_experience_ids: [...shownExperienceIdsRef.current],
@@ -422,7 +418,7 @@ export default function AiMatchingScreen() {
 
   const fetchSuggestionsOnly = async (id: string, assistantId: string) => {
     const epoch = epochRef.current
-    const result = await postJson('/api/ait/matching', {
+    const result = await postJsonWithTimeout('/api/ait/matching', {
       session_id: id,
       suggestions_only: true,
       exclude_experience_ids: [...shownExperienceIdsRef.current],
@@ -451,7 +447,7 @@ export default function AiMatchingScreen() {
   const runHandoff = async (kind: 'quote' | 'chat', experienceId: string, statusKey: string) => {
     if (!sessionId) return
     setChatStatus(prev => ({ ...prev, [statusKey]: kind === 'quote' ? 'Đang gửi yêu cầu báo giá…' : 'Đang mở cuộc trò chuyện…' }))
-    const outcome = handoffOutcome(await postJson(`/api/ait/sessions/${sessionId}/${kind}`, { experience_id: experienceId }))
+    const outcome = handoffOutcome(await postJsonWithTimeout(`/api/ait/sessions/${sessionId}/${kind}`, { experience_id: experienceId }))
     if (outcome.kind === 'success') router.push(outcome.navigateTo)
     else setChatStatus(prev => ({ ...prev, [statusKey]: outcome.text }))
   }

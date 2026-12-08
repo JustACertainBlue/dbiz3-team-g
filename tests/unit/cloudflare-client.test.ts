@@ -32,6 +32,12 @@ describe('Cloudflare AI model selection', () => {
     ])
   })
 
+  it('only treats a confirmed daily-neuron quota response as quota exhaustion', () => {
+    expect(CloudflareAiClient.isQuotaExhaustionError(429, 'Daily neuron allocation exceeded (error 10016)')).toBe(true)
+    expect(CloudflareAiClient.isQuotaExhaustionError(429, 'Rate limit exceeded; retry after 10 seconds')).toBe(false)
+    expect(CloudflareAiClient.isQuotaExhaustionError(503, 'Daily quota exceeded')).toBe(false)
+  })
+
   it('tries fallback models in order after a provider error', async () => {
     vi.stubEnv('CLOUDFLARE_AI_MODEL', '@cf/meta/llama-3.3-70b-instruct-fp8-fast')
     vi.stubEnv('CLOUDFLARE_AI_FALLBACK_MODELS', '@cf/zai-org/glm-4.7-flash,@cf/meta/llama-3.1-8b-instruct')
@@ -40,7 +46,7 @@ describe('Cloudflare AI model selection', () => {
       const url = String(input)
       urls.push(url)
       if (url.endsWith('@cf/meta/llama-3.3-70b-instruct-fp8-fast')) {
-        return new Response('provider error', { status: 503 })
+        return new Response('provider error', { status: 500 })
       }
       if (url.endsWith('@cf/zai-org/glm-4.7-flash')) {
         return new Response(JSON.stringify({ result: { response: 'ok' } }), { status: 200 })
@@ -57,5 +63,31 @@ describe('Cloudflare AI model selection', () => {
       'https://api.cloudflare.com/client/v4/accounts/account/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
       'https://api.cloudflare.com/client/v4/accounts/account/ai/run/@cf/zai-org/glm-4.7-flash',
     ])
+  })
+
+  it('stops trying Workers AI models after a 503 so the service can use OpenRouter', async () => {
+    vi.stubEnv('CLOUDFLARE_AI_MODEL', '@cf/meta/llama-3.3-70b-instruct-fp8-fast')
+    vi.stubEnv('CLOUDFLARE_AI_FALLBACK_MODELS', '@cf/zai-org/glm-4.7-flash')
+    const fetchMock = vi.fn(async () => new Response('temporarily unavailable', { status: 503 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new CloudflareAiClient({ accountId: 'account', apiToken: 'token' })
+
+    const result = await client.runChat([{ role: 'user', content: 'hello' }])
+
+    expect(result).toMatchObject({ success: false, status: 503, isQuotaExhausted: false })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops trying Workers AI models after the body confirms daily quota exhaustion', async () => {
+    vi.stubEnv('CLOUDFLARE_AI_MODEL', '@cf/meta/llama-3.3-70b-instruct-fp8-fast')
+    vi.stubEnv('CLOUDFLARE_AI_FALLBACK_MODELS', '@cf/zai-org/glm-4.7-flash')
+    const fetchMock = vi.fn(async () => new Response('Daily neuron quota exceeded (error 10016)', { status: 429 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new CloudflareAiClient({ accountId: 'account', apiToken: 'token' })
+
+    const result = await client.runChat([{ role: 'user', content: 'hello' }])
+
+    expect(result).toMatchObject({ success: false, status: 429, isQuotaExhausted: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

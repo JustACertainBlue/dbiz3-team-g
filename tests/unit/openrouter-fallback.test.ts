@@ -30,14 +30,20 @@ describe('OpenRouter Client & Fallback Integration', () => {
   })
 
   describe('2. ConversationalAiService Fallback to OpenRouter', () => {
-    it('falls back to OpenRouter when Cloudflare free quota is exhausted', async () => {
+    it.each([
+      { reason: 'Workers AI daily quota exhaustion', isQuotaExhausted: true, status: 429 },
+      { reason: 'Workers AI 503', isQuotaExhausted: false, status: 503 },
+    ])('falls back to OpenRouter on $reason', async ({ isQuotaExhausted, status }) => {
       // Mock Cloudflare client that returns quota exhaustion
       const mockCloudflare = {
         isConfigured: () => true,
         runChat: vi.fn().mockResolvedValue({
           success: false,
-          isQuotaExhausted: true,
-          error: 'Daily 10,000 Neurons quota exceeded (error 10016)',
+          status,
+          isQuotaExhausted,
+          error: isQuotaExhausted
+            ? 'Daily 10,000 Neurons quota exceeded (error 10016)'
+            : 'Workers AI temporarily unavailable (503)',
           modelUsed: '@cf/zai-org/glm-4.7-flash',
         }),
       } as unknown as CloudflareAiClient
@@ -81,8 +87,7 @@ describe('OpenRouter Client & Fallback Integration', () => {
       expect(result.state_update?.craft.crafts).toEqual(['pottery'])
       expect(result.conversational_reply).toContain('OpenRouter')
 
-      // Quota cooldown should be activated on Cloudflare for 24h
-      expect(result.quota_status.inCooldown).toBe(true)
+      expect(result.quota_status.inCooldown).toBe(isQuotaExhausted)
 
       // Restore default clients
       ConversationalAiService.setClients(new CloudflareAiClient(), new OpenRouterClient())

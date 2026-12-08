@@ -18,6 +18,16 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 158: 08/12 Copilot SDK — AIT bounded requests and provider failover (`working tree`)
+
+| Field | Value |
+|---|---|
+| Change | Added a 25-second AbortController timeout to AIT browser POSTs and preserved the exact retry body when session creation fails. Workers AI now stops its model chain on HTTP 503 or a response body confirming daily-neuron exhaustion; ordinary 429 rate limits are not misclassified as daily quota exhaustion, allowing the service to proceed to OpenRouter for the specified failures. |
+| Tests first | Added tests for 25-second client abort, body-confirmed daily quota classification, immediate stop on 503/daily quota, and OpenRouter failover on both conditions. Before implementation, the quota classification and 503 model-chain tests failed; the new request helper was not yet present. |
+| Checks | `npx.cmd vitest run tests/unit/cloudflare-client.test.ts tests/unit/openrouter-fallback.test.ts tests/unit/ai-matching-request.test.ts tests/integration/ait-llm-resilience.test.ts`: passed, 4 files / 18 tests. `npm.cmd run lint`: passed. `git diff --check`: passed. All AI tests used fake clients; no real inference or replay was run. |
+| Configuration | The source default is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Existing `.env.local` settings `CLOUDFLARE_AI_MODEL`, `CLOUDFLARE_AI_FALLBACK_MODELS`, `OPENROUTER_MODEL`, and `OPENROUTER_FALLBACK_MODELS` control model order; credentials remain `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `OPENROUTER_API_KEY`. No local secret values were read. |
+| Changed files | `src/lib/ai/cloudflare-client.ts`, `src/app/ai-matching/page.tsx`, new `src/app/ai-matching/request.ts`, `tests/unit/cloudflare-client.test.ts`, `tests/unit/openrouter-fallback.test.ts`, new `tests/unit/ai-matching-request.test.ts`, and `docs/build/build-log.md`. `scripts/db/config.mjs` remained pre-existing and untouched. |
+
 ### Entry 157: 08/12 Copilot SDK — AIT121 multi-craft selection, deduplication and price consistency (`working tree`)
 
 | Field | Value |

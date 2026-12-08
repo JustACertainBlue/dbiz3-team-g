@@ -3,6 +3,7 @@ import { DEMO_SESSION_COOKIE } from '@/lib/auth/demo-session'
 import { authenticateAccount, inactiveLoginMessage, PRODUCT_SESSION_COOKIE, PRODUCT_SESSION_REMEMBER_TTL_SECONDS, workspacePath } from '@/lib/auth/product-session'
 import { sessionContextFor } from '@/lib/auth/session'
 import { registrationStatusForLogin } from '@/lib/auth/registration-status'
+import { passwordBusyResponse } from '@/lib/auth/password-busy-response'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,7 +13,10 @@ export async function POST(request: Request) {
   catch { return NextResponse.json({ error: { code: 'INVALID_REQUEST', message: 'Dữ liệu đăng nhập không hợp lệ.' } }, { status: 400 }) }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: { code: 'INVALID_REQUEST', message: 'Dữ liệu đăng nhập không hợp lệ.' } }, { status: 400 })
 
-  const result = await authenticateAccount(typeof body.email === 'string' ? body.email : '', typeof body.password === 'string' ? body.password : '', body.remember === true)
+  // M2: queue full / timeout / dead worker is 503 + Retry-After, never "invalid credentials" for a correct password.
+  let result: Awaited<ReturnType<typeof authenticateAccount>>
+  try { result = await authenticateAccount(typeof body.email === 'string' ? body.email : '', typeof body.password === 'string' ? body.password : '', body.remember === true) }
+  catch (error) { const busy = passwordBusyResponse(error, message => ({ error: { code: 'SERVER_BUSY', message }, error_message: message })); if (busy) return busy; throw error }
   if (!result.ok) {
     const inactive = result.reason === 'ACCOUNT_INACTIVE'
     // spec-AUT FR-007 §5.1 (#55): error_message ∈ {Invalid credentials, Account not approved, Account disabled};

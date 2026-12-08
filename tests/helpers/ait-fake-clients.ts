@@ -1,24 +1,33 @@
 import { vi } from 'vitest'
 import { ConversationalAiService } from '@/lib/ai/llm-service'
-import { CloudflareAiClient, type CloudflareChatMessage } from '@/lib/ai/cloudflare-client'
+import { CloudflareAiClient, type CloudflareChatMessage, type LlmResponseFormat } from '@/lib/ai/cloudflare-client'
 import { OpenRouterClient } from '@/lib/ai/openrouter-client'
 
 // Fake AI providers for tests. No test ever calls a real model API.
 
 export interface FakeModelAnswer {
-  intent?: 'tour_matching' | 'platform_guidance' | 'out_of_scope' | 'sensitive_or_unavailable' | 'mixed'
+  intent?: 'tour_matching' | 'platform_guidance' | 'out_of_scope' | 'sensitive_or_unavailable'
   conversational_reply?: string
-  extracted_context?: Record<string, unknown>
-  conversation_delta?: Record<string, unknown>
-  follow_up_questions?: string[]
+  state_update?: Record<string, unknown>
   follow_up_text?: string
-  missing_primary?: string[]
+  [key: string]: unknown
+}
+
+export const EMPTY_STATE_UPDATE = {
+  craft: { action: 'keep', crafts: [], unsupported_craft: null },
+  group_size: { action: 'keep', value: null },
+  date: { action: 'keep', expr: null },
+  budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+  pickup: { status: 'keep', area: null, other_text: null },
+  ranking_preference: { action: 'keep', value: 'none' },
+  radius_km: { action: 'keep', value: null },
+  excluded_crafts: [],
 }
 
 export function installFakeModel(answer: FakeModelAnswer | ((messages: CloudflareChatMessage[]) => FakeModelAnswer)) {
   const runChat = vi.fn(async (
     _messages: CloudflareChatMessage[],
-    _options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: { type: 'json_object' } },
+    _options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat },
   ) => {
     const value = typeof answer === 'function' ? answer(_messages) : answer
     return {
@@ -26,8 +35,7 @@ export function installFakeModel(answer: FakeModelAnswer | ((messages: Cloudflar
       text: JSON.stringify({
         intent: 'tour_matching',
         conversational_reply: 'Mình đã ghi nhận yêu cầu của đoàn.',
-        follow_up_questions: [],
-        ...(value.conversation_delta ? {} : { extracted_context: {} }),
+        state_update: value.state_update ?? EMPTY_STATE_UPDATE,
         ...value,
       }),
       modelUsed: 'fake-model',

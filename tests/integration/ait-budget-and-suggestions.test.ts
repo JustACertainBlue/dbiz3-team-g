@@ -3,7 +3,7 @@ import { demoRepository } from '@/lib/demo/json-repository'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
-import { installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 
 // Prod feedback 08/12: "ngân sách tầm 100-200k" was not recognized (the assistant asked again and two cards cost
 // more than 200k), and "Gợi ý thêm" stayed inside the current craft.
@@ -38,13 +38,14 @@ describe('budget ranges reach the matching filter', () => {
   beforeEach(() => demoRepository().reset())
   afterEach(() => restoreRealClients())
 
-  it.each([100000, 150000])('keeps "100-200k" as a 200.000 ₫ ceiling even when the model sends %i', async wrongValue => {
+  it('keeps "100-200k" (upper bound 200.000 đ) as ceiling and computes per-guest from group total', async () => {
     installFakeModel({
       intent: 'tour_matching',
-      conversation_delta: {
-        craft: { action: 'set', value: ['silk'], raw_span: 'lụa' },
-        group_size: { action: 'set', value: 10, raw_span: '10 khách' },
-        budget_per_person: { action: 'set', value: wrongValue, raw_span: '100-200k' },
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['silk'], unsupported_craft: null },
+        group_size: { action: 'set', value: 10 },
+        budget: { action: 'set', amount_vnd: 200000, scope: 'unspecified' },
       },
     })
     const sessionId = await openSession()
@@ -55,13 +56,18 @@ describe('budget ranges reach the matching filter', () => {
     for (const item of shown) expect(item.price_per_person).toBeLessThanOrEqual(200000)
   })
 
-  it('reads the budget with no help from the model and never filters above it', async () => {
+  it('divides total-scope budget by group_size for matching filter', async () => {
     installFakeModel({
       intent: 'tour_matching',
-      conversation_delta: { craft: { action: 'set', value: ['silk'], raw_span: 'lụa' } },
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['silk'], unsupported_craft: null },
+        group_size: { action: 'set', value: 10 },
+        budget: { action: 'set', amount_vnd: 2000000, scope: 'total' },
+      },
     })
     const sessionId = await openSession()
-    const result = await turn(sessionId, 'làm lụa, có ngân sách là 100 đến 200k rồi mà')
+    const result = await turn(sessionId, 'làm lụa cho 10 khách, tổng cả đoàn 2 triệu')
     expect(result.message.tour_preference_profile.hard_constraints.max_budget_per_person).toBe(200000)
     for (const item of (result.matching!.top_matches ?? []) as Json[]) expect(item.price_per_person).toBeLessThanOrEqual(200000)
   })
@@ -80,7 +86,13 @@ describe('"Gợi ý thêm" goes beyond the current craft', () => {
 
   it('adds at least 3 experiences of other crafts, leading with the craft the Agency asked about earlier', async () => {
     const sessionId = await openSession()
-    // The Agency asked about pottery earlier in the conversation; now the current craft is bamboo.
+    installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+      },
+    })
     await call(POST_MESSAGES, `/api/ait/sessions/${sessionId}/messages`, { sender: 'Agency', text: 'tôi thích làm gốm' }, { id: sessionId })
     const result = await call(POST_MATCHING, '/api/ait/matching', { session_id: sessionId, tour_preference_profile: profile('bamboo') })
     const extra = result.json.additional_suggestions as Json[]

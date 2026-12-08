@@ -1,67 +1,91 @@
 import { describe, expect, it } from 'vitest'
 import {
+  HANOI_PICKUP_LOCATIONS,
+  HANOI_PICKUP_NAMES,
   coordinatesForVillage,
   estimateDistanceKm,
-  isNoPickupNeeded,
-  resolveHanoiPickupLocation,
-  resolvePickupInput,
+  findPickupLocationByName,
 } from '@/lib/ai/pickup-locations'
+import { applyStructuredStateUpdate } from '@/lib/ait/conversation-delta'
+import { emptyConversationState } from '@/lib/ait/conversation-state'
+import { ALL_CATALOG_CRAFT_ENUMS } from '@/lib/matching/craft-taxonomy'
 
-describe('Hanoi pickup location normalization and village distances', () => {
-  it('maps accented, unaccented, and landmark Hanoi areas to pickup coordinates (EXT-02)', () => {
-    const accented = resolveHanoiPickupLocation('đón ở Ba Đình')
-    const unaccented = resolveHanoiPickupLocation('ba dinh')
-    const oldQuarter = resolveHanoiPickupLocation('phố cổ')
-    const oldQuarterPlain = resolveHanoiPickupLocation('pho co')
+describe('Hanoi closed pickup list, coordinate lookup, and structured pickup updates', () => {
+  it('provides closed district names and exact coordinate lookup for the LLM enum', () => {
+    expect(HANOI_PICKUP_NAMES).toContain('Ba Đình')
+    expect(HANOI_PICKUP_NAMES).toContain('Phố cổ')
+    expect(HANOI_PICKUP_LOCATIONS.length).toBe(HANOI_PICKUP_NAMES.length)
 
-    expect(accented).toBeDefined()
-    expect(accented?.address).toBe('Ba Đình')
-    expect(unaccented).toEqual(accented)
-
-    expect(oldQuarter).toBeDefined()
-    expect(oldQuarter?.address).toBe('Phố cổ')
-    expect(oldQuarterPlain).toEqual(oldQuarter)
-
-    expect(resolvePickupInput('ba dinh', true)).toMatchObject({
-      kind: 'resolved',
-      location: { address: 'Ba Đình' },
-    })
-    expect(resolvePickupInput('phố cổ', false)).toMatchObject({
-      kind: 'resolved',
-      location: { address: 'Phố cổ' },
-    })
+    expect(findPickupLocationByName('Ba Đình')).toMatchObject({ address: 'Ba Đình' })
+    expect(findPickupLocationByName('Phố cổ')).toMatchObject({ address: 'Phố cổ' })
+    expect(findPickupLocationByName('ba dinh')).toBeUndefined()
   })
 
-  it('recognizes no-pickup phrases as origin waivers (SOFT-06 / EXT-02)', () => {
-    expect(isNoPickupNeeded('không cần đón')).toBe(true)
-    expect(isNoPickupNeeded('khong can don')).toBe(true)
-    expect(isNoPickupNeeded('đoàn tự túc di chuyển')).toBe(true)
+  it('stores coordinates and distinguishes unknown, not-needed, and removed pickup states', () => {
+    const now = new Date('2026-12-08T02:00:00Z')
+    const emptyUpdate = {
+      craft: { action: 'keep', crafts: [], unsupported_craft: null },
+      group_size: { action: 'keep', value: null },
+      date: { action: 'keep', expr: null },
+      budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+      pickup: { status: 'keep', area: null, other_text: null },
+      ranking_preference: { action: 'keep', value: 'none' },
+      radius_km: { action: 'keep', value: null },
+      excluded_crafts: [],
+    }
 
-    expect(resolvePickupInput('không cần đón', true)).toMatchObject({ kind: 'waived' })
-    expect(resolvePickupInput('không cần đón', false)).toMatchObject({ kind: 'waived' })
+    const baDinh = applyStructuredStateUpdate(emptyConversationState(), {
+      ...emptyUpdate,
+      pickup: { status: 'specified', area: 'Ba Đình', other_text: null },
+    }, now, ALL_CATALOG_CRAFT_ENUMS)
+    expect(baDinh.state.origin).toBe('Ba Đình')
+    expect(baDinh.state.origin_coords?.lat).toBeCloseTo(21.0352, 2)
+
+    const other = applyStructuredStateUpdate(baDinh.state, {
+      ...emptyUpdate,
+      pickup: { status: 'unknown', area: null, other_text: 'khu trung tâm' },
+    }, now, ALL_CATALOG_CRAFT_ENUMS)
+    expect(other.pickupAmbiguous).toBe(true)
+    expect(other.state.origin).toBeUndefined()
+
+    const waived = applyStructuredStateUpdate(baDinh.state, {
+      ...emptyUpdate,
+      pickup: { status: 'not_needed', area: null, other_text: null },
+    }, now, ALL_CATALOG_CRAFT_ENUMS)
+    expect(waived.state.origin).toBeUndefined()
+    expect(waived.state.relaxed_fields).toContain('origin')
+
+    const removed = applyStructuredStateUpdate(baDinh.state, {
+      ...emptyUpdate,
+      pickup: { status: 'removed', area: null, other_text: null },
+    }, now, ALL_CATALOG_CRAFT_ENUMS)
+    expect(removed.state.origin).toBeUndefined()
+    expect(removed.state.relaxed_fields).not.toContain('origin')
   })
 
-  it('flags ambiguous pickup text only when pickup is pending and never mistakes craft villages for districts', () => {
-    expect(resolveHanoiPickupLocation('làng Bát Tràng')).toBeUndefined()
-    expect(resolvePickupInput('ở khu trung tâm', true)).toMatchObject({ kind: 'ambiguous' })
-    expect(resolvePickupInput('ở khu trung tâm', false)).toEqual({ kind: 'none' })
+  it('rejects contradictory pickup status and location fields', () => {
+    const outcome = applyStructuredStateUpdate(emptyConversationState(), {
+      craft: { action: 'keep', crafts: [], unsupported_craft: null },
+      group_size: { action: 'keep', value: null },
+      date: { action: 'keep', expr: null },
+      budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+      pickup: { status: 'not_needed', area: 'Ba Đình', other_text: null },
+      ranking_preference: { action: 'keep', value: 'none' },
+      radius_km: { action: 'keep', value: null },
+      excluded_crafts: [],
+    }, new Date('2026-12-08T02:00:00Z'), ALL_CATALOG_CRAFT_ENUMS)
+
+    expect(outcome.state.origin).toBeUndefined()
+    expect(outcome.errors).toContain('pickup_not_needed_cannot_include_location')
   })
 
   it('computes distinct non-zero distances from Hanoi pickup points to villages', () => {
-    const baDinh = resolveHanoiPickupLocation('Ba Đình')!
-    const hoanKiem = resolveHanoiPickupLocation('Phố cổ')!
-    const batTrang = coordinatesForVillage('Làng gốm Bát Tràng')
-    const vanPhuc = coordinatesForVillage('Làng lụa Vạn Phúc')
+    const baDinh = findPickupLocationByName('Ba Đình')!
+    const phoCo = findPickupLocationByName('Phố cổ')!
+    const batTrang = coordinatesForVillage('Làng gốm Bát Tràng')!
+    const vanPhuc = coordinatesForVillage('Làng lụa Vạn Phúc')!
 
-    expect(batTrang).toBeDefined()
-    expect(vanPhuc).toBeDefined()
-
-    const bdToBatTrang = estimateDistanceKm(baDinh, batTrang!)
-    const hkToBatTrang = estimateDistanceKm(hoanKiem, batTrang!)
-    const bdToVanPhuc = estimateDistanceKm(baDinh, vanPhuc!)
-
-    expect(bdToBatTrang).toBeGreaterThan(10)
-    expect(hkToBatTrang).toBeLessThan(bdToBatTrang)
-    expect(bdToVanPhuc).toBeGreaterThan(5)
+    expect(estimateDistanceKm(phoCo, batTrang)).toBeLessThan(estimateDistanceKm(baDinh, batTrang))
+    expect(estimateDistanceKm(baDinh, vanPhuc)).toBeGreaterThan(5)
   })
 })

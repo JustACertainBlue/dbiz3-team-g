@@ -12,7 +12,7 @@
 import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/ai/safe-error'
 import { sessionContextFromRequest } from '@/lib/auth/session'
-import { getMatchingSession, getMessages } from '@/lib/matching/session-service'
+import { getMatchingSession } from '@/lib/matching/session-service'
 import { getVerifiedCandidates } from '@/lib/matching/candidate-repo'
 import { applyHardConstraints } from '@/lib/matching/constraint-engine'
 import { rankCandidates } from '@/lib/matching/scoring-engine'
@@ -27,11 +27,12 @@ import { listableRows } from '@/lib/explore/v3-home'
 import { craftDisplay, matchingCardView, profileGuests } from '@/lib/matching/card-data'
 import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
 import { craftLabelVi } from '@/lib/ai/turn-guards'
-import { classifyCandidateCraft, detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
+import { classifyCandidateCraft, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
+import { loadConversationState } from '@/lib/ai/conversation-store'
 import {
   coordinatesForVillage,
   estimateDistanceKm,
-  resolveHanoiPickupLocation,
+  findPickupLocationByName,
 } from '@/lib/ai/pickup-locations'
 
 export async function POST(request: Request) {
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
       : typeof rawOrigin?.address === 'string'
         ? rawOrigin.address
         : undefined
-    const resolvedPickup = originName ? resolveHanoiPickupLocation(originName) : undefined
+    const resolvedPickup = originName ? findPickupLocationByName(originName) : undefined
     const pickupCoords = typeof rawOrigin?.lat === 'number' && typeof rawOrigin?.lng === 'number'
       ? { lat: rawOrigin.lat, lng: rawOrigin.lng }
       : resolvedPickup
@@ -193,12 +194,14 @@ export async function POST(request: Request) {
         ...c,
         craft_display: craftDisplay(exploreSeed, c.experience_id),
       }))
-      const history = body.session_id ? await getMessages(body.session_id) : []
-      const agencyTexts = history.filter(item => item.sender?.toLowerCase() !== 'assistant').map(item => item.text)
-      for (const text of [...agencyTexts].reverse()) {
-        for (const craft of detectAllCraftPreferences(text)) {
-          if (!requestedCrafts.includes(craft) && !recentCrafts.includes(craft)) recentCrafts.push(craft)
-        }
+      const sessionState = body.session_id ? await loadConversationState(body.session_id) : undefined
+      const historyCrafts = (sessionState?.turn_history ?? []).flatMap(entry => {
+        const val = entry.slots.craft?.value
+        return Array.isArray(val) ? val : typeof val === 'string' ? [val] : []
+      })
+      for (const rawCraft of [...historyCrafts].reverse()) {
+        const craft = normalizeCraftPreference(rawCraft)
+        if (craft && !requestedCrafts.includes(craft) && !recentCrafts.includes(craft)) recentCrafts.push(craft)
       }
     }
     const recs = await buildRecommendations(ranked.map(c => ({

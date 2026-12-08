@@ -3,7 +3,7 @@ import { demoRepository } from '@/lib/demo/json-repository'
 import { loadConversationState } from '@/lib/ai/conversation-store'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
-import { installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 
 type Handler = (request: never, context?: never) => Promise<Response>
 const POST_SESSIONS = (sessionsRoute as unknown as { POST: Handler }).POST
@@ -47,7 +47,14 @@ describe('invalid or unsupported requests are answered before the model is calle
 
   it('"làm lại từ đầu" clears the criteria', async () => {
     const id = await newSession()
-    installFakeModel({ extracted_context: { group_size: 10, craft_preference: 'pottery' } })
+    installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+        group_size: { action: 'set', value: 10 },
+      },
+    })
     await send(id, 'Đoàn 10 khách làm gốm')
     expect((await loadConversationState(id)).group_size).toBe(10)
     const model = installFakeModel({})

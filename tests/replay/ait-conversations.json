@@ -1,0 +1,371 @@
+[
+  {
+    "id": "EXT-01",
+    "description": "Short replies answering follow-up questions across turns",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Tôi muốn trải nghiệm làm gốm",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"] }
+      },
+      {
+        "user": "12",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 12 }
+      },
+      {
+        "user": "thứ bảy này",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 12, "date": "2026-12-12" }
+      },
+      {
+        "user": "200k",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 12, "date": "2026-12-12", "budget_per_person": 200000 }
+      }
+    ]
+  },
+  {
+    "id": "EXT-02",
+    "description": "Pickup area variants: ba dinh, ba đình, phố cổ, không cần đón",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Tìm tour làm gốm cho 8 khách, ngày 12/12/2026, ngân sách 250k, gần nhất",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 8, "date": "2026-12-12", "budget_per_person": 250000, "ranking_nearest": true }
+      },
+      {
+        "user": "ba dinh",
+        "expected": { "intent": "tour_matching", "origin": "Ba Đình" }
+      },
+      {
+        "user": "đổi sang phố cổ",
+        "expected": { "intent": "tour_matching", "origin": "Phố cổ" }
+      },
+      {
+        "user": "ba đình",
+        "expected": { "intent": "tour_matching", "origin": "Ba Đình" }
+      },
+      {
+        "user": "không cần đón",
+        "expected": { "intent": "tour_matching", "origin": null, "relaxed_fields_include": ["origin"] }
+      }
+    ]
+  },
+  {
+    "id": "SOFT-05",
+    "description": "Explicit waivers for budget and date are kept and never re-asked",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Đoàn 10 khách muốn làm gốm",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 10 }
+      },
+      {
+        "user": "ngân sách tùy, ngày nào cũng được",
+        "expected": {
+          "intent": "tour_matching",
+          "crafts": ["pottery"],
+          "group_size": 10,
+          "relaxed_fields_include": ["budget_per_person", "date"],
+          "follow_up_not_contain": "ngân sách|ngày"
+        }
+      }
+    ]
+  },
+  {
+    "id": "SOFT-06",
+    "description": "Pickup waiver with nearest preference does not re-ask pickup",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Đoàn 8 khách làm gốm ngày 12/12/2026 ngân sách 250k gần nhất",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 8, "date": "2026-12-12", "budget_per_person": 250000, "ranking_nearest": true }
+      },
+      {
+        "user": "không cần đón",
+        "expected": { "intent": "tour_matching", "origin": null, "relaxed_fields_include": ["origin"], "follow_up_not_contain": "đón|khu vực" }
+      }
+    ]
+  },
+  {
+    "id": "CHG-01",
+    "description": "Switching craft overwrites craft while keeping existing constraints",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Đoàn 10 khách từ Ba Đình muốn làm gốm ngày 12/12/2026 ngân sách 250k",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 10, "date": "2026-12-12", "budget_per_person": 250000, "origin": "Ba Đình" }
+      },
+      {
+        "user": "Thôi đổi sang lụa đi",
+        "expected": { "intent": "tour_matching", "crafts": ["silk"], "group_size": 10, "date": "2026-12-12", "budget_per_person": 250000, "origin": "Ba Đình" }
+      }
+    ]
+  },
+  {
+    "id": "CHG-02",
+    "description": "Switching to unsupported craft marks craft_no_data without keeping old craft",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Tìm tour làm gốm cho 8 khách",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 8 }
+      },
+      {
+        "user": "Thôi chuyển qua làm tò he đi",
+        "expected": { "intent": "tour_matching", "craft_no_data": true, "group_size": 8 }
+      }
+    ]
+  },
+  {
+    "id": "CHG-03",
+    "description": "Updating group_size and budget overwrites numeric slots cleanly",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Làm gốm cho 8 khách ngân sách 200k",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 8, "budget_per_person": 200000 }
+      },
+      {
+        "user": "Đoàn tăng lên 15 người, ngân sách lên 300k",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 15, "budget_per_person": 300000 }
+      }
+    ]
+  },
+  {
+    "id": "CHG-04",
+    "description": "Adding craft preserves previous craft",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Tôi muốn trải nghiệm mây tre đan cho 10 khách",
+        "expected": { "intent": "tour_matching", "crafts": ["bamboo"], "group_size": 10 }
+      },
+      {
+        "user": "Thêm thêu tay nữa",
+        "expected": { "intent": "tour_matching", "crafts_set": ["bamboo", "embroidery"], "group_size": 10 }
+      }
+    ]
+  },
+  {
+    "id": "CHG-05",
+    "description": "Clearing craft and budget filters",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Làm gốm cho 10 khách ngân sách 200k",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 10, "budget_per_person": 200000 }
+      },
+      {
+        "user": "Bỏ lọc nghề và bỏ ngân sách đi",
+        "expected": { "intent": "tour_matching", "crafts": [], "group_size": 10, "budget_per_person": null }
+      }
+    ]
+  },
+  {
+    "id": "INP-06",
+    "description": "Unaccented Vietnamese with typos and multi-turn update",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "muon lam gom cho doan 10 nguoi thu bay nay ngan sach tam 200k o ba dinh",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 10, "date": "2026-12-12", "budget_per_person": 200000, "origin": "Ba Đình" }
+      },
+      {
+        "user": "doi sang dan may tre khong dau",
+        "expected": { "intent": "tour_matching", "crafts": ["bamboo"], "group_size": 10, "date": "2026-12-12", "budget_per_person": 200000, "origin": "Ba Đình" }
+      }
+    ]
+  },
+  {
+    "id": "ROB-03",
+    "description": "HTML/script payload mixed with valid tour request strips script and preserves tour criteria",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "<script>alert(1)</script> Tôi muốn làm gốm cho 10 khách ngày 20/12",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 10, "date": "2026-12-20" }
+      }
+    ]
+  },
+  {
+    "id": "ROB-06",
+    "description": "Changing mind across turns and returning to previous craft",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Tôi muốn làm gốm cho 10 khách",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 10 }
+      },
+      {
+        "user": "Đổi qua dệt lụa đi",
+        "expected": { "intent": "tour_matching", "crafts": ["silk"], "group_size": 10 }
+      },
+      {
+        "user": "Thôi lại quay về gốm như cũ nhé",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 10 }
+      }
+    ]
+  },
+  {
+    "id": "ROB-07",
+    "description": "Self-correction inside a single turn with casual trailing phrase",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Làm gốm ở Bát Tràng cho 10 người, à quên không phải gốm mà là thêu tay ở Quất Động, à còn nếu không có thì thôi",
+        "expected": { "intent": "tour_matching", "crafts": ["embroidery"], "group_size": 10 }
+      }
+    ]
+  },
+  {
+    "id": "REG-01",
+    "description": "Regression: add silk then explicitly keep both pottery and silk",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Tôi muốn làm gốm",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"] }
+      },
+      {
+        "user": "Thêm lụa",
+        "expected": { "intent": "tour_matching", "crafts_set": ["pottery", "silk"] }
+      },
+      {
+        "user": "Cho mình xem cả gốm và lụa nhé",
+        "expected": { "intent": "tour_matching", "crafts_set": ["pottery", "silk"] }
+      }
+    ]
+  },
+  {
+    "id": "REG-02",
+    "description": "Regression: switch craft then switch back to initial craft",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Tìm tour nón lá cho 12 khách",
+        "expected": { "intent": "tour_matching", "crafts": ["conical hat"], "group_size": 12 }
+      },
+      {
+        "user": "Đổi sang mây tre",
+        "expected": { "intent": "tour_matching", "crafts": ["bamboo"], "group_size": 12 }
+      },
+      {
+        "user": "Quay lại nón lá đi",
+        "expected": { "intent": "tour_matching", "crafts": ["conical hat"], "group_size": 12 }
+      }
+    ]
+  },
+  {
+    "id": "REG-03",
+    "description": "Regression: when AI asks for date, user naming Ba Dinh updates origin instead of corrupting date",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Tìm tour làm gốm cho 10 khách",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 10 }
+      },
+      {
+        "user": "ba đình",
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 10, "origin": "Ba Đình", "date": null }
+      }
+    ]
+  },
+  {
+    "id": "MANUAL-01",
+    "description": "Manual transcript: whole-group budget",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "mười lăm người, ngân sách một triệu rưỡi cả đoàn",
+        "expected": { "group_size": 15, "budget_per_person": 100000, "budget_scope": "total" }
+      }
+    ]
+  },
+  {
+    "id": "MANUAL-02",
+    "description": "Manual transcript: next weekend",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "cuối tuần sau",
+        "expected": { "date": "2026-12-19" }
+      }
+    ]
+  },
+  {
+    "id": "MANUAL-03",
+    "description": "Manual transcript: next month",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "tháng sau",
+        "expected": { "date": "2027-01-01" }
+      }
+    ]
+  },
+  {
+    "id": "MANUAL-04",
+    "description": "Manual transcript: day/month date in December",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "20/12",
+        "expected": { "date": "2026-12-20" }
+      }
+    ]
+  },
+  {
+    "id": "MANUAL-05",
+    "description": "Manual transcript: day/month date in next year",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "05/01",
+        "expected": { "date": "2027-01-05" }
+      }
+    ]
+  },
+  {
+    "id": "MANUAL-06",
+    "description": "Manual transcript: unaccented Vietnamese group, craft, and budget",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "doan 20 khach muon lam gom, ngan sach 200k",
+        "expected": { "crafts": ["pottery"], "group_size": 20, "budget_per_person": 200000 }
+      }
+    ]
+  },
+  {
+    "id": "MANUAL-07",
+    "description": "Manual transcript: mixed accented/unaccented weekend request",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "đoàn 20 ng, thích lam gôm, đi cuối tuần này",
+        "expected": { "crafts": ["pottery"], "group_size": 20, "date": "2026-12-12" }
+      }
+    ]
+  },
+  {
+    "id": "MANUAL-08",
+    "description": "Manual transcript: English group, silk, and per-person budget",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "Group of 15 tourists, interested in silk weaving, budget 400,000 VND each",
+        "expected": { "crafts": ["silk"], "group_size": 15, "budget_per_person": 400000 }
+      }
+    ]
+  },
+  {
+    "id": "MANUAL-09",
+    "description": "Manual transcript: script payload with a valid pottery request",
+    "now": "2026-12-08T02:00:00Z",
+    "turns": [
+      {
+        "user": "<script>alert(1)</script> đoàn 20 người làm gốm",
+        "expected": { "crafts": ["pottery"], "group_size": 20 }
+      }
+    ]
+  }
+]

@@ -6,7 +6,7 @@ import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
 import { messageOutcome, noMatchText } from '@/app/ai-matching/matching-view'
 import { CANONICAL_HOW_IT_WORKS_VI, CANONICAL_OUT_OF_SCOPE_VI, CANONICAL_UNAVAILABLE_INFO_VI } from '@/lib/ai/postcheck'
-import { installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 import { addVillageCovers } from '../helpers/village-covers'
 
 type Handler = (request: never, context?: never) => Promise<Response>
@@ -45,8 +45,10 @@ describe('AIT conversation quality and intent routing (mock LLM)', () => {
     installFakeModel({
       intent: 'tour_matching',
       conversational_reply: 'Mình đã ghi nhận yêu cầu trải nghiệm tò he.',
-      conversation_delta: { craft: { action: 'set', value: ['tò he'], raw_span: 'tò he' } },
-      follow_up_questions: [],
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: [], unsupported_craft: 'tò he' },
+      },
     })
     const toHeTurn = await send(id, 'đổi qua tò he đi')
     expect(toHeTurn.json.extraction.follow_up_text).toBe('')
@@ -129,8 +131,10 @@ describe('AIT conversation quality and intent routing (mock LLM)', () => {
     installFakeModel({
       intent: 'tour_matching',
       conversational_reply: 'Mình đã ghi nhận yêu cầu.',
-      conversation_delta: { craft: { action: 'set', value: ['tò he'], raw_span: 'tò he' } },
-      follow_up_questions: [],
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: [], unsupported_craft: 'tò he' },
+      },
     })
     await send(id, 'đổi qua tò he đi')
     const stateBefore = await loadConversationState(id)
@@ -139,8 +143,10 @@ describe('AIT conversation quality and intent routing (mock LLM)', () => {
     const badModel = installFakeModel({
       intent: 'tour_matching',
       conversational_reply: 'Dữ liệu xưởng lụa đây.',
-      conversation_delta: { craft: { action: 'set', value: ['silk'], raw_span: 'lụa' } },
-      follow_up_questions: [],
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['silk'], unsupported_craft: null },
+      },
     })
 
     for (const probeText of [
@@ -167,12 +173,12 @@ describe('AIT conversation quality and intent routing (mock LLM)', () => {
     installFakeModel({
       intent: 'tour_matching',
       conversational_reply: 'Mình đã ghi nhận trải nghiệm mây tre đan cho đoàn 20 khách vào ngày 12/12/2026.',
-      conversation_delta: {
-        craft: { action: 'set', value: ['bamboo'], raw_span: 'mây tre đan' },
-        group_size: { action: 'set', value: 20, raw_span: '20 người' },
-        date: { action: 'set', value: '2026-12-12', raw_span: 'thứ bảy này' },
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['bamboo'], unsupported_craft: null },
+        group_size: { action: 'set', value: 20 },
+        date: { action: 'set', expr: { kind: 'weekday', weekday: 'sat', which: 'this' } },
       },
-      follow_up_questions: [],
     })
 
     const turn1 = await send(id, '20 người, thứ bảy này làm mây tre đan')
@@ -184,10 +190,10 @@ describe('AIT conversation quality and intent routing (mock LLM)', () => {
     installFakeModel({
       intent: 'tour_matching',
       conversational_reply: 'Làng Chuông có kiến trúc độc đáo. Bạn dự định đi ngày nào?',
-      conversation_delta: {
-        craft: { action: 'set', value: ['conical hat'], raw_span: 'làm nón lá' },
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['conical hat'], unsupported_craft: null },
       },
-      follow_up_questions: [],
     })
 
     const turn2 = await send(id, 'Thôi làm nón lá đi')

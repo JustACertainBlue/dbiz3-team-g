@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CloudflareAiClient, type CloudflareChatMessage } from '@/lib/ai/cloudflare-client'
 import { ConversationalAiService } from '@/lib/ai/llm-service'
 import { OpenRouterClient } from '@/lib/ai/openrouter-client'
-import { applyConversationDelta, validateConversationDelta } from '@/lib/ait/conversation-delta'
+import { applyStructuredStateUpdate } from '@/lib/ait/conversation-delta'
 import { emptyConversationState } from '@/lib/ait/conversation-state'
+import { ALL_CATALOG_CRAFT_ENUMS } from '@/lib/matching/craft-taxonomy'
 import { demoRepository } from '@/lib/demo/json-repository'
 import { hasRecommendationDetails, recommendationCardView } from '@/app/ai-matching/card-view'
 import { applyHardConstraints } from '@/lib/matching/constraint-engine'
@@ -74,186 +75,62 @@ describe('AIT result-quality regressions', () => {
     ConversationalAiService.setClients(new CloudflareAiClient(), new OpenRouterClient())
   })
 
-  it('parses the captured live relative date “cuối tuần này” as an upcoming Saturday', () => {
-    expect(extractTourDate('đi cuối tuần này', new Date('2026-12-06T12:00:00+07:00')))
-      .toBe('2026-12-12')
+  it('resolves relative weekend and per-person / total budget cleanly via structured state', () => {
+    const now = new Date('2026-12-06T12:00:00+07:00')
+    const out = applyStructuredStateUpdate(emptyConversationState(), {
+      craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+      group_size: { action: 'set', value: 15 },
+      date: { action: 'set', expr: { kind: 'weekend', which: 'this' } },
+      budget: { action: 'set', amount_vnd: 300000, scope: 'per_person' },
+      pickup: { status: 'keep', area: null, other_text: null },
+      ranking_preference: { action: 'keep', value: 'none' },
+      radius_km: { action: 'keep', value: null },
+      excluded_crafts: [],
+    }, now, ALL_CATALOG_CRAFT_ENUMS)
+
+    expect(out.errors).toEqual([])
+    expect(out.state.date).toBe('2026-12-12')
+    expect(out.state.budget_per_person).toBe(300000)
+    expect(out.state.crafts).toEqual(['pottery'])
   })
 
-  it('accepts a grounded live “cuối tuần này” date delta', () => {
-    const validation = validateConversationDelta(
-      { date: { action: 'set', value: '2026-12-12', raw_span: 'cuối tuần này' } },
-      'Đoàn 15 người, đi cuối tuần này, ngân sách 300.000 đ/khách, thích gốm',
-      [],
-      emptyConversationState(),
-      new Date('2026-12-06T12:00:00+07:00'),
-    )
-
-    expect(validation.rejected).toEqual([])
-    expect(validation.accepted.date?.value).toBe('2026-12-12')
-  })
-
-  it('uses the live 300.000 đ/khách value as per-person budget and removes the repeated budget chip', () => {
-    const validation = validateConversationDelta(
-      {
-        budget_per_person: { action: 'set', value: 300000, raw_span: 'ngân sách 300.000 đ/khách' },
-        budget_basis: { action: 'set', value: 'group_total', raw_span: 'ngân sách 300.000 đ/khách' },
-      },
-      'Đoàn 15 người, đi cuối tuần này, ngân sách 300.000 đ/khách, thích gốm',
-      [],
-      { ...emptyConversationState(), group_size: 15 },
-      new Date('2026-12-06T12:00:00+07:00'),
-    )
-
-    expect(validation.rejected).toEqual([])
-    expect(validation.accepted.budget_per_person?.value).toBe(300000)
-    expect(validation.accepted.budget_basis?.value).toBe('per_person')
-  })
-
-  it('LLM craft arrays replace prior craft state, preserve multiple crafts, and clear to no filter', () => {
+  it('structured craft arrays replace prior craft state, preserve multiple crafts, and clear or mark unsupported crafts', () => {
+    const now = new Date('2026-12-01')
+    const emptyUpdate = {
+      craft: { action: 'keep', crafts: [], unsupported_craft: null },
+      group_size: { action: 'keep', value: null },
+      date: { action: 'keep', expr: null },
+      budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+      pickup: { status: 'keep', area: null, other_text: null },
+      ranking_preference: { action: 'keep', value: 'none' },
+      radius_km: { action: 'keep', value: null },
+      excluded_crafts: [],
+    }
     const original = { ...emptyConversationState(), craft: 'pottery', crafts: ['pottery'] }
-    const changed = validateConversationDelta(
-      { craft: { action: 'set', value: ['bamboo'], raw_span: 'Đổi sang mây tre' } },
-      'Đổi sang mây tre',
-      [],
-      original,
-    )
-    expect(changed.rejected).toEqual([])
-    expect(applyConversationDelta(original, changed, new Date('2026-12-01')).crafts).toEqual(['bamboo'])
+    const replaced = applyStructuredStateUpdate(original, {
+      ...emptyUpdate,
+      craft: { action: 'set', crafts: ['bamboo'], unsupported_craft: null },
+    }, now, ALL_CATALOG_CRAFT_ENUMS)
+    expect(replaced.state.crafts).toEqual(['bamboo'])
 
-    const priorSilk = { ...emptyConversationState(), craft: 'silk', crafts: ['silk'] }
-    const multiple = validateConversationDelta(
-      { craft: { action: 'set', value: ['bamboo', 'silk'], raw_span: 'thêm mây tre nữa' } },
-      'thêm mây tre nữa',
-      [],
-      priorSilk,
-    )
-    expect(applyConversationDelta(priorSilk, multiple, new Date('2026-12-01')).crafts).toEqual(['bamboo', 'silk'])
+    const multiple = applyStructuredStateUpdate(replaced.state, {
+      ...emptyUpdate,
+      craft: { action: 'set', crafts: ['bamboo', 'silk'], unsupported_craft: null },
+    }, now, ALL_CATALOG_CRAFT_ENUMS)
+    expect(multiple.state.crafts).toEqual(['bamboo', 'silk'])
 
-    const cleared = validateConversationDelta(
-      { craft: { action: 'set', value: [], raw_span: 'Bỏ lọc nghề' } },
-      'Bỏ lọc nghề',
-      [],
-      original,
-    )
-    expect(applyConversationDelta(original, cleared, new Date('2026-12-01')).crafts).toEqual([])
-  })
+    const cleared = applyStructuredStateUpdate(multiple.state, {
+      ...emptyUpdate,
+      craft: { action: 'remove', crafts: [], unsupported_craft: null },
+    }, now, ALL_CATALOG_CRAFT_ENUMS)
+    expect(cleared.state.crafts).toBeUndefined()
 
-  it('accepts and canonicalizes the captured live LLM craft phrase for A1', () => {
-    const rawResponse = JSON.parse(`{
-      "intent":"tour_matching",
-      "conversational_reply":"Làm mây tre đan là một hoạt động thú vị.",
-      "missing_primary":[],
-      "conversation_delta":{
-        "craft":{"action":"set","value":["mây tre đan"],"raw_span":"làm mây tre đan"}
-      },
-      "is_tour_complete":false,
-      "follow_up_questions":[]
-    }`)
-
-    const validation = validateConversationDelta(
-      rawResponse.conversation_delta,
-      'Tôi muốn trải nghiệm làm mây tre đan',
-      [],
-      emptyConversationState(),
-    )
-
-    expect(validation.rejected).toEqual([])
-    expect(validation.accepted.craft?.value).toEqual(['bamboo'])
-    expect(applyConversationDelta(emptyConversationState(), validation, new Date()).crafts).toEqual(['bamboo'])
-  })
-
-  it('uses the captured A2 bad clear response as a prompt regression, not server-side intent detection', () => {
-    const rawResponse = JSON.parse(`{
-      "intent":"platform_guidance",
-      "conversational_reply":"Bạn muốn trải nghiệm làm nón lá.",
-      "missing_primary":[],
-      "conversation_delta":{
-        "craft":{"action":"clear","raw_span":"Thôi làm nón lá đi"},
-        "follow_up_questions":[]
-      }
-    }`)
-    const current = { ...emptyConversationState(), craft: 'silk', crafts: ['silk'] }
-    const validation = validateConversationDelta(
-      rawResponse.conversation_delta,
-      'Thôi làm nón lá đi',
-      ['Tôi thích dệt lụa'],
-      current,
-    )
-
-    expect(validation.accepted.craft).toBeUndefined()
-    expect(validation.rejected).toContainEqual({ slot: 'craft', reason: 'clear_not_explicitly_requested' })
-    expect(applyConversationDelta(current, validation, new Date()).crafts).toEqual(['silk'])
-    expect(buildSystemPrompt()).toContain(
-      '“Thôi làm nón lá đi” replaces the previous craft: set craft to ["conical hat"] and keep intent as tour_matching.',
-    )
-    expect(buildSystemPrompt()).toContain(
-      'Exact example: prior craft ["silk"] + latest “Không lụa nữa, nghề nào cũng được” → intent "tour_matching", craft action "set" with value [], then search without a craft filter.',
-    )
-    expect(buildSystemPrompt()).toContain(
-      'Exact example: prior craft ["bamboo"] + latest “Thêm nón lá nữa” → craft ["bamboo", "conical hat"], not just ["conical hat"].',
-    )
-    expect(buildSystemPrompt()).toContain(
-      'For craft additions, action is always "set", raw_span quotes only the latest user turn, and the set value includes prior crafts: prior ["silk"] + “Thêm mây tre nữa” → {"action":"set","value":["silk","bamboo"],"raw_span":"Thêm mây tre nữa"}.',
-    )
-  })
-
-  it('uses the captured A9 raw response to keep a bare water-puppetry request on the craft-matching path', () => {
-    const rawResponse = JSON.parse(`{
-      "intent":"tour_matching",
-      "conversation_delta":{
-        "experience_types":{"action":"set","value":["Cultural Show"],"raw_span":"rối nước"}
-      }
-    }`)
-    const validation = validateConversationDelta(
-      rawResponse.conversation_delta,
-      'Rối nước',
-      [],
-      emptyConversationState(),
-    )
-
-    expect(validation.accepted.craft).toBeUndefined()
-    expect(buildSystemPrompt()).toContain(
-      'Exact example: latest user turn “Rối nước” → intent "tour_matching", craft action "set" with value ["water puppetry"] and raw_span "Rối nước"; do not classify it as experience_types "Cultural Show" or platform guidance.',
-    )
-  })
-
-  it('accepts the captured live A4 empty-craft response despite the harmless “ngành nghề” raw-span variant', () => {
-    const rawResponse = JSON.parse(`{
-      "intent":"tour_matching",
-      "conversation_delta":{
-        "craft":{"action":"set","value":[],"raw_span":"ngành nghề nào cũng được"}
-      }
-    }`)
-    const current = { ...emptyConversationState(), craft: 'silk', crafts: ['silk'] }
-    const validation = validateConversationDelta(
-      rawResponse.conversation_delta,
-      'Không lụa nữa, nghề nào cũng được',
-      ['Tôi thích dệt lụa'],
-      current,
-    )
-
-    expect(validation.rejected).toEqual([])
-    expect(applyConversationDelta(current, validation, new Date()).crafts).toEqual([])
-  })
-
-  it.each([
-    ['conical drum', 'làm kèn trống', 'Tôi muốn làm kèn trống'],
-    ['conical hat', 'tò he', 'Tôi muốn làm tò he'],
-  ])('does not let the captured unsupported-craft response map "%s" to a catalog craft', (value, rawSpan, userText) => {
-    const rawResponse = JSON.parse(JSON.stringify({
-      intent: 'tour_matching',
-      conversation_delta: { craft: { action: 'set', value: [value], raw_span: rawSpan } },
-    }))
-    const validation = validateConversationDelta(
-      rawResponse.conversation_delta,
-      userText,
-      [],
-      emptyConversationState(),
-    )
-
-    expect(validation.accepted.craft).toBeUndefined()
-    expect(validation.unsupported.craft?.value).toBe(rawSpan)
-    expect(applyConversationDelta(emptyConversationState(), validation, new Date()).craft_no_data).toBe(true)
+    const unsupported = applyStructuredStateUpdate(original, {
+      ...emptyUpdate,
+      craft: { action: 'set', crafts: [], unsupported_craft: 'tò he' },
+    }, now, ALL_CATALOG_CRAFT_ENUMS)
+    expect(unsupported.state.craft_no_data).toBe(true)
+    expect(unsupported.state.crafts).toEqual(['tò he'])
   })
 
   it('hard-filters Other candidates by fine craft using provider name before experience name', async () => {
@@ -510,7 +387,7 @@ describe('AIT result-quality regressions', () => {
       experience_id: 'exp-1',
       provider_id: 'provider-1',
       explanation: ' ',
-      card: { distance: '', tags: [], highlights: ['  ', ' Điểm nổi bật ' ] } as never,
+      card: { distance: '', tags: [], highlights: ['  ', ' Điểm nổi bật '] } as never,
     })
     expect(view.highlights).toEqual(['Điểm nổi bật'])
     expect(hasRecommendationDetails({ why: ' ', highlights: ['  '] })).toBe(false)

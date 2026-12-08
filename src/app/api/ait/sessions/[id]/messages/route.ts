@@ -95,6 +95,13 @@ async function handlePost(
     if (configured) {
       try {
         const turn = await runLlmTurn(params.id, allMessages, { isRetry })
+        if (!isRetry) {
+          const assistantText = [turn.extraction.conversational_reply, turn.extraction.follow_up_text]
+            .filter(Boolean)
+            .join(' ')
+            .trim()
+          if (assistantText) await addMessage(params.id, 'Assistant', assistantText)
+        }
         return NextResponse.json({ message, ...turn }, { status: isRetry ? 200 : 201 })
       } catch (error) {
         if (!(error instanceof AiServiceUnavailableError)) throw error

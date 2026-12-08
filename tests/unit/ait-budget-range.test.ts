@@ -1,68 +1,42 @@
 import { describe, expect, it } from 'vitest'
-import { deterministicBudgetOperation, parseBudgetRange } from '@/lib/ait/budget'
-import { validateConversationDelta } from '@/lib/ait/conversation-delta'
+import { normalizeBudgetVnd } from '@/lib/ait/budget'
+import { applyStructuredStateUpdate } from '@/lib/ait/conversation-delta'
 import { emptyConversationState } from '@/lib/ait/conversation-state'
-import { withDeterministicBudget } from '@/lib/ai/llm-service'
+import { ALL_CATALOG_CRAFT_ENUMS } from '@/lib/matching/craft-taxonomy'
 
-describe('budget ranges written the way Agencies write them', () => {
-  it.each([
-    ['ngân sách tầm 100-200k', 100000, 200000],
-    ['có ngân sách là 100 đến 200k rồi mà', 100000, 200000],
-    ['từ 100k tới 200k', 100000, 200000],
-    ['100k – 200k một khách', 100000, 200000],
-    ['khoảng 1-2 triệu', 1000000, 2000000],
-    ['100.000-200.000 đ', 100000, 200000],
-    ['200k-100k', 100000, 200000],
-  ])('"%s"', (text, min, max) => {
-    const range = parseBudgetRange(text)
-    expect(range).toMatchObject({ min, max })
-    expect(text).toContain(range!.span)
+describe('pure VND budget normalization after structured LLM output', () => {
+  it('defaults unspecified scope and per_person scope to per-guest budget', () => {
+    expect(normalizeBudgetVnd(200000, 'unspecified', 10)).toEqual({ per_person: 200000, basis: 'per_person' })
+    expect(normalizeBudgetVnd(250000, 'per_person', 8)).toEqual({ per_person: 250000, basis: 'per_person' })
   })
 
-  it('does not read group sizes or dates as money', () => {
-    expect(parseBudgetRange('15-20 khách đi ngày 15/12')).toBeUndefined()
-    expect(deterministicBudgetOperation('20 khách đi ngày 15/12')).toBeUndefined()
+  it('divides total scope by group_size and waits when group_size is missing', () => {
+    expect(normalizeBudgetVnd(2000000, 'total', 10)).toEqual({ per_person: 200000, basis: 'group_total' })
+    expect(normalizeBudgetVnd(2000000, 'total', undefined)).toEqual({ basis: 'group_total' })
   })
 
-  it('leaves a total for the whole group to the model', () => {
-    expect(deterministicBudgetOperation('tổng ngân sách cả đoàn 5 triệu')).toBeUndefined()
-  })
-
-  it('uses a single amount only with a budget cue word', () => {
-    expect(deterministicBudgetOperation('ngân sách dưới 200k')).toMatchObject({ value: 200000, fromRange: false })
-    expect(deterministicBudgetOperation('xưởng 200k')).toBeUndefined()
-  })
-})
-
-describe('the model cannot lose or distort a budget range', () => {
-  const text = '20 khách đi ngày 15/12, ngân sách tầm 100-200k'
-
-  it('normalizes a lower-bound or middle value from the model to the upper bound', () => {
-    for (const wrong of [100000, 150000, 200000]) {
-      const validation = validateConversationDelta(
-        { budget_per_person: { action: 'set', value: wrong, raw_span: '100-200k' } },
-        text, [], { ...emptyConversationState(), group_size: 20 },
-      )
-      expect(validation.rejected).toEqual([])
-      expect(validation.accepted.budget_per_person?.value).toBe(200000)
+  it('recomputes per-person budget when group_size arrives or changes after a total-scope budget', () => {
+    const now = new Date('2026-12-08T02:00:00Z')
+    const baseUpdate = {
+      craft: { action: 'keep', crafts: [], unsupported_craft: null },
+      group_size: { action: 'keep', value: null },
+      date: { action: 'keep', expr: null },
+      budget: { action: 'set', amount_vnd: 3000000, scope: 'total' },
+      pickup: { status: 'keep', area: null, other_text: null },
+      ranking_preference: { action: 'keep', value: 'none' },
+      radius_km: { action: 'keep', value: null },
+      excluded_crafts: [],
     }
-  })
+    const turn1 = applyStructuredStateUpdate(emptyConversationState(), baseUpdate, now, ALL_CATALOG_CRAFT_ENUMS)
+    expect(turn1.state.budget_per_person).toBeUndefined()
+    expect(turn1.state.budget_amount_raw).toBe(3000000)
 
-  it('adds the budget when the model omitted it, and replaces a wrong value for a range', () => {
-    const added = withDeterministicBudget({ group_size: { action: 'set', value: 20, raw_span: '20 khách' } }, text) as Record<string, any>
-    expect(added.budget_per_person).toMatchObject({ value: 200000, raw_span: '100-200k' })
-    expect(added.group_size).toBeDefined()
-    const replaced = withDeterministicBudget({ budget_per_person: { action: 'set', value: 100000, raw_span: '100-200k' } }, text) as Record<string, any>
-    expect(replaced.budget_per_person.value).toBe(200000)
-    const validation = validateConversationDelta(added, text, [], { ...emptyConversationState(), group_size: 20 })
-    expect(validation.rejected).toEqual([])
-    expect(validation.accepted.budget_per_person?.value).toBe(200000)
-  })
-
-  it('keeps an explicit clear and does not touch a text without money', () => {
-    const clear = { budget_per_person: { action: 'clear', raw_span: 'bỏ ngân sách' } }
-    expect(withDeterministicBudget(clear, 'bỏ ngân sách 100-200k đi')).toBe(clear)
-    const delta = { craft: { action: 'set', value: ['silk'], raw_span: 'lụa' } }
-    expect(withDeterministicBudget(delta, '20 khách làm lụa')).toBe(delta)
+    const turn2 = applyStructuredStateUpdate(turn1.state, {
+      ...baseUpdate,
+      budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+      group_size: { action: 'set', value: 15 },
+    }, now, ALL_CATALOG_CRAFT_ENUMS)
+    expect(turn2.state.group_size).toBe(15)
+    expect(turn2.state.budget_per_person).toBe(200000)
   })
 })

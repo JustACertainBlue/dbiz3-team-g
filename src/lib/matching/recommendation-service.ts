@@ -1,5 +1,5 @@
 import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
-import { classifyCandidateCraft, detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
+import { CATALOG_CRAFTS, classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
 
 export interface RecommendationItem {
   experience_id: string
@@ -244,10 +244,30 @@ function hasUnsupportedNumbers(reason: string, item: any): boolean {
   return money.some(match => !prices.has(normalizedAmount(match[1], match[2])))
 }
 
+const REASON_CRAFT_TOKENS: Array<{ preference: string; tokens: string[] }> = [
+  { preference: 'pottery', tokens: ['làm gốm', 'gốm'] },
+  { preference: 'silk', tokens: ['dệt lụa', 'lụa'] },
+  { preference: 'embroidery', tokens: ['thêu tay', 'thêu'] },
+  { preference: 'bamboo', tokens: ['mây tre'] },
+  { preference: 'conical hat', tokens: ['nón lá'] },
+  { preference: 'water puppetry', tokens: ['rối nước'] },
+  { preference: 'painting', tokens: ['sơn mài'] },
+  { preference: 'woodcarving', tokens: ['chạm gỗ', 'tạc tượng'] },
+  { preference: 'metalwork', tokens: ['đúc đồng'] },
+  { preference: 'food', tokens: ['ẩm thực'] },
+]
+
+function mentionedCatalogCrafts(reason: string): string[] {
+  const lower = reason.toLowerCase()
+  return REASON_CRAFT_TOKENS
+    .filter(c => c.tokens.some(t => lower.includes(t)) || lower.includes(c.preference))
+    .map(c => c.preference)
+}
+
 function acceptedReason(reason: string, item: any, crafts: string[], usedReasons: Set<string>): string {
   const text = reason.trim()
   if (!text || hasUnsupportedNumbers(text, item)) return ''
-  if (detectAllCraftPreferences(text).some(preference => !crafts.includes(preference))) return ''
+  if (crafts.length > 0 && mentionedCatalogCrafts(text).some(preference => !crafts.includes(preference))) return ''
   const key = foldName(text)
   if (!key || usedReasons.has(key)) return ''
   usedReasons.add(key)

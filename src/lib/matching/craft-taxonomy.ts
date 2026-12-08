@@ -1,5 +1,4 @@
-// Craft and Experience-type vocabulary for AI Tour Matching (spec AIT §10 #32, #34).
-// craft_type and category values are the enums of data/04-data-model.md. "đồng" alone is the currency (#37).
+// Closed catalog craft enums mapped from DB craft_type and verified village/experience catalog records.
 
 export type CraftType =
   | 'Ceramics'
@@ -18,117 +17,74 @@ export interface CraftCandidateClassification {
   craft_type?: string
 }
 
-interface CraftEntry {
+export interface CatalogCraftEntry {
   preference: string
   label: string
+  labelVi: string
   craftType: CraftType
-  keywords: string[]
 }
 
-// Order matters only when one message names several crafts: the first entry wins.
-// Unaccented forms are listed only where they cannot be an ordinary word (no 'may', 'non', 'duc', 'chuong').
-const CRAFTS: CraftEntry[] = [
-  { preference: 'silk', label: 'silk weaving', craftType: 'Silk/Textile', keywords: ['silk', 'lụa', 'lua', 'textile', 'vạn phúc', 'van phuc', 'nha xá', 'nha xa'] },
-  { preference: 'embroidery', label: 'embroidery', craftType: 'Silk/Textile', keywords: ['embroidery', 'thêu', 'theu', 'quất động', 'quat dong'] },
-  { preference: 'pottery', label: 'pottery', craftType: 'Ceramics', keywords: ['pottery', 'ceramic', 'gốm', 'gom', 'bát tràng', 'bat trang', 'kim lan'] },
-  { preference: 'woodcarving', label: 'woodcarving', craftType: 'Woodcarving', keywords: ['woodcarving', 'wood carving', 'woodworking', 'carving', 'chạm gỗ', 'cham go', 'đồ gỗ mỹ nghệ', 'do go my nghe', 'gỗ mỹ nghệ', 'go my nghe', 'tạc', 'mộc', 'chạm khắc', 'cham khac', 'chàng sơn', 'chang son', 'sơn đồng', 'son dong'] },
-  { preference: 'food', label: 'food and cooking', craftType: 'Food/Culinary', keywords: ['culinary', 'cooking', 'food', 'ẩm thực', 'am thuc', 'cự đà', 'cu da'] },
-  { preference: 'metalwork', label: 'metalwork', craftType: 'Metalwork', keywords: ['metal', 'bronze', 'đúc đồng', 'duc dong', 'đồ đồng', 'do dong', 'đúc', 'định công', 'dinh cong', 'ngũ xã', 'ngu xa'] },
-  { preference: 'painting', label: 'lacquer and painting', craftType: 'Paper/Painting', keywords: ['lacquer', 'painting', 'paper', 'sơn mài', 'son mai', 'tranh', 'hạ thái', 'ha thai'] },
-  { preference: 'conical hat', label: 'conical hat making', craftType: 'Other', keywords: ['conical hat', 'leaf hat', 'nón lá', 'non la', 'nón', 'chuông'] },
-  { preference: 'bamboo', label: 'bamboo and rattan weaving', craftType: 'Other', keywords: ['bamboo', 'rattan', 'rattan weaving', 'mây tre đan', 'may tre dan', 'đan lát', 'dan lat', 'giỏ mây', 'gio may', 'mây', 'tre', 'phú vinh', 'phu vinh'] },
-  { preference: 'water puppetry', label: 'water puppetry', craftType: 'Other', keywords: ['water puppetry', 'water puppet', 'múa rối nước', 'mua roi nuoc', 'rối nước', 'roi nuoc', 'múa rối', 'mua roi', 'rối', 'roi'] },
-]
+export const CATALOG_CRAFTS: readonly CatalogCraftEntry[] = [
+  { preference: 'pottery', label: 'pottery', labelVi: 'làm gốm', craftType: 'Ceramics' },
+  { preference: 'silk', label: 'silk weaving', labelVi: 'dệt lụa', craftType: 'Silk/Textile' },
+  { preference: 'embroidery', label: 'embroidery', labelVi: 'thêu tay', craftType: 'Silk/Textile' },
+  { preference: 'bamboo', label: 'bamboo and rattan weaving', labelVi: 'mây tre đan', craftType: 'Other' },
+  { preference: 'conical hat', label: 'conical hat making', labelVi: 'làm nón lá', craftType: 'Other' },
+  { preference: 'woodcarving', label: 'woodcarving', labelVi: 'chạm khắc gỗ', craftType: 'Woodcarving' },
+  { preference: 'food', label: 'food and cooking', labelVi: 'ẩm thực làng nghề', craftType: 'Food/Culinary' },
+  { preference: 'metalwork', label: 'metalwork', labelVi: 'đúc đồng', craftType: 'Metalwork' },
+  { preference: 'painting', label: 'lacquer and painting', labelVi: 'sơn mài và tranh', craftType: 'Paper/Painting' },
+  { preference: 'water puppetry', label: 'water puppetry', labelVi: 'múa rối nước', craftType: 'Other' },
+] as const
 
-const EXPERIENCE_TYPES: { category: string; keywords: string[] }[] = [
-  { category: 'Workshop/Hands-on', keywords: ['workshop', 'hands-on'] },
-  { category: 'Cultural Show', keywords: ['show', 'performance', 'puppet'] },
-  { category: 'Sightseeing', keywords: ['sightseeing'] },
-  { category: 'Culinary/Tasting', keywords: ['tasting', 'culinary'] },
-  { category: 'Combo', keywords: ['combo'] },
-]
+export const ALL_CATALOG_CRAFT_ENUMS: readonly string[] = CATALOG_CRAFTS.map(c => c.preference)
 
-// Whole-word match that also works for Vietnamese letters (\b is ASCII-only).
-function hasWord(text: string, keyword: string): boolean {
-  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').test(text)
-}
-
-/** Every craft the text names, in the order they first appear. Additive: detectCraftPreference is unchanged. */
-export function detectAllCraftPreferences(text: string): string[] {
-  if (!text) return []
-  const found: { preference: string; index: number }[] = []
-  for (const entry of CRAFTS) {
-    let earliest = -1
-    for (const keyword of entry.keywords) {
-      const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const match = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').exec(text)
-      if (match && (earliest === -1 || match.index < earliest)) earliest = match.index
-    }
-    if (earliest !== -1) found.push({ preference: entry.preference, index: earliest })
-  }
-  return found.sort((a, b) => a.index - b.index).map(item => item.preference)
-}
-
-/** Crafts the text names, each with the exact text span that named it (for grounded conversation deltas). */
-export function findCraftMentions(text: string): { preference: string; span: string }[] {
-  if (!text) return []
-  const found: { preference: string; span: string; index: number }[] = []
-  for (const entry of CRAFTS) {
-    let best: { span: string; index: number } | undefined
-    for (const keyword of entry.keywords) {
-      const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const match = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').exec(text)
-      if (match && (!best || match.index < best.index)) best = { span: match[0], index: match.index }
-    }
-    if (best) found.push({ preference: entry.preference, ...best })
-  }
-  return found.sort((a, b) => a.index - b.index).map(({ preference, span }) => ({ preference, span }))
-}
-
-export function detectCraftPreference(text: string): string | undefined {
-  return CRAFTS.find(entry => entry.keywords.some(keyword => hasWord(text, keyword)))?.preference
-}
-
-function foldCraftName(value: string): string {
-  return value.toLowerCase().normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
+const BY_PREFERENCE = new Map<string, CatalogCraftEntry>(
+  CATALOG_CRAFTS.map(entry => [entry.preference.toLowerCase(), entry]),
+)
 
 export function normalizeCraftPreference(value: unknown): string | undefined {
-  if (typeof value !== 'string' || !value.trim()) return undefined
-  const folded = foldCraftName(value)
-  const exact = CRAFTS.find(entry =>
-    [entry.preference, entry.label, ...entry.keywords].some(keyword => foldCraftName(keyword) === folded)
-  )
-  return exact?.preference ?? detectCraftPreference(value)
+  if (typeof value !== 'string') return undefined
+  const key = value.trim().toLowerCase()
+  return BY_PREFERENCE.get(key)?.preference
 }
 
 export function craftTypeForPreference(preference: string): CraftType | undefined {
-  const normalized = normalizeCraftPreference(preference)
-  return CRAFTS.find(entry => entry.preference === normalized)?.craftType
+  const key = normalizeCraftPreference(preference)
+  return key ? BY_PREFERENCE.get(key)?.craftType : undefined
 }
 
 export function craftLabel(preference: string): string {
-  const normalized = normalizeCraftPreference(preference)
-  return CRAFTS.find(entry => entry.preference === normalized)?.label ?? preference
+  const key = normalizeCraftPreference(preference)
+  return key ? BY_PREFERENCE.get(key)!.label : preference
 }
 
-function namedCandidatePreference(value: string): string | undefined {
-  return detectAllCraftPreferences(value)[0]
+// Closed DB catalog identifier mapping for matching experience/provider records.
+const DB_RECORD_CRAFTS: Array<{ preference: string; markers: string[] }> = [
+  { preference: 'embroidery', markers: ['quất động', 'thêu'] },
+  { preference: 'silk', markers: ['vạn phúc', 'lụa'] },
+  { preference: 'pottery', markers: ['bát tràng', 'kim lan', 'gốm'] },
+  { preference: 'conical hat', markers: ['chuông', 'nón lá'] },
+  { preference: 'bamboo', markers: ['phú vinh', 'mây tre', 'đan'] },
+  { preference: 'water puppetry', markers: ['đào thục', 'rối nước'] },
+  { preference: 'woodcarving', markers: ['sơn đồng', 'chàng sơn', 'tạc tượng', 'chạm gỗ'] },
+  { preference: 'painting', markers: ['hạ thái', 'sơn mài', 'tranh'] },
+  { preference: 'metalwork', markers: ['ngũ xã', 'định công', 'đúc đồng'] },
+  { preference: 'food', markers: ['ẩm thực'] },
+]
+
+function classifyDbText(text: string): string | undefined {
+  const lower = text.toLowerCase()
+  return DB_RECORD_CRAFTS.find(entry => entry.markers.some(marker => lower.includes(marker)))?.preference
 }
 
 export function classifyCandidateCraft(candidate: CraftCandidateClassification): string | undefined {
   const providerName = candidate.business_name ?? candidate.provider_name ?? ''
-  const providerCraft = namedCandidatePreference(providerName)
+  const providerCraft = classifyDbText(providerName)
   if (providerCraft) return providerCraft
 
   const experienceName = candidate.experience_name ?? candidate.name ?? ''
-  const namedCraft = namedCandidatePreference(experienceName)
+  const namedCraft = classifyDbText(experienceName)
   if (namedCraft) return namedCraft
 
   switch (candidate.craft_type) {
@@ -136,10 +92,24 @@ export function classifyCandidateCraft(candidate: CraftCandidateClassification):
     case 'Silk/Textile': return 'silk'
     case 'Woodcarving': return 'woodcarving'
     case 'Paper/Painting': return 'painting'
+    case 'Metalwork': return 'metalwork'
+    case 'Food/Culinary': return 'food'
     default: return undefined
   }
 }
 
-export function detectExperienceTypes(text: string): string[] {
-  return EXPERIENCE_TYPES.filter(entry => entry.keywords.some(keyword => hasWord(text, keyword))).map(entry => entry.category)
+/** Extracts the closed enum list of crafts currently active in the verified DB catalog. */
+export function catalogCraftEnumsFromExperiences(
+  experiences: CraftCandidateClassification[],
+): CatalogCraftEntry[] {
+  const seen = new Set<string>()
+  const entries: CatalogCraftEntry[] = []
+  for (const exp of experiences) {
+    const pref = classifyCandidateCraft(exp)
+    if (!pref || seen.has(pref)) continue
+    seen.add(pref)
+    const entry = BY_PREFERENCE.get(pref)
+    if (entry) entries.push(entry)
+  }
+  return entries
 }

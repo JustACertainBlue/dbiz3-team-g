@@ -5,8 +5,8 @@
  *
  * Enforces:
  * - Free allocation only (10,000 Neurons/day).
- * - Primary model: @cf/meta/llama-3.1-8b-instruct (docs/AIT-COMPREHENSIVE-RULES.md §III.1).
- * - Free fallback model: @cf/zai-org/glm-4.7-flash, used when the primary fails or returns no text.
+ * - Primary and ordered fallback models are configurable through CLOUDFLARE_AI_MODEL and
+ *   CLOUDFLARE_AI_FALLBACK_MODELS.
  * - Quota exhaustion classification.
  * - Zero paid fallback.
  */
@@ -32,8 +32,13 @@ export interface CloudflareClientOptions {
   apiToken?: string
   primaryModel?: string
   fallbackModel?: string
+  fallbackModels?: string[]
   timeoutMs?: number
 }
+
+export type LlmResponseFormat =
+  | { type: 'json_object' }
+  | { type: 'json_schema'; json_schema: Record<string, unknown> }
 
 export class CloudflareAiClient {
   private readonly options?: CloudflareClientOptions
@@ -51,11 +56,23 @@ export class CloudflareAiClient {
   }
 
   get primaryModel(): string {
-    return this.options?.primaryModel || process.env.CLOUDFLARE_AI_MODEL || '@cf/meta/llama-3.1-8b-instruct'
+    return this.options?.primaryModel || process.env.CLOUDFLARE_AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
   }
 
   get fallbackModel(): string {
-    return this.options?.fallbackModel || process.env.CLOUDFLARE_AI_FALLBACK_MODEL || '@cf/zai-org/glm-4.7-flash'
+    return this.fallbackModels[0] || this.primaryModel
+  }
+
+  get fallbackModels(): string[] {
+    const configured = this.options?.fallbackModels
+      ?? (process.env.CLOUDFLARE_AI_FALLBACK_MODELS?.trim()
+        ? process.env.CLOUDFLARE_AI_FALLBACK_MODELS.split(',')
+        : this.options?.fallbackModel
+          ? [this.options.fallbackModel]
+          : process.env.CLOUDFLARE_AI_FALLBACK_MODEL?.trim()
+            ? [process.env.CLOUDFLARE_AI_FALLBACK_MODEL]
+            : ['@cf/zai-org/glm-4.7-flash', '@cf/meta/llama-3.1-8b-instruct'])
+    return [...new Set(configured.map(model => model.trim()).filter(model => model && model !== this.primaryModel))]
   }
 
   get timeoutMs(): number {
@@ -85,7 +102,7 @@ export class CloudflareAiClient {
 
   async runChat(
     messages: CloudflareChatMessage[],
-    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: { type: 'json_object' } }
+    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat }
   ): Promise<CloudflareAiResponse> {
     if (!this.isConfigured()) {
       return {
@@ -97,29 +114,28 @@ export class CloudflareAiClient {
     }
 
     const modelToUse = options?.model || this.primaryModel
-    const primary = await this.executeRequest(modelToUse, messages, options)
+    const candidates = options?.model ? [modelToUse] : [modelToUse, ...this.fallbackModels]
+    let lastFailure: CloudflareAiResponse | undefined
 
-    // The documented free fallback model is used only when the primary model itself failed.
-    // A confirmed quota exhaustion is account-wide, so a second model cannot help and is skipped.
-    // A timeout is skipped as well so one request never waits for two full timeouts.
-    const primaryFailed = !primary.success || !primary.text?.trim()
-    const timedOut = Boolean(primary.isNetworkError && /timed out/i.test(primary.error || ''))
-    if (!primaryFailed || primary.isQuotaExhausted || timedOut) return primary
+    for (const model of [...new Set(candidates)]) {
+      const response = await this.executeRequest(model, messages, options)
+      if (response.success && response.text?.trim()) return response
+      lastFailure = response
+      if (response.isQuotaExhausted) break
+    }
 
-    const fallbackModel = this.fallbackModel
-    if (!fallbackModel || fallbackModel === modelToUse) return primary
-
-    const fallback = await this.executeRequest(fallbackModel, messages, options)
-    if (fallback.success && fallback.text?.trim()) return fallback
-
-    // Neither model produced text: report the primary failure so callers keep a single error path.
-    return primary
+    return lastFailure ?? {
+      success: false,
+      isQuotaExhausted: false,
+      isNetworkError: false,
+      error: 'No Cloudflare AI models were configured.',
+    }
   }
 
   private async executeRequest(
     model: string,
     messages: CloudflareChatMessage[],
-    options?: { temperature?: number; max_tokens?: number; response_format?: { type: 'json_object' } }
+    options?: { temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat }
   ): Promise<CloudflareAiResponse> {
     const url = `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/ai/run/${model}`
     const controller = new AbortController()

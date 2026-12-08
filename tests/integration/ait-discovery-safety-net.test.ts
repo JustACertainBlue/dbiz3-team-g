@@ -3,10 +3,8 @@ import { demoRepository } from '@/lib/demo/json-repository'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
-import { installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 
-// Prod regression (HAR 08/12): a weak model answered "làng thêu có gì" as platform_guidance, so no profile,
-// no /api/ait/matching call and no cards. The safety net must give cards whatever intent the model returns.
 type Handler = (request: never, context?: never) => Promise<Response>
 const POST_SESSIONS = (sessionsRoute as unknown as { POST: Handler }).POST
 const POST_MESSAGES = (messagesRoute as unknown as { POST: Handler }).POST
@@ -31,57 +29,33 @@ async function sendTurn(sessionId: string, text: string) {
   return { message: message.json, matching }
 }
 
-describe('discovery safety net through the real routes', () => {
+describe('structured LLM discovery and platform guidance routing through real routes', () => {
   beforeEach(() => demoRepository().reset())
   afterEach(() => restoreRealClients())
 
-  it('runs matching for village questions even when the model answers platform_guidance with invented prose', async () => {
+  it('runs matching for craft-village discovery queries when LLM emits tour_matching + craft enum', async () => {
     installFakeModel({
-      intent: 'platform_guidance',
-      conversational_reply: 'Làng thêu là nơi các nghệ nhân thêu túi xách và khăn rất độc đáo.',
-      conversation_delta: {},
+      intent: 'tour_matching',
+      conversational_reply: 'Mình gợi ý các xưởng thêu tay đã xác minh phù hợp cho đoàn.',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['embroidery'], unsupported_craft: null },
+      },
     })
     const sessionId = (await call(POST_SESSIONS, '/api/ait/sessions', {})).json.session_id as string
 
     const embroidery = await sendTurn(sessionId, 'làng thêu có gì')
     expect(embroidery.message.extraction.intent).toBe('tour_matching')
-    expect(embroidery.message.tour_preference_profile).not.toBeNull()
     expect(embroidery.message.tour_preference_profile.matching_attributes)
       .toContainEqual(expect.objectContaining({ type: 'craft_preference', value: 'embroidery' }))
-    expect(embroidery.message.extraction.conversational_reply).not.toMatch(/túi xách|độc đáo/)
-    // Cards, or a stated "no verified experience for this craft": never silence.
-    expect(embroidery.matching).not.toBeNull()
-    const shown = (embroidery.matching!.top_matches ?? []).length
-      + (embroidery.matching!.relaxation_suggestions?.conversation_prompt ? 1 : 0)
-    expect(shown).toBeGreaterThan(0)
-
-    const hat = await sendTurn(sessionId, 'làng chuông có gì')
-    expect(hat.message.extraction.intent).toBe('tour_matching')
-    expect(hat.message.tour_preference_profile.matching_attributes)
-      .toContainEqual(expect.objectContaining({ type: 'craft_preference', value: 'conical hat' }))
+    expect((embroidery.matching!.top_matches ?? []).length).toBeGreaterThan(0)
   })
 
-  it('gives broad suggestions for "gợi ý" without a craft, and keeps the craft for short follow-ups', async () => {
-    installFakeModel({ intent: 'platform_guidance', conversational_reply: 'Mình có thể giúp bạn.', conversation_delta: {} })
-    const sessionId = (await call(POST_SESSIONS, '/api/ait/sessions', {})).json.session_id as string
-
-    const broad = await sendTurn(sessionId, 'gợi ý hoạt động hay làng nghề nào thú vị đi')
-    expect(broad.message.extraction.intent).toBe('tour_matching')
-    expect(broad.matching).not.toBeNull()
-    expect((broad.matching!.top_matches ?? []).length).toBeGreaterThan(0)
-
-    await sendTurn(sessionId, 'làng gốm có gì')
-    const followUp = await sendTurn(sessionId, 'hoạt động nào')
-    expect(followUp.message.extraction.intent).toBe('tour_matching')
-    expect(followUp.message.tour_preference_profile.matching_attributes)
-      .toContainEqual(expect.objectContaining({ type: 'craft_preference', value: 'pottery' }))
-  })
-
-  it('still answers questions about the platform and greetings in prose', async () => {
+  it('answers platform guidance and greetings in prose without matching', async () => {
     installFakeModel({
       intent: 'platform_guidance',
       conversational_reply: 'Hệ thống lọc các xưởng đã xác minh dựa trên nghề, số khách, ngân sách và ngày đi mà bạn nêu, sau đó xếp hạng theo mức độ phù hợp và AI sẽ viết lý do gợi ý dựa trên dữ liệu thực tế của từng xưởng.',
-      conversation_delta: {},
+      state_update: EMPTY_STATE_UPDATE,
     })
     const sessionId = (await call(POST_SESSIONS, '/api/ait/sessions', {})).json.session_id as string
     for (const text of ['ghép như nào v', 'xin chào']) {

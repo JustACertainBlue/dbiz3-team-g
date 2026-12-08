@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { resolveViewer } from '../../../../lib/explore/catalog';
 import { detailView, slotRows, weekNote } from '../../../../lib/explore/v3-detail';
 import { loadExperienceSlots, loadExploreRuntime } from '../../../../lib/explore/seed-repository';
+import { localTodayYmd, validateFutureDate } from '../../../../lib/explore/date';
 import { parseSearch } from '../../../../lib/explore/v3-search';
 import { currentServerSession } from '../../../../lib/auth/server-session';
 import { paymentsEnabled } from '../../../../lib/flags';
@@ -23,7 +24,10 @@ export default async function ExperienceEntry({ params, searchParams }: { params
   const session = await currentServerSession();
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true);
   const isAgency = viewer.kind === 'agency';
-  const query = parseSearch(searchParams);
+  const rawQuery = parseSearch(searchParams);
+  const today = localTodayYmd();
+  const dateState = validateFutureDate(rawQuery.date, today);
+  const query = dateState.error ? { ...rawQuery, date: '' } : rawQuery;
   const slotData = await loadExperienceSlots();
   const view = detailView(seed, params.id, viewer, { date: query.date, guests: query.guests }, slotData, paymentsEnabled());
   if (!view) notFound();
@@ -34,11 +38,11 @@ export default async function ExperienceEntry({ params, searchParams }: { params
   return <div className="v3p">
     <ExploreTracker demoAgencyId={isAgency ? viewer.agencyId : undefined} detailExperienceId={view.id} />
     <div className="hab-band v3s-top">
-      <SearchBar q={query.q} date={query.date} guests={query.guests ? String(query.guests) : ''} label="Sửa tìm kiếm" />
+      <SearchBar q={query.q} date={dateState.validDate} dateError={dateState.error} today={today} guests={query.guests ? String(query.guests) : ''} label="Sửa tìm kiếm" />
       <nav aria-label="Đường dẫn" className="v3-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href="/explore/search">Khám phá</Link><span aria-hidden="true">›</span><Link href={`/village/${view.villageId}`}>{view.villageName}</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav>
     </div>
     <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, { href: '#hoi-dap', label: 'Câu hỏi thường gặp' }]} />
 
-    <ExperienceDetailBody view={view} mode={isAgency ? 'agency' : 'guest'} query={query} slots={slots} week={week} dateLong={dateLong} />
+    <ExperienceDetailBody view={view} mode={isAgency ? 'agency' : 'guest'} query={query} slots={slots} week={week} dateLong={dateLong} dateError={dateState.error} today={today} />
   </div>;
 }

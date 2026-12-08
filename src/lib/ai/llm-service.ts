@@ -5,10 +5,13 @@ import { buildFollowUpTextPrompt, buildRecommendationReasonsPrompt, buildSystemP
 import { queryKnowledgeBase, type KnowledgeItem } from './knowledge-base'
 import type { TourContext } from '@/lib/matching/types'
 import { extractTourDate } from './tour-date'
-import { detectExperienceTypes } from '@/lib/matching/craft-taxonomy'
+import { detectAllCraftPreferences, detectExperienceTypes } from '@/lib/matching/craft-taxonomy'
 import { systemClock } from '@/lib/booking/clock'
 import { isNationalityOrigin, isUsableOrigin, resolveCraftPreference } from './grounding'
 import { craftLabelVi } from './turn-guards'
+import { detectDiscoveryRequest } from './discovery-intent'
+import { resolvePickupInput } from './pickup-locations'
+import { deterministicBudgetOperation, parseBudgetRange } from '@/lib/ait/budget'
 import { parseExplicitBudgetAmount } from '@/lib/ait/budget'
 import type { AitConversationState } from '@/lib/ait/conversation-state'
 import { validateConversationDelta } from '@/lib/ait/conversation-delta'
@@ -18,6 +21,113 @@ import {
   validatePlatformGuidanceReply,
   validateSensitiveOrUnavailableReply,
 } from './postcheck'
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * Adds the per-guest budget found in the Agency's own words to the model's delta. A range always replaces the
+ * model's value (models send the lower bound or the middle); a single amount fills only a missing budget.
+ * Text that says the amount is for the whole group is left to the model.
+ */
+export function withDeterministicBudget(delta: unknown, userText: string): unknown {
+  if (delta !== undefined && !isPlainRecord(delta)) return delta
+  const found = deterministicBudgetOperation(userText)
+  if (!found) return delta
+  const base = isPlainRecord(delta) ? delta : {}
+  const existing = base.budget_per_person
+  const modelHasUsableBudget = isPlainRecord(existing) && existing.action !== undefined && typeof existing.raw_span === 'string'
+  if (modelHasUsableBudget && !found.fromRange && !parseBudgetRange(userText)) return delta
+  if (isPlainRecord(existing) && existing.action === 'clear') return delta
+  // The text does not say the amount is for the whole group, so a "group_total" basis from the model is dropped.
+  const { budget_basis: modelBasis, ...rest } = base
+  const keepBasis = isPlainRecord(modelBasis) && modelBasis.value !== 'group_total'
+  return {
+    ...rest,
+    ...(keepBasis ? { budget_basis: modelBasis } : {}),
+    budget_per_person: { action: 'set', value: found.value, raw_span: found.raw_span },
+  }
+}
+
+export function withPendingSlotDelta(
+  delta: unknown,
+  userText: string,
+  currentState?: AitConversationState,
+  now: Date = new Date(),
+): { delta: unknown; pickupAmbiguous: boolean; resolvedFromPendingOrPickup: boolean } {
+  if (delta !== undefined && !isPlainRecord(delta)) {
+    return { delta, pickupAmbiguous: false, resolvedFromPendingOrPickup: false }
+  }
+  const base: Record<string, unknown> = isPlainRecord(delta) ? { ...delta } : {}
+  const trimmed = userText.trim()
+  let pickupAmbiguous = false
+  let resolvedFromPendingOrPickup = false
+
+  const isOriginPending = currentState?.pending_slot === 'origin'
+    && !currentState?.origin
+    && !currentState?.relaxed_fields?.includes('origin')
+  const pickup = resolvePickupInput(userText, isOriginPending)
+  if (base.origin === undefined) {
+    if (pickup.kind === 'resolved') {
+      base.origin = { action: 'set', value: pickup.location.address, raw_span: pickup.rawSpan }
+      resolvedFromPendingOrPickup = true
+    } else if (pickup.kind === 'waived') {
+      base.origin = { action: 'relax', raw_span: pickup.rawSpan }
+      resolvedFromPendingOrPickup = true
+    } else if (pickup.kind === 'ambiguous') {
+      pickupAmbiguous = true
+    }
+  } else if (isPlainRecord(base.origin) && base.origin.action === 'set' && pickup.kind === 'resolved') {
+    base.origin = { ...base.origin, value: pickup.location.address }
+  }
+
+  const pending = currentState?.pending_slot
+  if (pending && base[pending] === undefined && !pickupAmbiguous && pickup.kind === 'none' && trimmed.length > 0) {
+    switch (pending) {
+      case 'group_size': {
+        const match = trimmed.match(/^(\d{1,4})\s*(?:người|nguoi|khách|khach|bạn|ban|pax|people|guests?)?$/iu)
+        const value = match ? Number(match[1]) : NaN
+        if (Number.isInteger(value) && value >= 1 && value <= 500) {
+          base.group_size = { action: 'set', value, raw_span: trimmed }
+          resolvedFromPendingOrPickup = true
+        }
+        break
+      }
+      case 'budget_per_person': {
+        let amount = parseBudgetRange(trimmed)?.max ?? parseExplicitBudgetAmount(trimmed)
+        if (amount === undefined && /^\d[\d.,]*$/.test(trimmed)) {
+          const parsedNum = Number(trimmed.replace(/[.,]/g, ''))
+          if (Number.isFinite(parsedNum) && parsedNum >= 10000) amount = parsedNum
+        }
+        if (amount !== undefined && amount > 0) {
+          base.budget_per_person = { action: 'set', value: amount, raw_span: trimmed }
+          resolvedFromPendingOrPickup = true
+        }
+        break
+      }
+      case 'date': {
+        const parsedDate = extractTourDate(trimmed, now)
+        if (parsedDate) {
+          base.date = { action: 'set', value: parsedDate, raw_span: trimmed }
+          resolvedFromPendingOrPickup = true
+        }
+        break
+      }
+      case 'craft': {
+        const foundCrafts = detectAllCraftPreferences(trimmed)
+        if (foundCrafts.length > 0) {
+          base.craft = { action: 'set', value: foundCrafts, raw_span: trimmed }
+          resolvedFromPendingOrPickup = true
+        }
+        break
+      }
+      case 'origin':
+        break
+    }
+  }
+
+  return { delta: base, pickupAmbiguous, resolvedFromPendingOrPickup }
+}
 
 export type ConversationIntent =
   | 'tour_matching'
@@ -36,6 +146,7 @@ export interface ConversationalAiResult {
   usedLlm: boolean
   modelUsed?: string
   delta_validation?: ValidatedConversationDelta
+  pickupAmbiguous?: boolean
 }
 
 export function sanitizeConversationalReply(text: string): string {
@@ -313,7 +424,9 @@ export class ConversationalAiService {
     const systemPrompt = buildSystemPrompt(knowledge, { now: currentNow })
 
     const previousAssistantReplies: string[] = []
-    const currentState = options?.state ?? {}
+    const currentState: Partial<AitConversationState> = options?.state ?? {}
+    const lastAiQuestion = currentState.last_ai_question
+      ?? [...messages].reverse().find(m => m.sender?.toLowerCase() === 'assistant')?.text
     const recentUserTurns = (options?.recentTurns ?? messages)
       .filter(message => message.sender?.toLowerCase() !== 'assistant')
       .slice(-2)
@@ -324,6 +437,12 @@ export class ConversationalAiService {
         role: 'system',
         content: `Current structured conversation state (JSON): ${JSON.stringify(currentState)}`,
       },
+      ...(lastAiQuestion || currentState.pending_slot
+        ? [{
+            role: 'system' as const,
+            content: `Latest assistant follow-up: ${JSON.stringify({ pending_slot: currentState.pending_slot ?? null, last_ai_question: lastAiQuestion ?? null })}. Short replies default to answering pending_slot with intent "tour_matching".`,
+          }]
+        : []),
       {
         role: 'system',
         content: `Recent user turns (oldest first; use only to resolve references, never as new constraints): ${JSON.stringify(recentUserTurns)}`,
@@ -461,14 +580,23 @@ export class ConversationalAiService {
         }
       }
 
+      // The budget the Agency wrote ("100-200k", "tầm 150k") is read without the model, so a weak model
+      // that omits it or sends the wrong number cannot make the assistant ask again or filter wrongly.
+      const budgetEnhancedDelta = withDeterministicBudget(parsed.conversation_delta, latestUserMsg)
+      const { delta: rawDelta, pickupAmbiguous, resolvedFromPendingOrPickup } = withPendingSlotDelta(
+        budgetEnhancedDelta,
+        latestUserMsg,
+        options?.state,
+        currentNow,
+      )
       const deltaValidation = validateConversationDelta(
-        parsed.conversation_delta,
+        rawDelta,
         latestUserMsg,
         recentUserTurns,
         options?.state,
         currentNow,
       )
-      const tourContext = parsed.conversation_delta === undefined
+      const tourContext = parsed.conversation_delta === undefined && !resolvedFromPendingOrPickup
         ? this.mapExtractedToTourContext(parsed.extracted_context, messages, () => currentNow)
         : {}
       // Intent handling: platform guidance vs tour matching
@@ -476,14 +604,46 @@ export class ConversationalAiService {
       // Details counted for the intent are the ones in THIS message, not the ones remembered from earlier
       // turns; otherwise a question about the platform would always look like a tour request.
       const latestMessage = [...messages].reverse().find(m => m.sender?.toLowerCase() !== 'assistant')
-      const hasTourDetails = parsed.conversation_delta === undefined
+      const hasTourDetails = parsed.conversation_delta === undefined && !resolvedFromPendingOrPickup
         ? Object.keys(this.mapExtractedToTourContext(parsed.extracted_context, latestMessage ? [latestMessage] : [], () => currentNow)).length > 0
         : Object.keys(deltaValidation.accepted).length > 0 || Object.keys(deltaValidation.unsupported).length > 0
-      const isPlatformOnlyGuidance = rawIntent === 'platform_guidance' || (isGuidance && !hasTourDetails)
-      const hasTourIntent = !isPlatformOnlyGuidance && (rawIntent === 'tour_matching' || rawIntent === 'mixed' || hasTourDetails)
+      const hasPendingOrPickupResolution = (resolvedFromPendingOrPickup || pickupAmbiguous) && !detectedGuidance
+      const isPlatformOnlyGuidance = !hasPendingOrPickupResolution && (rawIntent === 'platform_guidance' || (isGuidance && !hasTourDetails))
+      const hasTourIntent = !isPlatformOnlyGuidance && (rawIntent === 'tour_matching' || rawIntent === 'mixed' || hasTourDetails || pickupAmbiguous)
       const resolvedIntent: ConversationIntent = isPlatformOnlyGuidance
         ? 'platform_guidance'
         : (hasTourIntent ? 'tour_matching' : 'platform_guidance')
+      // Safety net that does not depend on the model: a turn that asks for suggestions, or names a craft
+      // or village of the catalog, must run matching and show cards even when the model said guidance.
+      if (resolvedIntent === 'platform_guidance') {
+        const hasCurrentCraft = Boolean(options?.state?.craft || options?.state?.crafts?.length)
+        const discovery = detectDiscoveryRequest(latestUserMsg, hasCurrentCraft)
+        if (discovery.isDiscovery) {
+          const craftDelta = discovery.crafts.length > 0
+            ? { craft: { action: 'set', value: discovery.crafts.map(item => item.preference), raw_span: discovery.crafts[0].span } }
+            : {}
+          const syntheticDelta = { ...(isPlainRecord(rawDelta) ? rawDelta : {}), ...craftDelta }
+          const craftNames = discovery.crafts.map(item => craftLabelVi(item.preference))
+          console.info('[AIT] Discovery safety net: model said platform_guidance, running matching instead.', {
+            model: aiResponse.modelUsed,
+            crafts: discovery.crafts.map(item => item.preference),
+          })
+          return {
+            intent: 'tour_matching',
+            conversational_reply: craftNames.length > 0
+              ? `Mình gợi ý các trải nghiệm ${craftNames.join(', ')} đã xác minh trên nền tảng.`
+              : 'Mình gợi ý các trải nghiệm đã xác minh trên nền tảng.',
+            tour_context: {},
+            is_complete: false,
+            follow_up_questions: [],
+            missing_primary: [],
+            quota_status: quotaStatus,
+            usedLlm: true,
+            modelUsed: aiResponse.modelUsed,
+            delta_validation: validateConversationDelta(syntheticDelta, latestUserMsg, recentUserTurns, options?.state, currentNow),
+          }
+        }
+      }
       const waivers = detectWaivers(latestUserMsg)
       const followUps: string[] = Array.isArray(parsed.follow_up_questions)
         ? parsed.follow_up_questions.filter((question: unknown): question is string =>
@@ -518,6 +678,7 @@ export class ConversationalAiService {
         usedLlm: true,
         modelUsed: aiResponse.modelUsed,
         delta_validation: resolvedIntent === 'platform_guidance' ? undefined : deltaValidation,
+        ...(resolvedIntent === 'tour_matching' && pickupAmbiguous ? { pickupAmbiguous: true } : {}),
       }
     }
 

@@ -1,8 +1,11 @@
 import type { TourContext } from '@/lib/matching/types'
 import { isUsableOrigin, resolveCraftPreference } from '@/lib/ai/grounding'
+import { resolveHanoiPickupLocation, resolvePickupInput } from '@/lib/ai/pickup-locations'
 import { extractTourDate } from '@/lib/ai/tour-date'
 import { craftTypeForPreference, detectCraftPreference, detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
 import { parseExplicitBudgetAmount } from './budget'
+
+export type PendingSlotName = 'craft' | 'group_size' | 'budget_per_person' | 'date' | 'origin'
 
 export interface AitConversationState {
   craft?: string
@@ -16,6 +19,10 @@ export interface AitConversationState {
   relaxed_fields: string[]
   date?: string
   origin?: string
+  origin_coords?: { lat: number; lng: number }
+  origin_clarification_asked?: boolean
+  pending_slot?: PendingSlotName
+  last_ai_question?: string
   previous_follow_up_questions?: string[]
   previous_follow_up_texts?: string[]
   dismissed_questions: PendingQuestionField[]
@@ -172,6 +179,23 @@ export function normalizeConversationState(value: unknown): AitConversationState
   }
   if (typeof raw.date === 'string') state.date = raw.date
   if (typeof raw.origin === 'string') state.origin = raw.origin
+  if (raw.origin_coords && typeof raw.origin_coords === 'object' && !Array.isArray(raw.origin_coords)) {
+    const coords = raw.origin_coords as Record<string, unknown>
+    if (typeof coords.lat === 'number' && Number.isFinite(coords.lat)
+      && typeof coords.lng === 'number' && Number.isFinite(coords.lng)) {
+      state.origin_coords = { lat: coords.lat, lng: coords.lng }
+    }
+  }
+  if (typeof raw.origin_clarification_asked === 'boolean') {
+    state.origin_clarification_asked = raw.origin_clarification_asked
+  }
+  if (typeof raw.pending_slot === 'string'
+    && ['craft', 'group_size', 'budget_per_person', 'date', 'origin'].includes(raw.pending_slot)) {
+    state.pending_slot = raw.pending_slot as PendingSlotName
+  }
+  if (typeof raw.last_ai_question === 'string' && raw.last_ai_question.trim()) {
+    state.last_ai_question = raw.last_ai_question
+  }
   if (typeof raw.radius_km === 'number' && Number.isFinite(raw.radius_km) && raw.radius_km > 0) {
     state.radius_km = raw.radius_km
   }
@@ -251,8 +275,15 @@ export function normalizeConversationState(value: unknown): AitConversationState
   const budgetSlot = state.slots.budget_per_person
   if (budgetSlot) {
     const rawBudget = parseExplicitBudgetAmount(budgetSlot.raw_span)
+    const bareNumberValue = rawBudget === undefined
+      && typeof budgetSlot.value === 'number'
+      && Number.isFinite(budgetSlot.value)
+      && budgetSlot.value > 0
+      && /^\d+(?:[.,]\d+)?$/.test(budgetSlot.raw_span.trim())
+      ? budgetSlot.value
+      : undefined
     const parsedBudget = rawBudget === undefined
-      ? undefined
+      ? bareNumberValue
       : state.budget_basis === 'group_total'
         ? state.group_size ? rawBudget / state.group_size : undefined
         : rawBudget
@@ -515,10 +546,11 @@ export function mergeConversationState(
       setSlot('craft', craft, text.match(/(?:làng\s+(?:nghề\s+)?)?(?:gốm|lụa|dệt|mộc|gỗ|nón|mây tre|hương|tò\s*he)/iu)?.[0] ?? text,
         explicitCraft ? 'explicit' : 'inferred')
       next.dismissed_questions = next.dismissed_questions.filter(field => field !== 'craft')
-      const replacesCraft = /(?:đổi|chuyển|thay)\s+(?:sang|qua|bằng)|switch\s+to|replace\s+with/i.test(text)
-      next.crafts = replacesCraft
-        ? [...new Set([...explicitCrafts, craft])]
-        : [...new Set([...(next.crafts ?? []), ...explicitCrafts, craft])]
+      const addsCraft = /(?:thêm|kèm|cộng|cũng|nữa|add|also|plus)\b/iu.test(text)
+      next.crafts = addsCraft
+        ? [...new Set([...(next.crafts ?? []), ...explicitCrafts, craft])]
+        : [...new Set([...explicitCrafts, craft])]
+      next.craft_no_data = !craftTypeForPreference(craft)
     }
   }
 
@@ -526,9 +558,10 @@ export function mergeConversationState(
   const adultsAndChildren = text.match(
     /(\d+)\s*(?:người lớn|nguoi lon)\s*(\d+)\s*(?:trẻ em|tre em)\b/iu,
   )
+  const bareGroup = pendingField === 'group_size' ? text.trim().match(/^\d+$/)?.[0] : undefined
   const rawGroup = adultsAndChildren
     ? `${adultsAndChildren[1]} người lớn ${adultsAndChildren[2]} trẻ em`
-    : text.match(/\b\d+\s*(?:khách|người|bạn|pax|people|guests?)\b/iu)?.[0]
+    : (text.match(/\b\d+\s*(?:khách|người|bạn|pax|people|guests?)\b/iu)?.[0] ?? bareGroup)
   const parsedGroupSize = adultsAndChildren
     ? Number(adultsAndChildren[1]) + Number(adultsAndChildren[2])
     : rawGroup ? Number(rawGroup.match(/\d+/)?.[0]) : undefined
@@ -569,11 +602,29 @@ export function mergeConversationState(
     next.date = text.trim()
     next.dismissed_questions = next.dismissed_questions.filter(field => field !== 'date')
   }
-  if (extracted.origin_or_route?.origin_address
+  const pickup = resolvePickupInput(text, pendingField === 'origin')
+  if (pickup.kind === 'waived') {
+    delete next.origin
+    delete next.origin_coords
+    delete next.slots.origin
+    next.origin_clarification_asked = false
+    if (!next.relaxed_fields.includes('origin')) next.relaxed_fields.push('origin')
+  } else if (pickup.kind === 'resolved') {
+    setSlot('origin', pickup.location.address, pickup.rawSpan)
+    next.origin_coords = { lat: pickup.location.lat, lng: pickup.location.lng }
+    next.origin_clarification_asked = false
+    next.relaxed_fields = next.relaxed_fields.filter(field => field !== 'origin')
+    next.dismissed_questions = next.dismissed_questions.filter(field => field !== 'origin')
+  } else if (extracted.origin_or_route?.origin_address
     && isUsableOrigin(extracted.origin_or_route.origin_address, text)
     && !/\b\d+(?:[.,]\d+)?\s*(?:km|kilometers?|cây\s*số)\b/iu.test(extracted.origin_or_route.origin_address)) {
     const origin = extracted.origin_or_route.origin_address
-    setSlot('origin', origin, text)
+    const resolved = resolveHanoiPickupLocation(origin)
+    setSlot('origin', resolved?.address ?? origin, text)
+    if (resolved) next.origin_coords = { lat: resolved.lat, lng: resolved.lng }
+    else delete next.origin_coords
+    next.origin_clarification_asked = false
+    next.relaxed_fields = next.relaxed_fields.filter(field => field !== 'origin')
     next.dismissed_questions = next.dismissed_questions.filter(field => field !== 'origin')
   }
 
@@ -626,8 +677,14 @@ export function applyConversationState(context: TourContext, state: AitConversat
   if (state.date && /^\d{4}-\d{2}-\d{2}$/.test(state.date)) {
     next.target_date_or_range = { start_date: state.date }
   }
-  if (state.origin) next.origin_or_route = { origin_address: state.origin }
-  else delete next.origin_or_route
+  if (state.origin) {
+    const resolved = resolveHanoiPickupLocation(state.origin)
+    const coords = state.origin_coords ?? (resolved ? { lat: resolved.lat, lng: resolved.lng } : undefined)
+    next.origin_or_route = {
+      origin_address: resolved?.address ?? state.origin,
+      ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+    }
+  } else delete next.origin_or_route
   return next
 }
 

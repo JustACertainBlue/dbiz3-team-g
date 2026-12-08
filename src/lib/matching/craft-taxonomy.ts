@@ -70,6 +70,22 @@ export function detectAllCraftPreferences(text: string): string[] {
   return found.sort((a, b) => a.index - b.index).map(item => item.preference)
 }
 
+/** Crafts the text names, each with the exact text span that named it (for grounded conversation deltas). */
+export function findCraftMentions(text: string): { preference: string; span: string }[] {
+  if (!text) return []
+  const found: { preference: string; span: string; index: number }[] = []
+  for (const entry of CRAFTS) {
+    let best: { span: string; index: number } | undefined
+    for (const keyword of entry.keywords) {
+      const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const match = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').exec(text)
+      if (match && (!best || match.index < best.index)) best = { span: match[0], index: match.index }
+    }
+    if (best) found.push({ preference: entry.preference, ...best })
+  }
+  return found.sort((a, b) => a.index - b.index).map(({ preference, span }) => ({ preference, span }))
+}
+
 export function detectCraftPreference(text: string): string | undefined {
   return CRAFTS.find(entry => entry.keywords.some(keyword => hasWord(text, keyword)))?.preference
 }

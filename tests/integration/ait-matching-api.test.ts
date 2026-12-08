@@ -233,7 +233,12 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
     })
     expect(bamboo.json.top_matches).toHaveLength(1)
     expect(bamboo.json.top_matches[0].experience_name).toMatch(/mây tre/i)
-    expect(bamboo.json.additional_suggestions).toEqual([])
+    // "Gợi ý thêm" now offers other crafts (at least 3) while the cards stay on the current craft.
+    const extra = bamboo.json.additional_suggestions as Json[]
+    expect(extra.length).toBeGreaterThanOrEqual(3)
+    expect(extra.length).toBeLessThanOrEqual(5)
+    expect(extra.some(item => /mây tre/i.test(item.experience_name))).toBe(false)
+    expect(extra.map(item => item.experience_id)).not.toContain(bamboo.json.top_matches[0].experience_id)
 
     const unavailable = await call(POST_MATCHING, '/api/ait/matching', 'agency', {
       tour_preference_profile: profile('metalwork'),

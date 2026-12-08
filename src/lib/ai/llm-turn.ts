@@ -5,6 +5,7 @@ import { loadVillages } from '@/lib/db/seed-loader'
 import { applyConversationDelta } from '@/lib/ait/conversation-delta'
 import {
   type AitConversationState,
+  type PendingSlotName,
   applyConversationState,
   emptyConversationState,
   sanitizeUnsupportedFollowUpQuestions,
@@ -17,7 +18,7 @@ import { ConversationalAiService, isVietnameseText } from './llm-service'
 import { postCheckReply, sanitizeTourMatchingIntro } from './postcheck'
 import { preCheckTurn } from './turn-validators'
 import { craftLabelVi, craftSuggestionTargets, pastDateNotice } from './turn-guards'
-import { fallbackFollowUpText, followUpFieldsForProfile } from './follow-up-text'
+import { type FollowUpField, fallbackFollowUpText, followUpFieldsForProfile } from './follow-up-text'
 
 export interface CraftProfile {
   craft: string
@@ -48,7 +49,21 @@ export interface LlmTurn {
  */
 const exclusionsOf = (state: AitConversationState) => ({ villages: state.exclusions.villages, crafts: state.exclusions.crafts })
 
-const rankingOf = (state: AitConversationState) => ({ cheapest: state.ranking_preferences?.cheapest === true })
+const rankingOf = (state: AitConversationState) => ({
+  cheapest: state.ranking_preferences?.cheapest === true,
+  nearest: state.ranking_preferences?.nearest === true,
+})
+
+function pendingSlotForField(field?: FollowUpField): PendingSlotName | undefined {
+  switch (field) {
+    case 'group_size': return 'group_size'
+    case 'date': return 'date'
+    case 'budget': return 'budget_per_person'
+    case 'area': return 'origin'
+    case 'craft': return 'craft'
+    default: return undefined
+  }
+}
 
 /** Model reply after the checks: no question about topics the platform does not handle, no leak or booking claim. */
 function finalReply(reply: string): string {
@@ -117,21 +132,53 @@ export async function runLlmTurn(
       ? applyConversationDelta(current, result.delta_validation, now())
       : current
 
+  state = {
+    ...state,
+    relaxed_fields: [...state.relaxed_fields],
+    slots: { ...state.slots },
+  }
+
   // A date already behind us is named as such; it is not kept, so the next turn asks for a new one.
   const pastNotice = pastDateNotice(latest, now())
   if (pastNotice && state.date) {
-    state = { ...state, slots: { ...state.slots } }
     delete state.date
     delete state.slots.date
   }
 
-  const followUpFields = followUpFieldsForProfile(null, state)
   const previousFollowUpTexts = state.previous_follow_up_texts ?? []
   const isVi = isVietnameseText(latest)
   const language = isVi ? 'Vietnamese' : 'English'
-  const followUpText = state.craft_no_data
-    ? ''
-    : fallbackFollowUpText(followUpFields, previousFollowUpTexts, language)
+  let followUpText = ''
+
+  if (result.pickupAmbiguous && !state.origin && !state.relaxed_fields.includes('origin')) {
+    if (!state.origin_clarification_asked) {
+      state.origin_clarification_asked = true
+      followUpText = isVi
+        ? 'Khu vực đón bạn nêu còn hơi chung, bạn cho mình biết rõ quận/phố tại Hà Nội (ví dụ Ba Đình, Phố cổ, Cầu Giấy) hoặc nhắn "không cần đón" nhé.'
+        : 'Could you share a more specific district or area in Hanoi for pickup (for example Ba Dinh, Old Quarter, Cau Giay), or say if no pickup is needed?'
+      state.pending_slot = 'origin'
+      state.last_ai_question = followUpText
+    } else {
+      state.relaxed_fields.push('origin')
+    }
+  }
+
+  if (!followUpText) {
+    const followUpFields = followUpFieldsForProfile(null, state)
+    followUpText = state.craft_no_data
+      ? ''
+      : fallbackFollowUpText(followUpFields, previousFollowUpTexts, language)
+    if (followUpText) {
+      const nextPending = pendingSlotForField(followUpFields.missing[0])
+      if (nextPending) state.pending_slot = nextPending
+      else delete state.pending_slot
+      state.last_ai_question = followUpText
+    } else {
+      delete state.pending_slot
+      delete state.last_ai_question
+    }
+  }
+
   if (followUpText) state.previous_follow_up_texts = [...previousFollowUpTexts, followUpText].slice(-30)
   await saveConversationState(sessionId, state)
   const isComplete = !pastNotice && isCompleteConversationState(state)

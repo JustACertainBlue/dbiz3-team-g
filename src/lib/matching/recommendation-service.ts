@@ -125,6 +125,46 @@ function compareAdditionalCandidates(left: any, right: any, topMatches: any[]): 
   return (Number(left.rank) || 0) - (Number(right.rank) || 0)
 }
 
+/** Share of the additional suggestions that may repeat the current craft; the rest must come from other crafts. */
+const MAX_ADDITIONAL = 5
+const MAX_SAME_CRAFT_ADDITIONAL = 2
+const MIN_OTHER_CRAFT_ADDITIONAL = 3
+
+/**
+ * Other-craft suggestions: crafts the Agency mentioned recently come first (most recent first), then the
+ * remaining crafts in ranking order; one experience per craft per round so the list stays varied.
+ */
+function pickOtherCraftSuggestions(pool: any[], used: any[], recentCrafts: string[], count: number): any[] {
+  const byCraft = new Map<string, any[]>()
+  for (const candidate of pool) {
+    if (isNearDuplicate(candidate, used)) continue
+    const craft = classifyCandidateCraft(candidate) ?? `other:${candidate.craft_type ?? ''}`
+    byCraft.set(craft, [...(byCraft.get(craft) ?? []), candidate])
+  }
+  const recentOrder = (craft: string) => {
+    const index = recentCrafts.indexOf(craft)
+    return index < 0 ? Number.MAX_SAFE_INTEGER : index
+  }
+  const crafts = [...byCraft.keys()].sort((a, b) => {
+    const byRecent = recentOrder(a) - recentOrder(b)
+    if (byRecent !== 0) return byRecent
+    return (Number(byCraft.get(a)![0].rank) || 0) - (Number(byCraft.get(b)![0].rank) || 0)
+  })
+  const picked: any[] = []
+  while (picked.length < count) {
+    let addedInRound = false
+    for (const craft of crafts) {
+      const next = byCraft.get(craft)!.find(candidate => !isNearDuplicate(candidate, [...used, ...picked]))
+      if (!next) continue
+      picked.push(next)
+      addedInRound = true
+      if (picked.length === count) break
+    }
+    if (!addedInRound) break
+  }
+  return picked
+}
+
 function topMatchesFor(profile: any, candidates: any[]): any[] {
   if (currentCrafts(profile).length > 0) return candidates.slice(0, 5)
 
@@ -236,9 +276,17 @@ async function generateReasons(items: any[], profile: any): Promise<Map<string, 
   return reasons
 }
 
+export interface RecommendationOptions {
+  /** Ranked candidates that pass every constraint except the craft filter, for the other-craft suggestions. */
+  otherCraftPool?: any[]
+  /** Crafts the Agency mentioned earlier in the conversation, most recent first (not the current craft). */
+  recentCrafts?: string[]
+}
+
 export async function buildRecommendations(
   rankedCandidates: any[],
-  profile?: any
+  profile?: any,
+  options: RecommendationOptions = {},
 ): Promise<RecommendationOutput> {
   const shown = applyScoreThreshold(rankedCandidates)
   const topMatchesRaw = topMatchesFor(profile, shown)
@@ -252,7 +300,23 @@ export async function buildRecommendations(
     if (selectedAdditional.length === 5) break
   }
 
-  const reasons = await generateReasons([...topMatchesRaw, ...selectedAdditional], profile)
+  // With a craft filter, "Gợi ý thêm" holds at most 2 more experiences of that craft and at least 3 of other
+  // crafts, preferring crafts the Agency mentioned recently. Without a craft filter nothing changes.
+  let additionalFinal = selectedAdditional
+  let sameCraftAdditional = selectedAdditional
+  if (currentCrafts(profile).length > 0 && options.otherCraftPool) {
+    sameCraftAdditional = selectedAdditional.slice(0, MAX_SAME_CRAFT_ADDITIONAL)
+    const otherCount = Math.max(MIN_OTHER_CRAFT_ADDITIONAL, MAX_ADDITIONAL - sameCraftAdditional.length)
+    const others = pickOtherCraftSuggestions(
+      options.otherCraftPool,
+      [...topMatchesRaw, ...sameCraftAdditional],
+      options.recentCrafts ?? [],
+      otherCount,
+    )
+    additionalFinal = [...sameCraftAdditional, ...others]
+  }
+
+  const reasons = await generateReasons([...topMatchesRaw, ...sameCraftAdditional], profile)
   const formatItem = (item: any, index: number, offset: number): RecommendationItem => ({
     experience_id: item.experience_id,
     provider_id: item.provider_id,
@@ -264,7 +328,7 @@ export async function buildRecommendations(
   })
 
   const top_matches = topMatchesRaw.map((item, idx) => formatItem(item, idx, 0))
-  const additional_suggestions = selectedAdditional.map((item, idx) => formatItem(item, idx, 5))
+  const additional_suggestions = additionalFinal.map((item, idx) => formatItem(item, idx, 5))
 
   return {
     top_matches,

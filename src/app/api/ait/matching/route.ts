@@ -12,7 +12,7 @@
 import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/ai/safe-error'
 import { sessionContextFromRequest } from '@/lib/auth/session'
-import { getMatchingSession } from '@/lib/matching/session-service'
+import { getMatchingSession, getMessages } from '@/lib/matching/session-service'
 import { getVerifiedCandidates } from '@/lib/matching/candidate-repo'
 import { applyHardConstraints } from '@/lib/matching/constraint-engine'
 import { rankCandidates } from '@/lib/matching/scoring-engine'
@@ -27,7 +27,12 @@ import { listableRows } from '@/lib/explore/v3-home'
 import { craftDisplay, matchingCardView, profileGuests } from '@/lib/matching/card-data'
 import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
 import { craftLabelVi } from '@/lib/ai/turn-guards'
-import { classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
+import { classifyCandidateCraft, detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
+import {
+  coordinatesForVillage,
+  estimateDistanceKm,
+  resolveHanoiPickupLocation,
+} from '@/lib/ai/pickup-locations'
 
 export async function POST(request: Request) {
   try {
@@ -62,20 +67,42 @@ export async function POST(request: Request) {
     const allExperiences = await loadExperiences()
     const expMap = new Map(allExperiences.map(e => [e.experience_id, e]))
 
+    const rawOrigin = profile.hard_constraints?.origin
+    const originName = typeof rawOrigin?.origin_address === 'string'
+      ? rawOrigin.origin_address
+      : typeof rawOrigin?.address === 'string'
+        ? rawOrigin.address
+        : undefined
+    const resolvedPickup = originName ? resolveHanoiPickupLocation(originName) : undefined
+    const pickupCoords = typeof rawOrigin?.lat === 'number' && typeof rawOrigin?.lng === 'number'
+      ? { lat: rawOrigin.lat, lng: rawOrigin.lng }
+      : resolvedPickup
+        ? { lat: resolvedPickup.lat, lng: resolvedPickup.lng }
+        : undefined
+    const pickupLabel = resolvedPickup?.address ?? originName
+
     const enrichedCandidates = rawCandidates.map(c => {
       const exp = expMap.get(c.experience_id)
       // Derive village name from experience_location_address (last 2 segments before city)
       const village_name = exp?.experience_location_address?.split(',')[1]?.trim() ?? ''
       const card = matchingCardView(exploreSeed, c.experience_id, profileGuests(profile))
-      const distanceText = card?.distance.match(/([\d.,]+)\s*km/i)?.[1]
-      const distance_km = distanceText
-        ? Number(distanceText.replace(/\./g, '').replace(',', '.'))
+      const defaultDistanceText = card?.distance.match(/([\d.,]+)\s*km/i)?.[1]
+      const defaultDistanceKm = defaultDistanceText
+        ? Number(defaultDistanceText.replace(/\./g, '').replace(',', '.'))
         : undefined
+      const villageCoords = pickupCoords
+        ? coordinatesForVillage(village_name, exp?.experience_location_address ?? c.experience_location_address)
+        : undefined
+      const pickupDistanceKm = pickupCoords && villageCoords
+        ? estimateDistanceKm(pickupCoords, villageCoords)
+        : undefined
+      const distance_km = pickupDistanceKm ?? defaultDistanceKm
       return {
         ...c,
         village_name,
         provider_name: c.provider_name || '',
         distance_km,
+        ...(pickupDistanceKm !== undefined ? { pickup_distance_km: pickupDistanceKm } : {}),
         recommendation_facts: {
           experience_name: card?.name || c.name,
           craft: card?.craft || c.craft_type,
@@ -83,6 +110,7 @@ export async function POST(request: Request) {
           price_per_person: c.price_per_person,
           group_price: card?.price,
           distance_km,
+          ...(pickupLabel && pickupDistanceKm !== undefined ? { pickup_origin: pickupLabel } : {}),
           duration_minutes: c.duration_minutes,
           schedule: card?.availability?.text,
           highlights: card?.highlights?.map(text => text.trim()).filter(Boolean) ?? [],
@@ -153,11 +181,45 @@ export async function POST(request: Request) {
 
     // 5. Build recommendation output (FR-008, BR-007, #25)
     // Screen 22: card data of screen 02 added to every recommendation (additive; no existing field changes).
+    // "Gợi ý thêm": with a craft filter, experiences of other crafts that still meet every other constraint, led
+    // by the crafts the Agency mentioned earlier in this conversation.
+    let otherCraftPool: any[] = []
+    const recentCrafts: string[] = []
+    if (requestedCrafts.length > 0) {
+      const { craft_preferences: _currentCrafts, ...withoutCraft } = constraints
+      const crossCraft = await applyHardConstraints(enrichedCandidates, { ...withoutCraft, craft_preferences: [] })
+      const otherCrafts = crossCraft.eligible_candidates.filter(candidate => !matchesCraftPreferences(candidate, requestedCrafts))
+      otherCraftPool = applyScoreThreshold(await rankCandidates(otherCrafts, profile)).map(c => ({
+        ...c,
+        craft_display: craftDisplay(exploreSeed, c.experience_id),
+      }))
+      const history = body.session_id ? await getMessages(body.session_id) : []
+      const agencyTexts = history.filter(item => item.sender?.toLowerCase() !== 'assistant').map(item => item.text)
+      for (const text of [...agencyTexts].reverse()) {
+        for (const craft of detectAllCraftPreferences(text)) {
+          if (!requestedCrafts.includes(craft) && !recentCrafts.includes(craft)) recentCrafts.push(craft)
+        }
+      }
+    }
     const recs = await buildRecommendations(ranked.map(c => ({
       ...c,
       craft_display: craftDisplay(exploreSeed, c.experience_id),
-    })), profile)
-    const withCard = <T extends { experience_id: string }>(m: T) => ({ ...m, card: matchingCardView(exploreSeed, m.experience_id, profileGuests(profile)) })
+    })), profile, { otherCraftPool, recentCrafts })
+    const lookup = (id: string) => ranked.find(r => r.experience_id === id) ?? otherCraftPool.find(r => r.experience_id === id)
+    const withCard = <T extends { experience_id: string }>(m: T) => {
+      const card = matchingCardView(exploreSeed, m.experience_id, profileGuests(profile))
+      const matched = lookup(m.experience_id) as { pickup_distance_km?: number } | undefined
+      if (card && pickupLabel && typeof matched?.pickup_distance_km === 'number') {
+        return {
+          ...m,
+          card: {
+            ...card,
+            distance: `Cách điểm đón ${pickupLabel} khoảng ${matched.pickup_distance_km.toLocaleString('vi-VN')} km`,
+          },
+        }
+      }
+      return { ...m, card }
+    }
 
     return NextResponse.json({
       top_matches: recs.top_matches.map(m => withCard({
@@ -168,7 +230,12 @@ export async function POST(request: Request) {
         max_participants: ranked.find(r => r.experience_id === m.experience_id)?.max_participants,
         provider_name: ranked.find(r => r.experience_id === m.experience_id)?.provider_name ?? '',
       })),
-      additional_suggestions: recs.additional_suggestions.map(withCard),
+      additional_suggestions: recs.additional_suggestions.map(m => withCard({
+        ...m,
+        village_name: lookup(m.experience_id)?.village_name ?? '',
+        price_per_person: lookup(m.experience_id)?.price_per_person,
+        max_participants: lookup(m.experience_id)?.max_participants,
+      })),
     })
   } catch (err: any) {
     // Database or host details stay on the server; the browser only gets a generic text.

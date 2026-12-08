@@ -1,10 +1,12 @@
 import { extractTourDate, isValidRelativeDateForSpan } from '@/lib/ai/tour-date'
 import { isNationalityOrigin } from '@/lib/ai/grounding'
-import { parseExplicitBudgetAmount } from '@/lib/ait/budget'
+import { isNoPickupNeeded, resolveHanoiPickupLocation } from '@/lib/ai/pickup-locations'
+import { parseBudgetRange, parseExplicitBudgetAmount } from '@/lib/ait/budget'
 import { craftTypeForPreference, detectAllCraftPreferences, detectCraftPreference, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
 import {
   type AitConversationState,
   type ConversationSlotName,
+  type PendingSlotName,
 } from './conversation-state'
 import type {
   ConversationDelta,
@@ -95,6 +97,7 @@ function validateSet(
   groupSize: number | undefined,
   budgetBasis: unknown,
   now: Date,
+  pendingSlot?: PendingSlotName,
 ): string | undefined {
   const { value, raw_span: rawSpan } = operation
   if (!isGrounded(rawSpan, userText)) return 'raw_span_not_in_latest_user_turn'
@@ -118,13 +121,23 @@ function validateSet(
           : 'group_size_not_supported_by_raw_span'
       }
       const parsed = rawSpan.match(/\b\d+\s*(?:khách|người|bạn|pax|people|guests?)\b/iu)
-      return parsed && Number(parsed[0].match(/\d+/)?.[0]) === value
-        ? undefined
-        : 'group_size_not_supported_by_raw_span'
+      if (parsed && Number(parsed[0].match(/\d+/)?.[0]) === value) return undefined
+      if (pendingSlot === 'group_size') {
+        const bare = rawSpan.trim().match(/^\d+$/)
+        if (bare && Number(bare[0]) === value) return undefined
+      }
+      return 'group_size_not_supported_by_raw_span'
     }
     case 'budget_per_person': {
       if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 'budget_must_be_positive_number'
-      const amount = parseExplicitBudgetAmount(rawSpan)
+      let amount = parseBudgetRange(rawSpan)?.max ?? parseExplicitBudgetAmount(rawSpan)
+      if (amount === undefined && pendingSlot === 'budget_per_person') {
+        const trimmed = rawSpan.trim()
+        if (/^\d[\d.,]*$/.test(trimmed)) {
+          const numeric = Number(trimmed.replace(/[.,]/g, ''))
+          if (Number.isFinite(numeric) && numeric >= 10000) amount = numeric
+        }
+      }
       if (amount === undefined) return 'budget_not_explicitly_stated'
       if (/\/\s*(?:người|khách|pax)|mỗi\s*(?:người|khách)|per\s+person/iu.test(rawSpan)) {
         return amount === value ? undefined : 'budget_value_does_not_match_raw_span'
@@ -153,9 +166,22 @@ function validateSet(
       if (parsed && parsed === value) return undefined
       return isValidRelativeDateForSpan(value, rawSpan, now) ? undefined : 'date_not_supported_by_raw_span'
     }
-    case 'origin':
-      if (typeof value === 'string' && isNationalityOrigin(value)) return 'origin_is_nationality'
-    // falls through to the shared non-empty / raw-span checks
+    case 'origin': {
+      if (typeof value !== 'string' || value.trim().length === 0) return 'origin_must_be_non_empty_text'
+      if (isNationalityOrigin(value)) return 'origin_is_nationality'
+      const resolvedRaw = resolveHanoiPickupLocation(rawSpan)
+      if (resolvedRaw) {
+        const resolvedVal = resolveHanoiPickupLocation(value)
+        if (normalizeText(rawSpan).includes(normalizeText(value))
+          || normalizeText(resolvedRaw.address) === normalizeText(value)
+          || resolvedVal?.address === resolvedRaw.address) {
+          return undefined
+        }
+      }
+      return normalizeText(rawSpan).includes(normalizeText(value))
+        ? undefined
+        : 'origin_value_not_supported_by_raw_span'
+    }
     case 'duration': {
       if (typeof value !== 'string' || value.trim().length === 0) return `${slot}_must_be_non_empty_text`
       return normalizeText(rawSpan).includes(normalizeText(value))
@@ -235,7 +261,6 @@ export function validateConversationDelta(
         const values = Array.isArray(operation.value)
           ? operation.value
           : typeof operation.value === 'string' ? [operation.value] : []
-        const normalized = values.map(value => normalizeCraftPreference(value))
         const previousCrafts = new Set(
           (currentState?.crafts?.length ? currentState.crafts : currentState?.craft ? [currentState.craft] : [])
             .map(normalizeCraftPreference)
@@ -245,17 +270,32 @@ export function validateConversationDelta(
           ...detectAllCraftPreferences(userText),
           ...detectAllCraftPreferences(operation.raw_span),
         ])
+        const additiveCue = /(?:^|[^a-z0-9])(?:them|kem|cong|cung|nua|va ca|add|also|plus)(?:[^a-z0-9]|$)/i.test(normalizeText(userText))
+        const allPrevious = values.length > 0 && values.every(item => {
+          const norm = normalizeCraftPreference(item)
+          return Boolean(norm && previousCrafts.has(norm))
+        })
+        const effectiveValues = !additiveCue && values.length > 1 && !allPrevious
+          ? values.filter(item => {
+            const norm = normalizeCraftPreference(item)
+            return !norm || !previousCrafts.has(norm) || mentionedCrafts.has(norm)
+          })
+          : values
+        const normalized = effectiveValues.map(value => normalizeCraftPreference(value))
         const normalizedCrafts = normalized.filter((value): value is string => Boolean(value))
-        const valuesAreGrounded = normalizedCrafts.length === values.length
-          && normalizedCrafts.every(value => previousCrafts.has(value) || mentionedCrafts.has(value))
-        if (values.length === 0 || valuesAreGrounded) {
+        const valuesAreGrounded = normalizedCrafts.length === effectiveValues.length
+          && normalizedCrafts.every(value =>
+            mentionedCrafts.has(value)
+            || ((additiveCue || mentionedCrafts.size === 0) && previousCrafts.has(value)),
+          )
+        if (effectiveValues.length === 0 || valuesAreGrounded) {
           acceptedOperation = {
             ...operation,
             value: Array.isArray(operation.value) ? [...new Set(normalizedCrafts)] : normalizedCrafts[0],
           }
-        } else if (values.length === 1 && typeof values[0] === 'string' && values[0].trim().length > 0) {
-          const unsupportedValue = normalizeText(operation.raw_span).includes(normalizeText(values[0]))
-            ? values[0]
+        } else if (effectiveValues.length === 1 && typeof effectiveValues[0] === 'string' && effectiveValues[0].trim().length > 0) {
+          const unsupportedValue = normalizeText(operation.raw_span).includes(normalizeText(effectiveValues[0]))
+            ? effectiveValues[0]
             : operation.raw_span.trim()
           unsupported.craft = { ...operation, value: unsupportedValue }
           continue
@@ -264,11 +304,28 @@ export function validateConversationDelta(
           continue
         }
       }
+      if (slot === 'origin' && typeof acceptedOperation.value === 'string') {
+        const resolvedPickup = resolveHanoiPickupLocation(acceptedOperation.raw_span)
+          ?? resolveHanoiPickupLocation(acceptedOperation.value)
+        if (resolvedPickup) {
+          acceptedOperation = { ...acceptedOperation, value: resolvedPickup.address }
+        }
+      }
       if (slot === 'budget_basis'
         && /\/\s*(?:người|khách|pax)|mỗi\s*(?:người|khách)|per\s+person/iu.test(operation.raw_span)) {
         acceptedOperation = { ...operation, value: 'per_person' }
       }
-      const reason = validateSet(slot, acceptedOperation, userText, groupSize, budgetBasis, now)
+      if (slot === 'budget_per_person' && typeof operation.value === 'number') {
+        // A range ("100-200k") means up to the upper bound; models often send the lower bound or the middle.
+        const range = parseBudgetRange(operation.raw_span)
+        if (range) {
+          const perPerson = /\/\s*(?:người|khách|pax)|mỗi\s*(?:người|khách)|per\s+person/iu.test(operation.raw_span)
+            || budgetBasis !== 'group_total'
+          const expected = perPerson ? range.max : groupSize ? Math.round(range.max / groupSize) : undefined
+          if (expected) acceptedOperation = { ...operation, value: expected }
+        }
+      }
+      const reason = validateSet(slot, acceptedOperation, userText, groupSize, budgetBasis, now, currentState?.pending_slot)
       if (reason) rejected.push({ slot, reason })
       else accepted[slot] = acceptedOperation
       continue
@@ -281,7 +338,9 @@ export function validateConversationDelta(
       }
       continue
     }
-    if (!relaxCue(userText) || !hasPriorEvidence(slot, recentUserTurns)) {
+    const aiPromptedSlot = currentState?.pending_slot === slot
+    const originWaived = slot === 'origin' && isNoPickupNeeded(userText)
+    if (!originWaived && (!relaxCue(userText) || (!aiPromptedSlot && !hasPriorEvidence(slot, recentUserTurns)))) {
       rejected.push({ slot, reason: 'no_matching_prior_user_request' })
     } else {
       accepted[slot] = operation
@@ -304,7 +363,11 @@ function clearStateSlot(state: AitConversationState, slot: ConversationDeltaSlot
     case 'date': delete state.date; break
     case 'duration': delete state.date_or_duration; break
     case 'interests': delete state.interests; break
-    case 'origin': delete state.origin; break
+    case 'origin':
+      delete state.origin
+      delete state.origin_coords
+      delete state.origin_clarification_asked
+      break
     case 'radius': delete state.radius_km; break
     case 'nearest':
       if (state.ranking_preferences) delete state.ranking_preferences.nearest
@@ -379,7 +442,19 @@ export function applyConversationDelta(
       case 'date': if (typeof value === 'string') next.date = value; break
       case 'duration': if (typeof value === 'string') next.date_or_duration = value; break
       case 'interests': if (Array.isArray(value)) next.interests = value; break
-      case 'origin': if (typeof value === 'string') next.origin = value; break
+      case 'origin':
+        if (typeof value === 'string') {
+          const resolved = resolveHanoiPickupLocation(value) ?? resolveHanoiPickupLocation(operation.raw_span)
+          if (resolved) {
+            next.origin = resolved.address
+            next.origin_coords = { lat: resolved.lat, lng: resolved.lng }
+          } else {
+            next.origin = value
+            delete next.origin_coords
+          }
+          delete next.origin_clarification_asked
+        }
+        break
       case 'radius': if (typeof value === 'number') next.radius_km = Math.round(value * 10) / 10; break
       case 'nearest':
       case 'cheapest':

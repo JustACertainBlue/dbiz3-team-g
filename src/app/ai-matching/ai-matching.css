@@ -118,7 +118,7 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__price-discount { display: flex; align-items: baseline; gap: 6px; }
 .aim__price-discount del { color: var(--c-muted); }
 .aim__price-discount > span { color: var(--c-success); font-weight: 600; }
-.aim__included { margin: 2px 0 0; color: var(--c-text-3); font: 400 12px/16px var(--font-body); }
+.aim__included { margin: 2px 0 0; color: var(--c-text-3); font: italic 400 11px/15px var(--font-body); }
 .aim__card-bottom { display: flex; min-width: 0; justify-content: flex-end; }
 .aim__card-actions { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 8px; }
 .aim__card-action { flex: none; min-height: 36px; height: 36px; gap: 4px; padding: 0 12px; font-size: 12px; line-height: 16px; }
@@ -134,6 +134,7 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__card-highlights svg { width: 14px; height: 14px; flex: none; color: var(--c-primary); }
 .aim__status { overflow-wrap: anywhere; }
 .aim__followup-text { margin: 12px 0 0; color: var(--c-text-2); font: 400 15px/22px var(--font-body); }
+.aim__suggestions + .aim__followup-text { margin-top: 24px; }
 
 .aim__suggestions { margin-top: 16px; }
 .aim__suggestions h4 { margin: 0 0 5px; color: var(--c-text-3); font: 700 14px/20px var(--font-body); }

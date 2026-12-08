@@ -374,7 +374,7 @@ async function saveDiscounts(experienceId: string, input: Partial<ExperienceInpu
  */
 async function planImageUpdate(experienceId: string, images: unknown[]) {
   const parsed = parseUpdateImages(images)
-  const media = (await demoRepository().all('profile_media')).filter(row => row.experience_id === experienceId)
+  const media = await demoRepository().where('profile_media', { experience_id: experienceId }) // keyed read: only this Experience's photos can be kept or regrouped
   const categoryOf = new Map(media.map(row => [row.file_id, row.category]))
   const resolved = parsed.map(image => {
     if ('file_id' in image) {

@@ -169,7 +169,7 @@ function isoParts(date: unknown): { weekday: string; d: string; m: string; y: nu
 export function understoodDateLine(body: any): string | null {
   const parts = isoParts(body?.extraction?.tour_context?.target_date_or_range?.start_date)
   if (!parts) return null
-  return `AI hiểu ngày đi là ${parts.weekday} ${parts.d}/${parts.m}/${parts.y}. Nếu chưa đúng, hãy gửi lại ngày kèm năm.`
+  return `AI hiểu ngày đi là ${parts.weekday} ${parts.d}/${parts.m}/${parts.y}. Nếu chưa đúng, bạn có thể gửi lại ngày mong muốn.`
 }
 
 /** Vietnamese craft label as on the card ("Gốm sứ"); an unknown preference is shown as written. */

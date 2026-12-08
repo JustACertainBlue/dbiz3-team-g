@@ -80,7 +80,7 @@ describe('AIT result-quality regressions', () => {
     const out = applyStructuredStateUpdate(emptyConversationState(), {
       craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
       group_size: { action: 'set', value: 15 },
-      date: { action: 'set', expr: { kind: 'weekend', which: 'this' } },
+      date: { action: 'set', expr: { kind: 'weekday', weekday: 'sat', which: 'this' } },
       budget: { action: 'set', amount_vnd: 300000, scope: 'per_person' },
       pickup: { status: 'keep', area: null, other_text: null },
       ranking_preference: { action: 'keep', value: 'none' },

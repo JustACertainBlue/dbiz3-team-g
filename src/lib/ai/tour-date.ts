@@ -181,12 +181,12 @@ export function isValidRelativeDateForSpan(isoDate: string, rawSpan: string, now
 export type WeekdayCode = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 
 export interface StructuredDateExpr {
-  kind: 'absolute' | 'weekday' | 'weekend' | 'relative_day' | 'relative_week' | 'relative_month'
+  kind: 'absolute' | 'weekday' | 'relative_week' | 'relative_month'
   day?: number | null
   month?: number | null
   year?: number | null
   weekday?: WeekdayCode | null
-  which?: 'today' | 'tomorrow' | 'day_after' | 'this' | 'next' | null
+  which?: 'this' | 'next' | null
 }
 
 const WEEKDAY_CODE_TO_INDEX: Record<WeekdayCode, number> = {
@@ -243,11 +243,6 @@ export function resolveStructuredDate(expr: StructuredDateExpr, now: Date): Reso
       if (thisYearIso >= today) return { iso: thisYearIso }
       return { iso: `${thisYear + 1}-${pad(month)}-${pad(day)}` }
     }
-    case 'relative_day': {
-      if (expr.which === 'tomorrow') return { iso: addDays(today, 1) }
-      if (expr.which === 'day_after') return { iso: addDays(today, 2) }
-      return { iso: today }
-    }
     case 'weekday': {
       const code = expr.weekday
       if (!code || !(code in WEEKDAY_CODE_TO_INDEX)) {
@@ -261,13 +256,6 @@ export function resolveStructuredDate(expr: StructuredDateExpr, now: Date): Reso
         return { iso: addDays(today, offset) }
       }
       return { iso: addDays(today, delta) }
-    }
-    case 'weekend': {
-      if (expr.which === 'next') {
-        return { iso: addDays(today, (7 - todayMonIdx) + 5) }
-      }
-      const saturdayOffset = (6 - todayInfo.weekdayIndex + 7) % 7
-      return { iso: addDays(today, saturdayOffset) }
     }
     case 'relative_week': {
       if (expr.which === 'next') {

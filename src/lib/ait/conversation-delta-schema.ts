@@ -118,13 +118,13 @@ export function buildTourTurnJsonSchema(allowedCraftEnums: readonly string[]): R
                 properties: {
                   kind: {
                     type: 'string',
-                    enum: ['absolute', 'weekday', 'weekend', 'relative_day', 'relative_week', 'relative_month'],
+                    enum: ['absolute', 'weekday', 'relative_week', 'relative_month'],
                   },
                   day: { type: ['integer', 'null'] },
                   month: { type: ['integer', 'null'] },
                   year: { type: ['integer', 'null'] },
                   weekday: { type: ['string', 'null'], enum: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun', null] },
-                  which: { type: ['string', 'null'], enum: ['today', 'tomorrow', 'day_after', 'this', 'next', null] },
+                  which: { type: ['string', 'null'], enum: ['this', 'next', null] },
                 },
               },
             },

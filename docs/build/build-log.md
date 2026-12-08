@@ -18,6 +18,15 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 159: 08/12 Copilot SDK — AIT structured dates without asking for a year (`working tree`)
+
+| Field | Value |
+|---|---|
+| Change | Restricted model date expressions to `absolute`, `weekday`, `relative_week`, and `relative_month`; the prompt receives Hanoi's current date and forbids model-generated ISO dates. Server code resolves the structured expression and handles missing/explicit past years. Removed the UI instruction to resend a date with its year. |
+| Tests first | Added fake-client turn coverage for `20/12`, `05/01`, `01/01/2025`, `thứ bảy này`, `cuối tuần sau`, and `tháng sau`, plus prompt/schema and UI copy assertions. Before implementation, the old six-kind schema, incorrect prompt assertion, and year-request text failed. |
+| Checks | `npx.cmd vitest run tests/unit/ait-structured-date.test.ts tests/unit/ait-date-year.test.ts tests/unit/ait-quality-regressions.test.ts tests/integration/ait-structured-date-turns.test.ts`: passed, 4 files / 43 tests. `npm.cmd run lint`: passed. `git diff --check`: passed. API turns used only `ait-fake-clients`; no real inference or replay was run. |
+| Changed files | `src/lib/ai/tour-date.ts`, `src/lib/ai/prompt-templates.ts`, `src/lib/ait/conversation-delta-schema.ts`, `src/app/ai-matching/matching-view.ts`, `tests/unit/ait-structured-date.test.ts`, `tests/unit/ait-date-year.test.ts`, `tests/unit/ait-quality-regressions.test.ts`, new `tests/integration/ait-structured-date-turns.test.ts`, and `docs/build/build-log.md`. `scripts/db/config.mjs` remained pre-existing and untouched. |
+
 ### Entry 158: 08/12 Copilot SDK — AIT bounded requests and provider failover (`working tree`)
 
 | Field | Value |

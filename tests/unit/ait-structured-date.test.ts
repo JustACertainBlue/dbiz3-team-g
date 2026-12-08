@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { buildTourTurnJsonSchema } from '@/lib/ait/conversation-delta-schema'
+import { buildSystemPrompt } from '@/lib/ai/prompt-templates'
 import { resolveStructuredDate } from '@/lib/ai/tour-date'
 
 describe('pure structured date resolution in Asia/Ho_Chi_Minh', () => {
@@ -9,7 +11,7 @@ describe('pure structured date resolution in Asia/Ho_Chi_Minh', () => {
     expect(resolveStructuredDate({ kind: 'weekday', weekday: 'sat', which: 'this' }, tuesdayDec8)).toEqual({
       iso: '2026-12-12',
     })
-    expect(resolveStructuredDate({ kind: 'weekend', which: 'next' }, tuesdayDec8)).toEqual({
+    expect(resolveStructuredDate({ kind: 'weekday', weekday: 'sat', which: 'next' }, tuesdayDec8)).toEqual({
       iso: '2026-12-19',
     })
     expect(resolveStructuredDate({ kind: 'relative_month', which: 'next', day: null }, tuesdayDec8)).toEqual({
@@ -32,5 +34,19 @@ describe('pure structured date resolution in Asia/Ho_Chi_Minh', () => {
       error: 'invalid_date',
       display: '31/02',
     })
+  })
+
+  it('limits model date expressions to the requested structured kinds and fields', () => {
+    const schema = JSON.stringify(buildTourTurnJsonSchema(['pottery']))
+    expect(schema).toContain('"enum":["absolute","weekday","relative_week","relative_month"]')
+    expect(schema).not.toContain('"weekend"')
+    expect(schema).not.toContain('"relative_day"')
+  })
+
+  it('passes Hanoi today to the prompt and never asks customers to include a year', () => {
+    const prompt = buildSystemPrompt([], { now: tuesdayDec8 })
+    expect(prompt).toContain('Today (Asia/Ho_Chi_Minh): Thứ Ba (Tuesday), 2026-12-08.')
+    expect(prompt).toContain('NEVER compute ISO dates yourself')
+    expect(prompt).not.toMatch(/ask.{0,30}year|year.{0,30}ask/i)
   })
 })

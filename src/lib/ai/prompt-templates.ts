@@ -137,13 +137,11 @@ STATE_UPDATE RULES:
   * "crafts" must hold the COMPLETE active craft list after this turn (replace prior crafts when switching; keep multiple crafts when user asks for both or adds another; set [] + unsupported_craft when user names a craft outside the closed enum).
   * Map craft names only when clearly a craft request; if the user names a Hanoi pickup area, update "pickup", NOT "date" or "craft".
 - date:
-  * NEVER compute ISO dates yourself. Emit a structured expression in date.expr:
-    - absolute: {kind:"absolute", day, month, year|null}
-    - weekday: {kind:"weekday", weekday:"mon"|"tue"|"wed"|"thu"|"fri"|"sat"|"sun", which:"this"|"next"}
-    - weekend: {kind:"weekend", which:"this"|"next"}
-    - relative_day: {kind:"relative_day", which:"today"|"tomorrow"|"day_after"}
+  * NEVER compute ISO dates yourself. Emit only one of these structured expressions in date.expr:
+    - absolute: {kind:"absolute", day, month, year?}; include year only when the user explicitly says it.
+    - weekday: {kind:"weekday", weekday:"mon"|"tue"|"wed"|"thu"|"fri"|"sat"|"sun", which:"this"|"next"}; use Saturday for "this weekend" or "next weekend".
     - relative_week: {kind:"relative_week", which:"this"|"next"}
-    - relative_month: {kind:"relative_month", which:"this"|"next", day|null}
+    - relative_month: {kind:"relative_month", which:"this"|"next", day?}
 - budget:
   * Return numeric VND in amount_vnd (for ranges, use upper bound) and scope: "per_person", "total" (only when explicitly for the whole group), or "unspecified".
 - pickup:

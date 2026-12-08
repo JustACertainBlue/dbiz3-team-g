@@ -19,7 +19,7 @@ const base = 'src/app/provider/[providerId]/experiences'
 const noop = () => {}
 const line = (start: string, extra: Record<string, unknown> = {}) => ({ label: '', start, end: '', weekdays: [1], ...extra })
 const body = (slots: unknown[], mode: 'create' | 'edit' = 'edit', duration = 120) => renderToStaticMarkup(React.createElement(ExperienceFormBody, {
-  formData: { name: 'Nặn gốm', category: 'Sightseeing', duration_minutes: duration, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
+  formData: { name: 'Nặn gốm', categories: ['Sightseeing'], category_other: null, duration_minutes: duration, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
   setFormData: noop, hasActiveBookings: false, images: [], setImages: noop, setUploading: noop, content: emptyContentForm(), setContent: noop,
   slots, setSlots: noop, slotMode: mode, policy: { rules: [] }, group: [], special: [], onPolicy: noop, onGroup: noop, onSpecial: noop, craftLine: '',
 } as never))

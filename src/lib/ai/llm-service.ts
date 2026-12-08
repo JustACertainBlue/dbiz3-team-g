@@ -18,6 +18,7 @@ import {
   validatePlatformGuidanceReply,
   validateSensitiveOrUnavailableReply,
 } from './postcheck'
+import { logger } from '../log'
 
 export type ConversationIntent =
   | 'tour_matching'
@@ -346,7 +347,7 @@ export class ConversationalAiService {
 
       // Handle confirmed Cloudflare Quota Exhaustion
       if (!aiResponse.success && aiResponse.isQuotaExhausted) {
-        console.warn('Daily 10,000 Neurons free quota exhausted on Cloudflare. Activating 24-hour protective cooldown.')
+        logger.warn('Cloudflare daily free quota exhausted; 24-hour protective cooldown', { provider: 'cloudflare' })
         quotaStatus = await QuotaManager.recordQuotaExhaustion(
           aiResponse.error || 'Daily free 10,000 Neurons quota exhausted',
           aiResponse.modelUsed
@@ -356,7 +357,7 @@ export class ConversationalAiService {
 
     // 6. Secondary LLM Fallback: If Cloudflare failed, ran out of tokens, or is in cooldown, fallback to OpenRouter
     if ((!aiResponse.success || !aiResponse.text) && canUseOpenRouter) {
-      console.info('[AIT] Cloudflare AI unavailable or quota exhausted. Falling back to OpenRouter API...')
+      logger.info('[AIT] Cloudflare AI unavailable or quota exhausted; falling back to OpenRouter')
       const orResponse = await this.openRouterClient.runChat(cfMessages, jsonMode)
       if (orResponse.success && orResponse.text) {
         aiResponse = {
@@ -365,7 +366,7 @@ export class ConversationalAiService {
           modelUsed: `openrouter:${orResponse.modelUsed || 'default'}`,
         }
       } else {
-        console.warn('[AIT] OpenRouter fallback also failed:', orResponse.error)
+        logger.warn('[AIT] OpenRouter fallback also failed', { provider: 'openrouter' }) // the upstream error text can echo the prompt: not logged
       }
     }
 
@@ -542,7 +543,7 @@ export class ConversationalAiService {
     const firstReply = this.extractReplyText(first.text)
     if (!firstReply || !isRepeatedReply(firstReply, previousAssistantReplies)) return first
 
-    console.warn('[AIT] The model repeated an earlier answer. Retrying once with the fallback model and an anti-repetition instruction.')
+    logger.warn('[AIT] the model repeated an earlier answer; retrying once with the fallback model')
     const retry = await this.client.runChat(
       [{ role: 'system', content: buildSystemPrompt(knowledge, { antiRepetition: true, now }) }, ...cfMessages.slice(1)],
       { model: this.client.fallbackModel, ...options }

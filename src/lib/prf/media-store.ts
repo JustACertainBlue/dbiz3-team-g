@@ -9,15 +9,13 @@ import type { SessionContext } from '../auth/session'
 import { imageMetadataError } from './experience-images'
 import { decideMediaAccess, loadMediaFacts, mediaVersion, type MediaFacts } from './media-access'
 import { makeVariants, variantKey } from '../../../scripts/storage/media-variants.mjs'
+import { logger } from '../log'
 export class MediaError extends Error { constructor(message: string, public status = 400) { super(message) } }
 export { mediaUrl } from './media-urls'
 
 /** One log line for a media failure: error name and message with URLs, bearer tokens and key=value secrets removed. */
 export function logMediaError(context: string, error: unknown) {
-  const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-  const safe = text.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>').replace(/Bearer\s+\S+/gi, 'Bearer <redacted>')
-    .replace(/(api[_-]?key|key|token|secret|password)\s*[=:]\s*\S+/gi, '$1=<redacted>').slice(0, 300)
-  console.error(`Media: ${context}: ${safe}`)
+  logger.error('media operation failed', { context }, error)
 }
 
 /** Neutral picture for a seed image that maps to no craft: never a picture of another craft. */
@@ -70,7 +68,7 @@ async function storeVariants(id: string, bytes: Buffer) {
   try {
     for (const variant of await makeVariants(bytes)) { const key = variantKey(id, variant.width); await writeObject(key, variant.bytes, 'image/webp'); written.push(key) }
   } catch {
-    console.error('Media variants could not be stored; the original is served until backfill.')
+    logger.error('media variants could not be stored; the original is served until backfill')
     for (const key of written) await removeObject(key).catch(() => { })
   }
 }

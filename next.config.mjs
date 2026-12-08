@@ -9,6 +9,11 @@ const nextConfig = {
   // M2: bcryptjs stays external so the password worker threads (password-pool.ts) can require it from node_modules at runtime.
   // The observability branch (M1) adds 'prom-client' to the same list: keep both when merging.
   experimental: { instrumentationHook: true, serverComponentsExternalPackages: ['bcryptjs'] },
+  experimental: {
+    instrumentationHook: true,
+    // prom-client (M1 observability) stays a plain Node module: webpack must not bundle it into route and instrumentation chunks.
+    serverComponentsExternalPackages: ['prom-client'],
+  },
   // SCH139 (provider schedule page) was removed on 30/11; old links and bookmarks land on the dashboard calendar.
   async redirects() { return [{ source: '/provider/:providerId/schedule', destination: '/provider/:providerId/dashboard#lich', permanent: false }] },
 };

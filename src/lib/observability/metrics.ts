@@ -1,0 +1,81 @@
+import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from 'prom-client'
+
+// Prometheus metrics (RED per route, USE for the pool, the hold-expiry scanner, database up). One registry per process,
+// kept on globalThis because Next bundles instrumentation.ts and each route handler separately. No label ever holds an id,
+// an e-mail or a URL: `route` comes from route-label.ts (fixed list), `method` and `status` are bounded here.
+const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
+export const MAX_ROUTE_PAIRS = 150
+const DURATION_BUCKETS = [0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
+
+interface PoolLike { totalCount: number; idleCount: number; waitingCount: number }
+export interface Observability {
+  registry: Registry
+  httpRequests: Counter<'method' | 'route' | 'status'>
+  httpDuration: Histogram<'method' | 'route'>
+  dbPool: Gauge<'state'>
+  dbUp: Gauge
+  expiryRuns: Counter<'result'>
+  expiryExpired: Counter
+  expiryLastSuccess: Gauge
+  pairs: Set<string>
+}
+const holder = globalThis as { __habObservability?: Observability; __habPostgresPool?: PoolLike }
+
+function create(): Observability {
+  const registry = new Registry()
+  collectDefaultMetrics({ register: registry })
+  const observability: Observability = {
+    registry,
+    pairs: new Set(),
+    httpRequests: new Counter({ name: 'http_requests_total', help: 'HTTP requests by method, normalised route and status code.', labelNames: ['method', 'route', 'status'], registers: [registry] }),
+    httpDuration: new Histogram({ name: 'http_request_duration_seconds', help: 'HTTP request duration in seconds by method and normalised route.', labelNames: ['method', 'route'], buckets: DURATION_BUCKETS, registers: [registry] }),
+    dbPool: new Gauge({
+      name: 'db_pool_connections', help: 'PostgreSQL pool connections by state (read from the pool object, no query).', labelNames: ['state'], registers: [registry],
+      collect() {
+        const pool = holder.__habPostgresPool
+        this.set({ state: 'total' }, pool?.totalCount ?? 0); this.set({ state: 'idle' }, pool?.idleCount ?? 0); this.set({ state: 'waiting' }, pool?.waitingCount ?? 0)
+      },
+    }),
+    dbUp: new Gauge({ name: 'hab_db_up', help: 'Database reachable on the last signal (scanner tick or /readyz): 1 yes, 0 no; absent until the first signal.', registers: [registry] }),
+    expiryRuns: new Counter({ name: 'hab_hold_expiry_runs_total', help: 'Hold-expiry scanner ticks by result.', labelNames: ['result'], registers: [registry] }),
+    expiryExpired: new Counter({ name: 'hab_hold_expiry_expired_total', help: 'On hold bookings cancelled by the scanner.', registers: [registry] }),
+    expiryLastSuccess: new Gauge({ name: 'hab_hold_expiry_last_success_timestamp_seconds', help: 'Unix time of the last successful scanner tick; absent until the first one.', registers: [registry] }),
+  }
+  initialise(observability)
+  return observability
+}
+
+/** Labelless gauges start at 0 in prom-client; these two must stay absent until a real value exists. */
+function initialise(o: Observability): void {
+  o.dbUp.remove(); o.expiryLastSuccess.remove()
+  o.expiryRuns.inc({ result: 'ok' }, 0); o.expiryRuns.inc({ result: 'error' }, 0)
+}
+
+export function getMetrics(): Observability { return (holder.__habObservability ??= create()) }
+
+export function resetMetricsForTests(): void {
+  const o = getMetrics()
+  o.registry.resetMetrics(); o.pairs.clear(); initialise(o)
+}
+
+/** Counts one finished HTTP request. `route` must already be a route-label.ts label. */
+export function observeHttp(method: string, route: string, status: number, seconds: number): void {
+  const o = getMetrics()
+  const methodLabel = METHODS.has(method) ? method : 'other'
+  let routeLabel = route
+  if (routeLabel !== 'other' && routeLabel !== 'static') {
+    const pair = `${methodLabel} ${routeLabel}`
+    if (!o.pairs.has(pair)) { if (o.pairs.size >= MAX_ROUTE_PAIRS) routeLabel = 'other'; else o.pairs.add(pair) }
+  }
+  const statusLabel = Number.isInteger(status) && status >= 100 && status <= 599 ? String(status) : 'other'
+  o.httpRequests.inc({ method: methodLabel, route: routeLabel, status: statusLabel })
+  o.httpDuration.observe({ method: methodLabel, route: routeLabel }, seconds)
+}
+
+export function setDbUp(up: boolean): void { getMetrics().dbUp.set(up ? 1 : 0) }
+
+export function recordExpiryRun(result: 'ok' | 'error', expired: number): void {
+  const o = getMetrics()
+  o.expiryRuns.inc({ result })
+  if (result === 'ok') { if (expired > 0) o.expiryExpired.inc(expired); o.expiryLastSuccess.set(Date.now() / 1000) }
+}

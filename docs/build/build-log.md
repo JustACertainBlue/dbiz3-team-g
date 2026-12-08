@@ -18,6 +18,19 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 156: 08/12 Claude Code + human — H10: delete the tester conversations and bookings on PROD (`chore/h10-xoa-du-lieu-tester`, from `origin/main` `2809bad6`)
+
+| Field | Value |
+|---|---|
+| Path and agent | Claude Code (Claude Sonnet 5.5), requested by linhkhanh-vu (08/12); worktree `../dbiz3-h10`. Phase 1 read-only table, six answers ("theo đề xuất"): leave Storage objects, STOP on stray references, keep `audit_logs`, keep `matching_*`/`preference_*`/`explore_*` (delete only the pair's `quote_requests`), slots free again, exact names. Not pushed. The agent ran nothing on DEV or PROD. |
+| Change | New, none a migration: `supabase/manual/h10_tester_{survey.sql,backup.sh,delete.sql,restore.sql,sets.sql}`, guide `docs/build/prod-h10-xoa-tester.md`, test `tests/postgres-local/h10-tester-delete.test.ts`. No change in `src/`, `data/`, `docs/spec/`. |
+| Migrations | None. The delete needs the table OWNER (it disables `chat_message_immutable_trg` inside its own transaction); `hab_app` cannot. |
+| Write path and scope | PROD-only manual deletion by pair (`agency_id` + `provider_id`), in 8 tables in FK order, one transaction, `lock_timeout` 5 s, advisory locks `provider → booking → pair → chat` hashed like `AsyncPostgresStore.lock`. Default ROLLBACK, COMMIT only with `-v apply=1`. No app query, no scan of a whole table, no polling; `egress-budget` unaffected. |
+| Tests (red first) | `h10-tester-delete.test.ts` (8, local PostgreSQL, opt-in `HAB_LOCAL_PG_URL`) was written first and failed for the right reason (the scripts did not exist). It then passes: survey, name mismatch (0 and 2 matches), shared file, backup, dry run unchanged, stray stops, apply only the tester pair, restore equal row by row. |
+| Found | `ON DELETE RESTRICT` is checked at once even on a DEFERRABLE foreign key, so the cycle `bookings.source_chat_session_id` ↔ `chat_sessions.booking_id` needs the first pointer set to NULL before deleting the chats. `chat_messages` refuses DELETE by trigger: switched off per transaction. |
+| Outstanding | Khánh Linh runs survey → backup → dry run → delete → survey on PROD (guide §3) and writes here the counts and the `storage_key` list of the orphaned objects (Storage objects stay). Not run on DEV or PROD; PROD owner of `chat_messages` unchecked. |
+| Deviations | None (no UI). |
+
 ### Entry 154: 08/12 Claude Code + human — Xưởng H6b: stop writing booking-status chat messages (`feat/xuong-h6b-bo-the-trang-thai`, from `origin/main` `19f64cf9`)
 
 | Field | Value |

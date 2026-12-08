@@ -18,6 +18,14 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 160: 09/12 Copilot SDK — AIT regression cleanup after M6/M3 (`working tree`)
+
+| Field | Value |
+|---|---|
+| Change | Updated stale route fixtures from the already-past date `2026-11-20` to `2027-11-20`, and aligned old mockup/dedup assertions with M6 card deduplication and consistent price rendering. Restored the card's experience key for stable React rendering. |
+| Checks | `npx.cmd vitest run tests/unit/ai-matching-mockup22.test.ts tests/integration/ait-matching-api.test.ts tests/integration/ait-short-reply-and-pickup.test.ts`: passed, 3 files / 28 tests, 1 skipped. `npx.cmd vitest run tests/hooks/block-git-push.test.ts`: passed, 118 tests. `npx.cmd vitest run tests/unit/postgres-config.test.ts`: 1 old PostgreSQL TLS expectation fails, 3 tests pass. `npm.cmd run lint`: passed. No real AI inference or replay was run. |
+| Changed files | `src/app/ai-matching/page.tsx`, `tests/integration/ait-matching-api.test.ts`, `tests/integration/ait-short-reply-and-pickup.test.ts`, `tests/unit/ai-matching-mockup22.test.ts`, and `docs/build/build-log.md`. `scripts/db/config.mjs` and `.env.local` remained untouched and no key was read or printed. |
+
 ### Entry 159: 08/12 Copilot SDK — AIT structured dates without asking for a year (`working tree`)
 
 | Field | Value |

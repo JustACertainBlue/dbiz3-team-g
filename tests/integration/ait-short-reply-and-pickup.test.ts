@@ -164,8 +164,22 @@ describe('AIT structured state updates, full dialogue history, pickup distance, 
         pickup: { status: 'specified', area: 'Phố cổ', other_text: null },
       },
     })
-    const tPhoCo = await send(idA, 'phố cổ')
-    const matchedPC = await match(idA, tPhoCo.json.tour_preference_profile)
+    const idPhoCo = await newSession()
+    installFakeModel({
+      intent: 'tour_matching',
+      conversational_reply: 'Mình đã ghi nhận khu vực đón Phố cổ.',
+      state_update: {
+        ...baseUpdate,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+        group_size: { action: 'set', value: 8 },
+        date: { action: 'set', expr: { kind: 'absolute', day: 12, month: 12, year: 2026 } },
+        budget: { action: 'set', amount_vnd: 250000, scope: 'per_person' },
+        pickup: { status: 'specified', area: 'Phố cổ', other_text: null },
+        ranking_preference: { action: 'set', value: 'nearest' },
+      },
+    })
+    const tPhoCo = await send(idPhoCo, 'phố cổ')
+    const matchedPC = await match(idPhoCo, tPhoCo.json.tour_preference_profile)
     expect(matchedPC.json.top_matches[0].card.distance).toMatch(/^Cách điểm đón Phố cổ khoảng [\d.,]+ km$/)
     expect(matchedPC.json.top_matches[0].card.distance).not.toBe(matchedBD.json.top_matches[0].card.distance)
 

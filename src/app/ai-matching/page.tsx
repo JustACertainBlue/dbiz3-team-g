@@ -576,7 +576,7 @@ export default function AiMatchingScreen() {
                             {startsCraftGroup && msg.recommendationGroups?.includes(rec.craft_label) && (
                               <h3 className="aim__craft-group">{rec.craft_label}</h3>
                             )}
-                            <article className="aim__card">
+                            <article key={rec.experience_id} className="aim__card">
                               <div className="aim__card-row">
                                 <Link href={view.href} className="aim__card-image" aria-label={`Xem ${view.name}`}>
                                   <CoverImage

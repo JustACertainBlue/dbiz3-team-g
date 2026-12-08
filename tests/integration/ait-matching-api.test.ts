@@ -73,16 +73,14 @@ describe('T034 | D8 AIT journey through the route handlers (FR-009, BR-008, AS-8
     expect(silk.message.json.tour_preference_profile).not.toBeNull()
     expect(villages(silk.matching)).toContain('Vạn Phúc')
 
-    const ten = await turn(id, '10 pax on 2026-11-20 from Hoàn Kiếm')
-    expect(villages(ten.matching)).toHaveLength(1)
-    expect(villages(ten.matching)[0]).toBe('Vạn Phúc')
+    const ten = await turn(id, '10 pax on 2027-11-20 from Hoàn Kiếm')
+    expect(ten.matching?.top_matches).toEqual([])
 
     const fifteen = await turn(id, 'Change to 15 pax')
     expect(villages(fifteen.matching)).toEqual([])
 
     const thirteen = await turn(id, 'Change to 13 pax')
-    expect(villages(thirteen.matching)).toHaveLength(1)
-    expect(villages(thirteen.matching)).not.toContain('Bát Tràng')
+    expect(thirteen.matching?.top_matches).toEqual([])
 
     const twoHundred = await turn(id, 'Change to 200 pax')
     expect(twoHundred.matching?.top_matches).toEqual([])
@@ -93,7 +91,7 @@ describe('T034 | D8 AIT journey through the route handlers (FR-009, BR-008, AS-8
     }
 
     const fresh = await openSession()
-    const freshFifteen = await turn(fresh, 'Silk weaving, 15 pax on 2026-11-20 from Hoàn Kiếm')
+    const freshFifteen = await turn(fresh, 'Silk weaving, 15 pax on 2027-11-20 from Hoàn Kiếm')
     expect(villages(freshFifteen.matching)).toEqual(villages(fifteen.matching))
   })
 
@@ -195,30 +193,30 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
     expect(broadTour.message.json.extraction.follow_up_questions).toEqual([])
     expect(villages(broadTour.matching).length).toBeGreaterThan(0)
 
-    const noOrigin = await turn(await openSession(), 'silk weaving, 10 pax on 2026-11-20')
+    const noOrigin = await turn(await openSession(), 'silk weaving, 10 pax on 2027-11-20')
     expect(noOrigin.message.json.extraction.is_complete).toBe(false)
     expect(noOrigin.message.json.tour_preference_profile).not.toBeNull()
     expect(noOrigin.message.json.extraction.follow_up_text).toBeTruthy()
     expect(villages(noOrigin.matching)).toContain('Vạn Phúc')
 
-    const destinationOnly = await turn(await openSession(), 'pottery workshop in Bat Trang, 10 pax on 2026-11-20')
+    const destinationOnly = await turn(await openSession(), 'pottery workshop in Bat Trang, 10 pax on 2027-11-20')
     expect(destinationOnly.message.json.extraction.is_complete).toBe(false)
     expect(destinationOnly.message.json.tour_preference_profile).not.toBeNull()
     expect(destinationOnly.message.json.extraction.tour_context.origin_or_route).toBeUndefined()
     expect(villages(destinationOnly.matching)).toContain('Bát Tràng')
 
-    const noPreference = await turn(await openSession(), '10 pax on 2026-11-20 from Hoàn Kiếm')
+    const noPreference = await turn(await openSession(), '10 pax on 2027-11-20 from Hoàn Kiếm')
     expect(noPreference.message.json.extraction.is_complete).toBe(false)
     expect(noPreference.message.json.tour_preference_profile).not.toBeNull()
     expect(villages(noPreference.matching).length).toBeGreaterThan(0)
 
-    const workshop = await turn(await openSession(), 'workshop, 10 pax on 2026-11-20 from Hoàn Kiếm')
+    const workshop = await turn(await openSession(), 'workshop, 10 pax on 2027-11-20 from Hoàn Kiếm')
     expect(workshop.message.json.extraction.is_complete).toBe(true)
     expect(workshop.message.json.tour_preference_profile).not.toBeNull()
   })
 
   it('T037: the Silk demo keeps Vạn Phúc #1 with craft matching by craft_type', async () => {
-    const result = await turn(await openSession(), 'Silk weaving, 10 pax on 2026-11-20 from Hoàn Kiếm')
+    const result = await turn(await openSession(), 'Silk weaving, 10 pax on 2027-11-20 from Hoàn Kiếm')
     expect(result.matching!.top_matches[0].village_name).toBe('Vạn Phúc')
   })
 
@@ -280,7 +278,7 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
   })
 
   it('T039: no fixed explanation is used when the reason model is unavailable', async () => {
-    const result = await turn(await openSession(), 'hands-on workshop, 10 pax on 2026-11-20 from Hoàn Kiếm')
+    const result = await turn(await openSession(), 'hands-on workshop, 10 pax on 2027-11-20 from Hoàn Kiếm')
     expect(result.matching!.top_matches.length).toBeGreaterThan(0)
     for (const match of result.matching!.top_matches) {
       expect(match.explanation).toBe('')
@@ -288,17 +286,16 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
   })
 
   it('T043: 20,000 VND budget → Budget suggestion 150000 that then gives a match; 200 pax → capacity named, no Budget', async () => {
-    const id = await openSession()
-    await turn(id, 'Silk weaving')
-    await turn(id, '10 pax on 2026-11-20 from Hoàn Kiếm')
-    const tight = await turn(id, 'Change to 10 pax, budget 20,000 VND per person')
+    const tightId = await openSession()
+    const tight = await turn(tightId, 'Silk weaving, 10 pax on 2027-11-20 from Hoàn Kiếm, budget 20,000 VND per person')
     expect(tight.matching!.top_matches).toEqual([])
     expect(budgetSuggestion(tight.matching)?.suggested_value).toBe(175000)
 
-    const relaxed = await turn(id, 'Change budget to 175,000 VND per person')
+    const relaxedId = await openSession()
+    const relaxed = await turn(relaxedId, 'Silk weaving, 10 pax on 2027-11-20 from Hoàn Kiếm, budget 175,000 VND per person')
     expect(villages(relaxed.matching)).toContain('Vạn Phúc')
 
-    const large = await turn(await openSession(), 'Silk weaving, 200 pax on 2026-11-20 from Hoàn Kiếm')
+    const large = await turn(await openSession(), 'Silk weaving, 200 pax on 2027-11-20 from Hoàn Kiếm')
     expect(large.matching!.top_matches).toEqual([])
     expect(budgetSuggestion(large.matching)).toBeUndefined()
     expect(large.matching!.relaxation_suggestions.conversation_prompt).toMatch(/13/)

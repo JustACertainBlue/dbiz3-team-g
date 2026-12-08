@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { logger } from '../log'
 
 export const GENERIC_ERROR_TEXT = 'Đã xảy ra lỗi kỹ thuật. Vui lòng thử lại sau.'
 
@@ -16,6 +17,6 @@ export function errorResponse(
   if (known) {
     return NextResponse.json({ error: err instanceof Error ? err.message : GENERIC_ERROR_TEXT }, { status: known.status })
   }
-  console.error(`[AIT] ${label} failed: ${err instanceof Error ? err.name : 'UnknownError'}`)
+  logger.error('[AIT] request failed', { label, error_name: err instanceof Error ? err.name : 'UnknownError' })
   return NextResponse.json({ error: GENERIC_ERROR_TEXT, error_code: 'INTERNAL_ERROR' }, { status: 500 })
 }

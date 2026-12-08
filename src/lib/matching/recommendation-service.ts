@@ -1,6 +1,7 @@
 import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
 import { activityOther, activityTypesOf } from './activity-types'
 import { classifyCandidateCraft, detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
+import { logger } from '../log'
 
 export interface RecommendationItem {
   experience_id: string
@@ -236,7 +237,7 @@ async function generateReasons(items: any[], profile: any): Promise<Map<string, 
     }
   } catch (error) {
     if (!(error instanceof AiServiceUnavailableError)) throw error
-    console.warn('[AIT] Could not generate grounded recommendation reasons; omitting them.')
+    logger.warn('[AIT] could not generate grounded recommendation reasons; omitting them')
   }
   return reasons
 }

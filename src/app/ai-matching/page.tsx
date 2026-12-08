@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, handoffOutcome, matchResultsView, messageOutcome, noMatchText, noMatchView, understoodChips, understoodDateLine, type ApiResult } from './matching-view'
@@ -18,6 +18,8 @@ import { vnd } from '../explore/v3/ExperienceCard'
 import '../explore/v3/explore-v3.css'
 import './ai-matching.css'
 import { useHydrated } from '../auth-v3/useHydrated'
+
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 interface Message {
   id: string
@@ -56,8 +58,12 @@ export default function AiMatchingScreen() {
   const [chips, setChips] = useState<string[]>([])
   const [history, setHistory] = useState<{ session_id: string; title: string; last_activity_at: string }[]>([])
   const [chatStatus, setChatStatus] = useState<Record<string, string>>({})
-  const latestAssistantRef = useRef<HTMLDivElement>(null)
   const chatStreamRef = useRef<HTMLElement>(null)
+  const pendingUserRef = useRef<HTMLDivElement>(null)
+  const pendingLoadingRef = useRef<HTMLDivElement>(null)
+  const resultsAnchorRef = useRef<HTMLDivElement>(null)
+  const [pendingScrollMessageId, setPendingScrollMessageId] = useState<string | null>(null)
+  const [resultsOutsideViewport, setResultsOutsideViewport] = useState(false)
   const epochRef = useRef(0) // bumps when another conversation is opened: late answers of the old one are dropped
   const shownRef = useRef<string | null | undefined>(undefined) // session id of the URL the screen shows (null = new)
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
@@ -81,35 +87,49 @@ export default function AiMatchingScreen() {
     return () => window.removeEventListener('resize', resize)
   }, [])
 
+  useIsomorphicLayoutEffect(() => {
+    if (!pendingScrollMessageId || !loading) return
+    const stream = chatStreamRef.current
+    const userMessage = pendingUserRef.current
+    const loadingMessage = pendingLoadingRef.current
+    if (!stream || !userMessage || !loadingMessage) return
+
+    const streamRect = stream.getBoundingClientRect()
+    const bottom = Math.max(
+      userMessage.getBoundingClientRect().bottom,
+      loadingMessage.getBoundingClientRect().bottom,
+    )
+    const targetTop = stream.scrollTop + bottom - streamRect.top - stream.clientHeight + 20
+    stream.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' })
+    setPendingScrollMessageId(null)
+  }, [pendingScrollMessageId, loading])
+
   useEffect(() => {
-    if (messages[messages.length - 1]?.sender === 'Assistant') {
-      const stream = chatStreamRef.current
-      const images = stream
-        ? Array.from(stream.querySelectorAll('img')).filter(image => !image.complete)
-        : []
-      const alignLatestAssistant = () => {
-        const assistant = latestAssistantRef.current
-        const chatStream = chatStreamRef.current
-        if (!assistant || !chatStream) return
-        const top = chatStream.scrollTop
-          + assistant.getBoundingClientRect().top
-          - chatStream.getBoundingClientRect().top
-        chatStream.scrollTo({ top: Math.max(0, top), behavior: 'instant' })
+    const stream = chatStreamRef.current
+    if (!stream) return
+    const updateResultsVisibility = () => {
+      const results = resultsAnchorRef.current
+      if (!results) {
+        setResultsOutsideViewport(false)
+        return
       }
-      images.forEach(image => {
-        image.addEventListener('load', alignLatestAssistant)
-        image.addEventListener('error', alignLatestAssistant)
-      })
-      const firstFrame = requestAnimationFrame(() => {
-        requestAnimationFrame(alignLatestAssistant)
-      })
-      return () => {
-        cancelAnimationFrame(firstFrame)
-        images.forEach(image => {
-          image.removeEventListener('load', alignLatestAssistant)
-          image.removeEventListener('error', alignLatestAssistant)
-        })
-      }
+      const viewport = stream.getBoundingClientRect()
+      const bounds = results.getBoundingClientRect()
+      setResultsOutsideViewport(bounds.bottom > viewport.bottom || bounds.top < viewport.top)
+    }
+
+    updateResultsVisibility()
+    stream.addEventListener('scroll', updateResultsVisibility, { passive: true })
+    window.addEventListener('resize', updateResultsVisibility)
+    const observer = typeof ResizeObserver === 'undefined'
+      ? undefined
+      : new ResizeObserver(updateResultsVisibility)
+    observer?.observe(stream)
+    if (resultsAnchorRef.current) observer?.observe(resultsAnchorRef.current)
+    return () => {
+      stream.removeEventListener('scroll', updateResultsVisibility)
+      window.removeEventListener('resize', updateResultsVisibility)
+      observer?.disconnect()
     }
   }, [messages])
 
@@ -270,7 +290,9 @@ export default function AiMatchingScreen() {
     const textToSend = customPrompt || inputText
     if (!textToSend.trim() || loading) return
 
-    setMessages(prev => [...prev, { id: `msg-${Date.now()}`, sender: 'Agency', text: textToSend, sent_at: new Date().toLocaleTimeString() }])
+    const messageId = `msg-${Date.now()}`
+    setPendingScrollMessageId(messageId)
+    setMessages(prev => [...prev, { id: messageId, sender: 'Agency', text: textToSend, sent_at: new Date().toLocaleTimeString() }])
     if (!customPrompt) setInputText('')
     await analyze({ sender: 'Agency', text: textToSend })
     loadHistory()
@@ -324,6 +346,18 @@ export default function AiMatchingScreen() {
 
   const cardOf = recommendationCardView
   const isNew = messages.length === 0 && !loading
+  const latestRecommendationId = [...messages].reverse().find(message => message.recommendations?.length)?.id
+  const jumpToResults = () => {
+    const stream = chatStreamRef.current
+    const results = resultsAnchorRef.current
+    if (!stream || !results) return
+    const streamRect = stream.getBoundingClientRect()
+    const resultsRect = results.getBoundingClientRect()
+    stream.scrollTo({
+      top: Math.max(0, stream.scrollTop + resultsRect.top - streamRect.top - 16),
+      behavior: 'smooth',
+    })
+  }
   const spark = <span className="aim__av" aria-hidden="true"><Sparkles /></span>
 
   return (
@@ -359,16 +393,26 @@ export default function AiMatchingScreen() {
               <div className="aim__col aim__topin">
                 <h1 className="aim__h1">Ghép tour AI</h1>
                 {chips.length > 0 && <><span className="aim__sub">AI đã hiểu:</span>{chips.map(chip => <span key={chip} className="aim__chip">{chip}</span>)}</>}
+                {resultsOutsideViewport && (
+                  <button type="button" className="aim__btn aim__btn--p aim__result-jump" onClick={jumpToResults}>
+                    Xem kết quả
+                  </button>
+                )}
               </div>
             </div>
 
             <section ref={chatStreamRef} className="aim__col aim__stream" aria-label="Cuộc trò chuyện với AI">
               {messages.map(msg => msg.sender === 'Agency' ? (
-                <div key={msg.id} className="aim__me">{msg.text}</div>
+                <div
+                  key={msg.id}
+                  ref={msg.id === pendingScrollMessageId ? pendingUserRef : undefined}
+                  className="aim__me"
+                >
+                  {msg.text}
+                </div>
               ) : (
                 <div
                   key={msg.id}
-                  ref={msg.id === messages[messages.length - 1]?.id ? latestAssistantRef : undefined}
                   className="aim__ai"
                   style={msg.recommendations?.length ? { width: '100%' } : undefined}
                 >
@@ -396,7 +440,11 @@ export default function AiMatchingScreen() {
                     )}
 
                     {msg.recommendations && msg.recommendations.length > 0 && (
-                      <div id="recommendations-container" className="aim__cards">
+                      <div
+                        id="recommendations-container"
+                        ref={msg.id === latestRecommendationId ? resultsAnchorRef : undefined}
+                        className="aim__cards"
+                      >
                         {msg.recommendations.map(rec => {
                           const view = cardOf(rec)
                           const price = view.price
@@ -533,7 +581,8 @@ export default function AiMatchingScreen() {
                 </div>
               ))}
 
-              {loading && <div className="aim__loading"><span className="aim__dot" />{reloading ? 'Đang tải lại gợi ý…' : 'AI đang phân tích yêu cầu và đối chiếu các trải nghiệm đã xác minh…'}</div>}
+              {loading && <div ref={pendingLoadingRef} className="aim__loading"><span className="aim__dot" />{reloading ? 'Đang tải lại gợi ý…' : 'AI đang phân tích yêu cầu và đối chiếu các trải nghiệm đã xác minh…'}</div>}
+              <div className="aim__scroll-spacer" aria-hidden="true" />
             </section>
           </>
         )}

@@ -49,11 +49,22 @@ describe('screen 22 new-conversation state renders', () => {
   })
 })
 
-describe('screen 22 assistant scroll alignment', () => {
-  it('aligns the new assistant message after the render settles instead of starting a smooth scroll', () => {
+describe('screen 22 user-driven chat scrolling', () => {
+  it('does not auto-scroll when assistant content arrives and scrolls the pending user/loading pair smoothly', () => {
     const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
-    expect(page).toContain('requestAnimationFrame')
-    expect(page).toContain('chatStream.scrollTo')
-    expect(page).not.toContain("behavior: 'smooth'")
+    expect(page).toContain('useIsomorphicLayoutEffect')
+    expect(page).toContain('pendingScrollMessageId')
+    expect(page).toContain("behavior: 'smooth'")
+    expect(page).toContain('pendingLoadingRef')
+    expect(page).not.toContain('alignLatestAssistant')
+    expect(page).not.toContain('requestAnimationFrame')
+  })
+
+  it('offers a jump-to-results action and keeps a viewport-relative end spacer', () => {
+    const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
+    const css = readFileSync('src/app/ai-matching/ai-matching.css', 'utf8')
+    expect(page).toContain('Xem kết quả')
+    expect(page).toContain('aim__scroll-spacer')
+    expect(css).toMatch(/\.aim__scroll-spacer\s*\{[^}]*min-height:\s*min\(18dvh,\s*180px\)/)
   })
 })

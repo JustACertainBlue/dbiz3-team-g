@@ -12,8 +12,6 @@ export function initials(name: string): string {
   return words.slice(-2).map(word => [...word][0]).join('').toUpperCase()
 }
 
-/** Element #5. A Closed Chat is terminal and its history is read-only (SR-004). */
-export const chatStatusLine = (status: string) => status === 'Active' ? 'Đang hoạt động' : 'Đã đóng · chỉ xem'
 
 const previousDay = (date: string) => {
   const day = new Date(`${date}T00:00:00Z`)
@@ -30,6 +28,17 @@ export function listTime(value: string | undefined, now: Date): string {
   if (date === today) return hanoiClock(value)
   if (date === previousDay(today)) return 'Hôm qua'
   return dayMonth(date)
+}
+
+/** Second line of a conversation in the list (design 07/12 screen 04): "<trải nghiệm> · <thời gian>", plus " · Đã đóng" for a Closed Chat. */
+export function listLine(
+  chat: { experience_name: string; last_message_preview?: string; last_message_at?: string; chat_status: string },
+  now: Date,
+): string {
+  const topic = chat.experience_name || chat.last_message_preview || 'Hội thoại mới'
+  const parts = [topic, listTime(chat.last_message_at, now)]
+  if (chat.chat_status !== 'Active') parts.push('Đã đóng')
+  return parts.filter(Boolean).join(' · ')
 }
 
 /** Day separator in the message log, Hanoi time: "Hôm nay, 18/10", "Hôm qua, 17/10", otherwise "30/09/2026". */

@@ -2,7 +2,7 @@
 // Content follows the screen specs: element #5 Active / Closed status, #3 list with unread count,
 // COM048 #8–#10 (Close Chat, Bookings, Schedule) and COM065 #8–#10 (Create booking, Close Chat, Bookings).
 import { describe, expect, it } from 'vitest'
-import { chatActions, chatStatusLine, dayLabel, groupByDay, initials, listTime } from '@/app/messages/chat-view'
+import { chatActions, dayLabel, groupByDay, initials, listTime } from '@/app/messages/chat-view'
 
 // 18/10/2026 10:00 in Hanoi (UTC+7)
 const NOW = new Date('2026-10-18T03:00:00Z')
@@ -18,12 +18,7 @@ describe('initials (avatar text, derived from the organization name)', () => {
   })
 })
 
-describe('chatStatusLine (element #5)', () => {
-  it('names the Active and Closed states in Vietnamese; Closed is view only (SR-004)', () => {
-    expect(chatStatusLine('Active')).toBe('Đang hoạt động')
-    expect(chatStatusLine('Closed')).toBe('Đã đóng · chỉ xem')
-  })
-})
+// chatStatusLine ("Đang hoạt động" / "Đã đóng · chỉ xem") was removed in H7: the drawing 04 has no state text in the header; the list shows " · Đã đóng" (listLine).
 
 describe('time labels are Hanoi time (spec-BKG #31 / issue #87)', () => {
   it('list time: clock today, "Hôm qua" yesterday, day/month earlier', () => {

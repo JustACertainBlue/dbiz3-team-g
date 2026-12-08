@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { composerState } from '@/app/messages/composer-state'
 
 describe('T033 | composerState', () => {
-  it('enables Send for valid text on an Active Chat and shows the counter', () => {
-    expect(composerState({ text: '  Xin chào ', pending: false, chatStatus: 'Active' })).toEqual({ canSend: true, counter: '8/4000', readOnly: false })
+  it('enables Send for valid text on an Active Chat; no counter below the limit (H7)', () => {
+    expect(composerState({ text: '  Xin chào ', pending: false, chatStatus: 'Active' })).toEqual({ canSend: true, counter: '', readOnly: false })
   })
 
   it('disables Send when empty, over 4000 code points or pending (Q8)', () => {

@@ -12,7 +12,7 @@ describe('screen 25 desktop style', () => {
   })
   it.each([
     ['own bubble', '#0F3D2A'], ['thread background', '#F8F6F0'], ['selected conversation', '#DCEFE2'], ['border', '#E2DED2'],
-    ['unread badge', '#A4452A'], ['system pill border', '#E2DED2'], ['provider avatar ring', '#4FA06E'],
+    ['unread badge', '#A4452A'], ['system pill border', '#E2DED2'],
   ])('uses the mockup %s colour %s', (_name, colour) => { expect(v3).toContain(colour) })
   it('own bubble corners 10 10 4 10, their bubble 10 10 10 4', () => {
     expect(v3).toContain('border-radius: 10px 10px 4px 10px')
@@ -26,17 +26,16 @@ describe('screen 25 desktop style', () => {
 describe('screen 25 list and header markup (mockup TinNhan)', () => {
   const page = readFileSync('src/app/messages/page.tsx', 'utf8')
   it('the list starts with a search box filtering by name or experience', () => {
-    expect(page).toContain('placeholder="Tìm theo tên hoặc trải nghiệm"')
+    expect(page).toContain('placeholder="Tìm công ty hoặc trải nghiệm"')
     expect(page).toContain('filterChats(chats, query)')
     expect(page).toContain('className="ch9-search"')
   })
-  it('a list item has three lines: organization, experience, time', () => {
+  it('a list item has two lines: organization, then "<trải nghiệm> · <thời gian>" (H7, design 07/12)', () => {
     expect(page).toContain('className="ch9-item__exp"')
-    expect(page).toContain('chat.experience_name')
-    expect(page).toContain('className="ch9-item__time"')
+    expect(page).toContain('listLine(chat, now)')
   })
-  it('the thread header shows "Trải nghiệm: …"', () => {
-    expect(page).toContain('Trải nghiệm: ')
+  it('the thread header shows the experience name only (H7, design 07/12)', () => {
+    expect(page).not.toContain('Trải nghiệm: ')
     expect(page).toContain('selected.experience_name')
   })
   it('the old "N hội thoại" counter is gone and the title is kept for screen readers only', () => {

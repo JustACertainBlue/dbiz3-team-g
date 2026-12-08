@@ -17,3 +17,12 @@ export function cancellationLines(value: unknown): string[] {
   if (policy.notes) lines.push(policy.notes)
   return lines
 }
+
+// Screen 32 asks for the refund ("Báo trước [ ] giờ, hoàn [ ] %"); spec-PRF FR-006 stores the fee. The public page already shows
+// refund = 100 − fee (explore/v3-detail.ts), so the two always complement each other: fee = 100 − refund.
+const round2 = (value: number) => Math.round(value * 100) / 100
+export const policyRefund = (rule: CancellationPolicy['rules'][number]): number => round2(Math.min(100, Math.max(0, 100 - Number(rule.fee_percentage))))
+export function policyWithRefund(policy: CancellationPolicy, index: number, refund: number): CancellationPolicy {
+  const fee = round2(100 - Math.min(100, Math.max(0, Number(refund) || 0)))
+  return { ...policy, rules: policy.rules.map((rule, at) => at === index ? { ...rule, fee_percentage: fee } : rule) }
+}

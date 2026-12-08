@@ -27,6 +27,8 @@ export interface ExperienceImageInput {
 /** On update, an existing image is kept by its stored file id (BR-015). */
 export interface KeptImageInput {
   file_id: string
+  /** Optional: moves the kept photo to another group (every group must still keep one photo, BR-015). */
+  category?: string
 }
 
 export interface ExperienceInput {
@@ -378,7 +380,7 @@ async function planImageUpdate(experienceId: string, images: unknown[]) {
     if ('file_id' in image) {
       const category = categoryOf.get(image.file_id)
       if (!category) throw new ExperienceError(`Image ${image.file_id} does not belong to this Experience`, 400)
-      return { kept: image.file_id, category }
+      return { kept: image.file_id, category: image.category ?? category }
     }
     return { upload: image, category: image.category }
   })

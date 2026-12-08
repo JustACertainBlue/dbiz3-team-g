@@ -4,14 +4,13 @@ import { useHydrated } from '@/app/provider/v3/useHydrated'
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Breadcrumb } from '@/app/components/ui'
-import '../../../../v3/provider-v3.css'
+import { ChevronLeft } from 'lucide-react'
+import { useToast } from '@/app/ui-v3/Toast'
+import '../../experience-form.css'
 import ExperienceFormBody from '../../ExperienceFormBody'
-import ExperienceTermsField from '../../ExperienceTermsField'
 import { readCancellationPolicy, cancellationPatch, type CancellationPolicy, type DiscountRule } from '@/lib/prf/experience-terms'
-import ExperienceImagesField, { toImagesPayload, type ExperienceImageItem } from '../../ExperienceImagesField'
-import ExperienceLocationField from '../../ExperienceLocationField'
-import { HighlightsCard, SuitableCard, InclusionsCard, ChildPolicyField } from '../../ExperienceContentFields'
+import { toImagesPayload, type ExperienceImageItem } from '../../ExperienceImagesField'
+import { EXPERIENCE_IMAGE_CATEGORIES, missingCategories } from '@/lib/prf/experience-images'
 import { type SlotLine } from '../../ExperienceSlotsField'
 import { contentFormFromRow, contentPayload, emptyContentForm } from '@/lib/prf/experience-content-form'
 import { slotProblem } from '@/lib/prf/slot-times'
@@ -41,7 +40,7 @@ export default function EditExperiencePage({
   const [saving, setSaving] = useState(false)
   const [uploading,setUploading]=useState(false)
   const [loadError,setLoadError]=useState('')
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const toast = useToast()
 
   const [hasActiveBookings, setHasActiveBookings] = useState(false)
 
@@ -92,27 +91,17 @@ export default function EditExperiencePage({
     return () => { alive = false; window.removeEventListener('hab_role_changed', onRoleChanged) }
   }, [])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  // One failure path: the toast of design 07/12 says "Chưa lưu được thay đổi" + the reason (the server's own text when it refused) + "Thử lại".
+  const fail = (reason: string, retry = false) => { toast.error('Chưa lưu được thay đổi', { detail: reason, onRetry: retry ? () => { void save() } : undefined }); setSaving(false) }
+
+  const save = async () => {
     setSaving(true)
-    setFeedback(null)
-
-    if (!authorized) {
-      setFeedback({
-        type: 'error',
-        message: 'Lỗi phân quyền: Chỉ tài khoản Local Provider mới có quyền cập nhật trải nghiệm.',
-      })
-      setSaving(false)
-      return
-    }
-
+    if (!authorized) return fail('Chỉ tài khoản xưởng của trải nghiệm này mới được sửa.')
+    const missing = missingCategories(images)
+    if (missing.length > 0) return fail(`Mỗi nhóm ảnh cần ít nhất 1 ảnh, còn thiếu: ${missing.map(value => EXPERIENCE_IMAGE_CATEGORIES.find(category => category.value === value)?.label ?? value).join(', ')}.`)
     const slotsChanged = startsOf(slots) !== initialSlots
     const slotIssue = slotsChanged ? slotProblem(slots.map(slot => slot.start), Number(formData.duration_minutes)) : null
-    if (slotIssue) {
-      setFeedback({ type: 'error', message: slotIssue })
-      setSaving(false)
-      return
-    }
+    if (slotIssue) return fail(slotIssue)
 
     try {
       const payload = {
@@ -132,162 +121,43 @@ export default function EditExperiencePage({
         ...(slotsChanged ? { slots: slots.map(slot => ({ start: slot.start })) } : {}),
         images: toImagesPayload(images),
       }
-
-      const res = await fetch(`/api/prf/experience/${params.experienceId}`, {
-        method: 'PATCH',
-        headers: {
-          ...getAuthHeaders(params.providerId),
-        },
-        body: JSON.stringify(payload),
-      })
-
+      const res = await fetch(`/api/prf/experience/${params.experienceId}`, { method: 'PATCH', headers: { ...getAuthHeaders(params.providerId) }, body: JSON.stringify(payload) })
       if (!res.ok) {
-        const data = await res.json()
+        const data = await res.json().catch(() => ({}))
         throw new Error(data.error || 'Lỗi cập nhật trải nghiệm')
       }
-
       setInitialPolicy(policy)
       setInitialSlots(startsOf(slots))
-      setFeedback({
-        type: 'success',
-        message: 'Trải nghiệm đã được cập nhật thành công!',
-      })
-    } catch (err: unknown) {
-      setFeedback({
-        type: 'error',
-        message: err instanceof Error ? err.message : 'Có lỗi xảy ra khi lưu.',
-      })
-    } finally {
+      toast.success('Đã lưu thay đổi', 'Công ty lữ hành thấy ngay.')
       setSaving(false)
+    } catch (err: unknown) {
+      fail(err instanceof Error ? err.message : 'Có lỗi xảy ra khi lưu.', true)
     }
   }
+  const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); if (!saving) void save() }
 
   if (loadError) return <main className="prf-container"><h1>Không thể mở trang chỉnh sửa</h1><p role="alert">{loadError}</p><Link href={`/provider/${params.providerId}/experiences`}>Quay lại danh sách</Link></main>
   if (!sessionReady) return <div className="prf-container" style={{ padding: '3rem' }}>Đang tải Experience…</div>
   const isLocalProvider = authorized
 
   return (
-    <div className="prf-container pv3-form" style={{ paddingBottom: '2rem' }}>
-      {/* Header (screen 32, mockup 32) */}
-      <Breadcrumb items={[{ label: 'Tổng quan', href: `/provider/${params.providerId}/dashboard` }, { label: 'Trải nghiệm của xưởng', href: `/provider/${params.providerId}/experiences` }, { label: formData.name ? `Sửa “${formData.name}”` : 'Sửa trải nghiệm' }]} />
-      <div className="prf-spec-header">
-        <div>
-          <h1 className="prf-spec-title">{formData.name ? `Sửa “${formData.name}”` : 'Sửa trải nghiệm'}</h1>
-          <p className="prf-spec-subtitle">
-            Các phần được đặt đúng thứ tự trên trang chi tiết trải nghiệm mà công ty lữ hành thấy.
-          </p>
+    <form className="v3h3-page" method="post" onSubmit={handleSubmit}>
+      <div className="v3h3">
+        <div className="v3h3-head">
+          <Link href={`/provider/${params.providerId}/experiences/${params.experienceId}`} className="v3h3-back"><ChevronLeft aria-hidden="true" size={18} strokeWidth={1.8} />Trải nghiệm “{formData.name}”</Link>
+          <h1 className="v3h3-title">{formData.name ? `Sửa “${formData.name}”` : 'Sửa trải nghiệm'}</h1>
         </div>
-        <div className="prf-spec-actions">
-          <Link href={`/provider/${params.providerId}/experiences/${params.experienceId}`} className="pv3-link">Xem trang chi tiết ›</Link>
+        {!isLocalProvider && <div className="v3h3-note" role="status">Cần đăng nhập tài khoản của xưởng này để sửa. <Link href={`/login?next=/provider/${params.providerId}/experiences/${params.experienceId}/edit`}>Đăng nhập</Link></div>}
+        {hasActiveBookings && <div className="v3h3-note" role="status">Đang có đặt chỗ giữ hoặc đã chốt: giá, thời lượng, số khách tối đa và địa điểm tạm khoá.</div>}
+        <div className="v3h3-form">
+          <ExperienceFormBody craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={hasActiveBookings} images={images} setImages={setImages} setUploading={setUploading}
+            content={content} setContent={setContent} slots={slots} setSlots={setSlots} slotMode="edit" policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
         </div>
       </div>
-
-      {/* Role Notice */}
-      {!isLocalProvider && (
-        <div
-          style={{
-            background: '#fffbeb',
-            border: '2px solid #f59e0b',
-            borderRadius: '4px',
-            padding: '1.25rem 1.5rem',
-            marginBottom: '1.75rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '1rem',
-          }}
-        >
-          <div>
-            <strong style={{ color: '#92400e', fontSize: '0.95rem' }}>
-              ⚠️ YÊU CẦU TÀI KHOẢN LOCAL PROVIDER
-            </strong>
-            <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.82rem', color: '#78350f' }}>
-              Tài khoản hiện tại không sở hữu Provider này. Chỉ Local Provider đúng tổ chức mới có quyền chỉnh sửa trải nghiệm của xưởng.
-            </p>
-          </div>
-          <Link
-            href={`/login?next=/provider/${params.providerId}/experiences/${params.experienceId}/edit`}
-            className="prf-btn prf-btn-primary"
-            style={{ fontSize: '0.8rem' }}
-          >
-            Đăng nhập Local Provider
-          </Link>
-        </div>
-      )}
-
-      {/* SR-003 Active Bookings Banner */}
-      {hasActiveBookings && (
-        <div
-          style={{
-            background: '#fef3c7',
-            border: '1px solid #f59e0b',
-            borderRadius: '4px',
-            padding: '1rem 1.25rem',
-            marginBottom: '1.75rem',
-            fontSize: '0.82rem',
-            color: '#92400e',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.75rem',
-          }}
-        >
-          <span style={{ fontSize: '1.2rem' }}>🔒</span>
-          <div>
-            <strong>KHÓA TRƯỜNG DỮ LIỆU ĐANG CÓ BOOKING HOẠT ĐỘNG:</strong>
-            <p style={{ margin: '0.2rem 0 0 0' }}>
-              Trải nghiệm này đang có hợp đồng tour hoặc booking giữ chỗ còn hiệu lực. Để đảm bảo quyền lợi của công ty lữ hành, các trường: <em>Giá niêm yết, Sức chứa tối đa, Thời lượng và Địa điểm</em> bị khóa không cho sửa đổi trực tiếp.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {feedback && (
-        <div
-          style={{
-            padding: '1rem',
-            marginBottom: '1.5rem',
-            borderRadius: '4px',
-            background: feedback.type === 'success' ? '#ecfdf5' : '#fef2f2',
-            border: feedback.type === 'success' ? '1px solid #10b981' : '1px solid #ef4444',
-            color: feedback.type === 'success' ? '#065f46' : '#991b1b',
-            fontSize: '0.85rem',
-            fontWeight: 600,
-          }}
-        >
-          {feedback.message}
-        </div>
-      )}
-
-      <form method="post" onSubmit={handleSubmit}>
-        <ExperienceFormBody craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={hasActiveBookings} images={images} setImages={setImages} setUploading={setUploading}
-          content={content} setContent={setContent} slots={slots} setSlots={setSlots} slotMode="edit" policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
-
-        {/* Sticky Actions Bar */}
-        <div className="prf-sticky-footer">
-          <div className="prf-sticky-footer-content">
-            <span style={{ fontSize: '0.8rem', color: '#6b7280' }}>
-              {hasActiveBookings ? 'Đang bảo vệ giá theo hợp đồng tour đang chạy' : 'Mọi thay đổi có hiệu lực ngay'}
-            </span>
-
-            <div className="prf-spec-actions">
-              <Link
-                href={`/provider/${params.providerId}/experiences`}
-                className="prf-btn prf-btn-outline"
-              >
-                Huỷ thay đổi
-              </Link>
-              <button
-                type="submit"
-                disabled={saving || uploading || !hydrated}
-                className="prf-btn prf-btn-primary"
-              >
-                {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </form>
-    </div>
+      <div className="v3h3-bar"><div className="v3h3-bar__in">
+        <Link href={`/provider/${params.providerId}/experiences`} className="v3h3-btn">Huỷ</Link>
+        <button type="submit" disabled={saving || uploading || !hydrated} className="v3h3-btn v3h3-btn--main">{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
+      </div></div>
+    </form>
   )
 }

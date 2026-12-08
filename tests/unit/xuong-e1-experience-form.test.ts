@@ -90,13 +90,13 @@ describe('A3 images (H3: one grid, design 07/12)', () => {
   })
 })
 
-describe('A5 highlights', () => {
+describe('A5 highlights (H3 part 2: H2\'s HighlightsField of design 07/12 replaces the eight boxes)', () => {
   const markup = body()
-  it('title and description inputs have different placeholders; the label of a box stays "Ô n · Tiêu đề" (mockup 32)', () => {
-    expect(markup).toContain('placeholder="Tiêu đề ngắn, vd Tự đan mây tre"')
-    expect(markup).toContain('placeholder="Một dòng mô tả, vd Có người hướng dẫn từng bước"')
-    expect(markup).toContain('Ô 1 · Tiêu đề')
-    expect(markup).toContain('aria-label="Ô 1 · Mô tả"')
+  it('view mode with a pencil; the edit boxes are labelled "Tiêu đề" and "Mô tả ngắn" (80 / 160) by the shared component', () => {
+    expect(markup).toContain('aria-label="Sửa điểm nổi bật"')
+    expect(markup).not.toContain('Ô 1 · Tiêu đề')
+    const component = readFileSync('src/app/ui-v3/HighlightsField.tsx', 'utf8')
+    expect(component).toContain('aria-label="Tiêu đề"'); expect(component).toContain('aria-label="Mô tả ngắn"')
   })
 })
 

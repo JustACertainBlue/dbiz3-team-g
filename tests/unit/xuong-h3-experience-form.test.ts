@@ -1,7 +1,7 @@
 /**
  * Xưởng H3 (screen 32, add and edit Experience) on the design of 07/12 (02-sua-trai-nghiem.html). Written before the change.
  * Wording is the wording of the design; the old wording is gone (table old → new in docs/build/build-log.md, Entry H3).
- * Not here: "Điểm nổi bật" (second commit, after H2's HighlightsField) and the multi-select "Loại hoạt động" + "Khác" (H4).
+ * Not here: "Điểm nổi bật" and the unit boxes (xuong-h3b-highlights-units.test.ts) and the multi-select "Loại hoạt động" + "Khác" (H4).
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'

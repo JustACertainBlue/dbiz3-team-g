@@ -9,7 +9,10 @@ import { ExperienceCancellationField, ExperienceDiscountsField } from './Experie
 import ExperienceChip from './ExperienceChip'
 import ExperienceLocationField from './ExperienceLocationField'
 import ExperienceImagesField, { type ExperienceImageItem } from './ExperienceImagesField'
-import { HighlightsCard, SuitableCard, InclusionsCard, ChildPolicyField } from './ExperienceContentFields'
+import { SuitableCard, InclusionsCard, ChildPolicyField } from './ExperienceContentFields'
+import ExperienceUnitInput from './ExperienceUnitInput'
+import HighlightsField from '@/app/ui-v3/HighlightsField'
+import { parseWholeNumber } from '@/lib/prf/number-format'
 import ExperienceSlotsField, { type SlotLine } from './ExperienceSlotsField'
 import { PROVIDER_HOLD_HOURS } from '@/lib/provider/hold-hours'
 import type { ContentForm } from '@/lib/prf/experience-content-form'
@@ -46,7 +49,7 @@ const Req = () => <span className="v3x-req">*</span>
 export default function ExperienceFormBody(p: Props) {
   const { formData, setFormData, hasActiveBookings: locked } = p
   const set = <K extends keyof ExperienceFormData>(key: K, value: ExperienceFormData[K]) => setFormData({ ...formData, [key]: value })
-  const number = (key: 'price_per_person' | 'duration_minutes' | 'max_participants' | 'notice_period_hours') => (event: React.ChangeEvent<HTMLInputElement>) => set(key, Number(event.target.value))
+  const number = (key: 'price_per_person' | 'duration_minutes' | 'max_participants' | 'notice_period_hours') => (event: React.ChangeEvent<HTMLInputElement>) => set(key, parseWholeNumber(event.target.value))
   return <>
     <section className="v3h3-card" aria-labelledby="general-title">
       <SectionHeading id="general-title">Thông tin chung</SectionHeading>
@@ -62,7 +65,9 @@ export default function ExperienceFormBody(p: Props) {
 
     <ExperienceImagesField images={p.images} onChange={p.setImages} onBusyChange={p.setUploading} />
 
-    <HighlightsCard value={p.content} onChange={p.setContent} />
+    <section className="v3h3-card">
+      <HighlightsField title="Điểm nổi bật của trải nghiệm" items={p.content.highlights} onChange={highlights => p.setContent({ ...p.content, highlights })} />
+    </section>
 
     <section className="v3h3-card" aria-labelledby="intro-title">
       <SectionHeading id="intro-title">Giới thiệu</SectionHeading>
@@ -76,11 +81,11 @@ export default function ExperienceFormBody(p: Props) {
       <SectionHeading id="price-title">Giá và ca</SectionHeading>
       <div className="v3h3-grid3">
         <label className="v3h3-field"><span className="v3h3-lb">Giá mỗi khách <Req /></span>
-          <input id="experience-field-4" className="v3h3-in" type="number" required min={1} disabled={locked} value={formData.price_per_person} onChange={number('price_per_person')} /></label>
+          <ExperienceUnitInput id="experience-field-4" unit="₫" disabled={locked} value={formData.price_per_person} onValue={value => set('price_per_person', value)} /></label>
         <label className="v3h3-field"><span className="v3h3-lb">Thời lượng mỗi ca <Req /></span>
-          <input id="experience-field-3" className="v3h3-in" type="number" required min={1} disabled={locked} value={formData.duration_minutes} onChange={number('duration_minutes')} /></label>
+          <ExperienceUnitInput id="experience-field-3" unit="phút" disabled={locked} value={formData.duration_minutes} onValue={value => set('duration_minutes', value)} /></label>
         <label className="v3h3-field"><span className="v3h3-lb">Tối đa mỗi ca <Req /></span>
-          <input id="experience-field-5" className="v3h3-in" type="number" required min={1} disabled={locked} value={formData.max_participants} onChange={number('max_participants')} /></label>
+          <ExperienceUnitInput id="experience-field-5" unit="khách" disabled={locked} value={formData.max_participants} onValue={value => set('max_participants', value)} /></label>
       </div>
       <ExperienceDiscountsField group={p.group} special={p.special} onGroup={p.onGroup} onSpecial={p.onSpecial} disabled={locked} />
       <ExperienceSlotsField slots={p.slots} onChange={p.setSlots} duration={Number(formData.duration_minutes)} mode={p.slotMode} />

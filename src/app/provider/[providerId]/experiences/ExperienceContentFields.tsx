@@ -1,27 +1,16 @@
 'use client'
 // Screen 32 part A: blocks of the content columns, in the order of mockup 32 (hab-mockup-v3/source/FormTraiNghiem.dc.html).
 // Only columns that exist are shown: highlights, suitable_for, group_note, inclusions, guide_languages, child_policy.
-// H3 (design 07/12): chips for "Rất hợp cho", tags for "Bao gồm"; HighlightsCard is replaced in the next commit (H2's HighlightsField).
+// H3 (design 07/12): chips for "Rất hợp cho", tags for "Bao gồm"; "Điểm nổi bật" is H2's HighlightsField, placed by the form body.
 import React from 'react'
 import { SUITABLE_FOR } from '@/lib/explore/vocabulary'
-import { HIGHLIGHT_BOXES, type ContentForm } from '@/lib/prf/experience-content-form'
+import { type ContentForm } from '@/lib/prf/experience-content-form'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
 import ExperienceChip from './ExperienceChip'
 import ExperienceTagInput from './ExperienceTagInput'
 import './experience-form.css'
 
 type Props = { value: ContentForm; onChange: (next: ContentForm) => void }
-
-export function HighlightsCard({ value, onChange }: Props) {
-  return <section className="v3h3-card">
-    <SectionHeading>Điểm nổi bật của trải nghiệm</SectionHeading>
-    <div className="v3h3-grid2">{value.highlights.slice(0, HIGHLIGHT_BOXES).map((box, index) => <div key={index} className="v3h3-field">
-      <label className="v3h3-lb" htmlFor={`hl-title-${index}`}>Ô {index + 1} · Tiêu đề</label>
-      <input id={`hl-title-${index}`} className="v3h3-in" maxLength={80} placeholder="Tiêu đề ngắn, vd Tự đan mây tre" value={box.title} onChange={e => onChange({ ...value, highlights: value.highlights.map((item, i) => i === index ? { ...item, title: e.target.value } : item) })} />
-      <input className="v3h3-in" aria-label={`Ô ${index + 1} · Mô tả`} maxLength={120} placeholder="Một dòng mô tả, vd Có người hướng dẫn từng bước" value={box.sub} onChange={e => onChange({ ...value, highlights: value.highlights.map((item, i) => i === index ? { ...item, sub: e.target.value } : item) })} />
-    </div>)}</div>
-  </section>
-}
 
 export function SuitableCard({ value, onChange }: Props) {
   const toggle = (term: string) => onChange({ ...value, suitable_for: value.suitable_for.includes(term) ? value.suitable_for.filter(item => item !== term) : [...value.suitable_for, term] })

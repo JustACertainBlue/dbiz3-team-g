@@ -89,3 +89,8 @@
 .v3h3-btn--main:hover { background: #1B3F2D; }
 .v3h3-btn:disabled { opacity: .55; cursor: not-allowed; }
 .v3h3-btn:focus-visible { outline: 3px solid #165235; outline-offset: 2px; }
+
+/* Number box with its unit inside (design 07/12: "200.000 ₫", "90 phút", "14 khách"). */
+.v3h3 .v3h3-unit, .v3h3-page .v3h3-unit { position: relative; display: block; }
+.v3h3-unit .v3h3-in { padding-right: 56px; }
+.v3h3-unit__sfx { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #7A857E; font-size: 14px; pointer-events: none; }

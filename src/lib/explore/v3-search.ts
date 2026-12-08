@@ -110,10 +110,36 @@ export function resultView(seed: ExploreSeed, row: Row, query: Pick<SearchQuery,
   }
 }
 
+const splitTokens = (value: string): string[] =>
+  [...new Set(value.split(/[\s,.;:!?/\\\-–—|+()]+/).filter(Boolean))]
+
+/** Match query tokens (unaccented, case-insensitive) across row fields; any token match is kept and more matched tokens rank higher. */
 function matches(row: Row, folded: string): number {
   if (!folded) return 1
-  const name = foldText(row.experience.name), craft = foldText(`${rowCraft(row.version.craft_type, row.village)} ${craftLabel(row.version.craft_type ?? '')}`), village = foldText(row.village.name)
-  return name.includes(folded) ? 3 : craft.includes(folded) ? 2 : village.includes(folded) ? 1 : 0
+  const tokens = splitTokens(folded)
+  if (!tokens.length) return 1
+  const name = foldText(row.experience.name)
+  const craft = foldText(`${rowCraft(row.version.craft_type, row.village)} ${craftLabel(row.version.craft_type ?? '')}`)
+  const village = foldText(row.village.name)
+  const provider = foldText(row.version.business_name ?? '')
+  const district = foldText(row.village.district ?? '')
+
+  let matched = 0
+  let fieldScore = 0
+  for (const token of tokens) {
+    const score = name.includes(token) ? 4
+      : craft.includes(token) ? 3
+        : village.includes(token) ? 2
+          : (provider.includes(token) || district.includes(token)) ? 1
+            : 0
+    if (score > 0) {
+      matched += 1
+      fieldScore += score
+    }
+  }
+  if (!matched) return 0
+  const phraseBonus = name.includes(folded) ? 10 : craft.includes(folded) ? 6 : village.includes(folded) ? 4 : 0
+  return matched * 1000 + phraseBonus + fieldScore
 }
 
 export interface Facet { value: string; label: string; n: number }

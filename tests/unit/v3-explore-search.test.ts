@@ -63,6 +63,18 @@ describe('keyword, guests, filters', () => {
     expect(ids({ q: 'dao thuc' })).toEqual(['e3'])
     expect(ids({ q: 'det lua' })).toEqual(['e2'])
   })
+  it('matches multi-word phrases across fields and ranks more matched words first (case/accent-insensitive)', () => {
+    expect(ids({ q: 'gốm Bát Tràng' })).toEqual(['e1', 'e4'])
+    expect(ids({ q: 'GỐM bát tràng' })).toEqual(['e1', 'e4'])
+    expect(ids({ q: 'gom   bat trang ' })).toEqual(['e1', 'e4'])
+    expect(ids({ q: 'Bát Tràng, gốm' })).toEqual(['e1', 'e4'])
+    expect(ids({ q: 'nặn gốm Bát Tràng' })).toEqual(['e1', 'e4'])
+    // e3 matches 2 words (dao, thuc); e1 & e4 match 1 word (gom); e2 matches 0 words
+    const mixed = ids({ q: 'gốm Đào Thục' })
+    expect(mixed[0]).toBe('e3')
+    expect(mixed.slice(1).sort()).toEqual(['e1', 'e4'])
+    expect(ids({ q: 'khong ton tai xyz' })).toEqual([])
+  })
   it('keeps experiences whose max_participants >= guests', () => {
     expect(ids({ guests: '10' }).sort()).toEqual(['e1', 'e2', 'e3'])
   })

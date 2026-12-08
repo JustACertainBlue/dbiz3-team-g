@@ -75,13 +75,18 @@ export const ExperienceImageSchema = z.object({
 export const KeptImageSchema = z.object({ file_id: z.string().min(1), category: z.enum(['Activity', 'Space', 'Product']).optional() }) // category: the photo moves to that group (H3)
 
 // spec-PRF FR-006 §5.1 / §10 Q19 (#88): the only Experience categories; PostgreSQL experience_category_chk matches.
-export const EXPERIENCE_CATEGORIES = ['Workshop/Hands-on', 'Sightseeing', 'Culinary/Tasting', 'Cultural Show', 'Combo'] as const
-export const INVALID_CATEGORY_MESSAGE = `Invalid category: use one of ${EXPERIENCE_CATEGORIES.join(', ')}`
+// H4: one or more of them (`categories`) + an optional "Khác" text (`category_other`); the old single `category` is still accepted
+// and means `categories: [category]`. The rules (at least one, no duplicates, "Khác" not blank, at most 60) live in
+// experience-categories.ts checkCategoryInput, called by the service; the schema only fixes the shape.
+import { EXPERIENCE_CATEGORIES, INVALID_CATEGORY_MESSAGE } from './experience-categories'
+export { EXPERIENCE_CATEGORIES, INVALID_CATEGORY_MESSAGE }
 
 export const ExperienceCreateSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().min(10).max(3000),
-  category: z.enum(EXPERIENCE_CATEGORIES, { errorMap: () => ({ message: INVALID_CATEGORY_MESSAGE }) }),
+  category: z.enum(EXPERIENCE_CATEGORIES, { errorMap: () => ({ message: INVALID_CATEGORY_MESSAGE }) }).optional(),
+  categories: z.array(z.string()).optional(),
+  category_other: z.string().nullable().optional(),
   duration_minutes: z.number().int().positive(),
   price_per_person: z.number().positive(),
   max_participants: z.number().int().positive(),

@@ -18,7 +18,7 @@ const base = 'src/app/provider/[providerId]/experiences'
 const noop = () => {}
 const image = (category: string, name: string) => ({ file_id: `f-${name}`, url: `/api/prf/media/${name}`, file_name: name, category, media_type: 'image/jpeg', file_size_bytes: 2_500_000, width_px: 1920, height_px: 1080 })
 const body = (extra: Record<string, unknown> = {}, formExtra: Record<string, unknown> = {}) => renderToStaticMarkup(React.createElement(ExperienceFormBody, {
-  formData: { name: 'Đan mây tre', category: 'Workshop/Hands-on', duration_minutes: 90, price_per_person: 200000, max_participants: 14, notice_period_hours: 24, experience_location_address: 'Phú Vinh', description: '', ...formExtra },
+  formData: { name: 'Đan mây tre', categories: ['Workshop/Hands-on'], category_other: null, duration_minutes: 90, price_per_person: 200000, max_participants: 14, notice_period_hours: 24, experience_location_address: 'Phú Vinh', description: '', ...formExtra },
   setFormData: noop, hasActiveBookings: false, images: [image('Activity', 'a.jpg'), image('Space', 's.jpg'), image('Product', 'p.jpg')], setImages: noop, setUploading: noop,
   content: { ...emptyContentForm(), highlights: [{ title: 'Tự đan mây tre', sub: 'Có người hướng dẫn từng bước' }, { title: '', sub: '' }, { title: '', sub: '' }, { title: '', sub: '' }] },
   setContent: noop, slots: [{ label: '', start: '08:30', end: '', weekdays: [1] }], slotMode: 'edit',

@@ -78,7 +78,7 @@ describe('provider screens follow the mockup blocks, order and words', () => {
   const formMarkup = (extra: Record<string, unknown> = {}) => {
     const noop = () => {}
     return renderToStaticMarkup(React.createElement(ExperienceFormBody, {
-      formData: { name: 'Nặn gốm', category: 'Workshop/Hands-on', duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
+      formData: { name: 'Nặn gốm', categories: ['Workshop/Hands-on'], category_other: null, duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
       setFormData: noop, hasActiveBookings: false, images: [], setImages: noop, setUploading: noop, content: emptyContentForm(), setContent: noop, slots: [],
       policy: { rules: [] }, group: [], special: [], onPolicy: noop, onGroup: noop, onSpecial: noop,
       craftLine: 'Gốm sứ · Làng Bát Tràng', ...extra,

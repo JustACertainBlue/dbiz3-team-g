@@ -39,7 +39,8 @@ export default function AddExperiencePage({
 
   const [formData, setFormData] = useState({
     name: '',
-    category: 'Workshop/Hands-on',
+    categories: ['Workshop/Hands-on'] as string[],
+    category_other: null as string | null,
     duration_minutes: 90,
     price_per_person: 150000,
     max_participants: 25,
@@ -79,7 +80,8 @@ export default function AddExperiencePage({
     try {
       const payload = {
         name: formData.name,
-        category: formData.category,
+        categories: formData.categories,
+        category_other: formData.category_other,
         description: formData.description,
         duration_minutes: Number(formData.duration_minutes),
         price_per_person: Number(formData.price_per_person),

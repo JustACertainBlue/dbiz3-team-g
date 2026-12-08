@@ -1,4 +1,5 @@
 import { mediaUrl } from '../prf/media-urls';
+import { readCategories } from '../prf/experience-categories';
 
 export type CsvRow = Record<string, string>;
 
@@ -27,7 +28,10 @@ export interface ExperienceCard {
   id: string;
   provider_id: string;
   name: string;
+  /** The first activity type (the old single value; API clients that read `type` keep working). */
   type: string;
+  /** H4: every activity type of the experience (one or more). */
+  types: string[];
   location: { village_name: string };
   provider_name: string;
   images: Array<{ storage_key: string }>;
@@ -81,7 +85,8 @@ export function toCard(seed: ExploreSeed, row: ReturnType<typeof eligibleRows>[n
     id: experience.experience_id,
     provider_id: row.provider.provider_id,
     name: experience.name,
-    type: experience.category,
+    type: readCategories(experience)[0] ?? experience.category,
+    types: readCategories(experience),
     location: { village_name: village.name },
     provider_name: version.business_name,
     images,
@@ -106,7 +111,7 @@ export function buildExplorePage(
   if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50) {
     throw new RangeError('page and page_size must be positive integers; page_size max is 50');
   }
-  const eligible = eligibleRows(seed).filter(row => !options.category || row.experience.category === options.category);
+  const eligible = eligibleRows(seed).filter(row => !options.category || readCategories(row.experience).includes(options.category));
   if (options.rankOrder) {
     const positions = new Map(options.rankOrder.map((id, index) => [id, index]));
     eligible.sort((a, b) => (positions.get(a.experience.experience_id) ?? Number.MAX_SAFE_INTEGER) -

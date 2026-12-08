@@ -1,4 +1,5 @@
 import { eligibleRows, findExperienceCard, resolveViewer, type ExploreSeed, type ExperienceCard, type Viewer } from './catalog';
+import { readCategories, sharesCategory } from '../prf/experience-categories';
 import { calculateAvailability, defaultAvailabilityPeriod } from './availability';
 import { mediaUrl } from '../prf/media-urls';
 
@@ -98,11 +99,11 @@ export function getExperienceDetail(seed: ExploreSeed, experienceId: string, vie
     .sort((a, b) => Number(a.display_order) - Number(b.display_order));
   const related = eligibleRows(seed)
     .filter(row => row.experience.experience_id !== experienceId &&
-      (row.provider.provider_id === provider.provider_id || row.experience.category === experience.category))
+      (row.provider.provider_id === provider.provider_id || sharesCategory(readCategories(row.experience), readCategories(experience))))
     .sort((a, b) => Number(b.provider.provider_id === provider.provider_id) - Number(a.provider.provider_id === provider.provider_id)
       || a.experience.name.localeCompare(b.experience.name, 'vi'));
   const otherCrafts = eligibleRows(seed)
-    .filter(row => row.experience.category !== experience.category && row.provider.provider_id !== provider.provider_id)
+    .filter(row => !sharesCategory(readCategories(row.experience), readCategories(experience)) && row.provider.provider_id !== provider.provider_id)
     .sort((a, b) => a.experience.name.localeCompare(b.experience.name, 'vi'));
   return {
     card,

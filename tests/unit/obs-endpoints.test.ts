@@ -81,5 +81,13 @@ describe('observability | /api/metrics', () => {
     const text = await res.text(); expect(text).toContain('# TYPE http_requests_total counter'); expect(text).toContain('nodejs_eventloop_lag_p99_seconds'); expect(text).not.toContain('right-token')
     expect(getDbClient).not.toHaveBeenCalled(); expect(query).not.toHaveBeenCalled()
   })
+  it('200 when the env var has a trailing newline or spaces (pasted token) and the header is exact', async () => {
+    vi.stubEnv('METRICS_TOKEN', 'right-token-123\n')
+    expect((await call('Bearer right-token-123')).status).toBe(200)
+    vi.stubEnv('METRICS_TOKEN', '  right-token-123 ')
+    expect((await call('Bearer right-token-123')).status).toBe(200)
+    expect((await call('Bearer wrong-token-123')).status).toBe(401)
+  })
+  it('404 when METRICS_TOKEN is only whitespace', async () => { vi.stubEnv('METRICS_TOKEN', ' \n'); expect((await call('Bearer ')).status).toBe(404) })
   it('is dynamic on the Node runtime', () => { expect(metricsDynamic).toBe('force-dynamic'); expect(metricsRuntime).toBe('nodejs') })
 })

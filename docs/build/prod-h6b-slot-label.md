@@ -6,7 +6,7 @@ PROD project ref: **`pdeioligjeksgfnodgzs`**. Same shell setup as `docs/build/pr
 
 ## 1. What the migration does
 
-File: `supabase/migrations/20261208100100_hab_slot_label_trua.sql`. Data only, no schema change.
+File: `supabase/migrations/20261208110100_hab_slot_label_trua.sql`. Data only, no schema change.
 
 H6a changed the rule that names a slot from its start time: **11:00–13:59 is "Ca trưa"** (before: "Ca sáng" under 12:00, "Ca chiều" from 12:00).
 Slots are labelled by the server (workshops cannot type a label), so a label equal to what the **old** rule gives for that start time is an automatic one and is relabelled to "Ca trưa".
@@ -24,11 +24,11 @@ Rows labelled `Ca sáng`/`Ca chiều` that are consistent with the old rule are 
 
 ## 3. Apply
 
-Applied together with the other H6b migration (`prod-h6b-conditions-paid.md` §4). Check (read only): `psql -X -f supabase/manual/20261208100100_hab_slot_label_trua_check.sql` → 3 rows, all `t`.
+Applied together with the other H6b migration (`prod-h6b-conditions-paid.md` §4). Check (read only): `psql -X -f supabase/manual/20261208110100_hab_slot_label_trua_check.sql` → 3 rows, all `t`.
 
 ## 4. Undo (only if needed, by hand)
 
-`supabase/manual/20261208100100_hab_slot_label_trua_undo.sql`: gives every slot that starts 11:00–13:59 and is labelled "Ca trưa" the label of the old rule again, and deletes the ledger row.
+`supabase/manual/20261208110100_hab_slot_label_trua_undo.sql`: gives every slot that starts 11:00–13:59 and is labelled "Ca trưa" the label of the old rule again, and deletes the ledger row.
 Exact for the rows the migration changed. It also reverts a slot the H6a application labelled "Ca trưa" after the migration, and a hand-made "Ca trưa" inside the window; there is no backup table (human decision 08/12).
 
 ## 5. Outstanding: content files that still write the old labels

@@ -4,7 +4,7 @@
 -- Additive and nullable only; the application on main before H6b ignores both columns, so this can be applied before the merge.
 -- hab_app already holds INSERT/UPDATE/DELETE on every public table (20261107043615), so no new GRANT is needed (the check file proves it).
 -- The backfill is idempotent (writes only rows that are still NULL) and is repeated after the deploy by
--- supabase/manual/20261208100000_hab_booking_conditions_paid_backfill_rerun.sql.
+-- supabase/manual/20261208110000_hab_booking_conditions_paid_backfill_rerun.sql.
 SET LOCAL lock_timeout = '5s';
 
 ALTER TABLE public.bookings

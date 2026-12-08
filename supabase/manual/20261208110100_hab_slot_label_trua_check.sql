@@ -1,4 +1,4 @@
--- READ-ONLY checks for 20261208100100_hab_slot_label_trua.sql. Every row must say ok = true. Nothing here writes.
+-- READ-ONLY checks for 20261208110100_hab_slot_label_trua.sql. Every row must say ok = true. Nothing here writes.
 SELECT 'no slot starting 11:00–13:59 still carries an automatic morning/afternoon label' AS check,
        NOT EXISTS (SELECT 1 FROM public.experience_slots WHERE start_time >= '11:00' AND start_time < '14:00'
                    AND label = CASE WHEN start_time < '12:00' THEN 'Ca sáng' ELSE 'Ca chiều' END) AS ok

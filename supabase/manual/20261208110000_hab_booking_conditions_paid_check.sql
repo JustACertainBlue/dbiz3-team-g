@@ -1,4 +1,4 @@
--- READ-ONLY checks for 20261208100000_hab_booking_conditions_paid.sql. Run with psql (owner URI) after the apply and again after
+-- READ-ONLY checks for 20261208110000_hab_booking_conditions_paid.sql. Run with psql (owner URI) after the apply and again after
 -- the backfill re-run: every row must say ok = true. Nothing here writes.
 SELECT 'bookings.agreed_conditions exists (text, nullable)' AS check,
        EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='bookings' AND column_name='agreed_conditions' AND data_type='text' AND is_nullable='YES') AS ok

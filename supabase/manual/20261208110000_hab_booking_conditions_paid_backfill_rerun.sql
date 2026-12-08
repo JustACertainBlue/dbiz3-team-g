@@ -1,4 +1,4 @@
--- RE-RUN of the backfill of 20261208100000_hab_booking_conditions_paid.sql (docs/build/prod-h6b-conditions-paid.md §3, step 6).
+-- RE-RUN of the backfill of 20261208110000_hab_booking_conditions_paid.sql (docs/build/prod-h6b-conditions-paid.md §3, step 6).
 -- Run it AFTER the H6b application is deployed: it catches every "Công ty báo đã thanh toán" and every hold with conditions that the
 -- OLD application wrote between the migration and the deploy. Idempotent: it only writes rows whose column is still NULL.
 BEGIN;

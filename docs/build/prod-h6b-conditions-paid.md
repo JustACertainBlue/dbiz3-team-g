@@ -6,7 +6,7 @@ PROD project ref: **`pdeioligjeksgfnodgzs`**. Run from `~/Desktop/dbiz3-prod` (i
 
 ## 1. What the migration does
 
-File: `supabase/migrations/20261208100000_hab_booking_conditions_paid.sql` (forward only, one transaction by `db:migrate`).
+File: `supabase/migrations/20261208110000_hab_booking_conditions_paid.sql` (forward only, one transaction by `db:migrate`).
 
 | Change | Rule |
 |---|---|
@@ -68,7 +68,7 @@ CONFIRM_PROJECT_REF=pdeioligjeksgfnodgzs npm run db:migrate -- --dry-run
 The second dry run must say `0 pending: none`. Checks (read only), with the `PG*` variables of PROD loaded as in `docs/build/prod-migrate-supabase.md` §1.2 B.1:
 
 ```bash
-psql -X -f supabase/manual/20261208100000_hab_booking_conditions_paid_check.sql
+psql -X -f supabase/manual/20261208110000_hab_booking_conditions_paid_check.sql
 ```
 
 Expected: 8 rows, all `t` (before the deploy the last row is `t` only if no payment report was made yet: it becomes meaningful after §5). Then `unset PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE PGSSLMODE PGSSLROOTCERT`.
@@ -76,15 +76,15 @@ Expected: 8 rows, all `t` (before the deploy the last row is `t` only if no paym
 ## 5. Backfill re-run (after the deploy)
 
 ```bash
-psql -X -f supabase/manual/20261208100000_hab_booking_conditions_paid_backfill_rerun.sql
-psql -X -f supabase/manual/20261208100000_hab_booking_conditions_paid_check.sql
+psql -X -f supabase/manual/20261208110000_hab_booking_conditions_paid_backfill_rerun.sql
+psql -X -f supabase/manual/20261208110000_hab_booking_conditions_paid_check.sql
 ```
 
 It prints how many rows each statement wrote (both can be 0) and is safe to run twice.
 
 ## 6. Undo (only if needed, by hand)
 
-File: `supabase/manual/20261208100000_hab_booking_conditions_paid_undo.sql`: drops both columns and deletes the ledger row, one transaction.
+File: `supabase/manual/20261208110000_hab_booking_conditions_paid_undo.sql`: drops both columns and deletes the ledger row, one transaction.
 **Roll the application back first** (the H6b application writes the columns). After the H6b deploy no chat message is written any more, so
 the conditions and payment reports made since then exist only in these columns. Export them before the undo (read only):
 

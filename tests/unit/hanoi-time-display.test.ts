@@ -17,7 +17,6 @@ vi.mock('next/headers', () => ({ cookies: () => ({ get: () => ({ value: cookie.a
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), redirect: () => { throw new Error('redirect') }, notFound: () => { throw new Error('notFound') } }))
 
 import { demoRepository } from '@/lib/demo/json-repository'
-import { bookingUpdateOperations } from '@/lib/booking/agency-sync'
 import { bookingListRowView } from '@/lib/booking/list-row-view'
 import { hanoiTime } from '@/app/provider/[providerId]/bookings/[bookingId]/BookingDetailView'
 import EditBookingForm from '@/app/provider/[providerId]/bookings/[bookingId]/edit/EditBookingForm'
@@ -40,20 +39,6 @@ const listRow = (start_at: string, end_at: string) => ({
 
 describe('#87 spec-BKG #31 | Booking times from PostgreSQL (UTC) are shown in Asia/Ho_Chi_Minh', () => {
   beforeEach(() => demoRepository().reset())
-
-  it('FR-008 #49: the Chat Booking Update text shows 09:00–10:30 for a UTC Booking row', async () => {
-    const booking = { ...demoRepository().find('bookings', row => row.agency_id === TRANG_AN)!, start_at: START_UTC, end_at: END_UTC, status: 'Booked' }
-    const { operations } = await bookingUpdateOperations(booking, '2026-11-07T14:14:18.000Z')
-    const message = operations.find(op => 'row' in op && op.table === 'chat_messages')
-    expect(message && 'row' in message ? message.row.text : '').toContain('2026-11-23 09:00–10:30')
-  })
-
-  it('FR-008 #49: the Chat Booking Update text keeps 09:00–10:30 for a +07:00 Booking row (old data)', async () => {
-    const booking = { ...demoRepository().find('bookings', row => row.agency_id === TRANG_AN)!, start_at: '2026-11-23T09:00:00+07:00', end_at: '2026-11-23T10:30:00+07:00' }
-    const { operations } = await bookingUpdateOperations(booking, '2026-11-07T21:14:18+07:00')
-    const message = operations.find(op => 'row' in op && op.table === 'chat_messages')
-    expect(message && 'row' in message ? message.row.text : '').toContain('2026-11-23 09:00–10:30')
-  })
 
   it('FR-010: the Provider Booking list row shows the local date and time (UTC and +07:00 input)', () => {
     expect(bookingListRowView(listRow(START_UTC, END_UTC), PROVIDER).when).toBe('2026-11-23 09:00 → 10:30')

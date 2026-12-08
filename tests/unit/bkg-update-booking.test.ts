@@ -87,7 +87,7 @@ describe('T010 | updateBooking (F-SCHED-04)', () => {
     expect(audit).toMatchObject({ action: 'booking.update', target_type: 'booking', target_id: id, actor_user_id: provider.userId })
     expect(Object.keys(JSON.parse(audit.change_or_result))).toEqual(['group_size'])
     expect(row(id).group_size).toBe('11')
-    expect(result.agency_notification_message_id).toEqual(expect.any(String))
+    expect(result.agency_notification_message_id).toBe('') // H6b: field kept, no message
   })
 
   it('#52: identical values write nothing and return null ids', async () => {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useHydrated } from '@/app/provider/v3/useHydrated'
+import { readCategories, readCategoryOther } from '@/lib/prf/experience-categories'
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -46,7 +47,8 @@ export default function EditExperiencePage({
 
   const [formData, setFormData] = useState({
     name: '',
-    category: 'Workshop/Hands-on',
+    categories: ['Workshop/Hands-on'] as string[],
+    category_other: null as string | null,
     duration_minutes: 90,
     price_per_person: 150000,
     max_participants: 25,
@@ -69,7 +71,7 @@ export default function EditExperiencePage({
         if(data.provider_id!==params.providerId)throw new Error('Trải nghiệm không thuộc xưởng này.')
         setInitialPolicy(readCancellationPolicy(data.cancellation_policy)); setPolicy(readCancellationPolicy(data.cancellation_policy)); setGroup(data.group_discounts || []); setSpecial(data.special_rates || [])
         setFormData({
-          name: data.name || '', category: data.category || 'Workshop/Hands-on',
+          name: data.name || '', categories: readCategories(data).length ? readCategories(data) : ['Workshop/Hands-on'], category_other: readCategoryOther(data) || null,
           duration_minutes: Number(data.duration_minutes || 60), price_per_person: Number(data.price_per_person || 0),
           max_participants: Number(data.max_participants || 1), notice_period_hours: Number(data.notice_period_hours ?? 24),
           experience_location_address: data.experience_location_address || '',
@@ -106,7 +108,8 @@ export default function EditExperiencePage({
     try {
       const payload = {
         name: formData.name,
-        category: formData.category,
+        categories: formData.categories,
+        category_other: formData.category_other,
         description: formData.description,
         notice_period_hours: Number(formData.notice_period_hours),
         experience_location_address: formData.experience_location_address,

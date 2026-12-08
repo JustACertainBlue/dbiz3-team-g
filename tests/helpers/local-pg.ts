@@ -62,6 +62,8 @@ export function openLocalPg(max = 8): LocalPg {
           const known = tables.get(name)
           if (!known) continue
           for (const row of rows) {
+            // H4: the seed CSV has no `categories` column and triggers are off here, so give it the value the trigger would.
+            if (name === 'experiences' && known.has('categories') && !('categories' in row)) (row as Record<string, string>).categories = `{"${row.category}"}`
             const keys = Object.keys(row).filter(key => known.has(key))
             await client.query(`INSERT INTO "${schemas.get(name)}"."${name}" (${keys.map(key => `"${key}"`).join(',')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(',')})`,
               keys.map(key => (row[key] === '' && known.get(key) ? null : row[key])))

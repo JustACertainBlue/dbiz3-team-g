@@ -4,6 +4,7 @@ import { demoRepository } from '../db/application-store'
 import { isUuid } from '../db/scope'
 import { providerKey } from '../db/lock-keys'
 import { ExperienceCreateSchema, ExperienceImageSchema, INVALID_CATEGORY_MESSAGE, KeptImageSchema } from './validators'
+import { categoriesLiteral, checkCategoryInput } from './experience-categories'
 import type { DiscountRule } from './experience-terms'
 import { mediaUrl } from './media-urls'
 import { missingCategories, type ExperienceImageCategory } from './experience-images'
@@ -34,7 +35,10 @@ export interface KeptImageInput {
 export interface ExperienceInput {
   name: string
   description: string
-  category: string
+  /** H4: `categories` (one or more) replaces the single `category`, which is still accepted and means [category]. */
+  category?: string
+  categories?: string[]
+  category_other?: string | null
   duration_minutes: number
   price_per_person: number
   max_participants: number
@@ -198,6 +202,10 @@ export async function createExperience(
     throw err
   }
 
+  // H4: at least one activity type, no duplicates, "Khác" not blank and at most 60 characters (before anything is written).
+  const types = checkCategoryInput(input as unknown as Record<string, unknown>, true)
+  if (!types.ok || !types.categories) throw new ExperienceError(types.ok ? INVALID_CATEGORY_MESSAGE : types.message, 400)
+
   // BR-009: one image of each required category (FR-006 error "Required Image Category Missing").
   const missing = missingCategories(parsed.images)
   if (missing.length > 0) {
@@ -220,7 +228,9 @@ export async function createExperience(
     provider_id: providerId,
     name: parsed.name,
     description: parsed.description,
-    category: parsed.category,
+    category: types.categories[0], // the old column always equals the first type (the PostgreSQL trigger does the same)
+    categories: categoriesLiteral(types.categories),
+    category_other: types.category_other ?? '',
     duration_minutes: String(parsed.duration_minutes),
     price_per_person: String(parsed.price_per_person),
     max_participants: String(parsed.max_participants),
@@ -282,7 +292,8 @@ export async function updateExperience(
     if (input[field] !== undefined && !ExperienceCreateSchema.shape[field].safeParse(input[field]).success) throw new ExperienceError('Invalid discount rules', 400)
     if (input[field] && new Set(input[field]!.map(rule=>rule.pax_threshold)).size !== input[field]!.length) throw new ExperienceError('Discount thresholds must be unique',400)
   }
-  if (input.category !== undefined && !ExperienceCreateSchema.shape.category.safeParse(input.category).success) throw new ExperienceError(INVALID_CATEGORY_MESSAGE, 400) // #88
+  const types = checkCategoryInput(input as unknown as Record<string, unknown>, false) // #88 + H4
+  if (!types.ok) throw new ExperienceError(types.message, 400)
   if (input.cancellation_policy!==undefined && !ExperienceCreateSchema.shape.cancellation_policy.safeParse(input.cancellation_policy).success)throw new ExperienceError('Invalid cancellation policy',400)
 
   const content = contentOf(input)
@@ -334,7 +345,8 @@ export async function updateExperience(
     const changes: Record<string, string> = { updated_at: new Date().toISOString() }
     if (input.name !== undefined) changes.name = input.name
     if (input.description !== undefined) changes.description = input.description
-    if (input.category !== undefined) changes.category = input.category
+    if (types.categories) { changes.category = types.categories[0]; changes.categories = categoriesLiteral(types.categories) }
+    if (types.category_other !== undefined) changes.category_other = types.category_other
     if (input.duration_minutes !== undefined) changes.duration_minutes = String(input.duration_minutes)
     if (input.price_per_person !== undefined) changes.price_per_person = String(input.price_per_person)
     if (input.max_participants !== undefined) changes.max_participants = String(input.max_participants)

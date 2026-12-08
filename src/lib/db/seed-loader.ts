@@ -1,6 +1,7 @@
 
 
 import { demoRepository } from '@/lib/db/application-store'
+import { readCategories, readCategoryOther } from '../prf/experience-categories'
 
 export interface Village {
   village_id: string
@@ -22,6 +23,10 @@ export interface Experience {
   description: string
   category: string
   experience_type?: string
+  /** H4: every activity type (experience_type is the first one). */
+  experience_types?: string[]
+  /** H4: the workshop's own "Khác" text; reaches prompts only as a quoted value (activity-types.ts). */
+  activity_other?: string
   craft_type?: string
   duration_minutes: number
   price_per_person: number
@@ -80,7 +85,9 @@ export async function loadExperiences(): Promise<Experience[]> {
         village_id: prov?.village_id,
         description: row.description,
         category: row.category,
-        experience_type: row.category,
+        experience_type: readCategories(row)[0] ?? row.category,
+        experience_types: readCategories(row),
+        ...(readCategoryOther(row) ? { activity_other: readCategoryOther(row) } : {}),
         duration_minutes: parseInt(row.duration_minutes || '60', 10),
         price_per_person: parseFloat(row.price_per_person || '0'),
         max_participants: parseInt(row.max_participants || '20', 10),

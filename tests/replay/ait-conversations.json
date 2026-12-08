@@ -29,23 +29,23 @@
     "turns": [
       {
         "user": "Tìm tour làm gốm cho 8 khách, ngày 12/12/2026, ngân sách 250k, gần nhất",
-        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 8, "date": "2026-12-12", "budget_per_person": 250000, "ranking_nearest": true }
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 8, "date": "2026-12-12", "budget_per_person": 250000, "ranking_nearest": true, "pickup_status": "keep" }
       },
       {
         "user": "ba dinh",
-        "expected": { "intent": "tour_matching", "origin": "Ba Đình" }
+        "expected": { "intent": "tour_matching", "origin": "Ba Đình", "pickup_status": "specified" }
       },
       {
         "user": "đổi sang phố cổ",
-        "expected": { "intent": "tour_matching", "origin": "Phố cổ" }
+        "expected": { "intent": "tour_matching", "origin": "Phố cổ", "pickup_status": "specified" }
       },
       {
         "user": "ba đình",
-        "expected": { "intent": "tour_matching", "origin": "Ba Đình" }
+        "expected": { "intent": "tour_matching", "origin": "Ba Đình", "pickup_status": "specified" }
       },
       {
         "user": "không cần đón",
-        "expected": { "intent": "tour_matching", "origin": null, "relaxed_fields_include": ["origin"] }
+        "expected": { "intent": "tour_matching", "origin": null, "relaxed_fields_include": ["origin"], "pickup_status": "not_needed" }
       }
     ]
   },
@@ -77,11 +77,11 @@
     "turns": [
       {
         "user": "Đoàn 8 khách làm gốm ngày 12/12/2026 ngân sách 250k gần nhất",
-        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 8, "date": "2026-12-12", "budget_per_person": 250000, "ranking_nearest": true }
+        "expected": { "intent": "tour_matching", "crafts": ["pottery"], "group_size": 8, "date": "2026-12-12", "budget_per_person": 250000, "ranking_nearest": true, "pickup_status": "keep" }
       },
       {
         "user": "không cần đón",
-        "expected": { "intent": "tour_matching", "origin": null, "relaxed_fields_include": ["origin"], "follow_up_not_contain": "đón|khu vực" }
+        "expected": { "intent": "tour_matching", "origin": null, "relaxed_fields_include": ["origin"], "follow_up_not_contain": "đón|khu vực", "pickup_status": "not_needed" }
       }
     ]
   },

@@ -11,21 +11,15 @@ import { aboutParagraphs } from './v3-detail'
 import { craftLabel, parseDistance, parseHighlights, parseStringList, SUITABLE_FOR, rowCraft } from './vocabulary'
 import { initials } from '../../app/components/nav/nav-model'
 import { landscapeFirst, uniqueImages, type ImageRef } from '../prf/media-urls'
+import { WEEKDAY, computeWorkshopHighlights, workshopHours } from '@/lib/prf/workshop-highlights'
 
-const WEEKDAY = ['', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']
 const STATUS: Record<string, string> = { 'On hold': 'đang chờ thanh toán', Booked: 'đã đặt', Completed: 'hoàn tất', Cancelled: 'đã huỷ' }
 const HANOI_OFFSET = 7 * 3_600_000
 const hanoiDate = (date: Date) => new Date(date.getTime() + HANOI_OFFSET).toISOString().slice(0, 10)
 const dayMonth = (iso: string) => { const local = hanoiDate(new Date(iso)); return `${local.slice(8, 10)}/${local.slice(5, 7)}` }
 
 function hoursOf(seed: ExploreSeed, providerId: string) {
-  const rows = (seed.provider_operating_hours ?? []).filter(row => row.provider_id === providerId)
-  const days = [...new Set(rows.map(row => Number(row.weekday)))].sort((a, b) => a - b)
-  if (!rows.length) return null
-  const contiguous = days.every((day, index) => index === 0 || day === days[index - 1] + 1)
-  const range = contiguous && days.length > 1 ? `${WEEKDAY[days[0]]} – ${WEEKDAY[days[days.length - 1]]}` : days.map(day => WEEKDAY[day]).join(', ')
-  const closed = [1, 2, 3, 4, 5, 6, 7].filter(day => !days.includes(day)).map(day => WEEKDAY[day])
-  return { range, time: `${rows[0].local_start.slice(0, 5)} – ${rows[0].local_end.slice(0, 5)}`, closed }
+  return workshopHours((seed.provider_operating_hours ?? []).filter(row => row.provider_id === providerId))
 }
 
 /**
@@ -79,7 +73,6 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
   const founded = Number(provider.founded_year)
   const km = parseDistance(village.distance_km)
   const child = own.map(row => row.experience.child_policy).find(Boolean) ?? ''
-  const languageText = languages.map((item, index) => index === 0 ? item.charAt(0).toLowerCase() + item.slice(1) : item.charAt(0).toLowerCase() + item.slice(1)).join(', ')
 
   let together: ProviderView['together'] = null
   if (viewer.kind === 'agency') {
@@ -92,12 +85,7 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
   }
 
   // provider_profiles.highlights (Xưởng D2): the owner's own 1–4 items; empty keeps the computed ones below.
-  const computedHighlights = [
-    ...(founded > 0 ? [{ title: `Xưởng mở từ năm ${founded}`, sub: `${new Date(now).getUTCFullYear() - founded} năm làm nghề` }] : []),
-    ...(max > 0 ? [{ title: `Nhận đoàn tới ${max} khách/ca`, sub: 'Đoàn đông hơn chia thành nhiều ca' }] : []),
-    ...(languages.length ? [{ title: `Hướng dẫn ${languageText}`, sub: 'Ngôn ngữ hướng dẫn' }] : []),
-    ...(hours ? [{ title: `Nhận đoàn ${hours.range}`, sub: hours.time }] : []),
-  ]
+  const computedHighlights = computeWorkshopHighlights({ founded, maxParticipants: max, languages, hours, year: new Date(now).getUTCFullYear() })
 
   const own4 = parseHighlights(provider.highlights).slice(0, 4)
   const highlights = own4.length ? own4 : computedHighlights

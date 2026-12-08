@@ -131,3 +131,26 @@ export function buildProviderPatch(initial: ProviderEditForm, current: ProviderE
   }
   return patch
 }
+
+// Design 07/12 "Giờ nhận đoàn": one row per weekday (switch + from/to). The data allows several ranges per day: the form shows
+// the first one and keeps the others untouched (Khánh Linh 08/12); closing a day ("Nghỉ") removes all of its ranges.
+export const DEFAULT_OPEN = { local_start: '08:00', local_end: '17:00' }
+const byDayThenTime = (a: OperatingHourRow, b: OperatingHourRow) => a.weekday - b.weekday || a.local_start.localeCompare(b.local_start)
+
+export const dayRow = (rows: readonly OperatingHourRow[], weekday: number): OperatingHourRow | undefined => rows.find(row => row.weekday === weekday)
+
+export function setDayOpen(rows: readonly OperatingHourRow[], weekday: number, open: boolean): OperatingHourRow[] {
+  const has = rows.some(row => row.weekday === weekday)
+  if (open) return has ? [...rows] : [...rows, { weekday, ...DEFAULT_OPEN }].sort(byDayThenTime)
+  return rows.filter(row => row.weekday !== weekday)
+}
+
+export function setDayTime(rows: readonly OperatingHourRow[], weekday: number, field: 'local_start' | 'local_end', value: string): OperatingHourRow[] {
+  const first = rows.find(row => row.weekday === weekday)
+  return rows.map(row => row === first ? { ...row, [field]: value } : row)
+}
+
+/** "Có N thay đổi chưa lưu": changed form fields plus one for each of photos, certificate and experience switches. */
+export function countChanges(initial: ProviderEditForm, current: ProviderEditForm, extra: { media?: boolean; certificate?: boolean; visibility?: boolean }): number {
+  return Object.keys(buildProviderPatch(initial, current)).length + [extra.media, extra.certificate, extra.visibility].filter(Boolean).length
+}

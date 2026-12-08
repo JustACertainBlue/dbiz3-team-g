@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 const page = readFileSync('src/app/provider/[providerId]/edit/page.tsx', 'utf8')
 const css = readFileSync('src/app/provider/[providerId]/edit/edit-profile.css', 'utf8')
-const headings = [...page.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map(match => match[1].trim())
+const headings = [...page.matchAll(/<SectionHeading[^>]*>([^<]+)</g)].map(match => match[1].trim()) // H2: block titles are the shared SectionHeading
 
 describe('D1 | header', () => {
   it('has no breadcrumb/status top bar; the status badge sits next to the title', () => {
@@ -16,18 +16,19 @@ describe('D1 | header', () => {
   })
   it('has no title-row buttons: one Save and one Cancel in the bottom bar only', () => {
     expect(page.match(/>\s*Lưu thay đổi\s*</g)).toBeNull()
-    expect(page.match(/Lưu hồ sơ xưởng/g)).toHaveLength(1)
-    expect(page.match(/Hủy thay đổi/g)).toHaveLength(1)
+    expect(page.match(/Lưu hồ sơ/g)).toHaveLength(1) // H2: "Lưu hồ sơ xưởng" → "Lưu hồ sơ" (design 07/12)
+    expect(page.match(/Huỷ/g)).toHaveLength(1) // H2: "Hủy thay đổi" → "Huỷ"
     expect(page).not.toMatch(/onClick=\{handleSubmit\}/)
   })
 })
 
 describe('D1 | no all-caps labels', () => {
   it('the page scope turns text-transform off for labels, buttons and section titles', () => {
+    // H2: the page no longer uses the .spec-* classes that carry the uppercase style, so nothing has to be switched off.
     expect(page).toContain("import './edit-profile.css'")
-    expect(page).toMatch(/className="spec-portal prf128"/)
-    expect(css).toMatch(/\.prf128[\s\S]*text-transform:\s*none/)
-    expect(css).toMatch(/letter-spacing:\s*0/)
+    expect(page).toMatch(/className="prf128/)
+    expect(page).not.toMatch(/spec-(form-label|btn-white|btn-black|section-num|form-section)/)
+    expect(css).not.toMatch(/text-transform:\s*uppercase/)
   })
   it('has no hard-coded capitals in labels', () => {
     expect(page).not.toMatch(/textTransform:\s*'uppercase'/)
@@ -52,11 +53,12 @@ describe('D1 | shared v3 select, trash icon, no booking conditions', () => {
     expect(page).toContain("from '@/app/ui-v3/Select'")
     expect(page).not.toMatch(/<select\b/)
     expect(page).toMatch(/PROVIDER_CRAFT_OPTIONS/)
-    expect(page).toMatch(/Trang công khai hiện:/)
+    expect(page).toMatch(/Trang công khai:/) // H2: "Trang công khai hiện:" → "Trang công khai:"
   })
-  it('removes a time range with a trash icon button that has an aria-label', () => {
-    expect(page).toMatch(/<button[^>]*aria-label="Gỡ khung giờ"[^>]*>\s*<Trash2/)
+  it('has no trash icon and no "Gỡ" text button; a day is closed with a switch (H2: was a trash icon on each range)', () => {
+    expect(page).not.toContain('Trash2')
     expect(page).not.toMatch(/>\s*Gỡ\s*</)
+    expect(page).toMatch(/<Switch[\s\S]{0,200}label=\{`Mở cửa/)
   })
   it('no longer edits Điều kiện đặt đoàn (column and API stay)', () => {
     expect(page).not.toContain('Điều kiện đặt đoàn')
@@ -67,23 +69,26 @@ describe('D1 | shared v3 select, trash icon, no booking conditions', () => {
 
 describe('D1 | sections: no numbers, public-page order', () => {
   it('lists the sections in the order of the public page', () => {
-    expect(headings).toEqual(['Thông tin xưởng', 'Ảnh và tài liệu', 'Điểm nổi bật của xưởng', 'Trải nghiệm của xưởng', 'Giờ hoạt động hằng tuần', 'Thông tin & liên hệ'])
+    // H2: 'Ảnh và tài liệu' → 'Ảnh xưởng'; 'Trải nghiệm của xưởng' → 'Trải nghiệm trên trang xưởng'; 'Giờ hoạt động hằng tuần' → 'Giờ nhận đoàn';
+    // 'Điểm nổi bật của xưởng' is the title of the shared HighlightsField (second block).
+    expect(headings).toEqual(['Thông tin xưởng', 'Ảnh xưởng', 'Trải nghiệm trên trang xưởng', 'Giờ nhận đoàn', 'Thông tin & liên hệ'])
+    expect(page).toContain('title="Điểm nổi bật của xưởng"')
     expect(page).not.toMatch(/spec-section-num">\s*0\d/)
   })
   it('marks exactly the 7 completion fields with * and never forces them in the browser', () => {
     expect(page.match(/<RequiredMark \/>/g)).toHaveLength(7)
     expect(page).not.toMatch(/\brequired\b[^=A-Za-z]/)
   })
-  it('shows read-only facts from the experiences with their explanation and a link, and edits parking and founding year', () => {
-    expect(page).toContain('Lấy từ các trải nghiệm của xưởng')
-    expect(page).toMatch(/href=\{`\/provider\/\$\{params\.providerId\}\/experiences`\}/)
+  it('shows read-only facts from the experiences, and edits parking and founding year', () => {
+    // H2: the explanation "Lấy từ các trải nghiệm của xưởng" and the link "Quản lý trải nghiệm" are not in the design and are gone.
     expect(page).toContain('id="prf128-parking_note"'.replace('id="prf128-parking_note"', "'parking_note'"))
     expect(page).toContain("'founded_year'")
     expect(page).toContain('Sức chứa')
     expect(page).toContain('Ngôn ngữ hướng dẫn')
     expect(page).toContain('Xưởng hợp với')
   })
-  it('gives the address a multi-line box', () => {
-    expect(page).toMatch(/<textarea[^>]*id="prf128-location_address"/)
+  it('the address is a one-line field (design 07/12; was a two-line box)', () => {
+    expect(page).not.toMatch(/<textarea[^>]*id="prf128-location_address"/)
+    expect(page).toContain("'location_address'")
   })
 })

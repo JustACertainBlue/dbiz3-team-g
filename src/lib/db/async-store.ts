@@ -154,9 +154,9 @@ export class AsyncPostgresStore {
   async update(name:string,predicate:(row:DemoRow)=>boolean,changes:Partial<DemoRow>){try{return await this.updateRaw(name,predicate,changes)}finally{invalidateReadCache([name])}}
   async remove(name:string,predicate:(row:DemoRow)=>boolean){try{return await this.removeRaw(name,predicate)}finally{invalidateReadCache([name])}}
   async applyBatch(operations:readonly BatchOperation[]){try{return await this.applyBatchRaw(operations)}finally{invalidateReadCache(operations.map(operation=>operation.table))}}
-  async where(name:string,criteria:Readonly<Record<string,string>>):Promise<DemoRow[]> {
+  async where(name:string,criteria:Readonly<Record<string,string|readonly string[]>>):Promise<DemoRow[]> {
     const table=await this.table(name),entries=Object.entries(criteria)
-    if(!entries.length||entries.some(([,value])=>value===''))throw new Error('where() needs non-empty criteria')
+    if(!entries.length||entries.some(([,value])=>value===''||(typeof value!=='string'&&value.length===0)))throw new Error('where() needs non-empty criteria')
     const {sql,values}=this.filter(table,criteria) // keys may be 'lower(col)' for case-insensitive lookups
     try{return(await this.database.query(`SELECT * FROM ${qualified(table)} WHERE ${sql}`,values)).rows.map(legacyRow)}
     catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid from a request matches nothing

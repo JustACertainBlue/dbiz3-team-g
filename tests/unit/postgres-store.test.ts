@@ -60,7 +60,9 @@ describe('PostgreSQL aggregate transactions (scoped)',()=>{
       expect(sqls(query).some(sql=>/FROM "public"."sessions" FOR UPDATE/.test(sql))).toBe(true)
       expect(warn).toHaveBeenCalled()
       const text=warn.mock.calls.map(call=>call.join(' ')).join('\n')
-      expect(text).toMatch(/legacy full-table write path: transaction sessions at .*postgres-store\.test\.ts:\d+/)
+      const line=JSON.parse(String(warn.mock.calls[0][0]))
+      expect(line).toMatchObject({level:'WARN',message:'legacy full-table write path',kind:'transaction',table:'sessions'})
+      expect(line.where).toMatch(/postgres-store\.test\.ts:\d+/)
       expect(text).not.toContain('secret-user')
     }finally{vi.unstubAllEnvs();warn.mockRestore()}
   })

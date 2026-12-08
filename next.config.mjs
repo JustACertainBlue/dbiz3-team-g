@@ -6,7 +6,11 @@ const nextConfig = {
   // growth) until the upgrade to Next 15.5.x after MVP RC.
   images: { unoptimized: true },
   // Next 14 loads src/instrumentation.ts (the 60 s hold-expiry scanner) only with this flag.
-  experimental: { instrumentationHook: true },
+  experimental: {
+    instrumentationHook: true,
+    // prom-client (M1 observability) stays a plain Node module: webpack must not bundle it into route and instrumentation chunks.
+    serverComponentsExternalPackages: ['prom-client'],
+  },
   // SCH139 (provider schedule page) was removed on 30/11; old links and bookmarks land on the dashboard calendar.
   async redirects() { return [{ source: '/provider/:providerId/schedule', destination: '/provider/:providerId/dashboard#lich', permanent: false }] },
 };

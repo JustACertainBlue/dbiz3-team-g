@@ -10,6 +10,7 @@ import { errorResponse } from '@/lib/ai/safe-error'
 import { checkAiRateLimit } from '@/lib/ai/ai-rate-limit'
 import { emptyConversationState } from '@/lib/ait/conversation-state'
 import { fallbackFollowUpText, followUpFieldsForProfile } from '@/lib/ai/follow-up-text'
+import { logger } from '@/lib/log'
 
 const AI_UNAVAILABLE_BODY = {
   error_code: 'AI_SERVICE_UNAVAILABLE',
@@ -89,7 +90,7 @@ async function handlePost(
     const allMessages = await getMessages(params.id)
 
     if (!configured && isProductionRuntime()) {
-      console.error('[AIT] AI provider credentials are not configured (Cloudflare Workers AI / OpenRouter). Returning 503; production never falls back to rules.')
+      logger.error('[AIT] AI provider credentials are not configured; returning 503, production never falls back to rules')
       return NextResponse.json(AI_UNAVAILABLE_BODY, { status: 503 })
     }
     if (configured) {

@@ -1,5 +1,6 @@
 import { Pool, type QueryResultRow } from 'pg'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { logger } from '../log'
 import { databaseConfig } from '../../../scripts/db/config.mjs'
 
 export interface SqlExecutor {
@@ -41,11 +42,12 @@ export function createDbClient(pool:Pool):DbClient {
   }
 }
 
-declare global { var __habPostgresClient:DbClient|undefined }
+declare global { var __habPostgresClient:DbClient|undefined; var __habPostgresPool:Pool|undefined }
 export function getDbClient():DbClient {
   if(!globalThis.__habPostgresClient) {
     const pool=new Pool(databaseConfig(process.env))
-    pool.on('error',()=>console.error('PostgreSQL idle connection error; reconnect on the next request.'))
+    pool.on('error',()=>logger.error('PostgreSQL idle connection error; reconnect on the next request'))
+    globalThis.__habPostgresPool=pool // read by db_pool_connections (counts only, no query)
     globalThis.__habPostgresClient=createDbClient(pool)
   }
   return globalThis.__habPostgresClient

@@ -5,6 +5,7 @@ import { legacyRow } from './repository'
 import { invalidateReadCache } from './read-cache'
 import { isLegacyLockKey,orderLockKeys } from './lock-keys'
 import { EMPTY,assertScope,lockOrderOf,scopeColumn,scopeList,type RowScope,type TableScope,type TxScope } from './scope'
+import { logger } from '../log'
 
 type Table={schema:string;name:string;columns:Array<{name:string;nullable:boolean}>;keys:string[]}
 const quote=(name:string)=>{if(!/^[a-z][a-z0-9_]*$/.test(name))throw new Error('Invalid identifier');return `"${name}"`}
@@ -23,7 +24,7 @@ function callSite():string {
 export function legacyWritePath(kind:string,table:string):void {
   const where=callSite()
   if(process.env.NODE_ENV==='test')throw new Error(`Full-table write path refused in tests: ${kind} ${table} at ${where}; declare a row scope or lock key`)
-  console.warn(`[hab] legacy full-table write path: ${kind} ${table} at ${where}`)
+  logger.warn('legacy full-table write path', { kind, table, where })
 }
 
 /** Async compatibility contract for existing domain services, with SQL-enforced atomic writes. */

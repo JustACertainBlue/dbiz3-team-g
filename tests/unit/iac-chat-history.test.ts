@@ -57,13 +57,14 @@ describe('T016 | getChatHistory', () => {
     expect(await getChatHistory(AGENCY, opened.chat_session_id)).toMatchObject({ message_history: [], has_more_messages: false })
   })
 
-  it('names a Booking Update without sender "Hệ thống" and returns its booking_id (#28)', async () => {
+  it('hides an old Booking Update from the history (H6b, Entry 154; it was shown as "Hệ thống" before)', async () => {
     repo().insert('chat_messages', {
       message_id: 'bkg-1', chat_session_id: PROVIDER_CHAT, sender_user_id: '', text: 'Booking On hold: …', message_kind: 'Booking Update',
       experience_id: EXPERIENCE, quote_request_id: '', booking_id: 'b-1', sent_at: '2026-09-25T09:00:00+07:00',
     })
-    const last = (await getChatHistory(PROVIDER, PROVIDER_CHAT)).message_history.at(-1)!
-    expect(last).toMatchObject({ message_id: 'bkg-1', sender_name: 'Hệ thống', booking_id: 'b-1', experience_id: EXPERIENCE })
+    const history = (await getChatHistory(PROVIDER, PROVIDER_CHAT)).message_history
+    expect(history.map(m => m.message_id)).not.toContain('bkg-1')
+    expect(history.at(-1)!.message_kind).toBe('Attachment')
   })
 
   it('first page resets the reader unread to 0 and last_read_message_id to the newest message; older pages write nothing (BR-017, SC-007, #23)', async () => {

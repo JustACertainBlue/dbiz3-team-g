@@ -14,7 +14,7 @@ import { avatarIds, senderLabelIds } from './message-view'
 import { ChevronLeft, Plus, Search, X } from 'lucide-react'
 import IconButton from '@/app/ui-v3/IconButton'
 import { hanoiClock } from '@/lib/time/hanoi-time'
-import { chatActions, eventView, filterChats, groupByDay, initials, listLine, mergeLatestPage } from './chat-view'
+import { chatActions, filterChats, groupByDay, initials, listLine, mergeLatestPage } from './chat-view'
 import { parseBookingRequest } from '@/lib/booking/request-card'
 import { usePolling } from '@/lib/client/use-polling'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
@@ -222,16 +222,6 @@ function MessagesContent() {
             return <div key={group.date} className="ch9-day">
             <p className="ch9-day__label">{group.label}</p>
             {group.items.map(message => {
-              const system = message.message_kind === 'Booking Update'
-              const bookingHref = message.booking_id ? (isAgency ? `/agency/${session.agencyId}/bookings/${message.booking_id}` : `/provider/${session.providerId}/bookings/${message.booking_id}`) : ''
-              if (system) {
-                // Mockup 25 pill: one per status change (UI v3 decision #6). Removed in H6b.
-                const event = eventView(message.text)
-                return <div key={message.message_id} className="ch9-evt" role="status">
-                  <span className="ch9-evt__body"><b>{event.title}</b><span>{event.sub}</span></span>
-                  {bookingHref && <Link href={bookingHref}>Xem ›</Link>}
-                </div>
-              }
               const card = message.message_kind === 'Quote Request' ? parseBookingRequest(message.text) : null
               if (card) {
                 const own = message.sender_name !== selected.participant_name

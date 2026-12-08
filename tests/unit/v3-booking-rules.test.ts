@@ -72,13 +72,13 @@ describe('assertTransition (one guard for every status change)', () => {
 describe('changeBookingStatus with the guard', () => {
   beforeEach(() => demoRepository().reset())
 
-  it('agency cancels its own On hold booking: reason in history, system message in the chat', async () => {
+  it('agency cancels its own On hold booking: reason in history, no chat message (H6b)', async () => {
     const id = await onHold()
     const before = updates(id).length
     await changeBookingStatus(agency, id, { target_status: 'Cancelled', cancellation_reason: 'Đổi lịch' }, options)
     expect(row(id).status).toBe('Cancelled')
     expect(history(id).at(-1)).toMatchObject({ from_status: 'On hold', to_status: 'Cancelled', changed_by: agency.userId, reason: 'Đổi lịch' })
-    expect(updates(id)).toHaveLength(before + 1)
+    expect(updates(id)).toHaveLength(before)
   })
   it('agency cannot cancel a Booked booking, nor confirm payment', async () => {
     expect(await code(changeBookingStatus(agency, BOOKED, { target_status: 'Cancelled', cancellation_reason: 'x' }, options))).toBe('FORBIDDEN')
@@ -92,11 +92,11 @@ describe('changeBookingStatus with the guard', () => {
     const other = { ...agency, agencyId: 'ebf4fcfa-1013-5ecd-b7c6-e0d8e9fa0277', userId: 'someone-else' }
     expect(await code(changeBookingStatus(other, id, { target_status: 'Cancelled', cancellation_reason: 'x' }, options))).toBe('FORBIDDEN')
   })
-  it('each status change adds exactly one system message', async () => {
+  it('a status change adds no system message (H6b)', async () => {
     const id = await onHold()
     const created = updates(id).length
     await changeBookingStatus(provider, id, { target_status: 'Booked' }, options)
-    expect(updates(id)).toHaveLength(created + 1)
+    expect(updates(id)).toHaveLength(created)
   })
 })
 
@@ -132,13 +132,13 @@ describe('createBooking rules', () => {
 describe('hold expiry', () => {
   beforeEach(() => demoRepository().reset())
 
-  it('cancels with the reason "Hết hạn giữ chỗ" and posts a system message', async () => {
+  it('cancels with the reason "Hết hạn giữ chỗ" and posts no message (H6b)', async () => {
     const id = await onHold()
     const before = updates(id).length
     await expireDueHolds(new Date(Date.parse(row(id).hold_expires_at) + 1000))
     expect(row(id).status).toBe('Cancelled')
     expect(history(id).at(-1)).toMatchObject({ to_status: 'Cancelled', changed_by: '', reason: 'Hết hạn giữ chỗ' })
-    expect(updates(id)).toHaveLength(before + 1)
+    expect(updates(id)).toHaveLength(before)
   })
 })
 

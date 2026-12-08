@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import type { SessionLike } from '../auth/session'
 import { demoRepository } from '../db/application-store'
 import type { BatchOperation, DemoRow } from '../demo/types'
-import { bookingUpdateOperations } from './agency-sync'
 import { loadBookingForActor } from './booking-access'
 import { toBookingDetail, type BookingDetail } from './booking-detail'
 import { hanoiTimestamp, systemClock, type Clock } from './clock'
@@ -130,7 +129,6 @@ export async function updateBooking(
     }
     const updated: DemoRow = { ...booking, ...bookingChanges } as DemoRow
     const auditId = randomUUID()
-    const sync = (await bookingUpdateOperations(updated, at, changedFields))
     const operations: BatchOperation[] = [
       { table: 'bookings', where: { booking_id: booking.booking_id }, changes: bookingChanges },
       {
@@ -140,7 +138,6 @@ export async function updateBooking(
           target_id: booking.booking_id, occurred_at: at, change_or_result: JSON.stringify(changes),
         },
       }, // #27
-      ...sync.operations,
     ]
     ;(await repository.applyBatch(operations)) // #44: one persist for the whole event
 
@@ -148,7 +145,7 @@ export async function updateBooking(
       updated_booking: (await toBookingDetail(updated, 'provider', new Date(now))),
       private_schedule_synced: true,
       public_schedule_updated: timeChanged,
-      agency_notification_message_id: sync.messageId,
+      agency_notification_message_id: '', // H6b: no chat message any more (deviation on spec-BKG #55)
       audit_log_id: auditId,
     }
   }))

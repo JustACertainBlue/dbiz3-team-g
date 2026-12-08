@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { SessionLike } from '../auth/session'
 import { demoRepository } from '../db/application-store'
-import { bookingUpdateOperations } from './agency-sync'
 import { loadBookingForActor } from './booking-access'
 import { hanoiTimestamp, systemClock, type Clock } from './clock'
 import { BookingError } from './create-booking'
@@ -54,12 +53,10 @@ export async function markGroupArrival(
 
     const at = hanoiTimestamp(now)
     const entry: StatusHistoryEntry = { from_status: 'Booked', to_status: 'Completed', changed_by: session.userId ?? '', changed_at: at, reason: '' }
-    const sync = (await bookingUpdateOperations({ ...booking, status: 'Completed', arrival_at: at, updated_at: at }, at))
-    // BR-016: the whole Booking completes; BR-019, #44: one persist.
+    // BR-016: the whole Booking completes; BR-019, #44: one persist. No chat message (H6b, build-log Entry 154).
     ;(await repository.applyBatch([
       { table: 'bookings', where: { booking_id: booking.booking_id, status: 'Booked' }, changes: { status: 'Completed', arrival_at: at, updated_at: at } },
       { table: 'booking_status_history', row: { history_id: randomUUID(), booking_id: booking.booking_id, ...entry } },
-      ...sync.operations,
     ]))
     return {
       transition_applied: true, booking_status: 'Completed', arrived_at: at, status_history_entry: entry,

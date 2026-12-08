@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { toSessionContext, type SessionLike } from '../auth/session'
 import { demoRepository } from '../db/application-store'
 import type { DemoRow } from '../demo/types'
-import { bookingUpdateOperations } from './agency-sync'
 import { hanoiTimestamp, systemClock, type Clock } from './clock'
 import { findConflict } from './conflicts'
 import { groupPrice } from './group-price'
@@ -255,6 +254,7 @@ export async function createBooking(
       end_at: endAt,
       arrival_at: '',
       ...(requestNote ? { note: requestNote } : {}),
+      ...(request.agreed_conditions ? { agreed_conditions: request.agreed_conditions } : {}),
     }
     const history: DemoRow = {
       history_id: randomUUID(),
@@ -265,11 +265,10 @@ export async function createBooking(
       changed_at: createdAt,
       reason: '',
     }
-    // BR-019: Booking, its initial history and the F-SCHED-08 Booking Update message in one persist.
+    // BR-019: Booking and its initial history in one persist (H6b: no Booking Update message).
     ;(await repository.applyBatch([
       { table: 'bookings', row: booking },
       { table: 'booking_status_history', row: history },
-      ...(await bookingUpdateOperations(booking, createdAt, [], request.agreed_conditions ? { suffix: `. Điều kiện đã thống nhất: ${request.agreed_conditions}` } : {})).operations,
     ]))
 
     return {

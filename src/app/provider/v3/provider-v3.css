@@ -161,8 +161,8 @@ div.pv3-cal__day { cursor: default; } .pv3-cal__day:disabled { cursor: default; 
 .pv3-h5-month { display: flex; flex-direction: column; gap: 12px; }
 .pv3-h5-h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; color: #0F3D2A; }
 .pv3-h5-h2--plain { font-size: 18px; color: #1E2F27; }
-.pv3-h5-h2__tools { margin-left: auto; display: flex; gap: 6px; } .pv3-h5-more, 
-.pv3-h5 .pv3-h5-more { font-size: 14px; font-weight: 500; }
+.pv3-h5-h2__tools { margin-left: auto; display: flex; gap: 6px; }
+.pv3-h5 .pv3-h5-more { margin-left: auto; font-size: 14px; font-weight: 500; }
 .pv3-h5-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .pv3-h5-stat { background: #fff; border: 1px solid #E2DED5; border-radius: 14px; padding: 20px 24px 26px; display: flex; flex-direction: column; gap: 12px; }
 .pv3-h5-stat__t { font-size: 14px; color: #3F4D46; }

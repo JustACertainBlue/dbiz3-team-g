@@ -10,11 +10,11 @@ import { composerState } from './composer-state'
 import { closedNotice } from './close-chat'
 import { ACCEPT_ATTRIBUTE, ATTACH_ERROR_TEXT, attachState } from './attach-state'
 import AttachmentCard from './AttachmentCard'
-import { senderLabelIds } from './message-view'
-import { ChevronLeft, Search, X } from 'lucide-react'
+import { avatarIds, senderLabelIds } from './message-view'
+import { ChevronLeft, Plus, Search, X } from 'lucide-react'
 import IconButton from '@/app/ui-v3/IconButton'
 import { hanoiClock } from '@/lib/time/hanoi-time'
-import { chatActions, chatStatusLine, eventView, filterChats, groupByDay, initials, listTime, mergeLatestPage } from './chat-view'
+import { chatActions, eventView, filterChats, groupByDay, initials, listLine, mergeLatestPage } from './chat-view'
 import { parseBookingRequest } from '@/lib/booking/request-card'
 import { usePolling } from '@/lib/client/use-polling'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
@@ -188,7 +188,7 @@ function MessagesContent() {
     <aside className="ch9-list" aria-label="Danh sách hội thoại">
       <h1 className="ch9-sr">Tin nhắn</h1>
       <label className="ch9-search"><span className="ch9-sr">Tìm cuộc trò chuyện</span><Search size={18} aria-hidden="true" />
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Tìm theo tên hoặc trải nghiệm" /></label>
+        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Tìm công ty hoặc trải nghiệm" /></label>
       {chats.length === 0 && <p className="ch9-empty">Chưa có hội thoại. {isAgency ? 'Agency có thể bắt đầu từ Explore hoặc AI Tour Matching.' : 'Mở Chat từ một Booking.'}</p>}
       {chats.length > 0 && visibleChats.length === 0 && <p className="ch9-empty">Không có hội thoại khớp.</p>}
       <ul>{visibleChats.map(chat => <li key={chat.chat_session_id}>
@@ -197,8 +197,7 @@ function MessagesContent() {
           <span className="ch9-item__body">
             <span className="ch9-item__top"><strong>{chat.organization}</strong>
               {chat.unread_count > 0 && <em className="ch9-unread" aria-label={`${chat.unread_count} tin chưa đọc`}>{chat.unread_count}</em>}</span>
-            <span className="ch9-item__exp">{chat.experience_name || chat.last_message_preview || 'Hội thoại mới'}</span>
-            <span className="ch9-item__time"><time>{listTime(chat.last_message_at, now)}</time>{chat.chat_status !== 'Active' && <span className="ch9-state-text"> · {chatStatusLine(chat.chat_status).split(' · ')[0]}</span>}</span>
+            <span className="ch9-item__exp">{listLine(chat, now)}</span>
           </span>
         </button>
       </li>)}</ul>
@@ -210,14 +209,15 @@ function MessagesContent() {
           <button type="button" className="ch9-back" onClick={() => setThreadOpen(false)} aria-label="Quay lại danh sách hội thoại"><ChevronLeft size={22} aria-hidden="true" /></button>
           <span className="ch9-avatar" aria-hidden="true">{initials(selected.organization)}</span>
           <div className="ch9-head__name"><h2>{selected.organization}</h2>
-            <p>{selected.experience_name ? `Trải nghiệm: ${selected.experience_name}` : selected.participant_name}<span className={history.chat_status === 'Active' ? 'ch9-state-text is-active' : 'ch9-state-text'}> · {chatStatusLine(history.chat_status)}</span></p></div>
-          <div className="ch9-actions">{actions.map(action => <Link key={action.key} href={action.href} className="ch9-btn ch9-btn--primary">{action.label}</Link>)}</div>
+            <p>{selected.experience_name || selected.participant_name}</p></div>
+          <div className="ch9-actions">{actions.map(action => <Link key={action.key} href={action.href} className="ch9-btn ch9-btn--primary"><Plus size={16} strokeWidth={2} aria-hidden="true" />{action.label}</Link>)}</div>
         </header>
         <div className="ch9-log" ref={logRef}>
           {history.has_more_messages && <button type="button" className="ch9-older" onClick={loadOlder}>Tải tin nhắn cũ hơn</button>}
           {history.message_history.length === 0 && <p className="ch9-empty">Chưa có tin nhắn.</p>}
           {groupByDay(history.message_history, now).map(group => {
             const labelled = senderLabelIds(group.items, selected.participant_name)
+            const avatars = avatarIds(group.items, selected.participant_name)
             // key = the Hanoi day, so loading older messages or midnight never remounts a day (and re-downloads its thumbnails).
             return <div key={group.date} className="ch9-day">
             <p className="ch9-day__label">{group.label}</p>
@@ -252,16 +252,23 @@ function MessagesContent() {
               }
               // A message is the reader's own when it is not from the counterpart (participant_name, #22).
               const mine = message.sender_name !== selected.participant_name
+              const hasFiles = message.attachments.length > 0
+              const time = hanoiClock(message.sent_at)
+              // Design 07/12 screen 04: the time sits under the bubble or the files, outside it. A text sent with files is a small caption under the files.
               return <div key={message.message_id} className={mine ? 'ch9-row ch9-row--mine' : 'ch9-row'}>
-                {labelled.has(message.message_id) && <small className="ch9-sender">{message.sender_name}</small>}
-                {message.text && <article className={mine ? 'ch9-msg ch9-msg--mine' : 'ch9-msg'}>
-                  <p dangerouslySetInnerHTML={{ __html: renderChatMarkdown(message.text) }} />
-                  <time>{hanoiClock(message.sent_at)}</time>
-                </article>}
-                {message.attachments.map(file => <article key={file.attachment_id} className={mine ? 'ch9-msg ch9-msg--file ch9-msg--mine' : 'ch9-msg ch9-msg--file'}>
-                  <AttachmentCard chatId={history.chat_session_id} file={file} onOpenImage={setLightbox} />
-                </article>)}
-                {!message.text && message.attachments.length > 0 && <time className="ch9-outtime">{hanoiClock(message.sent_at)}</time>}
+                {!mine && <span className="ch9-avatar ch9-avatar--sm" aria-hidden="true">{avatars.has(message.message_id) ? initials(selected.organization) : ''}</span>}
+                <div className="ch9-row__col">
+                  {labelled.has(message.message_id) && <small className="ch9-sender">{message.sender_name}</small>}
+                  {message.text && !hasFiles && <article className={mine ? 'ch9-msg ch9-msg--mine' : 'ch9-msg'}>
+                    <p dangerouslySetInnerHTML={{ __html: renderChatMarkdown(message.text) }} />
+                  </article>}
+                  {message.attachments.map(file => <article key={file.attachment_id} className={mine ? 'ch9-msg ch9-msg--file ch9-msg--mine' : 'ch9-msg ch9-msg--file'}>
+                    <AttachmentCard chatId={history.chat_session_id} file={file} onOpenImage={setLightbox} />
+                  </article>)}
+                  <span className={hasFiles && message.text ? 'ch9-caption' : 'ch9-outtime'}>
+                    {hasFiles && message.text && <><span dangerouslySetInnerHTML={{ __html: renderChatMarkdown(message.text) }} /> · </>}{time}
+                  </span>
+                </div>
               </div>
             })}
           </div>})}
@@ -281,7 +288,7 @@ function MessagesContent() {
           : <form className="ch9-composer" method="post" onSubmit={submit}>
             <IconButton icon="attach" label="Đính kèm tệp" onClick={() => setAttachOpen(true)} />
             <div className="ch9-input"><textarea value={messageText} onChange={event => setMessageText(event.target.value)} placeholder="Nhập tin nhắn…" title="Hỗ trợ **đậm** và *nghiêng*" rows={1} aria-label="Nội dung tin nhắn" />
-              <small className={composer.canSend || !messageText.trim() ? '' : 'is-over'}>{composer.counter}</small></div>
+              {composer.counter && <small className="is-over">{composer.counter}</small>}</div>
             <IconButton icon="send" tone="primary" label="Gửi" type="submit" disabled={!hydrated || !composer.canSend} />
           </form>}
       </>}

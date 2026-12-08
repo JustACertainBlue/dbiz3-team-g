@@ -24,6 +24,24 @@ export function attachmentTone(label: string): 'pdf' | 'doc' | 'xls' | 'other' {
 }
 
 /**
+ * Ids of the messages that show the other side's initials on their left: the last message of each run of the same
+ * counterpart (same run rule as senderLabelIds). Own and system messages never show it.
+ */
+export function avatarIds(
+  items: readonly { message_id: string; sender_name: string; message_kind: string }[],
+  participantName: string,
+): Set<string> {
+  const shown = new Set<string>()
+  items.forEach((item, index) => {
+    const text = (entry: { message_kind: string }) => entry.message_kind === 'User Text' || entry.message_kind === 'Attachment'
+    if (!text(item) || item.sender_name !== participantName) return
+    const next = items[index + 1]
+    if (!(next && text(next) && next.sender_name === item.sender_name)) shown.add(item.message_id)
+  })
+  return shown
+}
+
+/**
  * Ids of the messages that show the sender's name above the bubble: the first message of each run of the same
  * counterpart (the name is the participant's own name). Own messages and system messages never show it, and a
  * message of another kind (Quote Request card, Booking Update pill) ends the run.

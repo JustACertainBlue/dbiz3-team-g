@@ -7,7 +7,8 @@ export function composerState(input: { text: string; pending: boolean; chatStatu
   const readOnly = input.chatStatus !== 'Active'
   return {
     canSend: !readOnly && !input.pending && length > 0 && length <= MESSAGE_LIMIT,
-    counter: `${length}/${MESSAGE_LIMIT}`,
+    // Shown only once the text is over the limit (design 07/12 has no counter).
+    counter: length > MESSAGE_LIMIT ? `${length}/${MESSAGE_LIMIT}` : '',
     readOnly,
   }
 }

@@ -18,6 +18,15 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 155: 08/12 Antigravity — AIT121 user-driven scrolling (`fix/ait-discovery-safety-net`, commit `6ba2174`)
+
+| Field | Value |
+|---|---|
+| Change | Removed assistant-response auto-scroll. A sent Agency message scrolls smoothly together with the pending AI row; assistant replies preserve the user's scroll position. Added a dynamic-viewport end spacer and the "Xem kết quả" control when results are outside the visible chat area. |
+| Tests first | `tests/unit/ai-matching-render.test.ts` and `tests/unit/ai-matching-layout.test.ts`: changed assertions for pending-message scroll, no assistant auto-scroll, end spacer, and result jump control; both relevant behavior tests failed before implementation. |
+| Checks | `npx.cmd vitest run tests/unit/ai-matching-render.test.ts tests/unit/ai-matching-layout.test.ts`: passed, 18 tests. `npm.cmd run lint`: passed. A 375px viewport with the mobile keyboard open was not browser-verified in this run. |
+| Changed files | `src/app/ai-matching/page.tsx`, `src/app/ai-matching/ai-matching.css`, `tests/unit/ai-matching-layout.test.ts`, `tests/unit/ai-matching-render.test.ts`. `scripts/db/config.mjs` remained pre-existing and untouched. |
+
 ### Entry 154: 08/12 Antigravity — AIT test-name diff audit and replay approval gate (`working tree`)
 
 | Field | Value |

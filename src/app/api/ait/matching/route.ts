@@ -29,6 +29,8 @@ import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
 import { craftLabelVi } from '@/lib/ai/turn-guards'
 import { classifyCandidateCraft, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
 import { loadConversationState } from '@/lib/ai/conversation-store'
+import { buildTourPreferenceProfile } from '@/lib/ai/extractor'
+import { applyConversationState } from '@/lib/ait/conversation-state'
 import {
   coordinatesForVillage,
   estimateDistanceKm,
@@ -49,7 +51,32 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Matching session access denied' }, { status: 403 })
       }
     }
-    const profile = body.tour_preference_profile
+    const suggestionsOnly = body.suggestions_only === true
+    const excludedIdsValue = body.exclude_experience_ids
+    if (
+      excludedIdsValue !== undefined
+      && (!Array.isArray(excludedIdsValue)
+        || excludedIdsValue.length > 500
+        || excludedIdsValue.some((id: unknown) => typeof id !== 'string' || id.length < 1 || id.length > 100))
+    ) {
+      return NextResponse.json({ error: 'Invalid excluded experience list' }, { status: 400 })
+    }
+    const excludedIds = new Set<string>(excludedIdsValue ?? [])
+    const selectedExperienceId = body.selected_experience_id
+    if (selectedExperienceId !== undefined && (typeof selectedExperienceId !== 'string' || selectedExperienceId.length < 1 || selectedExperienceId.length > 100)) {
+      return NextResponse.json({ error: 'Invalid selected experience' }, { status: 400 })
+    }
+    let profile = body.tour_preference_profile
+    if (!profile && suggestionsOnly && typeof body.session_id === 'string') {
+      const state = await loadConversationState(body.session_id)
+      profile = await buildTourPreferenceProfile(applyConversationState({}, state), {
+        villages: state.exclusions.villages,
+        crafts: state.exclusions.crafts,
+      }, {
+        cheapest: state.ranking_preferences?.cheapest === true,
+        nearest: state.ranking_preferences?.nearest === true,
+      })
+    }
 
     if (!profile) {
       return NextResponse.json(
@@ -118,6 +145,9 @@ export async function POST(request: Request) {
         },
       }
     })
+    const candidatesForSearch = enrichedCandidates.filter(candidate =>
+      !excludedIds.has(candidate.experience_id) || candidate.experience_id === selectedExperienceId,
+    )
 
     // 2. Apply hard constraints: capacity + budget (BR-005)
     const matchingAttributes: unknown[] = Array.isArray(profile.matching_attributes) ? profile.matching_attributes : []
@@ -129,17 +159,34 @@ export async function POST(request: Request) {
         : []
     }))]
     const constraints = { ...(profile.hard_constraints || {}), craft_preferences: requestedCrafts }
-    const craftCandidates = enrichedCandidates.filter(candidate => matchesCraftPreferences(candidate, requestedCrafts))
-    const filtered = await applyHardConstraints(enrichedCandidates, constraints)
+    const craftCandidates = candidatesForSearch.filter(candidate => matchesCraftPreferences(candidate, requestedCrafts))
+    const filtered = await applyHardConstraints(candidatesForSearch, constraints)
     const eligible = filtered.eligible_candidates
 
     // 3. Score + rank surviving candidates (FR-007) and drop those below 60/100 (BR-020, #30)
-    const ranked = applyScoreThreshold(await rankCandidates(eligible, profile))
+    let ranked = applyScoreThreshold(await rankCandidates(eligible, profile))
+    let selectedCandidate: typeof enrichedCandidates[number] | undefined
+    if (selectedExperienceId) {
+      selectedCandidate = enrichedCandidates.find(candidate => candidate.experience_id === selectedExperienceId)
+      if (!selectedCandidate) {
+        return NextResponse.json({ error: 'Selected experience is unavailable' }, { status: 404 })
+      }
+      const { craft_preferences: _craftPreferences, ...withoutCraft } = constraints
+      const selectedCheck = await applyHardConstraints([selectedCandidate], { ...withoutCraft, craft_preferences: [] })
+      if (selectedCheck.eligible_candidates.length === 0) {
+        return NextResponse.json({ error: 'Selected experience no longer meets the tour constraints' }, { status: 409 })
+      }
+      const selectedRanked = await rankCandidates([selectedCandidate], profile)
+      ranked = [
+        ...selectedRanked,
+        ...ranked.filter(candidate => candidate.experience_id !== selectedExperienceId),
+      ]
+    }
 
     // 4. No candidate left → relaxation suggestions (BR-011, FR-012, #23, #24)
     if (ranked.length === 0) {
       const availableCraftKeys = [...new Set(
-        enrichedCandidates
+        candidatesForSearch
           .map(candidate => classifyCandidateCraft(candidate))
           .filter((craft): craft is string => Boolean(craft))
       )]
@@ -148,6 +195,13 @@ export async function POST(request: Request) {
         ? `Hiện hệ thống đang có các nghề: ${availableCrafts.join(', ')}.`
         : ''
 
+      if (suggestionsOnly) {
+        return NextResponse.json({
+          top_matches: [],
+          additional_suggestions: [],
+          suggestions_exhausted: true,
+        })
+      }
       if (requestedCrafts.length > 0 && craftCandidates.length === 0) {
         const label = requestedCrafts.map(craftLabelVi).join(' / ')
         return NextResponse.json({
@@ -162,9 +216,9 @@ export async function POST(request: Request) {
         })
       }
       const { max_budget_per_person: _budget, budget_per_person: _legacyBudget, ...withoutBudget } = constraints
-      const budgetFree = await applyHardConstraints(enrichedCandidates, withoutBudget)
+      const budgetFree = await applyHardConstraints(candidatesForSearch, withoutBudget)
       const budgetFreeRanked = await rankCandidates(budgetFree.eligible_candidates, profile)
-      const relevantCandidates = requestedCrafts.length > 0 ? craftCandidates : enrichedCandidates
+      const relevantCandidates = requestedCrafts.length > 0 ? craftCandidates : candidatesForSearch
       const largestGroup = relevantCandidates.reduce((max, c) => Math.max(max, Number(c.max_participants) || 0), 0)
       const relaxation = await buildRelaxationSuggestions(budgetFreeRanked, constraints, {
         largest_group_size: enrichedCandidates.length > 0 ? largestGroup : undefined,
@@ -183,18 +237,18 @@ export async function POST(request: Request) {
     // 5. Build recommendation output (FR-008, BR-007, #25)
     // Screen 22: card data of screen 02 added to every recommendation (additive; no existing field changes).
     // "Gợi ý thêm": with a craft filter, experiences of other crafts that still meet every other constraint, led
-    // by the crafts the Agency mentioned earlier in this conversation.
+    // by a stable per-session-turn seeded selection.
     let otherCraftPool: any[] = []
     const recentCrafts: string[] = []
+    const sessionState = body.session_id ? await loadConversationState(body.session_id) : undefined
     if (requestedCrafts.length > 0) {
       const { craft_preferences: _currentCrafts, ...withoutCraft } = constraints
-      const crossCraft = await applyHardConstraints(enrichedCandidates, { ...withoutCraft, craft_preferences: [] })
+      const crossCraft = await applyHardConstraints(candidatesForSearch, { ...withoutCraft, craft_preferences: [] })
       const otherCrafts = crossCraft.eligible_candidates.filter(candidate => !matchesCraftPreferences(candidate, requestedCrafts))
       otherCraftPool = applyScoreThreshold(await rankCandidates(otherCrafts, profile)).map(c => ({
         ...c,
         craft_display: craftDisplay(exploreSeed, c.experience_id),
       }))
-      const sessionState = body.session_id ? await loadConversationState(body.session_id) : undefined
       const historyCrafts = (sessionState?.turn_history ?? []).flatMap(entry => {
         const val = entry.slots.craft?.value
         return Array.isArray(val) ? val : typeof val === 'string' ? [val] : []
@@ -207,7 +261,11 @@ export async function POST(request: Request) {
     const recs = await buildRecommendations(ranked.map(c => ({
       ...c,
       craft_display: craftDisplay(exploreSeed, c.experience_id),
-    })), profile, { otherCraftPool, recentCrafts })
+    })), profile, {
+      otherCraftPool,
+      recentCrafts,
+      suggestionSeed: `${body.session_id ?? 'anonymous'}:${sessionState?.turn_history.length ?? 0}`,
+    })
     const lookup = (id: string) => ranked.find(r => r.experience_id === id) ?? otherCraftPool.find(r => r.experience_id === id)
     const withCard = <T extends { experience_id: string }>(m: T) => {
       const card = matchingCardView(exploreSeed, m.experience_id, profileGuests(profile))
@@ -224,21 +282,27 @@ export async function POST(request: Request) {
       return { ...m, card }
     }
 
-    return NextResponse.json({
-      top_matches: recs.top_matches.map(m => withCard({
+    const topMatches = recs.top_matches.map(m => withCard({
         ...m,
         // Carry through display fields
         village_name: ranked.find(r => r.experience_id === m.experience_id)?.village_name ?? '',
         price_per_person: ranked.find(r => r.experience_id === m.experience_id)?.price_per_person,
         max_participants: ranked.find(r => r.experience_id === m.experience_id)?.max_participants,
         provider_name: ranked.find(r => r.experience_id === m.experience_id)?.provider_name ?? '',
-      })),
-      additional_suggestions: recs.additional_suggestions.map(m => withCard({
+      }))
+    const additionalSuggestions = recs.additional_suggestions.map(m => withCard({
         ...m,
         village_name: lookup(m.experience_id)?.village_name ?? '',
         price_per_person: lookup(m.experience_id)?.price_per_person,
         max_participants: lookup(m.experience_id)?.max_participants,
-      })),
+      }))
+    const suggestionItems = suggestionsOnly
+      ? [...topMatches, ...additionalSuggestions].slice(0, 5)
+      : additionalSuggestions
+    return NextResponse.json({
+      top_matches: suggestionsOnly ? [] : topMatches,
+      additional_suggestions: suggestionItems,
+      suggestions_exhausted: suggestionItems.length === 0,
     })
   } catch (err: any) {
     // Database or host details stay on the server; the browser only gets a generic text.

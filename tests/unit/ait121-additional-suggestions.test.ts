@@ -37,15 +37,18 @@ describe('#188 | AIT121 shows additional suggestions (FR-008)', () => {
     expect(page).toContain('Gợi ý thêm')
   })
 
-  it('choosing one sends its prompt through the composer path (same send function, same user bubble, disabled while busy)', () => {
+  it('choosing one sends a short visible message and selected experience through the composer path', () => {
     const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
     expect(page).toContain("import { additionalSuggestionPrompt } from './suggestion-prompt'")
     expect(page).toMatch(/onClick=\{\(\) => handleSendMessage\(additionalSuggestionPrompt\(rec\)\)\}/)
     expect(page).toMatch(/className="aim__suggestion"[\s\S]{0,200}disabled=\{loading\}/)
     // The composer's own send path: it adds the Agency bubble, then analyzes through the same API call as typed text.
-    expect(page).toMatch(/const handleSendMessage = async \(customPrompt\?: string\)/)
-    expect(page).toContain("await analyze({ sender: 'Agency', text: textToSend })")
-    expect(page).toContain("if (!customPrompt) setInputText('')")
+    expect(page).toContain('selected_experience_id: customPrompt.selectedExperienceId')
+    expect(page).toContain('additional_context: customPrompt.hiddenInstruction')
+    expect(page).toContain('sender: \'Agency\',\n      text: textToSend')
+    expect(page).toContain('if (!customPrompt) setInputText(\'\')')
+    expect(page).toContain('msg.suggestionsLoaded &&')
+    expect(page).toContain('Đã hết gợi ý phù hợp với tiêu chí hiện tại.')
   })
 })
 

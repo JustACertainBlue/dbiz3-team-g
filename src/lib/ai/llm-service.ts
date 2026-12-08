@@ -129,6 +129,7 @@ export class ConversationalAiService {
     options?: {
       now?: () => Date
       state?: AitConversationState
+      additionalContext?: string
     },
   ): Promise<ConversationalAiResult> {
     const rawLatestUserMsg = [...messages].reverse().find(m => m.sender?.toLowerCase() !== 'assistant')?.text || ''
@@ -224,6 +225,9 @@ export class ConversationalAiService {
     const cfMessages: CloudflareChatMessage[] = [
       { role: 'system', content: systemPrompt },
       { role: 'system', content: `Current state JSON: ${JSON.stringify(stateSummary)}` },
+      ...(options?.additionalContext
+        ? [{ role: 'system' as const, content: options.additionalContext }]
+        : []),
       ...chatHistoryMessages,
     ]
 

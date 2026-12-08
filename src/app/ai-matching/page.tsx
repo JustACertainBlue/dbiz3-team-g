@@ -30,10 +30,14 @@ interface Message {
   followUpText?: string
   recommendations?: any[]
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
+  suggestionsLoaded?: boolean
+  suggestionsExhausted?: boolean
+  suggestionsUnavailable?: boolean
   relaxationLines?: string[]
   recomputed?: boolean // answer rebuilt by re-running the analysis (no memory of the original on this browser)
   retry?: 'reanalyze' | 'resend'
   retryText?: string
+  retryBody?: Record<string, unknown>
 }
 
 const browserStorage = (): StorageLike | null => { try { return window.localStorage } catch { return null } }
@@ -62,6 +66,7 @@ export default function AiMatchingScreen() {
   const pendingUserRef = useRef<HTMLDivElement>(null)
   const pendingLoadingRef = useRef<HTMLDivElement>(null)
   const resultsAnchorRef = useRef<HTMLDivElement>(null)
+  const shownExperienceIdsRef = useRef<Set<string>>(new Set())
   const [pendingScrollMessageId, setPendingScrollMessageId] = useState<string | null>(null)
   const [resultsOutsideViewport, setResultsOutsideViewport] = useState(false)
   const epochRef = useRef(0) // bumps when another conversation is opened: late answers of the old one are dropped
@@ -155,6 +160,7 @@ export default function AiMatchingScreen() {
 
   const resetConversation = () => {
     epochRef.current += 1
+    shownExperienceIdsRef.current.clear()
     setMessages([]); setChips([]); setSessionId(null); setChatStatus({}); setInputText('')
     setLoading(false); setReloading(false)
   }
@@ -187,6 +193,11 @@ export default function AiMatchingScreen() {
       setSessionId(id)
       setMessages(remembered.messages as unknown as Message[])
       setChips(remembered.chips)
+      for (const message of remembered.messages as unknown as Message[]) {
+        for (const item of [...(message.recommendations ?? []), ...(message.additionalSuggestions ?? [])]) {
+          if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
+        }
+      }
     }
     try {
       const res = await fetch(`/api/ait/sessions/${id}`)
@@ -230,11 +241,14 @@ export default function AiMatchingScreen() {
     )
   }
 
-  const addAssistant = (message: Omit<Message, 'id' | 'sender' | 'sent_at'>) =>
+  const addAssistant = (message: Omit<Message, 'id' | 'sender' | 'sent_at'>) => {
+    const id = `assistant-${Date.now()}`
     setMessages(prev => [
       ...prev,
-      { id: `assistant-${Date.now()}-${prev.length}`, sender: 'Assistant', sent_at: new Date().toLocaleTimeString(), ...message },
+      { id, sender: 'Assistant', sent_at: new Date().toLocaleTimeString(), ...message },
     ])
+    return id
+  }
 
   const postJson = async (url: string, body: unknown): Promise<ApiResult> => {
     try {
@@ -264,37 +278,64 @@ export default function AiMatchingScreen() {
       if ('body' in result) { const found = understoodChips(result.body); if (found.length > 0) setChips(found) }
       const dateLine = 'body' in result ? understoodDateLine(result.body) ?? undefined : undefined
       if (outcome.kind === 'clarify') {
-        addAssistant({
+        const assistantId = addAssistant({
           text: outcome.reply ?? 'Mình sẽ tìm trải nghiệm phù hợp với yêu cầu hiện tại của đoàn.',
           followUpText: outcome.followUpText,
           dateLine,
         })
+        await fetchSuggestionsOnly(id, assistantId)
       } else if (outcome.kind === 'match') {
         const intro = [outcome.reply, dateLine].filter(Boolean).join(' ')
+        const selectedExperienceId = typeof body.selected_experience_id === 'string'
+          ? body.selected_experience_id
+          : undefined
         if (outcome.profiles) {
-          for (const item of outcome.profiles) await fetchMatchingResults(item.profile, id, item.label, intro, outcome.followUpText ?? '')
+          for (const item of outcome.profiles) {
+            await fetchMatchingResults(item.profile, id, item.label, intro, outcome.followUpText ?? '', selectedExperienceId)
+          }
         } else {
-          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '')
+          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId)
         }
       } else if (outcome.kind === 'answer') {
-        addAssistant({ text: outcome.text })
+        const assistantId = addAssistant({ text: outcome.text })
+        await fetchSuggestionsOnly(id, assistantId)
       } else {
-        addAssistant({ text: outcome.text, retry: outcome.retry, retryText: typeof body.text === 'string' ? body.text : undefined })
+        addAssistant({
+          text: outcome.text,
+          retry: outcome.retry,
+          retryText: typeof body.text === 'string' ? body.text : undefined,
+          retryBody: body,
+        })
       }
     } finally {
       if (epoch === epochRef.current) setLoading(false)
     }
   }
 
-  const handleSendMessage = async (customPrompt?: string) => {
-    const textToSend = customPrompt || inputText
+  const handleSendMessage = async (customPrompt?: ReturnType<typeof additionalSuggestionPrompt>) => {
+    const textToSend = customPrompt?.displayText || inputText
     if (!textToSend.trim() || loading) return
 
     const messageId = `msg-${Date.now()}`
     setPendingScrollMessageId(messageId)
+    if (customPrompt?.selectedExperienceId) {
+      setMessages(prev => prev.map(message => ({
+        ...message,
+        additionalSuggestions: message.additionalSuggestions?.filter(
+          suggestion => suggestion.experience_id !== customPrompt.selectedExperienceId,
+        ),
+      })))
+    }
     setMessages(prev => [...prev, { id: messageId, sender: 'Agency', text: textToSend, sent_at: new Date().toLocaleTimeString() }])
     if (!customPrompt) setInputText('')
-    await analyze({ sender: 'Agency', text: textToSend })
+    await analyze({
+      sender: 'Agency',
+      text: textToSend,
+      ...(customPrompt ? {
+        selected_experience_id: customPrompt.selectedExperienceId,
+        additional_context: customPrompt.hiddenInstruction,
+      } : {}),
+    })
     loadHistory()
   }
 
@@ -308,15 +349,24 @@ export default function AiMatchingScreen() {
     craftLabel?: string,
     intro?: string,
     followUpText = '',
+    selectedExperienceId?: string,
   ) => {
     const epoch = epochRef.current
-    const result = await postJson('/api/ait/matching', { session_id: id, tour_preference_profile: profile })
+    const result = await postJson('/api/ait/matching', {
+      session_id: id,
+      tour_preference_profile: profile,
+      exclude_experience_ids: [...shownExperienceIdsRef.current],
+      ...(selectedExperienceId ? { selected_experience_id: selectedExperienceId } : {}),
+    })
     if (epoch !== epochRef.current) return
     if ('networkError' in result || !result.ok) {
       addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
       return
     }
     const { top: topMatches, additional } = matchResultsView(result.body)
+    for (const item of [...topMatches, ...additional]) {
+      if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
+    }
     if (topMatches.length > 0) {
       addAssistant({
         text: intro || (craftLabel
@@ -324,13 +374,49 @@ export default function AiMatchingScreen() {
           : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:'),
         recommendations: topMatches,
         additionalSuggestions: additional,
+        suggestionsLoaded: true,
+        suggestionsExhausted: additional.length === 0,
         followUpText,
       })
     } else {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
-      addAssistant({ text: noMatchText(result.body, intro), relaxationLines: view.lines })
+      addAssistant({
+        text: noMatchText(result.body, intro),
+        relaxationLines: view.lines,
+        additionalSuggestions: [],
+        suggestionsLoaded: true,
+        suggestionsExhausted: true,
+      })
     }
+  }
+
+  const fetchSuggestionsOnly = async (id: string, assistantId: string) => {
+    const epoch = epochRef.current
+    const result = await postJson('/api/ait/matching', {
+      session_id: id,
+      suggestions_only: true,
+      exclude_experience_ids: [...shownExperienceIdsRef.current],
+    })
+    if (epoch !== epochRef.current) return
+    if ('networkError' in result || !result.ok) {
+      setMessages(prev => prev.map(message => message.id === assistantId
+        ? { ...message, suggestionsLoaded: true, suggestionsUnavailable: true }
+        : message))
+      return
+    }
+    const { additional } = matchResultsView(result.body)
+    for (const item of additional) {
+      if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
+    }
+    setMessages(prev => prev.map(message => message.id === assistantId
+      ? {
+          ...message,
+          additionalSuggestions: additional,
+          suggestionsLoaded: true,
+          suggestionsExhausted: additional.length === 0,
+        }
+      : message))
   }
 
   const runHandoff = async (kind: 'quote' | 'chat', experienceId: string, statusKey: string) => {
@@ -426,7 +512,11 @@ export default function AiMatchingScreen() {
                       <button
                         id="retry-analysis-btn"
                         className="aim__btn aim__btn--p aim__retry"
-                        onClick={() => analyze(msg.retry === 'resend' && msg.retryText ? { sender: 'Agency', text: msg.retryText } : { retry: true })}
+                        onClick={() => analyze(
+                          msg.retry === 'resend'
+                            ? (msg.retryBody ?? { sender: 'Agency', text: msg.retryText ?? '' })
+                            : { ...(msg.retryBody ?? {}), retry: true },
+                        )}
                         disabled={loading}
                       >
                         Thử lại
@@ -556,24 +646,32 @@ export default function AiMatchingScreen() {
                       </div>
                     )}
 
-                    {msg.additionalSuggestions && msg.additionalSuggestions.length > 0 && (
+                    {msg.suggestionsLoaded && (
                       <section className="aim__suggestions" aria-label="Gợi ý thêm">
                         <h4>Gợi ý thêm</h4>
-                        <ul>
-                          {msg.additionalSuggestions.map(rec => (
-                            <li key={rec.experience_id}>
-                              <button
-                                type="button"
-                                className="aim__suggestion"
-                                onClick={() => handleSendMessage(additionalSuggestionPrompt(rec))}
-                                disabled={loading}
-                              >
-                                <span>{rec.experience_name || 'Trải nghiệm được gợi ý'}{rec.village_name ? ` · ${rec.village_name}` : ''}</span>
-                                <ChevronRight aria-hidden="true" />
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
+                        {msg.additionalSuggestions && msg.additionalSuggestions.length > 0 ? (
+                          <ul>
+                            {msg.additionalSuggestions.map(rec => (
+                              <li key={rec.experience_id}>
+                                <button
+                                  type="button"
+                                  className="aim__suggestion"
+                                  onClick={() => handleSendMessage(additionalSuggestionPrompt(rec))}
+                                  disabled={loading}
+                                >
+                                  <span>{rec.experience_name || 'Trải nghiệm được gợi ý'} · {rec.provider_name || 'Xưởng đã xác minh'}</span>
+                                  <ChevronRight aria-hidden="true" />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p>{msg.suggestionsUnavailable
+                            ? 'Chưa tải được gợi ý thêm.'
+                            : msg.suggestionsExhausted
+                              ? 'Đã hết gợi ý phù hợp với tiêu chí hiện tại.'
+                              : 'Chưa có gợi ý thêm.'}</p>
+                        )}
                       </section>
                     )}
                     {msg.followUpText && <p className="aim__followup-text">{msg.followUpText}</p>}

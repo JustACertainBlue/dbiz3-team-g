@@ -3,6 +3,7 @@ import { demoRepository } from '@/lib/demo/json-repository'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
+import { ADDITIONAL_SUGGESTION_INSTRUCTION } from '@/app/ai-matching/suggestion-prompt'
 import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 
 // Prod feedback 08/12: "ngân sách tầm 100-200k" was not recognized (the assistant asked again and two cards cost
@@ -82,9 +83,8 @@ describe('"Gợi ý thêm" goes beyond the current craft', () => {
     matching_attributes: [{ type: 'craft_preference', value: craft }],
     preference_weights: { experience_fit: 0.4, route_convenience: 0.25, agency_preferences: 0.2, provider_quality: 0.15 },
   })
-  const crafts = (items: Json[]) => items.map(item => item.village_name)
 
-  it('adds at least 3 experiences of other crafts, leading with the craft the Agency asked about earlier', async () => {
+  it('adds at least 3 other-craft experiences with a stable per-session-turn order', async () => {
     const sessionId = await openSession()
     installFakeModel({
       intent: 'tour_matching',
@@ -94,14 +94,17 @@ describe('"Gợi ý thêm" goes beyond the current craft', () => {
       },
     })
     await call(POST_MESSAGES, `/api/ait/sessions/${sessionId}/messages`, { sender: 'Agency', text: 'tôi thích làm gốm' }, { id: sessionId })
-    const result = await call(POST_MATCHING, '/api/ait/matching', { session_id: sessionId, tour_preference_profile: profile('bamboo') })
+    const requestBody = { session_id: sessionId, tour_preference_profile: profile('bamboo') }
+    const result = await call(POST_MATCHING, '/api/ait/matching', requestBody)
+    const repeated = await call(POST_MATCHING, '/api/ait/matching', requestBody)
     const extra = result.json.additional_suggestions as Json[]
+    const repeatedExtra = repeated.json.additional_suggestions as Json[]
     expect(extra.length).toBeGreaterThanOrEqual(3)
     expect(extra.length).toBeLessThanOrEqual(5)
+    expect(extra.map(item => item.experience_id)).toEqual(repeatedExtra.map(item => item.experience_id))
     const shownIds = (result.json.top_matches as Json[]).map(item => item.experience_id)
     expect(extra.map(item => item.experience_id).some(id => shownIds.includes(id))).toBe(false)
     expect(new Set(extra.map(item => item.experience_id)).size).toBe(extra.length)
-    expect(crafts(extra)[0]).toBe('Bát Tràng')
     for (const item of extra) expect(item.card).toBeTruthy()
   })
 
@@ -125,5 +128,97 @@ describe('"Gợi ý thêm" goes beyond the current craft', () => {
       expect(item.price_per_person).toBeLessThanOrEqual(200000)
       expect(item.max_participants).toBeGreaterThanOrEqual(10)
     }
+  })
+
+  it('retrieves verified suggestion cards after an assistant answer without a match profile', async () => {
+    const sessionId = await openSession()
+    installFakeModel({
+      intent: 'platform_guidance',
+      conversational_reply: 'Mình có thể giúp bạn tìm hiểu các trải nghiệm.',
+    })
+    const answer = await call(
+      POST_MESSAGES,
+      `/api/ait/sessions/${sessionId}/messages`,
+      { sender: 'Agency', text: 'Tôi muốn tìm hiểu thêm.' },
+      { id: sessionId },
+    )
+    expect(answer.status).toBe(201)
+    expect(answer.json.tour_preference_profile).toBeNull()
+
+    const suggestions = await call(POST_MATCHING, '/api/ait/matching', {
+      session_id: sessionId,
+      suggestions_only: true,
+    })
+    expect(suggestions.status).toBe(200)
+    expect(suggestions.json.top_matches).toEqual([])
+    expect(suggestions.json.additional_suggestions.length).toBeGreaterThan(0)
+    for (const item of suggestions.json.additional_suggestions as Json[]) {
+      expect(item.card).toBeTruthy()
+      expect(item.experience_id).toBeTruthy()
+    }
+  })
+
+  it('excludes every experience already shown in the same conversation', async () => {
+    const sessionId = await openSession()
+    const first = await call(POST_MATCHING, '/api/ait/matching', {
+      session_id: sessionId,
+      suggestions_only: true,
+    })
+    const shownIds = (first.json.additional_suggestions as Json[]).map(item => item.experience_id)
+    expect(shownIds.length).toBeGreaterThan(0)
+
+    const next = await call(POST_MATCHING, '/api/ait/matching', {
+      session_id: sessionId,
+      suggestions_only: true,
+      exclude_experience_ids: shownIds,
+    })
+    const nextIds = (next.json.additional_suggestions as Json[]).map(item => item.experience_id)
+    expect(nextIds.some((id: string) => shownIds.includes(id))).toBe(false)
+  })
+
+  it('keeps the click message short, supplies verified details only as hidden model context, and returns that card', async () => {
+    const sessionId = await openSession()
+    const found = await call(POST_MATCHING, '/api/ait/matching', {
+      session_id: sessionId,
+      suggestions_only: true,
+    })
+    const selected = (found.json.additional_suggestions as Json[])[0]
+    expect(selected).toBeTruthy()
+    let modelMessages: { role: string; content: string }[] = []
+    installFakeModel(messages => {
+      modelMessages = messages
+      return { intent: 'tour_matching', state_update: EMPTY_STATE_UPDATE }
+    })
+
+    const visibleText = `Tìm hiểu thêm về ${selected.experience_name} - ${selected.provider_name}`
+    const message = await call(
+      POST_MESSAGES,
+      `/api/ait/sessions/${sessionId}/messages`,
+      {
+        sender: 'Agency',
+        text: visibleText,
+        selected_experience_id: selected.experience_id,
+        additional_context: ADDITIONAL_SUGGESTION_INSTRUCTION,
+      },
+      { id: sessionId },
+    )
+    expect(message.status).toBe(201)
+    const hiddenSystemContext = modelMessages.find(item =>
+      item.role === 'system' && item.content.includes('verified catalog data'),
+    )
+    expect(hiddenSystemContext?.content).toContain(selected.experience_name)
+    expect(hiddenSystemContext?.content).toContain('Do not list duration, capacity, or cost')
+    const userContent = modelMessages.filter(item => item.role === 'user').map(item => item.content)
+    expect(userContent).toContain(visibleText)
+    expect(userContent.some(text => text.includes('verified catalog data'))).toBe(false)
+
+    const matching = await call(POST_MATCHING, '/api/ait/matching', {
+      session_id: sessionId,
+      tour_preference_profile: message.json.tour_preference_profile,
+      selected_experience_id: selected.experience_id,
+    })
+    expect(matching.status).toBe(200)
+    expect(matching.json.top_matches[0].experience_id).toBe(selected.experience_id)
+    expect(matching.json.top_matches[0].card).toBeTruthy()
   })
 })

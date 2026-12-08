@@ -27,6 +27,15 @@ did and what the humans decided.
 | Checks | `npx.cmd vitest run tests/unit/ai-matching-render.test.ts tests/unit/ai-matching-layout.test.ts`: passed, 18 tests. `npm.cmd run lint`: passed. A 375px viewport with the mobile keyboard open was not browser-verified in this run. |
 | Changed files | `src/app/ai-matching/page.tsx`, `src/app/ai-matching/ai-matching.css`, `tests/unit/ai-matching-layout.test.ts`, `tests/unit/ai-matching-render.test.ts`. `scripts/db/config.mjs` remained pre-existing and untouched. |
 
+### Entry 156: 08/12 Antigravity — AIT121 database-backed "Gợi ý thêm" and short selection turns (`fix/ait-discovery-safety-net`)
+
+| Field | Value |
+|---|---|
+| Change | Shows a suggestion panel after matching, clarification, and platform-answer turns; empty results say suggestions are exhausted. Suggestions are retrieved from the existing verified/listable catalog, respect hard constraints, and receive a stable session-turn seed for other-craft ordering. The UI excludes items already shown in its remembered conversation. Selecting one sends a short visible Agency message and a selected experience ID; the server adds verified catalog facts as hidden system context and prioritizes the selected real card. The hidden instruction requires one short grounded reason and no unsolicited duration/capacity/cost list. |
+| Tests first | Added API tests for suggestions after a no-profile answer, real cards, exclusion, and selected-card/hidden-context behavior; updated UI/helper tests for the short visible message and hidden instruction. Before implementation, the prompt tests failed (5/5) and suggestions-only API tests returned 400 because no profile was accepted. |
+| Checks | `npx.cmd vitest run tests/unit/ai-matching-suggestion-prompt.test.ts tests/unit/ait121-additional-suggestions.test.ts tests/integration/ait-budget-and-suggestions.test.ts`: passed, 3 files / 17 tests. `npm.cmd run lint`: passed. All AI tests used `ait-fake-clients`; no real LLM or replay harness was run. |
+| Changed files | `src/app/ai-matching/page.tsx`, `src/app/ai-matching/suggestion-prompt.ts`, `src/app/api/ait/matching/route.ts`, `src/app/api/ait/sessions/[id]/messages/route.ts`, `src/lib/ai/llm-service.ts`, `src/lib/ai/llm-turn.ts`, `src/lib/matching/recommendation-service.ts`, `tests/integration/ait-budget-and-suggestions.test.ts`, `tests/unit/ai-matching-suggestion-prompt.test.ts`, `tests/unit/ait121-additional-suggestions.test.ts`. `scripts/db/config.mjs` remained pre-existing and untouched. |
+
 ### Entry 154: 08/12 Antigravity — AIT test-name diff audit and replay approval gate (`working tree`)
 
 | Field | Value |

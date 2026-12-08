@@ -58,7 +58,7 @@ function finalReply(reply: string): string {
 export async function runLlmTurn(
   sessionId: string,
   messages: ConversationMessage[],
-  options: { isRetry?: boolean } = {},
+  options: { isRetry?: boolean; additionalContext?: string } = {},
 ): Promise<LlmTurn> {
   const now = systemClock
   const userTurns = messages.filter(message => message.sender?.toLowerCase() !== 'assistant')
@@ -86,7 +86,11 @@ export async function runLlmTurn(
     }
   }
 
-  const result = await ConversationalAiService.processConversation(messages, { now, state: current })
+  const result = await ConversationalAiService.processConversation(messages, {
+    now,
+    state: current,
+    additionalContext: options.additionalContext,
+  })
 
   // Non-matching intents do not mutate search state, never run matching, and never emit follow-ups.
   if (result.intent !== 'tour_matching') {

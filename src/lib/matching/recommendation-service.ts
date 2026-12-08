@@ -134,18 +134,35 @@ const MIN_OTHER_CRAFT_ADDITIONAL = 3
  * Other-craft suggestions: crafts the Agency mentioned recently come first (most recent first), then the
  * remaining crafts in ranking order; one experience per craft per round so the list stays varied.
  */
-function pickOtherCraftSuggestions(pool: any[], used: any[], recentCrafts: string[], count: number): any[] {
+function seededOrder(seed: string, value: string): number {
+  let hash = 2166136261
+  for (const char of `${seed}:${value}`) {
+    hash ^= char.charCodeAt(0)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+function pickOtherCraftSuggestions(pool: any[], used: any[], recentCrafts: string[], count: number, seed?: string): any[] {
   const byCraft = new Map<string, any[]>()
   for (const candidate of pool) {
     if (isNearDuplicate(candidate, used)) continue
     const craft = classifyCandidateCraft(candidate) ?? `other:${candidate.craft_type ?? ''}`
     byCraft.set(craft, [...(byCraft.get(craft) ?? []), candidate])
   }
+  if (seed) {
+    for (const [craft, candidates] of byCraft) {
+      byCraft.set(craft, candidates.sort((a, b) =>
+        seededOrder(seed, a.experience_id) - seededOrder(seed, b.experience_id),
+      ))
+    }
+  }
   const recentOrder = (craft: string) => {
     const index = recentCrafts.indexOf(craft)
     return index < 0 ? Number.MAX_SAFE_INTEGER : index
   }
   const crafts = [...byCraft.keys()].sort((a, b) => {
+    if (seed) return seededOrder(seed, a) - seededOrder(seed, b)
     const byRecent = recentOrder(a) - recentOrder(b)
     if (byRecent !== 0) return byRecent
     return (Number(byCraft.get(a)![0].rank) || 0) - (Number(byCraft.get(b)![0].rank) || 0)
@@ -301,6 +318,8 @@ export interface RecommendationOptions {
   otherCraftPool?: any[]
   /** Crafts the Agency mentioned earlier in the conversation, most recent first (not the current craft). */
   recentCrafts?: string[]
+  /** Stable per-session-turn seed for choosing other-craft suggestions. */
+  suggestionSeed?: string
 }
 
 export async function buildRecommendations(
@@ -332,6 +351,7 @@ export async function buildRecommendations(
       [...topMatchesRaw, ...sameCraftAdditional],
       options.recentCrafts ?? [],
       otherCount,
+      options.suggestionSeed,
     )
     additionalFinal = [...sameCraftAdditional, ...others]
   }

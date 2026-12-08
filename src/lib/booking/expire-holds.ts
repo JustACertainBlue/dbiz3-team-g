@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { demoRepository } from '../db/application-store'
 import { HOLD_HOURS } from '../provider/hold-hours'
-import { bookingUpdateOperations } from './agency-sync'
 import { schedulerDecision } from '../scheduler-flag'
 import { hanoiTimestamp } from './clock'
 import { logger } from '../log'
@@ -16,21 +15,19 @@ const TIMER_MS = 60_000
 // callers already inside withBookingLocks({ providerId, dueAt }) use this one; that plan locked exactly these
 // Bookings and their pairs (analyze H1). Callers expire only their own Provider's holds, so they never need another
 // Provider's key.
-// Each Booking is one event: Booking, history and Booking Update message in one persist (#44).
+// Each Booking is one event: Booking and history in one persist (#44); no chat message (H6b).
 export async function expireDueHoldsLocked(now: Date, providerId?: string): Promise<string[]> {
   const repository = demoRepository()
   const at = hanoiTimestamp(now.getTime())
   // The WHERE runs in SQL (egress audit): only due On hold rows leave the database, never the whole table.
   const due = await repository.dueHolds(now, providerId)
   for (const booking of due) {
-    const cancelled = { ...booking, status: 'Cancelled', updated_at: at }
     ;(await repository.applyBatch([
       { table: 'bookings', where: { booking_id: booking.booking_id, status: 'On hold' }, changes: { status: 'Cancelled', updated_at: at } },
       {
         table: 'booking_status_history',
         row: { history_id: randomUUID(), booking_id: booking.booking_id, from_status: 'On hold', to_status: 'Cancelled', changed_by: '', changed_at: at, reason: EXPIRY_REASON },
       },
-      ...(await bookingUpdateOperations(cancelled, at)).operations,
     ]))
   }
   return due.map(row => row.booking_id)

@@ -87,24 +87,6 @@ export function mergeLatestPage<M extends { message_id: string }, H extends { ch
   return { ...latest, message_history: [...older, ...latest.message_history], has_more_messages: current.has_more_messages }
 }
 
-// Pill of a Booking Update message (mockup 25 ".evt", UI v3 decision #6). The stored sentence (spec-BKG #49,
-// "Đặt chỗ {status label}: …" or legacy "Booking {status label}: …") stays the sub line; the title is derived from its status label.
-const EVENT_TITLE: Record<string, string> = {
-  'chờ thanh toán': 'Xưởng đã giữ chỗ',
-  'đã thanh toán': 'Xưởng đã nhận tiền',
-  // Sentences stored before the 21/11 wording change.
-  'tạm giữ': 'Xưởng đã giữ chỗ',
-  'đã đặt': 'Xưởng đã nhận tiền',
-  'hoàn tất': 'Tour đã hoàn thành',
-  'đã huỷ': 'Đặt chỗ đã huỷ',
-  'công ty báo đã thanh toán': 'Công ty báo đã thanh toán',
-}
-export function eventView(text: string): { title: string; sub: string } {
-  const label = (/^(?:Booking |Đặt chỗ )?([^:]+): /.exec(text)?.[1] ?? '').toLowerCase()
-  return { title: EVENT_TITLE[label] ?? 'Cập nhật đặt chỗ', sub: text }
-}
-
-
 /** Screen 25 search box: keeps the chats whose organization, participant or experience contains the text (no case, no accents). */
 export function filterChats<T extends { organization: string; participant_name: string; experience_name: string }>(chats: readonly T[], query: string): T[] {
   const needle = fold(query)

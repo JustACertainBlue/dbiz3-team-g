@@ -25,7 +25,7 @@ describe('T013 | concurrent opens for one pair', () => {
     expect(activePairChats(AGENCY_ID, PROVIDER_ID)).toHaveLength(1)
   })
 
-  it('(b) a Booking event during a paused open still leaves one Active Chat, holding the Booking Update', async () => {
+  it('(b) a Booking event during a paused open still leaves one Active Chat, with no Booking Update in it (H6b)', async () => {
     // The Booking is a second request: it starts from outside the open's async context (a call made inside the
     // callback would inherit the open's locks and, by design, join its transaction instead of waiting for it).
     let startBooking!: () => void
@@ -38,6 +38,6 @@ describe('T013 | concurrent opens for one pair', () => {
     const chats = activePairChats(AGENCY_ID, PROVIDER_ID)
     expect(chats).toHaveLength(1)
     expect(chats[0].chat_session_id).toBe(opened.chat_session_id)
-    expect(repo().all('chat_messages').filter(m => m.chat_session_id === opened.chat_session_id && m.message_kind === 'Booking Update')).toHaveLength(1)
+    expect(repo().all('chat_messages').filter(m => m.chat_session_id === opened.chat_session_id && m.message_kind === 'Booking Update')).toHaveLength(0)
   })
 })

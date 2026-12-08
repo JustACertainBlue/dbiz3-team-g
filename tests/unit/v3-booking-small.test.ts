@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { encodeBookingRequest, parseBookingRequest, requestPreview } from '@/lib/booking/request-card'
-import { eventView } from '@/app/messages/chat-view'
 import { groupPrice } from '@/lib/booking/group-price'
 
 // Backfill for helpers first written together with their code.
@@ -18,11 +17,6 @@ describe('request card', () => {
   })
   it('preview omits the slot when there is none', () => {
     expect(requestPreview({ type: 'booking_request', v: 1, ...card, slot_start: '', slot_end: '' })).toBe('Yêu cầu đặt chỗ: Nặn gốm, 24/11/2026, 10 khách')
-  })
-})
-describe('chat pills', () => {
-  it('"Công ty báo đã thanh toán" keeps its title', () => {
-    expect(eventView('Công ty báo đã thanh toán: Nặn gốm, 2026-11-24 09:00–10:00, 10 pax, 1,425,000 VND').title).toBe('Công ty báo đã thanh toán')
   })
 })
 describe('groupPrice boundaries', () => {

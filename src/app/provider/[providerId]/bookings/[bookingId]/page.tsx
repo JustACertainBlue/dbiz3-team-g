@@ -4,7 +4,6 @@ import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import AutoRefresh from '@/app/components/AutoRefresh'
 import { demoRepository } from '@/lib/db/application-store'
 import { bookingView } from '@/lib/booking/booking-view'
-import { PAID_MESSAGE } from '@/lib/booking/booker-info'
 import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { bookingTourPill, isPastTourDate, PAY_LABEL } from '@/lib/booking/list-tabs'
@@ -37,7 +36,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
   const pill = bookingTourPill(view.status, 'provider', booking.start_at, now)
   const pastBooked = view.status === 'Booked' && isPastTourDate(booking.start_at, now)
   const history = (await repository.all('booking_status_history')).filter(row => row.booking_id === booking.booking_id).sort((a, b) => Date.parse(b.changed_at) - Date.parse(a.changed_at))
-  const reportedPaid = (await repository.where('chat_messages', { booking_id: booking.booking_id })).some(row => row.message_kind === 'Booking Update' && row.text.startsWith(PAID_MESSAGE))
+  const reportedPaid = !!booking.paid_reported_at // H6b: a column, no chat message
   const names = new Map((await repository.all('user_accounts')).map(row => [row.user_id, row.full_name]))
   const who = (id: string) => (id ? names.get(id) ?? '' : 'Hệ thống')
   const wording: Record<string, string> = { 'On hold': 'Giữ chỗ cho đoàn', Booked: 'Xác nhận đã nhận tiền', Completed: 'Xác nhận đoàn đã đến', Cancelled: 'Đặt chỗ đã huỷ' }
@@ -77,6 +76,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
         <div className="v3a-sp"><span>Điện thoại công ty lữ hành</span><b>{view.contactPhone || 'Chưa có'}</b></div>
         <div className="v3a-sp"><span>Email</span><b>{user?.email ?? ''}</b></div>
         <div className="v3a-sp"><span>Yêu cầu riêng của đoàn</span><b>{view.note || '—'}</b></div>
+        {booking.agreed_conditions && <div className="v3a-sp"><span>Điều kiện đã thống nhất</span><b style={{ whiteSpace: 'pre-line' }}>{booking.agreed_conditions}</b></div>}
         <div className="v3a-sp"><span>Chính sách huỷ</span><b>{view.cancelLine.replace('Huỷ ', 'Báo ').replace(': hoàn', ' hoàn').replace(' số tiền', '') || '—'}</b></div>
       </section>
       <section className="v3a-card" style={{ flex: '1 1 320px' }} aria-labelledby="pv-hist">

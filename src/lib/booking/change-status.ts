@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { SessionLike } from '../auth/session'
 import { demoRepository } from '../db/application-store'
-import { bookingUpdateOperations } from './agency-sync'
 import { loadBookingForActor } from './booking-access'
 import { hanoiTimestamp, systemClock, type Clock } from './clock'
 import { BookingError, invalid } from './create-booking'
@@ -55,13 +54,11 @@ export async function changeBookingStatus(
       from_status: booking.status, to_status: target, changed_by: session.userId ?? '', changed_at: at,
       reason: target === 'Cancelled' ? reason : '',
     }
-    const sync = (await bookingUpdateOperations({ ...booking, status: target, updated_at: at }, at))
-    // BR-019, #44: status, history and message in one persist.
+    // BR-019, #44: status and history in one persist.
     ;(await repository.applyBatch([
       { table: 'bookings', where: { booking_id: booking.booking_id, status: booking.status }, changes: { status: target, updated_at: at } },
       { table: 'booking_status_history', row: { history_id: randomUUID(), booking_id: booking.booking_id, ...entry } },
-      ...sync.operations,
     ]))
-    return { booking_status: target, status_history_entry: entry, schedules_synced: true, agency_notification_message_id: sync.messageId }
+    return { booking_status: target, status_history_entry: entry, schedules_synced: true, agency_notification_message_id: '' } // H6b: kept for the contract, no message exists (deviation on spec-BKG #55)
   }))
 }

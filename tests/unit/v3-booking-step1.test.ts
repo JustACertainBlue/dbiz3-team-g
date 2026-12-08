@@ -8,8 +8,8 @@ import { confirmBookerInfo } from '@/lib/booking/booker-info'
 import { changeBookingStatus } from '@/lib/booking/change-status'
 import { addSlots } from '../helpers/slots'
 
-// Part B step 1: price shown (not edited) in 35, request note copied to the booking, agreed conditions go into the
-// "Xưởng đã giữ chỗ" message, and the contact columns are written by the agency on 06 ("Hoàn tất đặt chỗ").
+// Part B step 1: price shown (not edited) in 35, request note copied to the booking, agreed conditions go into
+// bookings.agreed_conditions (H6b, no chat message), and the contact columns are written by the agency on 06 ("Hoàn tất đặt chỗ").
 const provider = DEMO_IDENTITIES.provider
 const agency = DEMO_IDENTITIES.agency
 const EXPERIENCE = 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69'
@@ -58,9 +58,10 @@ describe('createBooking price, request note, conditions', () => {
     expect(await code(createBooking(provider, base({ request_message_id: plain }), { now }))).toBe('VALIDATION_ERROR')
     expect(await code(createBooking(provider, base({ request_message_id: 'nope' }), { now }))).toBe('VALIDATION_ERROR')
   })
-  it('agreed_conditions go into the "Xưởng đã giữ chỗ" message and are not stored as note', async () => {
+  it('agreed_conditions are stored in bookings.agreed_conditions, not as note and not as a chat message (H6b)', async () => {
     const { booking_id } = await createBooking(provider, base({ agreed_conditions: 'Đoàn đến trước 08:50.' }), { now })
-    expect(updates(booking_id).some(m => m.text.includes('Đoàn đến trước 08:50.'))).toBe(true)
+    expect(bookingRow(booking_id).agreed_conditions).toBe('Đoàn đến trước 08:50.')
+    expect(updates(booking_id)).toHaveLength(0)
     expect('note' in bookingRow(booking_id)).toBe(false)
   })
   it('the provider no longer writes contact columns', async () => {
@@ -74,13 +75,12 @@ describe('confirmBookerInfo (06 "Hoàn tất đặt chỗ")', () => {
   const info = { contact_name: 'Lý Gia Hân', contact_phone: '0932 000 002', note: 'Cần hoá đơn sớm' }
   const hold = async () => (await createBooking(provider, base(), { now })).booking_id
 
-  it('saves the three columns, posts "Công ty báo đã thanh toán", keeps the status', async () => {
+  it('saves the three columns, records paid_reported_at, posts no message, keeps the status (H6b)', async () => {
     const id = await hold(); const before = updates(id).length
     await confirmBookerInfo(agency, id, info, { now })
     expect(bookingRow(id)).toMatchObject({ ...info, status: 'On hold' })
-    const added = updates(id).slice(before)
-    expect(added).toHaveLength(1)
-    expect(added[0].text).toContain('Công ty báo đã thanh toán')
+    expect(updates(id).slice(before)).toHaveLength(0)
+    expect(bookingRow(id).paid_reported_at).toBeTruthy()
   })
   it('name and phone are required; phone must look like a phone; note ≤ 1000', async () => {
     const id = await hold()
@@ -89,11 +89,13 @@ describe('confirmBookerInfo (06 "Hoàn tất đặt chỗ")', () => {
     expect(await code(confirmBookerInfo(agency, id, { ...info, note: 'x'.repeat(1001) }, { now }))).toBe('VALIDATION_ERROR')
     expect('contact_name' in bookingRow(id)).toBe(false)
   })
-  it('called twice: the info is saved both times but only one "Công ty báo đã thanh toán" message exists', async () => {
+  it('called twice: the info is saved both times and paid_reported_at keeps the first time (H6b)', async () => {
     const id = await hold(); const before = updates(id).length
     await confirmBookerInfo(agency, id, info, { now })
-    await confirmBookerInfo(agency, id, { ...info, contact_phone: '0911 111 111' }, { now })
-    expect(updates(id).slice(before)).toHaveLength(1)
+    const first = bookingRow(id).paid_reported_at
+    await confirmBookerInfo(agency, id, { ...info, contact_phone: '0911 111 111' }, { now: () => new Date('2026-11-21T10:00:00+07:00') })
+    expect(updates(id).slice(before)).toHaveLength(0)
+    expect(bookingRow(id).paid_reported_at).toBe(first)
     expect(bookingRow(id).contact_phone).toBe('0911 111 111')
   })
   it('only the owning agency; only while On hold', async () => {

@@ -83,7 +83,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
         </div>
       </aside>
       {view.status === 'On hold'
-        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} />
+        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} conditions={booking.agreed_conditions ?? ''} />
         : <div className="v3a-right">
           {view.status === 'Booked' && <div className="v3a-banner"><b>Đặt chỗ của đoàn đã được xác nhận!</b>
             <p className="v3a-sm">{pastBooked ? <><b className="v3a-warn">Chờ xưởng xác nhận</b> — Ngày tour ({view.dateLong}) đã qua; đang chờ {view.providerName} xác nhận đoàn đã đến.</> : <>{view.providerName} đã nhận {vnd(view.price.total)} và đang chờ đón đoàn {view.price.guests} khách lúc {view.range.slice(0, 5)}, {view.dateLong}.</>}</p></div>}
@@ -98,7 +98,8 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
           {view.status === 'Completed' && <div className="v3a-banner"><b>Tour đã hoàn thành</b><p className="v3a-sm">Cảm ơn bạn đã đồng hành cùng làng nghề.</p></div>}
           <div className="v3a-card"><p className="v3a-ct">Thông tin người đặt</p>
             <p className="v3a-sm">{view.agencyName}{view.contactName && ` · ${view.contactName}`}{view.contactPhone && ` · ${view.contactPhone}`}</p>
-            {view.note && <p className="v3a-cap">Yêu cầu riêng: {view.note}</p>}</div>
+            {view.note && <p className="v3a-cap">Yêu cầu riêng: {view.note}</p>}
+            {booking.agreed_conditions && <p className="v3a-cap" style={{ whiteSpace: 'pre-line' }}>Điều kiện đã thống nhất: {booking.agreed_conditions}</p>}</div>
           {view.cancelLine && <div className="v3a-card"><p className="v3a-ct">{view.experienceName} · {view.period}</p><p className="v3a-row">{view.cancelLine}</p></div>}
           {view.status === 'Booked' && <div className="v3a-card v3a-ask">
             <div>

@@ -3,7 +3,7 @@ import { sessionContextFromRequest } from '@/lib/auth/session'
 import { confirmBookerInfo } from '@/lib/booking/booker-info'
 import { BookingError } from '@/lib/booking/create-booking'
 
-// Screen 06 "Hoàn tất đặt chỗ": save the booker's contact and send "Công ty báo đã thanh toán" (status unchanged).
+// Screen 06 "Hoàn tất đặt chỗ": save the booker's contact and record the first report time in bookings.paid_reported_at (status unchanged).
 export async function POST(request: NextRequest, { params }: { params: { bookingId: string } }) {
   let body: unknown
   try { body = await request.json() } catch {

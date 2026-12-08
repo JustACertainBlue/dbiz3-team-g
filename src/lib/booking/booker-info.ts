@@ -1,15 +1,14 @@
 import { toSessionContext, type SessionLike } from '../auth/session'
 import { demoRepository } from '../db/application-store'
-import { bookingUpdateOperations } from './agency-sync'
+import { EMPTY } from '../db/scope'
 import { hanoiTimestamp, systemClock, type Clock } from './clock'
 import { BookingError, invalid } from './create-booking'
 import { expireDueHoldsLocked } from './expire-holds'
 import { withBookingLocks } from './write-lock'
 
-// Screen 06 "Hoàn tất đặt chỗ" (UI v3, Part B step 3): the Tour Agency saves who is booking and sends the system
-// message "Công ty báo đã thanh toán". No payment gateway exists, so the status does not change; the Provider
-// presses "Đã nhận tiền" (On hold → Booked).
-export const PAID_MESSAGE = 'Công ty báo đã thanh toán'
+// Screen 06 "Hoàn tất đặt chỗ" (UI v3, Part B step 3): the Tour Agency saves who is booking and reports the payment.
+// H6b: the report is the column bookings.paid_reported_at (first press only), no chat message. No payment gateway
+// exists, so the status does not change; the Provider presses "Đã nhận tiền" (On hold → Booked).
 const PHONE = /^[0-9+().\s-]{6,32}$/
 
 export interface BookerInfo { contact_name: string; contact_phone: string; note?: string }
@@ -34,12 +33,11 @@ export async function confirmBookerInfo(session: SessionLike, bookingId: string,
     if (booking.status !== 'On hold') throw new BookingError(booking.status === 'Cancelled' || booking.status === 'Completed' ? 'BOOKING_TERMINAL' : 'INVALID_TRANSITION', `Booker information is saved while the Booking is On hold, not ${booking.status}`)
     const at = hanoiTimestamp(now.getTime())
     const changes = { contact_name: name, contact_phone: phone, note, updated_at: at }
-    // One "Công ty báo đã thanh toán" per booking: a repeat press still saves the info but posts nothing.
-    const already = (await repository.where('chat_messages', { booking_id: bookingId })).some(row => row.message_kind === 'Booking Update' && row.text.startsWith(PAID_MESSAGE))
-    const sync = already ? { operations: [] } : await bookingUpdateOperations({ ...booking, ...changes }, at, [], { label: PAID_MESSAGE })
+    // The report time is written only while it is still empty (conditional update, under the booking lock):
+    // a repeat press still saves the info but keeps the first time.
     await repository.applyBatch([
       { table: 'bookings', where: { booking_id: bookingId, status: 'On hold' }, changes },
-      ...sync.operations,
+      ...(booking.paid_reported_at ? [] : [{ table: 'bookings', where: { booking_id: bookingId, status: 'On hold', paid_reported_at: EMPTY }, changes: { paid_reported_at: at } }]),
     ])
   })
 }

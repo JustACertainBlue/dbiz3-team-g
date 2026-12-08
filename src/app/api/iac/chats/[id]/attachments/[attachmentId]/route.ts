@@ -14,7 +14,8 @@ export async function GET(request: Request, { params }: { params: { id: string; 
         'content-type': file.file_type,
         'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.file_name)}`,
         'x-content-type-options': 'nosniff',
-        'cache-control': 'private, no-store',
+        // The bytes behind an attachment id never change; private so no shared cache keeps them (H6b, egress).
+        'cache-control': 'private, max-age=86400',
       },
     })
   } catch (error) {

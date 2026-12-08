@@ -44,7 +44,7 @@ export function avatarIds(
 /**
  * Ids of the messages that show the sender's name above the bubble: the first message of each run of the same
  * counterpart (the name is the participant's own name). Own messages and system messages never show it, and a
- * message of another kind (Quote Request card, Booking Update pill) ends the run.
+ * message of another kind (Quote Request card) ends the run.
  */
 export function senderLabelIds(
   items: readonly { message_id: string; sender_name: string; message_kind: string }[],

@@ -11,6 +11,8 @@ import { availabilityOn, priceFor, type PriceView } from './v3-search'
 import { craftLabel, parseDistance, parseHighlights, parseInclusions, parseSlots, parseStringList, type Highlight, rowCraft } from './vocabulary'
 import { initials } from '../../app/components/nav/nav-model'
 import { experienceExtraInfo, extraInfoValue, providerExtraInfo } from '../prf/extra-info'
+import { effectiveFaq } from '../prf/faq'
+import { experienceAutoFaq } from '../prf/faq-auto'
 import { uniqueImages, type ImageRef } from '../prf/media-urls'
 
 import { HOLD_HOURS } from '../provider/hold-hours'
@@ -138,14 +140,8 @@ export function detailView(seed: ExploreSeed, id: string, viewer: Viewer, query:
     ...(payments ? [{ title: 'Hình thức thanh toán', rows: [{ what: 'Tiền vào thẳng tài khoản của xưởng, xưởng xác nhận đặt chỗ sau khi nhận tiền.' }] }] : []),
   ]
 
-  const faq = [
-    { q: 'Giá đã niêm yết, sao còn phải gửi yêu cầu?', a: 'Giá là cố định, nhưng xưởng cần xác nhận ngày, giờ và số khách của đoàn trước khi giữ chỗ. Gửi yêu cầu không mất phí và chưa tạo đặt chỗ.' },
-    ...(payments ? [{ q: 'Đã thanh toán mà xưởng chưa xác nhận thì sao?', a: 'Sau 48 giờ chưa được xác nhận, bạn sẽ thấy nút “Yêu cầu hoàn tiền” và được hoàn đủ 100%.' }] : []),
-    { q: 'Tôi muốn đổi ngày hoặc số khách?', a: 'Nhắn xưởng qua mục Tin nhắn. Chỉ xưởng mới cập nhật được đặt chỗ.' },
-    ...(payments ? [{ q: 'Khi nào tôi phải thanh toán?', a: `Sau khi xưởng giữ chỗ, bạn có ${HOLD_HOURS} giờ để thanh toán theo mã QR trong trang chi tiết đặt chỗ. Tiền vào thẳng tài khoản xưởng; xưởng bấm xác nhận là đặt chỗ hoàn tất. Quá hạn, chỗ giữ tự huỷ.` }] : []),
-    { q: `Đoàn đông hơn ${max} khách thì sao?`, a: 'Nhắn xưởng để hỏi cách chia nhóm hoặc chọn thêm ngày.' },
-    ...(km !== null ? [{ q: 'Xưởng cách trung tâm Hà Nội bao xa?', a: [`Khoảng ${km.toLocaleString('vi-VN')} km.`, extraInfoValue(providerExtraInfo(provider), 'Đỗ xe')].filter(Boolean).join(' ') }] : []),
-  ]
+  // H15: NULL = the generated questions (faq-auto.ts, also what the form opens with); a list = only the owner's; [] = none (section and tab hidden).
+  const faq = effectiveFaq(experience.faq, experienceAutoFaq({ max, km, parking: extraInfoValue(providerExtraInfo(provider), 'Đỗ xe'), payments }))
 
   return {
     id, providerId: provider.provider_id, villageId: village.village_id, villageName: village.name, name: experience.name,

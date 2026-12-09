@@ -19,6 +19,7 @@ import { getAuthHeaders } from '@/lib/prf/client-session'
 import { readSessionContext } from '@/lib/auth/client-session'
 import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
 import { extraInfoError } from '@/lib/prf/extra-info'
+import { faqError, type FaqItem } from '@/lib/prf/faq'
 import useExperienceChanges from '../../useExperienceChanges'
 
 export default function EditExperiencePage({
@@ -29,6 +30,8 @@ export default function EditExperiencePage({
   const [initialPolicy, setInitialPolicy] = useState<CancellationPolicy>({ rules: [] })
   const [content, setContent] = useState(emptyContentForm())
   const [showExtraErrors, setShowExtraErrors] = useState(false)
+  // The FAQ the form was opened with (the generated questions while the column is NULL): faq is sent only when the block differs from it.
+  const [initialFaq, setInitialFaq] = useState<FaqItem[]>([])
   const hydrated = useHydrated()
   const [craftLine, setCraftLine] = useState('')
   useEffect(() => { fetch(`/api/prf/provider/${params.providerId}/craft-line`).then(r => r.ok ? r.json() : null).then(d => setCraftLine(d?.craft_line ?? '')).catch(() => {}) }, [params.providerId])
@@ -88,7 +91,8 @@ export default function EditExperiencePage({
         })
         setHasActiveBookings(Boolean(data.has_active_bookings))
         setImages((data.images || []) as ExperienceImageItem[])
-        setContent(contentFormFromRow(data)); setSlots(data.slots || []); setInitialSlots(startsOf(data.slots || []))
+        const opened = contentFormFromRow(data)
+        setContent(opened); setInitialFaq(opened.faq); setSlots(data.slots || []); setInitialSlots(startsOf(data.slots || []))
       }).catch(cause=>{if(alive)setLoadError(cause instanceof Error?cause.message:'Không thể tải trải nghiệm.')}).finally(() => { if (alive) setSessionReady(true) })
     const onRoleChanged = () => {
       readSessionContext()
@@ -104,7 +108,8 @@ export default function EditExperiencePage({
 
   const save = async () => {
     // "Thông tin thêm": a row with a name but no content (or the reverse), or a repeated name, stops the save and is marked on its row.
-    if (extraInfoError(content.extra_info)) { setShowExtraErrors(true); return }
+    // "Câu hỏi thường gặp" is checked the same way (every row is marked after a stopped save).
+    if (extraInfoError(content.extra_info) || faqError(content.faq)) { setShowExtraErrors(true); return }
     setSaving(true)
     if (!authorized) return fail('Chỉ tài khoản xưởng của trải nghiệm này mới được sửa.')
     const missing = missingCategories(images)
@@ -128,7 +133,7 @@ export default function EditExperiencePage({
         } : {}),
         ...cancellationPatch(initialPolicy, policy),
         group_discounts: group, special_rates: special,
-        ...contentPayload(content),
+        ...contentPayload(content, initialFaq),
         ...(slotsChanged ? { slots: slots.map(slot => ({ start: slot.start })) } : {}),
         images: toImagesPayload(images),
       }
@@ -138,6 +143,7 @@ export default function EditExperiencePage({
         throw new Error(data.error || 'Lỗi cập nhật trải nghiệm')
       }
       setInitialPolicy(policy)
+      setInitialFaq(content.faq)
       setInitialSlots(startsOf(slots))
       markSaved()
       toast.success('Đã lưu thay đổi', 'Công ty lữ hành thấy ngay.')

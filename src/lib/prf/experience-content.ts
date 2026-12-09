@@ -8,6 +8,7 @@
 // text[] values are returned as JS arrays (pg serialises them; the fixture store keeps them as JSON); jsonb as JSON strings.
 import { SUITABLE_FOR } from '@/lib/explore/vocabulary'
 import { ExtraInfoError, validateExtraInfo } from './extra-info'
+import { FaqError, validateFaq } from './faq'
 
 export class ContentFieldError extends Error { readonly statusCode = 400 }
 
@@ -53,6 +54,13 @@ export function parseExperienceContent(input: Record<string, unknown>): ContentC
       throw error
     }
   }
+  // H15: "Câu hỏi thường gặp" as jsonb text; an emptied list is "[]", never NULL (NULL would bring the generated questions back).
+  if (input.faq !== undefined) {
+    try { out.faq = JSON.stringify(validateFaq(input.faq)) } catch (error) {
+      if (error instanceof FaqError) fail(error.message)
+      throw error
+    }
+  }
   if (input.inclusions !== undefined) {
     if (!isObject(input.inclusions)) return fail('inclusions must be an object')
     const row = input.inclusions, notes = isObject(row.notes) ? row.notes : {}
@@ -67,4 +75,4 @@ export function parseExperienceContent(input: Record<string, unknown>): ContentC
   return out
 }
 
-export const CONTENT_FIELDS = ['highlights', 'suitable_for', 'group_note', 'inclusions', 'guide_languages', 'child_policy', 'extra_info'] as const
+export const CONTENT_FIELDS = ['highlights', 'suitable_for', 'group_note', 'inclusions', 'guide_languages', 'child_policy', 'extra_info', 'faq'] as const

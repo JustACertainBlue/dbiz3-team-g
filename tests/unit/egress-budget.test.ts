@@ -363,3 +363,58 @@ describe('egress | H11 "Thông tin thêm" and "Tên nghề" (no new query, no ne
     expect(list.length).toBeGreaterThan(0)
   })
 })
+
+describe('egress | H15 "Câu hỏi thường gặp" (no new scan, no new lock)', () => {
+  beforeEach(() => json().reset())
+  const OWNER_PROVIDER = '50f2c8fc-3f94-5c6e-b3e3-a1bfb13c5374'
+  const EXPERIENCE = 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69'
+  const measure = async <T>(work: () => Promise<T>) => {
+    json().reset()
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, work)
+    return { rows: meter.rows, queries: meter.queries, scans: { ...meter.scans }, atomic: meter.atomic, lockKeys: [...meter.lockKeys], legacy: meter.legacy, keyedWrites: meter.keyedWrites }
+  }
+
+  it('saving the workshop FAQ costs the same queries, rows, locks and keyed writes as saving the Thông tin thêm list', async () => {
+    const { updateProviderProfile } = await import('@/lib/prf/provider-service')
+    const { providerSession, SEED_IDS } = await import('../prf/helpers/mockSession')
+    const owner = providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId)
+    const old = await measure(() => updateProviderProfile(OWNER_PROVIDER, owner, { extra_info: [{ label: 'Wifi', value: 'Có' }] }))
+    const next = await measure(() => updateProviderProfile(OWNER_PROVIDER, owner, { faq: [{ q: 'Có wifi không?', a: 'Có' }] } as never))
+    report('save workshop faq', { ...next, bytes: 0 })
+    expect(next).toEqual(old)
+    expect(next.lockKeys).toContain(`provider:${OWNER_PROVIDER}`)
+  })
+
+  it('saving the experience FAQ costs the same as saving the Thông tin thêm list', async () => {
+    const { updateExperience } = await import('@/lib/prf/experience-service')
+    const { providerSession, SEED_IDS } = await import('../prf/helpers/mockSession')
+    const owner = providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId)
+    const old = await measure(() => updateExperience(EXPERIENCE, owner, { extra_info: [{ label: 'Trẻ em', value: 'Từ 6 tuổi' }] } as never))
+    const next = await measure(() => updateExperience(EXPERIENCE, owner, { faq: [{ q: 'Mưa thì sao?', a: 'Vẫn diễn ra' }] } as never))
+    report('save experience faq', { ...next, bytes: 0 })
+    expect(next).toEqual(old)
+  })
+
+  it('opening the experience form adds only keyed reads (its workshop and village), never a scan of provider_profiles or villages', async () => {
+    const { getExperienceById } = await import('@/lib/prf/experience-service')
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, () => getExperienceById(EXPERIENCE))
+    report('getExperienceById', meter)
+    expect(meter.scans.provider_profiles ?? 0).toBe(0)
+    expect(meter.scans.villages ?? 0).toBe(0)
+  })
+
+  it('the public pages read no extra table: faq rides in the provider_profiles and experiences rows the page already loads', async () => {
+    const { loadExploreRuntime } = await import('@/lib/explore/seed-repository')
+    const base = countingStore()
+    await withApplicationStore(base.store, () => loadExploreRuntime())
+    const { updateProviderProfile } = await import('@/lib/prf/provider-service')
+    const { providerSession, SEED_IDS } = await import('../prf/helpers/mockSession')
+    await updateProviderProfile(OWNER_PROVIDER, providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId), { faq: [{ q: 'Có wifi không?', a: 'Có' }] } as never)
+    const after = countingStore()
+    await withApplicationStore(after.store, () => loadExploreRuntime())
+    expect(after.meter.queries).toBe(base.meter.queries)
+    expect(Object.keys(after.meter.byTable).sort()).toEqual(Object.keys(base.meter.byTable).sort())
+  })
+})

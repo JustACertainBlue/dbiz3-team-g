@@ -3,6 +3,7 @@ import { demoRepository } from '../db/application-store'
 import { bookingActions } from './booking-actions'
 import { authorizeProviderList } from './booking-access'
 import { hanoiDate, systemClock, type Clock } from './clock'
+import type { ProviderListOrder } from '../db/booking-list-query'
 import { invalid } from './create-booking'
 import { expireDueHolds } from './expire-holds'
 
@@ -21,6 +22,9 @@ export interface ListedBooking {
   status: string
   hold_expires_at?: string
   requires_action: boolean
+  agreed_price?: number
+  /** H14: 'upcoming' when the tour day (Hanoi) is today or later, else 'past' */
+  group?: 'upcoming' | 'past'
 }
 
 export interface BookingList {
@@ -30,13 +34,15 @@ export interface BookingList {
 }
 
 // Query values arrive as URL strings; an empty string means "not set" (e.g. after "Xoá bộ lọc").
-export type ListQuery = Partial<Record<'provider_id' | 'status' | 'tab' | 'date_from' | 'date_to' | 'page' | 'page_size', unknown>>
+export type ListQuery = Partial<Record<'provider_id' | 'status' | 'tab' | 'date_from' | 'date_to' | 'page' | 'page_size' | 'order' | 'q', unknown>>
 
 interface ValidQuery {
   status?: string
   todo: boolean
   date_from?: string
   date_to?: string
+  order: ProviderListOrder
+  search: string
   page: number
   page_size: number
 }
@@ -73,8 +79,13 @@ function validateQuery(query: ListQuery): ValidQuery {
   const date_from = validDate(query.date_from, 'date_from')
   const date_to = validDate(query.date_to, 'date_to')
   if (date_from && date_to && date_from > date_to) invalid('date_from must not be after date_to') // #62
+  // H14 order=group (workshop list): upcoming nearest first, then past newest first. Only the page asks for it; the API keeps start_at ascending (#60).
+  if (present(query.order) && query.order !== 'group') invalid('order must be group')
+  const search = present(query.q) ? query.q.trim() : ''
+  if (search.length > 100) invalid('q must be at most 100 characters')
   return {
-    status: todo ? 'On hold' : status, todo, date_from, date_to,
+    status: todo ? 'On hold' : status, todo, date_from, date_to, search,
+    order: todo ? 'hold' : query.order === 'group' ? 'group' : 'start',
     page: validInteger(query.page, 'page', 1),
     page_size: validInteger(query.page_size, 'page_size', DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE),
   }
@@ -87,41 +98,39 @@ export async function listProviderBookings(session: SessionLike, query: ListQuer
   const now = (options.now ?? systemClock)()
   await expireDueHolds(now)
 
+  // H14: counts, order, search and paging run in the database; only one page of rows and one count per status come back.
   const repository = demoRepository()
-  const inRange = (await repository.all('bookings'))
-    .filter(row => row.provider_id === providerId)
-    .filter(row => {
-      const day = hanoiDate(Date.parse(row.start_at)) // local date of start_at, inclusive (#62)
-      return (!valid.date_from || day >= valid.date_from) && (!valid.date_to || day <= valid.date_to)
-    })
-
-  // #61: counts cover Provider + date range and ignore the status filter; all four keys present.
+  const todayStart = new Date(`${hanoiDate(now.getTime())}T00:00:00+07:00`) // Hanoi has no daylight saving
+  const filter = {
+    providerId, search: valid.search || undefined,
+    from: valid.date_from ? new Date(`${valid.date_from}T00:00:00+07:00`) : undefined,
+    to: valid.date_to ? new Date(Date.parse(`${valid.date_to}T00:00:00+07:00`) + 86_400_000) : undefined, // date_to is inclusive
+  }
+  // #61: counts cover Provider + date range (+ search) and ignore the status filter; all four keys present.
   const status_counts = Object.fromEntries(BOOKING_STATUSES.map(status => [status, 0])) as StatusCounts
-  for (const row of inRange) if (row.status in status_counts) status_counts[row.status as keyof StatusCounts] += 1
+  for (const [status, count] of Object.entries(await repository.providerBookingCounts(filter))) if (status in status_counts) status_counts[status as keyof StatusCounts] = count
+  const total_count = valid.status ? status_counts[valid.status as keyof StatusCounts] : Object.values(status_counts).reduce((sum, value) => sum + value, 0)
+  const offset = (valid.page - 1) * valid.page_size // #63
+  const rows = offset >= total_count ? [] : await repository.providerBookingPage({ ...filter, status: valid.status, order: valid.order, todayStart, limit: valid.page_size, offset })
 
-  const matching = inRange
-    .filter(row => !valid.status || row.status === valid.status)
-    .sort((a, b) => (valid.todo ? Date.parse(a.hold_expires_at) - Date.parse(b.hold_expires_at) : 0) || Date.parse(a.start_at) - Date.parse(b.start_at) || (a.booking_id < b.booking_id ? -1 : a.booking_id > b.booking_id ? 1 : 0)) // #60
-  const page = matching.slice((valid.page - 1) * valid.page_size, valid.page * valid.page_size) // #63
-
-  const bookings = (await Promise.all(page.map(async row => {
-    const experience = (await repository.find('experiences', item => item.experience_id === row.experience_id))
-    const agency = (await repository.find('agency_profiles', item => item.agency_id === row.agency_id))
+  const bookings = rows.map(row => {
     const actions = bookingActions(row.status, now, row.start_at, 'provider') // #59: same rule as BKG135
     const listed: ListedBooking = {
       booking_id: row.booking_id,
-      experience_name: experience?.name ?? '',
-      agency_name: agency?.company_name ?? '',
+      experience_name: row.experience_name ?? '',
+      agency_name: row.agency_name ?? '',
       start_at: row.start_at,
       end_at: row.end_at,
       group_size: Number(row.group_size),
       status: row.status,
       requires_action: actions.confirm || actions.mark_arrival,
+      agreed_price: Number(row.agreed_price_total),
+      group: Date.parse(row.start_at) >= todayStart.getTime() ? 'upcoming' : 'past',
     }
     if (row.status === 'On hold') listed.hold_expires_at = row.hold_expires_at
     return listed
-  })))
-  return { bookings, status_counts, total_count: matching.length }
+  })
+  return { bookings, status_counts, total_count }
 }
 
 // Every page of a query, MAX_PAGE_SIZE at a time (#63 caps one page).

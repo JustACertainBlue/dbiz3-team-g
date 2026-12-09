@@ -13,6 +13,8 @@ import { initials } from '../../app/components/nav/nav-model'
 import { landscapeFirst, uniqueImages, type ImageRef } from '../prf/media-urls'
 import { WEEKDAY, computeWorkshopHighlights, workshopHours } from '@/lib/prf/workshop-highlights'
 import { experienceExtraInfo, extraInfoValue, providerExtraInfo } from '@/lib/prf/extra-info'
+import { effectiveFaq } from '@/lib/prf/faq'
+import { workshopAutoFaq } from '@/lib/prf/faq-auto'
 
 const STATUS: Record<string, string> = { 'On hold': 'đang chờ thanh toán', Booked: 'đã đặt', Completed: 'hoàn tất', Cancelled: 'đã huỷ' }
 const HANOI_OFFSET = 7 * 3_600_000
@@ -105,14 +107,8 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
     { label: 'Email', value: isAgency ? contact.business_email ?? '' : '' },
   ].filter(row => row.value)
 
-  const faq = [
-    ...(max > 0 ? [{ q: 'Xưởng nhận đoàn bao nhiêu khách?', a: `Mỗi ca tối đa ${max} khách. Đoàn đông hơn có thể chia thành nhiều ca liên tiếp, bạn nhắn xưởng để sắp xếp.` }] : []),
-    ...(parking ? [{ q: 'Xe đoàn đỗ ở đâu?', a: parking }] : []),
-    ...(child ? [{ q: 'Trẻ nhỏ tham gia được không?', a: child }] : []),
-    { q: 'Làm sao liên hệ với xưởng?', a: 'Công ty lữ hành đã đăng nhập nhắn tin trực tiếp với xưởng ở mục Tin nhắn. Số điện thoại và email hiện trên trang này sau khi đăng nhập.' },
-    ...(hours ? [{ q: 'Xưởng có nhận đoàn cuối tuần?', a: `${hours.closed.length ? `Hiện xưởng nghỉ ${hours.closed.join(' và ')}.` : 'Xưởng nhận đoàn cả tuần.'} Lịch trống luôn cập nhật theo lịch của xưởng.` }] : []),
-    ...(payments ? [{ q: 'Thanh toán cho xưởng thế nào?', a: 'Sau khi xưởng giữ chỗ, bạn thanh toán bằng mã QR trong trang chi tiết đặt chỗ. Tiền vào thẳng tài khoản của xưởng.' }] : []),
-  ]
+  // H15: NULL = the generated questions (faq-auto.ts, also what the form opens with); a list = only the owner's; [] = none (section and tab hidden).
+  const faq = effectiveFaq(provider.faq, workshopAutoFaq({ max, parking, child, hours, payments }))
 
   // Gallery (human request 2026-11-21): the workshop's own images (provider_version_media) plus its experiences' images; a workshop
   // without any shows the first image of each of its live experiences instead, landscape first, at most 5; none at all hides the block.

@@ -59,7 +59,7 @@ describe('guests field in the booking flow', () => {
   it('35 edit: numeric input with the maximum and the same message', () => {
     const detail = { booking_id: 'b', start_at: '2026-11-23T09:00:00+07:00', end_at: '2026-11-23T10:00:00+07:00', group_size: 20, agreed_price: 1, status: 'On hold', actions: {} } as never
     const markup = renderToStaticMarkup(React.createElement(EditBookingForm, { detail, backHref: '/b', maxGuests: 12 }))
-    expect(markup).toMatch(/inputMode="numeric"/); expect(markup).toContain('max="12"'); expect(markup).toContain('Tối đa 12 khách mỗi ca')
+    expect(markup).toMatch(/inputMode="numeric"/); expect(markup).toContain('khách</span>'); expect(markup).toContain('Tối đa 12 khách mỗi ca') // H12: unit "khách" inside the box
   })
   it('request form (04/24): numeric input with the experience maximum', () => {
     const markup = renderToStaticMarkup(React.createElement(RequestButton, { experiences: [{ id: 'e', name: 'N', max: 12 }], guests: 5, initialOpen: true }))

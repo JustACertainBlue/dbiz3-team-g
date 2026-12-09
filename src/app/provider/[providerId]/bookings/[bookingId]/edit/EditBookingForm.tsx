@@ -1,26 +1,25 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import React, { useState } from 'react'
 import type { BookingDetail } from '@/lib/booking/booking-detail'
-import { hanoiInputValue } from '@/lib/time/hanoi-time'
+import { hanoiClock, hanoiDate, hanoiInputValue } from '@/lib/time/hanoi-time'
 import '../../new/create-v3.css'
-import GuestsInput, { guestsError } from '@/app/explore/v3/GuestsInput'
+import './edit-h12.css'
+import { guestsError } from '@/app/explore/v3/GuestsInput'
 import Select from '@/app/ui-v3/Select'
-import PriceFields, { parseDiscount, previewTotal, wholePerGuest } from '../../new/PriceFields'
+import ExperienceUnitInput from '@/app/ui-v3/ExperienceUnitInput'
+import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
+import { useToast } from '@/app/ui-v3/Toast'
+import { parseDiscount, previewTotal, wholePerGuest } from '../../new/PriceFields'
 import { agreedTotal } from '@/lib/booking/agreed-price'
 import type { DiscountRule } from '@/lib/booking/group-price'
+import { changedFields, holdUntilText, slotChoices, slotMinutes, type EditSlot, type EditValues } from '@/lib/booking/edit-form-logic'
+import { policyLine, vnd } from '@/lib/booking/provider-detail-view'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
 
 type ApiError = { error?: { code: string; message: string } }
-
-// BKG144 form. Duration is not in the F-SCHED-07 output (#57), so it is prefilled from end_at − start_at.
-export interface EditSlot { start: string; end: string; label: string }
-const addMinutes = (clock: string, minutes: number) => {
-  const total = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5)) + minutes
-  return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
-}
+export type { EditSlot }
 
 /** The stored total as the two values the form edits: the list price and a whole % when the total is exactly that, else total ÷ guests at 0 %. */
 function derivePrice(total: number, guests: number, listPrice: number | undefined): { perGuest: number; pct: number } {
@@ -31,135 +30,116 @@ function derivePrice(total: number, guests: number, listPrice: number | undefine
   return { perGuest: guests > 0 ? total / guests : total, pct: 0 }
 }
 
-export default function EditBookingForm({ detail, backHref, slots = [], maxGuests = null, pricing }: {
-  detail: BookingDetail; backHref: string; slots?: EditSlot[]; maxGuests?: number | null; pricing?: { listPrice: number; rules: DiscountRule[] }
+// BKG144 (design 07-sua-dat-cho, Xưởng H12): only a booking still waiting for payment is edited here. The server re-checks everything.
+export default function EditBookingForm({ detail, backHref, slots = [], maxGuests = null, pricing, agreedConditions = '' }: {
+  detail: BookingDetail; backHref: string; slots?: EditSlot[]; maxGuests?: number | null; pricing?: { listPrice: number; rules: DiscountRule[] }; agreedConditions?: string
 }) {
   const hydrated = useHydrated()
   const router = useRouter()
-  const initial = {
-    date: hanoiInputValue(detail.start_at).slice(0, 10), // read as Hanoi time; saved back with +07:00 (#87)
-    time: hanoiInputValue(detail.start_at).slice(11, 16),
-    duration: Math.round((Date.parse(detail.end_at) - Date.parse(detail.start_at)) / 60_000),
-    groupSize: detail.group_size,
-    price: detail.agreed_price,
-    ...(() => { const own = derivePrice(detail.agreed_price, detail.group_size, pricing?.listPrice); return { perGuest: wholePerGuest(own.perGuest), discount: String(own.pct) } })(),
-  }
-  const [date, setDate] = useState(initial.date)
-  const [time, setTime] = useState(initial.time)
-  const start = `${date}T${time}`
-  const initialStart = `${initial.date}T${initial.time}`
-  // Slots of the experience; a current start that is not a slot stays selectable so the form never moves it silently.
-  const options = slots.some(slot => slot.start === initial.time) || !slots.length ? slots.map(slot => slot.start) : [...slots.map(slot => slot.start), initial.time].sort()
-  const [duration, setDuration] = useState(initial.duration)
-  const [groupSize, setGroupSize] = useState(initial.groupSize)
-  const [perGuest, setPerGuest] = useState(initial.perGuest)
-  const [discount, setDiscount] = useState(initial.discount)
-  const total = previewTotal(perGuest, groupSize, discount)
-  // F-SCHED-05 targets only; Completed is never offered (SR-003). The chosen card; the current status = keep it.
-  const [choice, setChoice] = useState(detail.status)
-  const target = choice === detail.status ? '' : choice
-  const [reason, setReason] = useState('')
+  const toast = useToast()
+  const start = hanoiInputValue(detail.start_at)
+  const own = derivePrice(detail.agreed_price, detail.group_size, pricing?.listPrice)
+  const initial: EditValues = { date: start.slice(0, 10), slotStart: start.slice(11, 16), guests: detail.group_size, perGuest: wholePerGuest(own.perGuest), discount: String(own.pct), conditions: agreedConditions.trim() }
+  const initialMinutes = Math.round((Date.parse(detail.end_at) - Date.parse(detail.start_at)) / 60_000)
+  const [values, setValues] = useState<EditValues>(initial)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const set = <K extends keyof EditValues>(key: K, value: EditValues[K]) => setValues(prev => ({ ...prev, [key]: value }))
+  const changes = changedFields(initial, values)
+  const dirty = changes.length > 0
+  const { leaveDialog, leaveAfterSave } = useLeaveGuard(dirty)
+  const total = previewTotal(values.perGuest, values.guests, values.discount)
+  const choices = slotChoices(slots, initial.slotStart)
+  const gross = (Number(values.perGuest) || 0) * values.guests
+  const pct = parseDiscount(values.discount) ?? 0
+  const policy = policyLine(JSON.stringify({ cancellation_policy: detail.cancellation_policy }))
+  const hold = holdUntilText(detail.hold_expires_at ? hanoiClock(detail.hold_expires_at) : '', detail.hold_expires_at ? hanoiDate(detail.hold_expires_at) : '')
 
-
-  const send = async (url: string, method: string, body: Record<string, unknown>): Promise<string | null> => {
-    const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-    if (response.ok) return null
-    const json = await response.json() as ApiError
-    return json.error ? `${json.error.code}: ${json.error.message}` : 'Không lưu được.'
-  }
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (guestsError(String(groupSize), maxGuests)) return
-    setError(null)
-    // F-SCHED-04 takes only the changed fields (#48).
-    const changes: Record<string, unknown> = {}
-    if (start !== initialStart) changes.start_at = `${start}:00+07:00`
-    if (duration !== initial.duration) changes.duration = duration
-    if (groupSize !== initial.groupSize) changes.group_size = groupSize
-    // Same fields as the create form (Xưởng B #3): the server recomputes the total from per guest, the guests and the %.
-    if (parseDiscount(discount) === null || total === null) { setError('Kiểm tra giá mỗi khách và giảm giá (0–100%).'); return }
-    // Untouched fields keep the stored total even when per guest was rounded down for display (H8).
-    if (perGuest !== initial.perGuest || discount !== initial.discount || groupSize !== initial.groupSize) { changes.price_per_guest = Number(perGuest); changes.discount_percent = parseDiscount(discount) }
-    if (!Object.keys(changes).length && !target) {
-      setError('Chưa có thay đổi nào để lưu.')
-      return
-    }
+  const submit = async (event?: React.FormEvent) => {
+    event?.preventDefault()
+    if (!dirty || saving) return
+    const fail = (reason: string) => toast.error('Chưa lưu được thay đổi', { detail: reason, onRetry: () => { void submit() } })
+    if (guestsError(String(values.guests), maxGuests)) return fail(guestsError(String(values.guests), maxGuests))
+    if (parseDiscount(values.discount) === null || total === null) return fail('Kiểm tra giá mỗi khách và giảm giá (0–100%).')
+    // F-SCHED-04 takes only the changed fields (#48); the total is recomputed by the server from per guest, guests and %.
+    const body: Record<string, unknown> = {}
+    if (values.date !== initial.date || values.slotStart !== initial.slotStart) body.start_at = `${values.date}T${values.slotStart}:00+07:00`
+    const length = slotMinutes(slots, values.slotStart)
+    if (values.slotStart !== initial.slotStart && length !== null && length !== initialMinutes) body.duration = length
+    if (values.guests !== initial.guests) body.group_size = values.guests
+    if (values.perGuest !== initial.perGuest || values.discount !== initial.discount || values.guests !== initial.guests) { body.price_per_guest = Number(values.perGuest); body.discount_percent = parseDiscount(values.discount) }
+    if (changes.includes('conditions')) body.agreed_conditions = values.conditions.trim()
     setSaving(true)
     try {
-      // Two calls on purpose: F-SCHED-04 never changes status (BR-007), F-SCHED-05 does.
-      const url = `/api/bkg/bookings/${detail.booking_id}`
-      const patched = Object.keys(changes).length > 0
-      if (patched) {
-        const failed = await send(url, 'PATCH', changes)
-        if (failed) {
-          setError(failed)
-          return
-        }
+      const response = await fetch(`/api/bkg/bookings/${detail.booking_id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      if (!response.ok) {
+        const json = await response.json().catch(() => ({})) as ApiError
+        fail(json.error?.message ?? 'Không lưu được.')
+        return
       }
-      if (target) {
-        const failed = await send(`${url}/status`, 'POST', target === 'Cancelled' ? { target_status: target, cancellation_reason: reason } : { target_status: target })
-        if (failed) {
-          // Partial save: never report it as a general success.
-          setError(patched ? `Chi tiết đã lưu, trạng thái chưa đổi (vẫn ${detail.status}). ${failed}` : failed)
-          router.refresh()
-          return
-        }
-      }
-      router.push(backHref)
+      toast.success('Đã lưu thay đổi', 'Đặt chỗ đã cập nhật.')
+      leaveAfterSave(backHref)
       router.refresh()
     } catch {
-      setError('Không kết nối được máy chủ. Thử lại.')
+      fail('Không kết nối được máy chủ.')
     } finally {
       setSaving(false)
     }
   }
 
-  // Cards of the mockup "Trạng thái". Hoàn thành is only reached through "Xác nhận đoàn đã đến" (SR-003).
-  const cards: { value: string; title: string; sub: string }[] = [
-    { value: 'On hold', title: 'Đang giữ chỗ', sub: detail.status === 'On hold' ? 'Hiện tại' : 'Không quay lại được' },
-    { value: 'Booked', title: 'Đã thanh toán', sub: detail.status === 'Booked' ? 'Hiện tại' : 'Bấm khi đã nhận tiền' },
-    { value: 'Cancelled', title: 'Huỷ', sub: 'Cần ghi lý do' },
-  ]
-  // Same edges as assertTransition for the Provider: On hold → Booked | Cancelled, Booked → Cancelled.
-  const allowed = (value: string) => value === detail.status || (detail.status === 'On hold' && value !== 'On hold') || (detail.status === 'Booked' && value === 'Cancelled')
-  const locked = (value: string) => value === detail.status || !allowed(value)
-  // Any field change clears the previous server error.
-  return <form className="v3b-form" method="post" onSubmit={submit} onChange={() => setError(null)} aria-label="Sửa đặt chỗ">
-    <section className="v3b-card">
-      <h2 className="v3b-h2">Trạng thái</h2>
-      <div className="v3b-row" role="radiogroup" aria-label="Trạng thái đặt chỗ">
-        {cards.map(card => <label key={card.value} className="v3b-st" data-on={choice === card.value ? 'true' : 'false'}>
-          <input type="radio" name="s" value={card.value} checked={choice === card.value} disabled={locked(card.value) && card.value !== choice} onChange={() => setChoice(card.value)} />
-          <span><b>{card.title}</b><br /><span className="v3b-help">{card.sub}</span></span>
-        </label>)}
-        <div className="v3b-st v3b-st--off" aria-disabled="true"><span><b>Hoàn thành</b><br /><span className="v3b-help">Chỉ qua “Xác nhận đoàn đã đến”</span></span></div>
+  return <form className="h12-form" method="post" onSubmit={submit} aria-label="Sửa đặt chỗ">
+    <div className="h12-cols">
+      <div className="h12-main">
+        <section className="h12-card" aria-labelledby="h12-s1">
+          <h2 id="h12-s1" className="h12-h2">Đoàn và lịch</h2>
+          <div className="h12-grid">
+            <div className="v3b-f"><label htmlFor="dt">Ngày <span className="v3b-req">*</span></label><input id="dt" type="date" value={values.date} onChange={event => set('date', event.target.value)} required /></div>
+            <div className="v3b-f"><label htmlFor="tm">Ca <span className="v3b-req">*</span></label>
+              {choices.length
+                ? <Select id="tm" className="h12-wide" value={values.slotStart} onChange={event => set('slotStart', event.target.value)} required>{choices.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</Select>
+                : <input id="tm" type="time" value={values.slotStart} onChange={event => set('slotStart', event.target.value)} required />}</div>
+            <div className="v3b-f"><label htmlFor="gs">Số khách <span className="v3b-req">*</span></label>
+              <ExperienceUnitInput id="gs" unit="khách" value={values.guests} onValue={value => set('guests', value)} />
+              {guestsError(String(values.guests), maxGuests) && <p className="v3b-note v3b-note--err" role="alert">{guestsError(String(values.guests), maxGuests)}</p>}</div>
+          </div>
+          <p className="v3b-help">{maxGuests ? `Tối đa ${maxGuests} khách mỗi ca. ` : ''}Đổi ngày giờ không gia hạn thời gian giữ chỗ.</p>
+        </section>
+        <section className="h12-card" aria-labelledby="h12-s2">
+          <h2 id="h12-s2" className="h12-h2">Giá đã thống nhất</h2>
+          <div className="h12-grid h12-grid--2">
+            <div className="v3b-f"><label htmlFor="pp">Giá mỗi khách <span className="v3b-req">*</span></label>
+              <ExperienceUnitInput id="pp" unit="₫" value={Math.trunc(Number(values.perGuest)) || 0} onValue={value => set('perGuest', value > 0 ? String(value) : '')} /></div>
+            <div className="v3b-f"><label htmlFor="dc">Giảm giá</label>
+              <ExperienceUnitInput id="dc" unit="%" placeholder="0" value={Number(values.discount) || 0} onValue={value => set('discount', String(value))} />
+              {parseDiscount(values.discount) === null && <p className="v3b-note v3b-note--err" role="alert">Nhập số nguyên từ 0 đến 100</p>}</div>
+          </div>
+        </section>
+        <section className="h12-card" aria-labelledby="h12-s3">
+          <h2 id="h12-s3" className="h12-h2">Điều kiện đã thống nhất</h2>
+          <div className="v3b-f"><textarea id="cd" rows={4} maxLength={1000} aria-labelledby="h12-s3" placeholder="Không bắt buộc. Công ty lữ hành thấy nội dung này ở chi tiết đặt chỗ." value={values.conditions} onChange={event => set('conditions', event.target.value)} /></div>
+        </section>
       </div>
-      {choice === 'Cancelled' && <div className="v3b-f"><label htmlFor="rs">Lý do huỷ <span className="v3b-req">*</span></label><input id="rs" value={reason} onChange={event => setReason(event.target.value)} required /></div>}
-    </section>
-    <section className="v3b-card">
-      <h2 className="v3b-h2">Đoàn &amp; trải nghiệm</h2>
-      <div className="v3b-row">
-        <div className="v3b-f"><label htmlFor="dt">Ngày <span className="v3b-req">*</span></label><input id="dt" type="date" value={date} onChange={event => setDate(event.target.value)} required /></div>
-        <div className="v3b-f"><label htmlFor="tm">Giờ bắt đầu <span className="v3b-req">*</span></label>
-          {options.length
-            ? <Select id="tm" value={time} onChange={event => setTime(event.target.value)} required>{options.map(value => <option key={value} value={value}>{value}</option>)}</Select>
-            : <input id="tm" type="time" value={time} onChange={event => setTime(event.target.value)} required />}
-          <p className="v3b-help">Kết thúc {addMinutes(time, duration)} ({duration} phút). Đổi giờ không gia hạn thời gian giữ chỗ.</p></div>
-        <div className="v3b-f"><label htmlFor="du">Thời lượng (phút) <span className="v3b-req">*</span></label><input id="du" type="number" min={1} step={1} value={duration} onChange={event => setDuration(Number(event.target.value))} required /></div>
-        <div className="v3b-f"><label htmlFor="gs">Số khách <span className="v3b-req">*</span></label><GuestsInput id="gs" value={String(groupSize)} max={maxGuests} onChange={value => setGroupSize(Number(value))} /></div>
+      <aside className="h12-side" aria-label="Tổng kết">
+        <section className="h12-card">
+          <h2 className="h12-h2">Tổng tiền</h2>
+          <div className="h12-kv"><span>{vnd(Number(values.perGuest) || 0)} × {values.guests} khách</span><span>{vnd(gross)}</span></div>
+          <div className="h12-kv"><span>Giảm giá {pct}%</span><span>− {vnd(total === null ? 0 : gross - total)}</span></div>
+          <div className="h12-kv h12-kv--total"><span>Tổng</span><span className="h12-total">{total === null ? '—' : vnd(total)}</span></div>
+          {policy && <div className="h12-kv"><span>Chính sách huỷ</span><span>{policy}</span></div>}
+        </section>
+        {detail.status === 'On hold' && hold && <section className="h12-card">
+          <h2 className="h12-h2">Giữ chỗ</h2>
+          <div className="h12-kv"><span>Giữ chỗ đến</span><span>{hold}</span></div>
+        </section>}
+      </aside>
+    </div>
+    <div className="h12-bar">
+      <div className="h12-bar__in">
+        <span className="h12-bar__count" role="status">{dirty ? `Có ${changes.length} thay đổi chưa lưu` : ''}</span>
+        <button type="button" className="v3b-btn v3b-btn--s" onClick={() => setValues(initial)}>Huỷ</button>
+        <button type="submit" className="v3b-btn v3b-btn--p" disabled={!hydrated || saving || !dirty}>{saving ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
       </div>
-    </section>
-    <section className="v3b-card">
-      <h2 className="v3b-h2">Giá đã thống nhất</h2>
-      <PriceFields perGuest={perGuest} onPerGuest={setPerGuest} discount={discount} onDiscount={setDiscount} guests={groupSize} listPrice={pricing?.listPrice ?? Number(perGuest)} rules={pricing?.rules ?? []} />
-      {error && <p className="v3b-err" role="alert">{error}</p>}
-      <div className="v3b-actions">
-        <Link className="v3b-btn v3b-btn--s" href={backHref}>Huỷ</Link>
-        <button type="submit" className="v3b-btn v3b-btn--p" disabled={!hydrated || saving}>{saving ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
-      </div>
-    </section>
+    </div>
+    {leaveDialog}
   </form>
 }
+

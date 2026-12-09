@@ -15,7 +15,7 @@ import { withBookingLocks } from './write-lock'
 
 // F-SCHED-04 Update Booking details (spec-BKG US-5). Contract: specs/011-bkg-manage/contracts/manage-booking-api.md
 
-const EDITABLE_FIELDS = ['start_at', 'duration', 'group_size', 'agreed_price', 'price_per_guest', 'discount_percent', 'booking_conditions'] // #48; the two price fields: Xưởng B #3
+const EDITABLE_FIELDS = ['start_at', 'duration', 'group_size', 'agreed_price', 'price_per_guest', 'discount_percent', 'booking_conditions', 'agreed_conditions'] // #48; the two price fields: Xưởng B #3; agreed_conditions: Xưởng H12
 
 export interface UpdateBookingResult {
   updated_booking: BookingDetail // #57: F-SCHED-07 shape
@@ -45,6 +45,7 @@ function validateFields(input: Record<string, unknown>): void {
   if ('group_size' in input && !isPositiveInteger(input.group_size)) invalid('group_size must be an integer > 0')
   if ('agreed_price' in input && !(typeof input.agreed_price === 'number' && Number.isFinite(input.agreed_price) && input.agreed_price > 0)) invalid('agreed_price must be > 0')
   if ('booking_conditions' in input) validateConditions(input.booking_conditions) // #42
+  if ('agreed_conditions' in input && !(typeof input.agreed_conditions === 'string' && [...input.agreed_conditions.trim()].length <= 1000)) invalid('agreed_conditions must be text of at most 1000 characters')
 }
 
 export async function updateBooking(
@@ -64,9 +65,11 @@ export async function updateBooking(
     if (access.view !== 'provider') throw new BookingError('FORBIDDEN', 'Only the Local Provider of this Booking can update it')
     ;(await expireDueHoldsLocked(new Date(now), access.booking.provider_id))
     const { booking } = (await loadBookingForActor(session, bookingId))
-    if (booking.status !== 'On hold' && booking.status !== 'Booked') {
+    if (booking.status === 'Completed' || booking.status === 'Cancelled') {
       throw new BookingError('BOOKING_TERMINAL', `A ${booking.status} Booking cannot be changed`) // BR-011
     }
+    // Xưởng H12 (deviation on FR-007, hàng 48): only a Booking still waiting for payment (On hold) is editable; Booked is refused, also when the status changed while the form was open.
+    if (booking.status !== 'On hold') throw new BookingError('INVALID_TRANSITION', 'Chỉ sửa được đặt chỗ đang chờ thanh toán')
 
     const start = 'start_at' in input ? Date.parse(input.start_at as string) : Date.parse(booking.start_at)
     const duration = 'duration' in input ? (input.duration as number) : Number(booking.duration_minutes)
@@ -92,6 +95,9 @@ export async function updateBooking(
     if (groupSize !== Number(booking.group_size)) changes.group_size = { before: Number(booking.group_size), after: groupSize }
     if (price !== Number(booking.agreed_price_total)) changes.agreed_price = { before: Number(booking.agreed_price_total), after: price }
     if (sortedJson(conditions) !== sortedJson(currentConditions)) changes.booking_conditions = { before: currentConditions, after: conditions }
+
+    const currentNote = (booking.agreed_conditions ?? '').trim(), nextNote = 'agreed_conditions' in input ? (input.agreed_conditions as string).trim() : currentNote
+    if (nextNote !== currentNote) changes.agreed_conditions = { before: currentNote, after: nextNote }
 
     const changedFields = Object.keys(changes)
     if (changedFields.length === 0) {
@@ -125,6 +131,7 @@ export async function updateBooking(
       group_size: String(groupSize),
       agreed_price_total: price.toFixed(2),
       conditions_snapshot: JSON.stringify(conditions),
+      ...('agreed_conditions' in changes ? { agreed_conditions: nextNote } : {}),
       updated_at: at, // hold_expires_at is never touched (#6)
     }
     const updated: DemoRow = { ...booking, ...bookingChanges } as DemoRow

@@ -139,18 +139,20 @@ describe('D25 | screens 05, 07, 10, 34 render role-specific past-date Booked lab
     expect(demoRepository().find('bookings', r => r.booking_id === bookingId)!.status).toBe('Booked')
   })
 
-  it('screen 10 (provider detail): shows Chờ xác nhận đoàn đã đến after tour date and Tour sắp tới on tour day', async () => {
+  it('screen 10 (provider detail): H9 (design 07/12) one label "Đã thanh toán" on the tour day and after it; the tour pills belong to the lists', async () => {
     cookie.account = 'provider'
 
     vi.setSystemTime(new Date('2026-11-23T15:00:00+07:00'))
     const sameDayHtml = await html(ProviderBookingDetailPage({ params: { providerId: PROVIDER_ID, bookingId } }))
-    expect(sameDayHtml).toContain('Tour sắp tới')
+    expect(sameDayHtml).toContain('Đã thanh toán')
+    expect(sameDayHtml).not.toContain('Tour sắp tới')
     expect(sameDayHtml).not.toContain('Chờ xác nhận đoàn đã đến')
 
     vi.setSystemTime(new Date('2026-11-24T09:00:00+07:00'))
     const pastHtml = await html(ProviderBookingDetailPage({ params: { providerId: PROVIDER_ID, bookingId } }))
-    expect(pastHtml).toContain('Chờ xác nhận đoàn đã đến')
+    expect(pastHtml).toContain('Đã thanh toán')
     expect(pastHtml).not.toContain('Tour sắp tới')
+    expect(pastHtml).not.toContain('Chờ xác nhận đoàn đã đến')
     expect(pastHtml).not.toContain('Chờ xưởng xác nhận')
   })
 

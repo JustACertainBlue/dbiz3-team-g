@@ -1,0 +1,73 @@
+/* Workshop booking detail (BKG135), design of 07/12 (06-chi-tiet-dat-cho.html), measured at 1280 / 1440. Scoped to .h9. */
+.h9 { box-sizing: content-box; max-width: 1100px; margin: 0 auto; padding: 32px 24px 72px; display: flex; flex-direction: column; gap: 20px; color: #1E2F27; font-family: Inter, system-ui, sans-serif; }
+.h9 a { color: #24513A; }
+.h9 a:hover { color: #0F3D2A; }
+.h9-muted { color: #8A938E; }
+.h9-back { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: 14px; font-weight: 500; text-decoration: none; }
+
+.h9-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 20px; }
+.h9-head__title { flex: 1 1 0; min-width: 320px; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.h9-head__title h1 { margin: 0; font-size: 30px; line-height: 1.2; font-weight: 700; color: #0F3D2A; }
+.h9-badge { font-size: 13px; font-weight: 600; border-radius: 999px; padding: 4px 10px; }
+.h9-badge--hold { background: #FDF0D5; color: #8A5A00; }
+.h9-badge--booked { background: #E3F1E4; color: #1F5E36; }
+.h9-badge--done { background: #E8ECEA; color: #2F3D36; }
+.h9-badge--cancel { background: #FCE8E6; color: #B42318; }
+.h9-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+.h9-btn { height: 44px; padding: 0 18px; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; box-sizing: border-box; }
+.h9-btn--pri { border: 0; background: #24513A; color: #fff; }
+.h9-btn--danger { border: 1px solid #E7B7B1; background: #fff; color: #B42318; }
+.h9-btn--out { border: 1px solid #CFCAC0; background: #fff; color: #1E2F27; }
+.h9-btn--solid-danger { border: 0; background: #B42318; color: #fff; }
+.h9-btn:disabled, .h9-btn.is-locked { opacity: .45; cursor: not-allowed; }
+.h9-btn:focus-visible, .h9-input:focus-visible { outline: 3px solid #165235; outline-offset: 2px; }
+
+.h9-card { background: #fff; border: 1px solid #E2DED5; border-radius: 14px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+.h9-cancel { border-color: #E7B7B1; gap: 12px; }
+.h9-cancel__title { margin: 0; font-size: 18px; font-weight: 600; color: #B42318; }
+.h9-cancel__label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 500; }
+.h9-cancel__label .h9-muted { font-weight: 400; }
+.h9-cancel__actions { display: flex; gap: 10px; justify-content: flex-end; }
+.h9-input { box-sizing: border-box; height: 44px; border: 1px solid #CFCAC0; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 15px; }
+.h9-head > .h9-cancel { flex: 0 0 100%; }
+
+.h9-banner { border-radius: 12px; padding: 14px 18px; display: flex; flex-direction: column; gap: 6px; }
+.h9-banner strong { font-size: 15px; }
+.h9-banner span { font-size: 14px; }
+.h9-banner--hold { background: #FFF8E8; border: 1px solid #F1DCA8; color: #5C4300; }
+.h9-banner--booked { background: #EEF6EF; border: 1px solid #C9E2CC; color: #1F4A2E; }
+.h9-banner--done { background: #F4F6F2; border: 1px solid #E2DED5; color: #2F3D36; }
+.h9-banner--cancel { background: #FDF1EF; border: 1px solid #F1C2BD; color: #7A1F14; }
+
+.h9-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.h9-step { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; background: #fff; border: 1px solid #E2DED5; border-radius: 12px; }
+.h9-step__dot { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; box-sizing: border-box; background: #fff; color: #7A847E; border: 1px solid #CFCAC0; }
+.h9-step--done .h9-step__dot { background: #24513A; color: #fff; border: 0; }
+.h9-step--now .h9-step__dot { color: #24513A; border: 2px solid #24513A; }
+.h9-step--stop .h9-step__dot { background: #B42318; color: #fff; border: 0; }
+.h9-step__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.h9-step__text b { font-size: 14px; color: #1E2F27; }
+.h9-step--todo .h9-step__text b { color: #7A847E; }
+.h9-step--stop .h9-step__text b { color: #B42318; }
+.h9-step__text span { font-size: 13px; color: #5F6B65; }
+
+.h9-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.h9-col { display: flex; flex-direction: column; gap: 20px; }
+.h9-tiles { display: flex; gap: 12px; }
+.h9-tile { flex: 1; min-width: 0; background: #F4F6F2; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.h9-tile small { font-size: 13px; color: #5F6B65; }
+.h9-tile b { font-size: 16px; font-weight: 600; }
+.h9-kv { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; line-height: 1.45; }
+.h9-kv > :first-child { color: #5F6B65; }
+.h9-kv--total { border-top: 1px solid #EFECE5; padding-top: 12px; align-items: baseline; }
+.h9-kv--total > :first-child { color: #1E2F27; font-weight: 600; }
+.h9-total { white-space: nowrap; font-size: 24px; font-weight: 700; color: #0F3D2A; }
+.h9-block { display: flex; flex-direction: column; gap: 6px; }
+.h9-block + .h9-block { padding-top: 14px; border-top: 1px solid #EFECE5; }
+.h9-block__title { font-size: 15px; font-weight: 600; color: #1E2F27; }
+.h9-block__text { font-size: 15px; line-height: 1.5; white-space: pre-line; }
+.h9-org { font-size: 16px; }
+.h9-hist { display: flex; flex-direction: column; gap: 2px; }
+.h9-hist b { font-size: 14px; }
+.h9-hist span { font-size: 13px; color: #5F6B65; }

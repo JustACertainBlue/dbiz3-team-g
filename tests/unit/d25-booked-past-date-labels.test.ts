@@ -120,20 +120,21 @@ describe('D25 | screens 05, 07, 10, 34 render role-specific past-date Booked lab
     expect(demoRepository().find('bookings', r => r.booking_id === bookingId)!.status).toBe('Booked')
   })
 
-  it('screen 34 (provider list): before/on day shows Tour sắp tới; after day shows Chờ xác nhận đoàn đã đến', async () => {
+  it('screen 34 (provider list, H14): one label "Đã thanh toán"; after the tour day an orange note "Chưa xác nhận đoàn đã đến"', async () => {
     cookie.account = 'provider'
-    const rowFor = (markup: string, id: string) => markup.match(new RegExp(`<tr>(?:(?!<tr>)[\\s\\S])*?${id}[\\s\\S]*?</tr>`))?.[0] ?? ''
+    const rowFor = (markup: string, id: string) => markup.match(new RegExp(`<a[^>]*href="[^"]*/${id}"[^>]*>[\\s\\S]*?</a>`))?.[0] ?? ''
 
     vi.setSystemTime(new Date('2026-11-23T15:00:00+07:00'))
     const sameDayHtml = await html(BookingManagementPage({ params: { providerId: PROVIDER_ID }, searchParams: { tab: 'booked', page: '1' } }))
     const sameDayRow = rowFor(sameDayHtml, bookingId)
-    expect(sameDayRow).toContain('Tour sắp tới')
-    expect(sameDayRow).not.toContain('Chờ xác nhận đoàn đã đến')
+    expect(sameDayRow).toContain('Đã thanh toán')
+    expect(sameDayRow).not.toContain('Chưa xác nhận đoàn đã đến')
 
     vi.setSystemTime(new Date('2026-11-24T09:00:00+07:00'))
     const pastHtml = await html(BookingManagementPage({ params: { providerId: PROVIDER_ID }, searchParams: { tab: 'booked', page: '1' } }))
     const pastRow = rowFor(pastHtml, bookingId)
-    expect(pastRow).toContain('Chờ xác nhận đoàn đã đến')
+    expect(pastRow).toContain('Đã thanh toán')
+    expect(pastRow).toContain('Chưa xác nhận đoàn đã đến')
     expect(pastRow).not.toContain('Tour sắp tới')
     expect(pastRow).not.toContain('Chờ xưởng xác nhận')
     expect(demoRepository().find('bookings', r => r.booking_id === bookingId)!.status).toBe('Booked')

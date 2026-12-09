@@ -1,445 +1,320 @@
-import { extractTourDate, isValidRelativeDateForSpan } from '@/lib/ai/tour-date'
-import { isNationalityOrigin } from '@/lib/ai/grounding'
-import { parseExplicitBudgetAmount } from '@/lib/ait/budget'
-import { craftTypeForPreference, detectAllCraftPreferences, detectCraftPreference, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
-import {
-  type AitConversationState,
-  type ConversationSlotName,
-} from './conversation-state'
-import type {
-  ConversationDelta,
-  ConversationDeltaOperation,
-  ConversationDeltaSlot,
-  RejectedConversationDelta,
-  ValidatedConversationDelta,
-} from './conversation-delta-schema'
+import { findPickupLocationByName } from '@/lib/ai/pickup-locations'
+import { resolveStructuredDate, type StructuredDateExpr } from '@/lib/ai/tour-date'
+import { normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
+import { normalizeBudgetVnd } from './budget'
+import { type AitConversationState, normalizeConversationState } from './conversation-state'
+import type { StructuredStateUpdate } from './conversation-delta-schema'
 
-export type {
-  ConversationDelta,
-  ConversationDeltaOperation,
-  ConversationDeltaSlot,
-  RejectedConversationDelta,
-  ValidatedConversationDelta,
-} from './conversation-delta-schema'
-
-const slots: ConversationDeltaSlot[] = [
-  'craft', 'group_size', 'budget_per_person', 'budget_basis', 'date', 'duration',
-  'interests', 'origin', 'radius', 'nearest', 'cheapest', 'guide_language',
-]
-
-function normalizeText(text: string): string {
-  return text.toLowerCase().normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
+export interface StructuredUpdateOutcome {
+  state: AitConversationState
+  dateNotice?: string
+  pickupAmbiguous?: boolean
+  errors: string[]
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value && typeof value === 'object' && !Array.isArray(value))
+
+function addRelaxed(relaxed: string[], field: string): string[] {
+  return relaxed.includes(field) ? relaxed : [...relaxed, field]
 }
 
-function isGrounded(rawSpan: string, userText: string): boolean {
-  const normalizeSpan = (value: string) => normalizeText(value).replace(/\bnganh nghe\b/g, 'nghe').trim()
-  const span = normalizeSpan(rawSpan)
-  return span.length > 0 && normalizeSpan(userText).includes(span)
+function removeRelaxed(relaxed: string[], field: string): string[] {
+  return relaxed.filter(item => item !== field)
 }
 
-function hasCue(text: string, pattern: RegExp): boolean {
-  return pattern.test(normalizeText(text))
-}
-
-function clearCue(slot: ConversationDeltaSlot): RegExp {
-  const field = {
-    craft: /(?:bo|xoa|huy|thoi)\s+(?:nghe|trai nghiem|yeu cau nghe|tieu chi nghe)/,
-    group_size: /(?:bo|xoa|huy|thoi)\s+(?:so khach|so nguoi|quy mo doan)/,
-    budget_per_person: /(?:bo|xoa|huy|thoi)\s+(?:ngan sach|gioi han gia|muc gia)/,
-    budget_basis: /(?:bo|xoa|huy|thoi)\s+(?:ngan sach|gioi han gia|muc gia)/,
-    date: /(?:bo|xoa|huy|thoi)\s+(?:ngay|thoi gian|lich di)/,
-    duration: /(?:bo|xoa|huy|thoi)\s+(?:thoi luong|thoi gian)/,
-    interests: /(?:bo|xoa|huy|thoi)\s+(?:uu tien|so thich|yeu cau phu)/,
-    origin: /(?:bo|xoa|huy|thoi)\s+(?:diem xuat phat|diem don|dia diem xuat phat)/,
-    radius: /(?:bo|xoa|huy|thoi)\s+(?:gioi han\s+)?(?:ban kinh|km|kilomet)/,
-    nearest: /(?:bo|xoa|huy|thoi)\s+(?:uu tien gan nhat|gan nhat)/,
-    cheapest: /(?:bo|xoa|huy|thoi)\s+(?:uu tien re nhat|re nhat)/,
-    guide_language: /(?:bo|xoa|huy|thoi)\s+(?:yeu cau )?(?:huong dan|thuyet minh) tieng anh/,
-  } satisfies Record<ConversationDeltaSlot, RegExp>
-  return field[slot]
-}
-
-function relaxCue(text: string): boolean {
-  return /(?:khong can|khong bat buoc|khong co cung duoc|linh hoat|tuy y|sao cung duoc)/i
-    .test(normalizeText(text))
-}
-
-function hasPriorEvidence(slot: ConversationDeltaSlot, recentTurns: string[]): boolean {
-  const evidence = {
-    craft: /(?:nghe|trải nghiệm|g[oố]m|lụa|nón|mây tre)/iu,
-    group_size: /(?:khach|nguoi|pax|doan)/iu,
-    budget_per_person: /(?:ngan sach|kinh phi|chi phi|gia|dong|vnd|k\b)/iu,
-    budget_basis: /(?:ngan sach|kinh phi|chi phi|gia|dong|vnd|k\b)/iu,
-    date: /(?:ngay|thoi gian|khoi hanh|cuoi tuan|tuan sau|hom nay|thu\s+(?:hai|ba|tu|nam|sau|bay|[2-7])|chu\s+nhat|\d{1,2}\/\d{1,2})/iu,
-    duration: /(?:nua ngay|mot ngay|hai ngay|cuoi tuan)/iu,
-    interests: /(?:uu tien|so thich|trai nghiem|thu cong)/iu,
-    origin: /(?:xuat phat|diem don|gan|tu khu vuc)/iu,
-    radius: /(?:km|cay so|ban kinh)/iu,
-    nearest: /(?:gan nhat|closest|nearest)/iu,
-    cheapest: /(?:re nhat|gia thap nhat|cheapest)/iu,
-    guide_language: /(?:huong dan tieng anh|thuyet minh tieng anh|english guide)/iu,
-  } satisfies Record<ConversationDeltaSlot, RegExp>
-  return recentTurns.some(turn => evidence[slot].test(normalizeText(turn)))
-}
-
-function validateSet(
-  slot: ConversationDeltaSlot,
-  operation: ConversationDeltaOperation,
-  userText: string,
-  groupSize: number | undefined,
-  budgetBasis: unknown,
-  now: Date,
-): string | undefined {
-  const { value, raw_span: rawSpan } = operation
-  if (!isGrounded(rawSpan, userText)) return 'raw_span_not_in_latest_user_turn'
-
-  switch (slot) {
-    case 'craft':
-      if (Array.isArray(value)) {
-        return value.every(item => typeof item === 'string' && Boolean(craftTypeForPreference(item)))
-          ? undefined
-          : 'craft_not_in_catalog'
-      }
-      if (typeof value !== 'string' || !craftTypeForPreference(value)) return 'craft_not_in_catalog'
-      if (detectCraftPreference(rawSpan) !== value) return 'craft_not_supported_by_raw_span'
-      return
-    case 'group_size': {
-      if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) return 'group_size_must_be_positive_integer'
-      const adultsAndChildren = rawSpan.match(/(\d+)\s*(?:người lớn|nguoi lon)\s*(\d+)\s*(?:trẻ em|tre em)\b/iu)
-      if (adultsAndChildren) {
-        return Number(adultsAndChildren[1]) + Number(adultsAndChildren[2]) === value
-          ? undefined
-          : 'group_size_not_supported_by_raw_span'
-      }
-      const parsed = rawSpan.match(/\b\d+\s*(?:khách|người|bạn|pax|people|guests?)\b/iu)
-      return parsed && Number(parsed[0].match(/\d+/)?.[0]) === value
-        ? undefined
-        : 'group_size_not_supported_by_raw_span'
-    }
-    case 'budget_per_person': {
-      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 'budget_must_be_positive_number'
-      const amount = parseExplicitBudgetAmount(rawSpan)
-      if (amount === undefined) return 'budget_not_explicitly_stated'
-      if (/\/\s*(?:người|khách|pax)|mỗi\s*(?:người|khách)|per\s+person/iu.test(rawSpan)) {
-        return amount === value ? undefined : 'budget_value_does_not_match_raw_span'
-      }
-      if (budgetBasis === 'group_total') {
-        if (!groupSize) return 'group_total_requires_group_size'
-        return Math.round(amount / groupSize) === value ? undefined : 'budget_value_does_not_match_basis'
-      }
-      return amount === value ? undefined : 'budget_value_does_not_match_raw_span'
-    }
-    case 'budget_basis':
-      if (value !== 'per_person' && value !== 'group_total') return 'invalid_budget_basis'
-      if (/\/\s*(?:người|khách|pax)|mỗi\s*(?:người|khách)|per\s+person/iu.test(rawSpan)) {
-        return undefined
-      }
-      if (value === 'group_total' && !/(?:cả đoàn|toàn đoàn|tổng đoàn|cho cả đoàn)/iu.test(rawSpan)) {
-        return 'group_total_basis_not_stated'
-      }
-      if (value === 'per_person' && !/(?:\/\s*(?:người|khách|pax)|mỗi\s*(?:người|khách)|per person)/iu.test(rawSpan)) {
-        return 'per_person_basis_not_stated'
-      }
-      return
-    case 'date': {
-      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'invalid_date'
-      const parsed = extractTourDate(rawSpan, now)
-      if (parsed && parsed === value) return undefined
-      return isValidRelativeDateForSpan(value, rawSpan, now) ? undefined : 'date_not_supported_by_raw_span'
-    }
-    case 'origin':
-      if (typeof value === 'string' && isNationalityOrigin(value)) return 'origin_is_nationality'
-    // falls through to the shared non-empty / raw-span checks
-    case 'duration': {
-      if (typeof value !== 'string' || value.trim().length === 0) return `${slot}_must_be_non_empty_text`
-      return normalizeText(rawSpan).includes(normalizeText(value))
-        ? undefined
-        : `${slot}_value_not_supported_by_raw_span`
-    }
-    case 'interests':
-      return Array.isArray(value) && value.length > 0
-        && value.every(item => typeof item === 'string' && normalizeText(rawSpan).includes(normalizeText(item)))
-        ? undefined
-        : 'interests_not_supported_by_raw_span'
-    case 'radius': {
-      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 'radius_must_be_positive_number'
-      if (/(?:xa hơn|trên|hơn|ít nhất|tối thiểu|ngoài|từ .+ đến .+|\d+-\d+)\s*\d*.*(?:km|cây số)/iu.test(rawSpan)) {
-        return 'unsupported_distance_expression'
-      }
-      const radius = rawSpan.match(/(\d+(?:[.,]\d+)?)\s*(?:km|kilometers?|cây\s*số)(?![\p{L}])/iu)
-      if (!radius) return 'radius_not_supported_by_raw_span'
-      return Number(radius[1].replace(',', '.')) === value
-        ? undefined
-        : 'radius_value_does_not_match_raw_span'
-    }
-    case 'nearest':
-    case 'cheapest':
-      if (typeof value !== 'boolean') return `${slot}_must_be_boolean`
-      return slot === 'nearest'
-        ? /(?:gần nhất|gan nhat|nearest|closest)/iu.test(rawSpan) ? undefined : 'nearest_not_supported_by_raw_span'
-        : /(?:rẻ nhất|re nhat|giá thấp nhất|cheapest|lowest price)/iu.test(rawSpan) ? undefined : 'cheapest_not_supported_by_raw_span'
-    case 'guide_language':
-      return 'guide_language_only_supports_relax'
-  }
-}
-
+/** Compatibility shape validator for structured budget delta integrations. */
 export function validateConversationDelta(
-  raw: unknown,
-  userText: string,
-  recentUserTurns: string[],
-  currentState?: AitConversationState,
-  now: Date = new Date(),
-): ValidatedConversationDelta {
-  const accepted: ConversationDelta = {}
-  const unsupported: ConversationDelta = {}
-  const rejected: RejectedConversationDelta[] = []
-  if (!isRecord(raw)) {
-    return { accepted, unsupported, rejected: [{ slot: 'craft', reason: 'delta_must_be_object' }] }
-  }
-
-  const rawGroup = raw.group_size
-  const groupSize = isRecord(rawGroup) && rawGroup.action === 'set' && typeof rawGroup.value === 'number'
-    ? rawGroup.value
-    : currentState?.group_size
-  const rawBasis = raw.budget_basis
-  const budgetBasis = isRecord(rawBasis) && rawBasis.action === 'set'
-    ? rawBasis.value
-    : currentState?.budget_basis
-
-  for (const [key, unknownOperation] of Object.entries(raw)) {
-    const slot = key as ConversationDeltaSlot
-    if (!slots.includes(slot)) {
-      rejected.push({ slot: 'craft', reason: `unknown_slot:${key}` })
-      continue
-    }
-    if (!isRecord(unknownOperation)
-      || !['set', 'clear', 'relax'].includes(String(unknownOperation.action))
-      || typeof unknownOperation.raw_span !== 'string') {
-      rejected.push({ slot, reason: 'malformed_operation' })
-      continue
-    }
-    const operation = unknownOperation as unknown as ConversationDeltaOperation
-    if (!isGrounded(operation.raw_span, userText)) {
-      rejected.push({ slot, reason: 'raw_span_not_in_latest_user_turn' })
-      continue
-    }
-    if (operation.action === 'set') {
-      let acceptedOperation = operation
-      if (slot === 'craft') {
-        const values = Array.isArray(operation.value)
-          ? operation.value
-          : typeof operation.value === 'string' ? [operation.value] : []
-        const normalized = values.map(value => normalizeCraftPreference(value))
-        const previousCrafts = new Set(
-          (currentState?.crafts?.length ? currentState.crafts : currentState?.craft ? [currentState.craft] : [])
-            .map(normalizeCraftPreference)
-            .filter((value): value is string => Boolean(value)),
-        )
-        const mentionedCrafts = new Set([
-          ...detectAllCraftPreferences(userText),
-          ...detectAllCraftPreferences(operation.raw_span),
-        ])
-        const normalizedCrafts = normalized.filter((value): value is string => Boolean(value))
-        const valuesAreGrounded = normalizedCrafts.length === values.length
-          && normalizedCrafts.every(value => previousCrafts.has(value) || mentionedCrafts.has(value))
-        if (values.length === 0 || valuesAreGrounded) {
-          acceptedOperation = {
-            ...operation,
-            value: Array.isArray(operation.value) ? [...new Set(normalizedCrafts)] : normalizedCrafts[0],
-          }
-        } else if (values.length === 1 && typeof values[0] === 'string' && values[0].trim().length > 0) {
-          const unsupportedValue = normalizeText(operation.raw_span).includes(normalizeText(values[0]))
-            ? values[0]
-            : operation.raw_span.trim()
-          unsupported.craft = { ...operation, value: unsupportedValue }
-          continue
-        } else {
-          rejected.push({ slot, reason: 'craft_not_in_catalog' })
-          continue
-        }
-      }
-      if (slot === 'budget_basis'
-        && /\/\s*(?:người|khách|pax)|mỗi\s*(?:người|khách)|per\s+person/iu.test(operation.raw_span)) {
-        acceptedOperation = { ...operation, value: 'per_person' }
-      }
-      const reason = validateSet(slot, acceptedOperation, userText, groupSize, budgetBasis, now)
-      if (reason) rejected.push({ slot, reason })
-      else accepted[slot] = acceptedOperation
-      continue
-    }
-    if (operation.action === 'clear') {
-      if (!hasCue(userText, clearCue(slot))) {
-        rejected.push({ slot, reason: 'clear_not_explicitly_requested' })
-      } else {
-        accepted[slot] = operation
-      }
-      continue
-    }
-    if (!relaxCue(userText) || !hasPriorEvidence(slot, recentUserTurns)) {
-      rejected.push({ slot, reason: 'no_matching_prior_user_request' })
+  delta: unknown,
+  _rawText?: string,
+  _allowedCrafts?: readonly string[],
+  _state?: AitConversationState,
+): { accepted: Record<string, any>; unsupported: Record<string, any>; rejected: Array<{ slot: string; reason: string }> } {
+  const accepted: Record<string, any> = {}
+  const unsupported: Record<string, any> = {}
+  const rejected: Array<{ slot: string; reason: string }> = []
+  if (!isRecord(delta)) return { accepted, unsupported, rejected }
+  const budget = delta.budget
+  if (isRecord(budget) && budget.action === 'set') {
+    const value = budget.value
+    if (
+      isRecord(value)
+      && typeof value.amount === 'number'
+      && Number.isFinite(value.amount)
+      && value.amount > 0
+      && (value.scope === 'per_person' || value.scope === 'group_total')
+    ) {
+      accepted.budget = budget
     } else {
-      accepted[slot] = operation
+      rejected.push({ slot: 'budget', reason: 'invalid_budget_shape' })
     }
   }
-
   return { accepted, unsupported, rejected }
 }
 
-function clearStateSlot(state: AitConversationState, slot: ConversationDeltaSlot): void {
-  switch (slot) {
-    case 'craft':
-      delete state.craft
-      delete state.crafts
-      delete state.craft_no_data
-      break
-    case 'group_size': delete state.group_size; break
-    case 'budget_per_person': delete state.budget_per_person; break
-    case 'budget_basis': delete state.budget_basis; break
-    case 'date': delete state.date; break
-    case 'duration': delete state.date_or_duration; break
-    case 'interests': delete state.interests; break
-    case 'origin': delete state.origin; break
-    case 'radius': delete state.radius_km; break
-    case 'nearest':
-      if (state.ranking_preferences) delete state.ranking_preferences.nearest
-      break
-    case 'cheapest':
-      if (state.ranking_preferences) delete state.ranking_preferences.cheapest
-      break
-    case 'guide_language': break
-  }
-}
-
-export function applyConversationDelta(
+/**
+ * Applies an LLM-produced structured state update using ONLY:
+ * 1) closed schema/enum and range validation (no raw_span or regex text matching),
+ * 2) pure date & budget resolution, and
+ * 3) pickup coordinate lookup from the closed Hanoi district list.
+ */
+export function applyStructuredStateUpdate(
   current: AitConversationState,
-  validation: ValidatedConversationDelta,
-  _now: Date,
-): AitConversationState {
-  const entries = Object.entries(validation.accepted) as Array<[ConversationDeltaSlot, ConversationDeltaOperation]>
-  const unsupportedEntries = Object.entries(validation.unsupported) as Array<[ConversationDeltaSlot, ConversationDeltaOperation]>
-  if (entries.length === 0 && unsupportedEntries.length === 0) return current
-
-  const next: AitConversationState = {
-    ...current,
-    dismissed_questions: [...current.dismissed_questions],
-    exclusions: {
-      villages: [...current.exclusions.villages],
-      crafts: [...current.exclusions.crafts],
-    },
-    ranking_preferences: current.ranking_preferences ? { ...current.ranking_preferences } : undefined,
-    relaxed_fields: [...current.relaxed_fields],
-    slots: { ...current.slots },
-    turn_history: [...current.turn_history],
+  rawUpdate: unknown,
+  now: Date,
+  allowedCraftEnums: readonly string[],
+): StructuredUpdateOutcome {
+  const next = normalizeConversationState(current)
+  const errors: string[] = []
+  if (!isRecord(rawUpdate)) {
+    return { state: next, errors: ['state_update_not_object'] }
   }
-  const metadataOnlyRelax = entries.every(([slot, operation]) =>
-    slot === 'guide_language' && operation.action === 'relax'
+
+  const update = rawUpdate as Partial<StructuredStateUpdate>
+  const allowedCrafts = new Set(
+    allowedCraftEnums
+      .map(c => normalizeCraftPreference(c))
+      .filter((c): c is string => Boolean(c)),
   )
-  const turn = current.turn_count + (metadataOnlyRelax ? 0 : 1)
-  const changed: AitConversationState['slots'] = {}
+  const turn = next.turn_count + 1
+  let dateNotice: string | undefined
+  let pickupAmbiguous = false
 
-  for (const [slot, operation] of entries) {
-    if (operation.action === 'set') continue
-    clearStateSlot(next, slot)
-    delete next.slots[slot as ConversationSlotName]
-    if (slot === 'budget_per_person') {
-      delete next.budget_basis
-      delete next.slots.budget_basis
-    }
-    if (operation.action === 'relax' && !next.relaxed_fields.includes(slot)) {
-      next.relaxed_fields.push(slot)
-    }
+  // 0. Exclusions (closed craft enum)
+  if (Array.isArray(update.excluded_crafts)) {
+    const validExcluded = update.excluded_crafts
+      .map(c => normalizeCraftPreference(c))
+      .filter((c): c is string => Boolean(c && allowedCrafts.has(c)))
+    next.exclusions.crafts = [...new Set([...next.exclusions.crafts, ...validExcluded])]
   }
 
-  for (const [slot, operation] of entries) {
-    if (operation.action !== 'set') continue
-    const value = operation.value
-    if (slot === 'budget_basis' && value !== 'group_total' && value !== 'per_person') continue
-    switch (slot) {
-      case 'craft':
-        if (typeof value === 'string') {
-          next.craft = value
-          next.crafts = [value]
-          next.craft_no_data = false
-        } else if (Array.isArray(value) && value.every(item => typeof item === 'string')) {
-          next.crafts = [...new Set(value)]
-          if (next.crafts.length > 0) next.craft = next.crafts[0]
-          else delete next.craft
-          next.craft_no_data = false
-        }
-        break
-      case 'group_size': if (typeof value === 'number') next.group_size = value; break
-      case 'budget_per_person': if (typeof value === 'number') next.budget_per_person = value; break
-      case 'budget_basis': if (value === 'group_total' || value === 'per_person') next.budget_basis = value; break
-      case 'date': if (typeof value === 'string') next.date = value; break
-      case 'duration': if (typeof value === 'string') next.date_or_duration = value; break
-      case 'interests': if (Array.isArray(value)) next.interests = value; break
-      case 'origin': if (typeof value === 'string') next.origin = value; break
-      case 'radius': if (typeof value === 'number') next.radius_km = Math.round(value * 10) / 10; break
-      case 'nearest':
-      case 'cheapest':
-      case 'guide_language':
-        break
-    }
-    if (slot === 'nearest' || slot === 'cheapest') {
-      next.ranking_preferences = {
-        ...next.ranking_preferences,
-        [slot]: value as boolean,
+  // 1. Craft
+  if (isRecord(update.craft)) {
+    const action = update.craft.action
+    if (action === 'set') {
+      const rawCrafts = Array.isArray(update.craft.crafts) ? update.craft.crafts : []
+      const validCrafts = [...new Set(
+        rawCrafts
+          .map(c => normalizeCraftPreference(c))
+          .filter((c): c is string => Boolean(c && allowedCrafts.has(c) && !next.exclusions.crafts.includes(c))),
+      )]
+      const unsupported = typeof update.craft.unsupported_craft === 'string'
+        ? update.craft.unsupported_craft.trim()
+        : ''
+
+      if (validCrafts.length > 0) {
+        next.crafts = validCrafts
+        next.craft = validCrafts[0]
+        next.craft_no_data = false
+        next.relaxed_fields = removeRelaxed(next.relaxed_fields, 'craft')
+      } else if (unsupported) {
+        next.crafts = [unsupported]
+        next.craft = unsupported
+        next.craft_no_data = true
+        next.relaxed_fields = removeRelaxed(next.relaxed_fields, 'craft')
+      } else {
+        errors.push('craft_set_missing_valid_enum_or_unsupported')
       }
+    } else if (action === 'remove' || action === 'flexible') {
+      delete next.craft
+      delete next.crafts
+      delete next.craft_no_data
+      next.relaxed_fields = action === 'flexible'
+        ? addRelaxed(next.relaxed_fields, 'craft')
+        : removeRelaxed(next.relaxed_fields, 'craft')
     }
-    if (slot === 'guide_language') continue
-    const stateSlot = slot as ConversationSlotName
-    const storedValue = slot === 'radius' && typeof value === 'number'
-      ? Math.round(value * 10) / 10
-      : value
-    const entry = {
-      value: storedValue as string | number | boolean | string[],
-      raw_span: operation.raw_span.trim(),
-      created_turn: turn,
-      source_turn: turn,
-      source: 'explicit' as const,
-    }
-    next.slots[stateSlot] = entry
-    changed[stateSlot] = entry
-    next.relaxed_fields = next.relaxed_fields.filter(field => field !== slot)
+  }
+  if (next.crafts && next.crafts.length > 0 && !next.craft_no_data && next.exclusions.crafts.length > 0) {
+    next.crafts = next.crafts.filter(c => !next.exclusions.crafts.includes(c))
+    if (next.crafts.length > 0) next.craft = next.crafts[0]
+    else delete next.craft
   }
 
-  for (const [slot, operation] of unsupportedEntries) {
-    if (slot !== 'craft' || operation.action !== 'set' || typeof operation.value !== 'string') continue
-    next.craft = operation.value
-    next.crafts = [operation.value]
-    next.craft_no_data = true
-    const entry = {
-      value: operation.value,
-      raw_span: operation.raw_span.trim(),
-      created_turn: turn,
-      source_turn: turn,
-      source: 'explicit' as const,
+  // 2. Group size
+  if (isRecord(update.group_size)) {
+    const action = update.group_size.action
+    if (action === 'set') {
+      const value = update.group_size.value
+      if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+        next.group_size = value
+        next.relaxed_fields = removeRelaxed(next.relaxed_fields, 'group_size')
+      } else {
+        errors.push('group_size_must_be_positive_integer')
+      }
+    } else if (action === 'remove' || action === 'flexible') {
+      delete next.group_size
+      next.relaxed_fields = action === 'flexible'
+        ? addRelaxed(next.relaxed_fields, 'group_size')
+        : removeRelaxed(next.relaxed_fields, 'group_size')
     }
-    next.slots.craft = entry
-    changed.craft = entry
   }
 
-  if (validation.accepted.group_size?.action === 'set'
-    && next.budget_basis === 'group_total'
-    && next.slots.budget_per_person
-    && typeof next.group_size === 'number') {
-    const groupTotal = parseExplicitBudgetAmount(next.slots.budget_per_person.raw_span)
-    if (groupTotal !== undefined) {
-      const perPerson = Math.round(groupTotal / next.group_size)
-      next.budget_per_person = perPerson
-      next.slots.budget_per_person.value = perPerson
+  // 3. Date (structured expression resolved purely in code)
+  if (isRecord(update.date)) {
+    const action = update.date.action
+    if (action === 'set') {
+      const expr = update.date.expr as StructuredDateExpr | null | undefined
+      if (expr && isRecord(expr) && typeof expr.kind === 'string') {
+        const resolved = resolveStructuredDate(expr, now)
+        if (resolved.error === undefined) {
+          next.date = resolved.iso
+          next.relaxed_fields = removeRelaxed(next.relaxed_fields, 'date')
+        } else {
+          delete next.date
+          dateNotice = resolved.error === 'invalid_date'
+            ? `Ngày ${resolved.display} không tồn tại. Bạn vui lòng nhập lại một ngày hợp lệ.`
+            : `Ngày ${resolved.display} đã qua. Bạn vui lòng chọn một ngày từ hôm nay trở đi.`
+          errors.push(`date_${resolved.error}`)
+        }
+      } else {
+        errors.push('date_expr_missing')
+      }
+    } else if (action === 'remove' || action === 'flexible') {
+      delete next.date
+      next.relaxed_fields = action === 'flexible'
+        ? addRelaxed(next.relaxed_fields, 'date')
+        : removeRelaxed(next.relaxed_fields, 'date')
+    }
+  }
+
+  // 4. Budget (numeric VND + scope)
+  if (isRecord(update.budget)) {
+    const action = update.budget.action
+    if (action === 'set') {
+      const amount = update.budget.amount_vnd
+      const scope = update.budget.scope === 'per_person' || update.budget.scope === 'total'
+        ? update.budget.scope
+        : 'unspecified'
+      if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
+        next.budget_amount_raw = Math.round(amount)
+        next.budget_amount = Math.round(amount)
+        next.budget_scope = scope
+        const normalized = normalizeBudgetVnd(amount, scope, next.group_size)
+        next.budget_basis = normalized.basis
+        if (normalized.per_person !== undefined) {
+          next.budget_per_person = normalized.per_person
+        } else {
+          delete next.budget_per_person
+        }
+        next.relaxed_fields = removeRelaxed(next.relaxed_fields, 'budget_per_person')
+      } else {
+        errors.push('budget_must_be_positive_number')
+      }
+    } else if (action === 'remove' || action === 'flexible') {
+      delete next.budget_per_person
+      delete next.budget_amount
+      delete next.budget_amount_raw
+      delete next.budget_scope
+      delete next.budget_basis
+      next.relaxed_fields = action === 'flexible'
+        ? addRelaxed(next.relaxed_fields, 'budget_per_person')
+        : removeRelaxed(next.relaxed_fields, 'budget_per_person')
+    }
+  }
+
+  // Recompute per-person budget if group_size changed after a group-total budget
+  if (next.budget_scope === 'total' && next.budget_amount_raw && next.group_size) {
+    const recomputed = normalizeBudgetVnd(next.budget_amount_raw, 'total', next.group_size)
+    if (recomputed.per_person !== undefined) next.budget_per_person = recomputed.per_person
+  }
+
+  // 5. Pickup origin with explicit intent statuses.
+  if (isRecord(update.pickup)) {
+    const status = update.pickup.status
+    if (status === 'specified') {
+      const area = typeof update.pickup.area === 'string' ? update.pickup.area.trim() : ''
+      if (update.pickup.other_text !== null) {
+        errors.push('pickup_specified_cannot_include_other_text')
+      } else {
+        const loc = findPickupLocationByName(area)
+        if (loc) {
+          next.origin = loc.address
+          next.origin_coords = { lat: loc.lat, lng: loc.lng }
+          delete next.origin_clarification_asked
+          next.relaxed_fields = removeRelaxed(next.relaxed_fields, 'origin')
+        } else {
+          errors.push('pickup_area_not_in_closed_list')
+        }
+      }
+    } else if (status === 'unknown') {
+      if (
+        update.pickup.area !== null
+        || typeof update.pickup.other_text !== 'string'
+        || !update.pickup.other_text.trim()
+      ) {
+        errors.push('pickup_unknown_requires_other_text')
+      } else {
+        delete next.origin
+        delete next.origin_coords
+        pickupAmbiguous = true
+        next.relaxed_fields = removeRelaxed(next.relaxed_fields, 'origin')
+      }
+    } else if (status === 'not_needed' || status === 'removed') {
+      if (update.pickup.area !== null || update.pickup.other_text !== null) {
+        errors.push(`pickup_${status}_cannot_include_location`)
+      } else {
+        delete next.origin
+        delete next.origin_coords
+        delete next.origin_clarification_asked
+        next.relaxed_fields = status === 'not_needed'
+          ? addRelaxed(next.relaxed_fields, 'origin')
+          : removeRelaxed(next.relaxed_fields, 'origin')
+      }
+    } else if (
+      status === 'keep'
+      && (update.pickup.area !== null || update.pickup.other_text !== null)
+    ) {
+      errors.push('pickup_keep_cannot_include_location')
+    }
+  }
+
+  // 6. Ranking preference (nearest | cheapest | none)
+  if (isRecord(update.ranking_preference)) {
+    const action = update.ranking_preference.action
+    const value = update.ranking_preference.value
+    if (action === 'set') {
+      if (value === 'nearest') next.ranking_preferences = { nearest: true }
+      else if (value === 'cheapest') next.ranking_preferences = { cheapest: true }
+      else if (value === 'none') delete next.ranking_preferences
+    }
+  }
+
+  // 7. Radius
+  if (isRecord(update.radius_km)) {
+    const action = update.radius_km.action
+    const value = update.radius_km.value
+    if (action === 'set') {
+      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+        next.radius_km = Math.round(value * 10) / 10
+      } else {
+        errors.push('radius_must_be_positive_number')
+      }
+    } else if (action === 'remove') {
+      delete next.radius_km
     }
   }
 
   next.turn_count = turn
-  if (!metadataOnlyRelax) {
-    next.turn_history = [...next.turn_history, { turn, slots: changed }].slice(-20)
+  if (next.crafts && next.crafts.length > 0 && !next.craft_no_data) {
+    next.turn_history = [
+      ...next.turn_history,
+      {
+        turn,
+        slots: {
+          craft: {
+            value: [...next.crafts],
+            created_turn: turn,
+            source_turn: turn,
+            source: 'explicit' as const,
+          },
+        },
+      },
+    ].slice(-20)
   }
-  return next
+  return {
+    state: normalizeConversationState(next),
+    ...(dateNotice ? { dateNotice } : {}),
+    ...(pickupAmbiguous ? { pickupAmbiguous: true } : {}),
+    errors,
+  }
 }

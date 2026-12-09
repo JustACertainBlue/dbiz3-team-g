@@ -89,10 +89,19 @@ describe('assistant turn layout', () => {
     expect(page).not.toMatch(/handleSendMessage\(question\)/)
   })
 
-  it('scrolls to the latest assistant message head, not the end of the stream', () => {
-    expect(page).toMatch(/chatStream\.scrollTo\(\{\s*top:\s*Math\.max\(0,\s*top\),\s*behavior:\s*'instant'\s*\}\)/)
-    expect(page).toMatch(/requestAnimationFrame\(\(\) => \{\s*requestAnimationFrame\(alignLatestAssistant\)/)
-    expect(page).not.toMatch(/messagesEndRef\.current\?\.scrollIntoView/)
+  it('scrolls only the newly sent user message and pending indicator into view', () => {
+    expect(page).toMatch(/useIsomorphicLayoutEffect\(\(\) => \{[\s\S]*pendingScrollMessageId[\s\S]*pendingLoadingRef[\s\S]*behavior:\s*'smooth'/)
+    expect(page).not.toMatch(/useEffect\(\(\) => \{[\s\S]*messages\[messages\.length - 1\]\?\.sender === 'Assistant'/)
+    expect(page).toContain('setPendingScrollMessageId(messageId)')
+    expect(page).toContain('setPendingScrollMessageId(null)')
+  })
+
+  it('keeps auto-scroll out of assistant updates and tracks results visibility for a jump action', () => {
+    expect(page).toContain('resultsOutsideViewport')
+    expect(page).toContain('resultsAnchorRef')
+    expect(page).toContain('Xem kết quả')
+    expect(page).toContain('jumpToResults')
+    expect(page).toContain('aim__scroll-spacer')
   })
 
   it('uses one full-width card per row at every viewport size', () => {

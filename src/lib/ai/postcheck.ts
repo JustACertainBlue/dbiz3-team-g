@@ -2,7 +2,8 @@
 // only the names of the violations.
 
 import type { AitConversationState } from '@/lib/ait/conversation-state'
-import { craftLabelVi } from './turn-guards'
+import { craftLabelFor } from './turn-guards'
+import { splitSentences } from './sentences'
 
 export type ReplyViolation = 'leak' | 'booking_claim'
 
@@ -98,7 +99,7 @@ function formatDateVi(iso: string): string {
 
 export function buildGroundedTourSummary(state: Pick<AitConversationState, 'craft' | 'crafts' | 'group_size' | 'date' | 'budget_per_person' | 'origin'>, isVi = true): string {
   const crafts = state.crafts?.length ? state.crafts : state.craft ? [state.craft] : []
-  const craftText = crafts.map(craftLabelVi).join(' và ')
+  const craftText = crafts.map(craft => craftLabelFor(craft, isVi)).join(isVi ? ' và ' : ' and ')
   const parts: string[] = []
   if (craftText) parts.push(isVi ? `trải nghiệm ${craftText}` : `${craftText} experience`)
   if (state.group_size) parts.push(isVi ? `cho đoàn ${state.group_size} khách` : `for ${state.group_size} guests`)
@@ -129,7 +130,7 @@ export function sanitizeTourMatchingIntro(
   const checked = postCheckReply(trimmed)
   if (!checked.ok || !checked.message) return !checked.ok ? SAFE_REPLY : buildGroundedTourSummary(state, isVi)
 
-  const sentences = checked.message.match(/[^.!?？]+[.!?？]*|[.!?？]+/gu) ?? [checked.message]
+  const sentences = splitSentences(checked.message)
   const cleanSentences = sentences
     .map(sentence => sentence.trim())
     .filter(sentence =>

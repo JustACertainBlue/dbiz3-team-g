@@ -16,7 +16,7 @@ export type LoginResult =
   | { ok: true; token: string; identity: DemoSession }
   | { ok: false; reason: LoginFailure }
 
-function hashToken(token: string): string {
+export function hashProductSessionToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
 }
 
@@ -91,7 +91,7 @@ async function createSession(identity: DemoSession, ttlSeconds = PRODUCT_SESSION
     if (!account || !['Active', 'Approved'].includes(account.account_status)) return false
     tables.sessions.push({
       session_id: sessionId, user_id: userId, role_context: identity.role === 'TourAgency' ? 'Tour_Agency' : identity.role === 'LocalProvider' ? 'Local_Provider' : 'ADMIN',
-      token_hash: hashToken(token),
+      token_hash: hashProductSessionToken(token),
       expires_at: new Date(now.getTime() + ttlSeconds * 1000).toISOString(),
       revoked_at: '', created_at: now.toISOString(),
     })
@@ -125,7 +125,7 @@ export async function authenticateAccount(email: string, password: string, remem
 export async function productSessionFromRequest(request: NextRequest | Request): Promise<DemoSession | null> {
   const token = cookieValue(request, PRODUCT_SESSION_COOKIE)
   if (!token) return null
-  const session = (await demoRepository().where('sessions', { token_hash: hashToken(token) }))
+  const session = (await demoRepository().where('sessions', { token_hash: hashProductSessionToken(token) }))
     .find(row => !row.revoked_at && Date.parse(row.expires_at) > Date.now())
   if (!session) return null
   const account = (await demoRepository().where('user_accounts', { user_id: session.user_id }))[0]
@@ -137,7 +137,7 @@ export async function productSessionFromRequest(request: NextRequest | Request):
 export async function revokeProductSession(request: NextRequest | Request): Promise<boolean> {
   const token = cookieValue(request, PRODUCT_SESSION_COOKIE)
   if (!token) return false
-  return Boolean((await demoRepository().updateWhere('sessions', { token_hash: hashToken(token), revoked_at: EMPTY },
+  return Boolean((await demoRepository().updateWhere('sessions', { token_hash: hashProductSessionToken(token), revoked_at: EMPTY },
     { revoked_at: new Date().toISOString() })))
 }
 

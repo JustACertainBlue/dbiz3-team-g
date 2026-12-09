@@ -1,4 +1,5 @@
 import type { AitConversationState } from '@/lib/ait/conversation-state'
+import { splitSentences } from './sentences'
 import { logger } from '../log'
 
 export type FollowUpField = 'group_size' | 'date' | 'budget' | 'area' | 'craft'
@@ -74,7 +75,7 @@ export function followUpFieldsForProfile(
     group_size: groupRelaxed || typeof (hard.group_size ?? hard.min_group_size ?? state.group_size ?? state.slots.group_size?.value) === 'number',
     date: dateRelaxed || Boolean(date.start_date ?? date.date ?? date.end_date ?? state.date ?? state.slots.date?.value),
     budget: typeof (hard.max_budget_per_person ?? hard.budget_per_person
-      ?? state.budget_per_person ?? state.slots.budget_per_person?.value) === 'number' || budgetRelaxed,
+      ?? state.budget_per_person ?? state.slots.budget_per_person?.value ?? state.budget_amount) === 'number' || budgetRelaxed,
     area: Boolean(hard.origin?.origin_address ?? hard.origin?.address ?? state.origin) || areaRelaxed,
     craft: hasCraft,
   }
@@ -112,7 +113,7 @@ export function validateFollowUpText(
 ): boolean {
   const value = text.trim()
   if (!value || value.length > 240 || /[\r\n•]/.test(value)) return false
-  const sentences = value.split(/[.!?]+/).filter(sentence => sentence.trim())
+  const sentences = splitSentences(value).map(sentence => sentence.replace(/[.!?？]+$/u, '')).filter(sentence => sentence.trim())
   if (sentences.length < 1 || sentences.length > 2) return false
 
   const normalized = normalizeText(value)

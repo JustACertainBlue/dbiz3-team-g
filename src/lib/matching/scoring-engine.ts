@@ -127,6 +127,10 @@ export async function rankCandidates(
   if (profile?.ranking_preferences?.cheapest === true) {
     const price = (c: ScoredCandidate) => (typeof c.price_per_person === 'number' ? c.price_per_person : Number.POSITIVE_INFINITY)
     scored.sort((a, b) => price(a) - price(b) || b.match_score - a.match_score)
+  } else if (profile?.ranking_preferences?.nearest === true) {
+    const distance = (c: ScoredCandidate & { distance_km?: number }) =>
+      typeof c.distance_km === 'number' ? c.distance_km : Number.POSITIVE_INFINITY
+    scored.sort((a, b) => distance(a) - distance(b) || b.match_score - a.match_score)
   }
 
   return scored.map((candidate, index) => ({

@@ -61,9 +61,12 @@ describe('Multi-Turn Session & API Flow Verification', () => {
           const payload = JSON.parse(messages[1].content) as { experiences: Array<{ experience_id: string }> }
           const reasons = Object.fromEntries(payload.experiences.map(item => [
             item.experience_id,
-            'Trải nghiệm Dệt lụa truyền thống phù hợp với nhu cầu của đoàn.',
+            {
+              claims: [{ text: 'Trải nghiệm Dệt lụa truyền thống phù hợp với nhu cầu của đoàn.', fact_id: `${item.experience_id}#craft` }],
+              criteria: [],
+            },
           ]))
-          return { success: true, text: JSON.stringify(reasons), modelUsed: 'fake-reason-model' }
+          return { success: true, text: JSON.stringify({ reasons }), modelUsed: 'fake-reason-model' }
         },
       } as unknown as CloudflareAiClient,
       { isConfigured: () => false } as unknown as OpenRouterClient,

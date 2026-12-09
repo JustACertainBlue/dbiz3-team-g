@@ -8,12 +8,20 @@
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { matchResultsView } from '@/app/ai-matching/matching-view'
+import { combineCraftProfiles, groupRecommendationsByCraft, matchResultsView } from '@/app/ai-matching/matching-view'
+import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 
-const item = (n: number) => ({ experience_id: `e${n}`, provider_id: `p${n}`, name: `Exp ${n}`, provider_name: `Prov ${n}`, village_name: 'Bát Tràng',
+const item = (n: number) => ({ experience_id: `e${n}`, provider_id: `p${n}`, name: `Exp ${n}`, experience_name: `Exp ${n}`, provider_name: `Prov ${n}`, village_name: 'Bát Tràng',
   rank: n, match_score: 90 - n, price_per_person: 100000, max_participants: 20, explanation: `why ${n}` })
 
 describe('#188 | AIT121 shows additional suggestions (FR-008)', () => {
+  it('splits the five-card limit evenly across the requested crafts', () => {
+    expect(allocateCraftQuotas(1)).toEqual([5])
+    expect(allocateCraftQuotas(2)).toEqual([3, 2])
+    expect(allocateCraftQuotas(3)).toEqual([2, 2, 1])
+    expect(allocateCraftQuotas(0)).toEqual([])
+  })
+
   it('maps top_matches and up to five additional_suggestions with the same card fields', () => {
     const view = matchResultsView({ top_matches: [item(1), item(2)], additional_suggestions: [6, 7, 8, 9, 10, 11].map(item) })
     expect(view.top.map(r => r.experience_id)).toEqual(['e1', 'e2'])
@@ -28,24 +36,61 @@ describe('#188 | AIT121 shows additional suggestions (FR-008)', () => {
 
   it('the page renders full cards only for top matches and the additional ones as text actions under "Gợi ý thêm"', () => {
     const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
-    expect(page).toContain('const { top: topMatches, additional } = matchResultsView(result.body)')
+    expect(page).toContain('const { top: rawTopMatches, additional } = matchResultsView(result.body)')
     expect(page).toContain('additionalSuggestions: additional,')
-    expect(page).toContain('msg.recommendations.map(rec => {')
+    expect(page).toContain('msg.recommendations.map((rec, index) => {')
     expect(page).toContain('msg.additionalSuggestions.map(rec => (')
     expect(page).toMatch(/msg\.additionalSuggestions\.map\(rec => \([\s\S]*?<button[\s\S]*?className="aim__suggestion"/)
     expect(page).not.toContain('[...msg.recommendations, ...(msg.additionalSuggestions ?? [])]')
     expect(page).toContain('Gợi ý thêm')
   })
 
-  it('choosing one sends its prompt through the composer path (same send function, same user bubble, disabled while busy)', () => {
+  it('choosing one sends a short visible message and selected experience through the composer path', () => {
     const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
     expect(page).toContain("import { additionalSuggestionPrompt } from './suggestion-prompt'")
     expect(page).toMatch(/onClick=\{\(\) => handleSendMessage\(additionalSuggestionPrompt\(rec\)\)\}/)
     expect(page).toMatch(/className="aim__suggestion"[\s\S]{0,200}disabled=\{loading\}/)
     // The composer's own send path: it adds the Agency bubble, then analyzes through the same API call as typed text.
-    expect(page).toMatch(/const handleSendMessage = async \(customPrompt\?: string\)/)
-    expect(page).toContain("await analyze({ sender: 'Agency', text: textToSend })")
-    expect(page).toContain("if (!customPrompt) setInputText('')")
+    expect(page).toContain('selected_experience_id: customPrompt.selectedExperienceId')
+    expect(page).toContain('additional_context: customPrompt.hiddenInstruction')
+    expect(page).toContain('sender: \'Agency\',\n      text: textToSend')
+    expect(page).toContain('if (!customPrompt) setInputText(\'\')')
+    expect(page).toContain('msg.suggestionsLoaded &&')
+    expect(page).toContain('Đã hết gợi ý phù hợp với tiêu chí hiện tại.')
+  })
+
+  it('renders multi-craft results in one assistant message, grouped by craft', () => {
+    const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
+    expect(page).toContain('recommendationGroups')
+    expect(page).toContain('combineCraftProfiles(outcome.profiles)')
+    expect(page).toMatch(/if \(outcome\.profiles\)[\s\S]*?await fetchMatchingResults\(combinedProfile/)
+    const grouped = groupRecommendationsByCraft([
+      { ...item(1), craft_label: 'Làm gốm' },
+      { ...item(2), craft_label: 'Dệt lụa' },
+      { ...item(3), craft_label: 'Làm gốm' },
+    ])
+    expect(grouped.map(card => card.experience_id)).toEqual(['e1', 'e3', 'e2'])
+  })
+
+  it('combines multiple craft profiles while preserving shared constraints', () => {
+    const combined = combineCraftProfiles([
+      { craft: 'pottery', label: 'Làm gốm', profile: {
+        hard_constraints: { group_size: 15 },
+        matching_attributes: [{ type: 'craft_preference', value: 'pottery' }],
+        preference_weights: { experience_fit: 0.4, route_convenience: 0.25, agency_preferences: 0.2, provider_quality: 0.15 },
+      } },
+      { craft: 'silk', label: 'Dệt lụa', profile: {
+        hard_constraints: { group_size: 15 },
+        matching_attributes: [{ type: 'craft_preference', value: 'silk' }],
+        preference_weights: { experience_fit: 0.4, route_convenience: 0.25, agency_preferences: 0.2, provider_quality: 0.15 },
+      } },
+    ])
+    if (!combined) throw new Error('Expected the valid craft profiles to combine')
+    expect(combined.hard_constraints.group_size).toBe(15)
+    expect(combined.matching_attributes).toEqual([
+      { type: 'craft_preference', value: 'pottery' },
+      { type: 'craft_preference', value: 'silk' },
+    ])
   })
 })
 

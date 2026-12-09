@@ -7,9 +7,15 @@
 //
 // Safety:
 // - Dry-run is default and performs no writes. --apply is required to commit database changes and write output files.
+// - Output files (accounts.csv, undo.json) are written INSIDE the database transaction before COMMIT, so any file write
+//   failure rolls back all database changes.
+// - On POSIX, files are written with mode 0600 (0700 dir). On Windows, NTFS ACLs are restricted to the current user via
+//   icacls (/inheritance:r /grant:r <user>:F) because POSIX 0600 does not restrict NTFS read access.
 // - Never sends any email, never configures SMTP, never prints passwords or password hashes to terminal/logs.
 // - Connects with DATABASE_APP_URL (restricted hab_app role) and enforces project ref & retired ref guards.
-// - On --undo, only user_accounts fields changed by this script are restored; revoked sessions cannot be restored.
+// - On --undo, verifies current DB state matches the recorded `applied` snapshot before restoring; revoked sessions
+//   cannot be restored.
+import { execFileSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -35,8 +41,6 @@ const TESTER_EMAIL_PATTERNS = [
   /^t-.*-agency@example\.invalid$/i,
   /^t-.*-hdt@example\.invalid$/i,
 ]
-
-const GMAIL_IDENTIFIER = /^[a-z0-9]+(?:-[a-z0-9]+)*@gmail\.com$/
 
 export function isTesterDisplayName(value) {
   const text = String(value ?? '').trimStart()
@@ -119,11 +123,25 @@ export function generateRolePassword(random = randomBytes) {
   return password
 }
 
-export function isAlreadyProvisioned(account) {
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * Only treat an account as already provisioned when its email matches the deterministic role slug
+ * (<baseSlug>@gmail.com or <baseSlug>-<n>@gmail.com with n >= 2), it has a non-seed password hash,
+ * and must_change_password is false. A real personal/company Gmail (e.g. owner@gmail.com) is NOT skipped.
+ */
+export function isAlreadyProvisioned(account, roleLabel, organization) {
   const email = String(account?.email ?? '').trim().toLowerCase()
+  const expectedBase = baseSlugForRole(roleLabel, organization)
+  const slugPattern = new RegExp(`^${escapeRegExp(expectedBase)}(?:-(?:[2-9]|[1-9][0-9]+))?@gmail\\.com$`)
+  if (!slugPattern.test(email)) return false
+  const mustChange = account?.must_change_password === true || String(account?.must_change_password ?? 'false') === 'true'
+  if (mustChange) return false
+  if (typeof account?.has_real_password === 'boolean') return account.has_real_password
   const hash = String(account?.password_hash ?? '')
-  const mustChange = String(account?.must_change_password ?? 'false') === 'true'
-  return GMAIL_IDENTIFIER.test(email) && Boolean(hash) && !hash.includes('seedhash') && !mustChange
+  return Boolean(hash) && !hash.includes('seedhash')
 }
 
 function csvCell(value) {
@@ -135,6 +153,32 @@ export function formatAccountsCsv(rows) {
   const header = 'role,organization,email,password'
   const lines = rows.map(row => [row.role, row.organization, row.email, row.password].map(csvCell).join(','))
   return [header, ...lines].join('\n') + '\n'
+}
+
+/** @param {string} targetPath @param {boolean} isDir @param {{ env?: Record<string, string | undefined>, exec?: any }} [deps] */
+export function restrictWindowsAcl(targetPath, isDir, { env = process.env, exec = execFileSync } = {}) {
+  const username = env.USERNAME
+  if (!username) {
+    throw new Error(`Cannot determine Windows USERNAME to restrict NTFS ACL on ${targetPath}`)
+  }
+  const principal = env.USERDOMAIN ? `${env.USERDOMAIN}\\${username}` : username
+  const grant = isDir ? `${principal}:(OI)(CI)F` : `${principal}:F`
+  exec('icacls', [targetPath, '/inheritance:r', '/grant:r', grant], { stdio: 'ignore' })
+}
+
+function writeRestrictedFiles(targetDir, files, { platform = process.platform, log = console } = {}) {
+  mkdirSync(targetDir, { recursive: true, mode: 0o700 })
+  for (const { name, content } of files) {
+    writeFileSync(join(targetDir, name), content, { mode: 0o600 })
+  }
+  if (platform === 'win32') {
+    try {
+      restrictWindowsAcl(targetDir, true)
+      for (const { name } of files) restrictWindowsAcl(join(targetDir, name), false)
+    } catch (error) {
+      log.warn(`[role-accounts] Warning: failed to apply Windows NTFS ACL automatically (${error?.message ?? error}). Manually restrict permissions on ${targetDir} and delete accounts.csv after handover.`)
+    }
+  }
 }
 
 export function parseArgs(argv) {
@@ -200,13 +244,13 @@ function deterministicSort(accounts) {
   )
 }
 
-function buildContextMaps(tables) {
-  const villagesById = new Map((tables.villages ?? []).map(v => [v.village_id, v]))
-  const ubndByUserId = new Map((tables.ubnd_village_assignments ?? []).map(a => [a.ubnd_user_id, a]))
-  const providerByUserId = new Map((tables.provider_profiles ?? []).map(p => [p.user_id, p]))
-  const agencyByUserId = new Map((tables.agency_profiles ?? []).map(a => [a.user_id, a]))
+function buildContextMaps(context) {
+  const villagesById = new Map((context.villages ?? []).map(v => [v.village_id, v]))
+  const ubndByUserId = new Map((context.ubnd_village_assignments ?? []).map(a => [a.ubnd_user_id, a]))
+  const providerByUserId = new Map((context.provider_profiles ?? []).map(p => [p.user_id, p]))
+  const agencyByUserId = new Map((context.agency_profiles ?? []).map(a => [a.user_id, a]))
   const versionByKey = new Map(
-    (tables.provider_profile_versions ?? []).map(v => [`${v.provider_id}:${v.version_no}`, v]),
+    (context.provider_profile_versions ?? []).map(v => [`${v.provider_id}:${v.version_no}`, v]),
   )
   return { villagesById, ubndByUserId, providerByUserId, agencyByUserId, versionByKey }
 }
@@ -251,22 +295,16 @@ function orgNameForTesterCheck(account, maps) {
 }
 
 export async function planProvisioning(port) {
-  const [user_accounts, villages, ubnd_village_assignments, provider_profiles, provider_profile_versions, agency_profiles] =
-    await Promise.all([
-      port.findAll('user_accounts', {}),
-      port.findAll('villages', {}),
-      port.findAll('ubnd_village_assignments', {}),
-      port.findAll('provider_profiles', {}),
-      port.findAll('provider_profile_versions', {}),
-      port.findAll('agency_profiles', {}),
-    ])
-  const maps = buildContextMaps({
-    villages, ubnd_village_assignments, provider_profiles, provider_profile_versions, agency_profiles,
-  })
-  const usedEmails = new Set(user_accounts.map(u => String(u.email ?? '').trim().toLowerCase()).filter(Boolean))
+  const [candidates, usedEmailList, context] = await Promise.all([
+    port.fetchProvisionCandidates(),
+    port.fetchAllUsedEmails(),
+    port.fetchRoleContext(),
+  ])
+  const maps = buildContextMaps(context)
+  const usedEmails = new Set(usedEmailList.map(e => String(e).trim().toLowerCase()).filter(Boolean))
   const items = []
 
-  for (const account of deterministicSort(user_accounts)) {
+  for (const account of deterministicSort(candidates)) {
     const testerOrg = orgNameForTesterCheck(account, maps)
     if (isTesterAccount(account, testerOrg)) {
       items.push({ action: 'excluded_tester', user_id: account.user_id, currentEmail: account.email, role: account.role_code })
@@ -275,7 +313,7 @@ export async function planProvisioning(port) {
     const eligible = resolveEligibleRole(account, maps)
     if (!eligible) continue
 
-    if (isAlreadyProvisioned(account)) {
+    if (isAlreadyProvisioned(account, eligible.roleLabel, eligible.organization)) {
       items.push({
         action: 'skip',
         reason: 'already_provisioned',
@@ -296,14 +334,7 @@ export async function planProvisioning(port) {
       organization: eligible.organization,
       fromEmail: account.email,
       toEmail: targetEmail,
-      previous: {
-        email: account.email,
-        password_hash: account.password_hash,
-        must_change_password: account.must_change_password,
-        password_changed_at: account.password_changed_at ?? null,
-        account_status: account.account_status,
-        updated_at: account.updated_at,
-      },
+      account_status: account.account_status,
     })
   }
   return items
@@ -321,21 +352,26 @@ export async function runProvision(port, deps, { apply = false, projectRef = 'lo
   }
 
   const now = deps.now().toISOString()
+  const targetDir = outDir ?? join(DEFAULT_OUT_BASE, now.replace(/[:.]/g, '-'))
   const csvRows = []
   const undoAccounts = []
+  let undoDoc = null
 
   await port.transaction(async () => {
+    const prevByUserId = await port.fetchPreviousCredentials(toProvision.map(item => item.user_id))
     for (const item of toProvision) {
+      const prev = prevByUserId.get(item.user_id)
+      if (!prev) throw new Error(`Missing user_accounts row for ${item.user_id} during apply`)
       const password = (deps.generatePassword ?? generateRolePassword)()
       const hash = await deps.hash(password)
-      await port.update('user_accounts', { user_id: item.user_id }, {
+      await port.updateUserAccount(item.user_id, {
         email: item.toEmail,
         password_hash: hash,
         must_change_password: false,
         password_changed_at: now,
         updated_at: now,
       })
-      await port.update('sessions', { user_id: item.user_id, revoked_at: null }, { revoked_at: now })
+      await port.revokeUserSessions(item.user_id, now)
       csvRows.push({
         role: item.role,
         organization: item.organization,
@@ -344,82 +380,70 @@ export async function runProvision(port, deps, { apply = false, projectRef = 'lo
       })
       undoAccounts.push({
         user_id: item.user_id,
-        previous: item.previous,
+        previous: {
+          email: prev.email,
+          password_hash: prev.password_hash,
+          must_change_password: prev.must_change_password,
+          password_changed_at: prev.password_changed_at ?? null,
+          account_status: prev.account_status,
+          updated_at: prev.updated_at,
+        },
         applied: {
           email: item.toEmail,
+          password_hash: hash,
           must_change_password: false,
           password_changed_at: now,
+          account_status: prev.account_status,
           updated_at: now,
         },
       })
       deps.log.info(`[role-accounts] provisioned ${item.user_id} (${item.role}) -> ${item.toEmail}`)
     }
+
+    undoDoc = {
+      kind: 'hab-role-accounts-undo',
+      version: 1,
+      mode: 'provision',
+      projectRef,
+      createdAt: now,
+      note: 'Revoked sessions are not restorable by --undo.',
+      accounts: undoAccounts,
+    }
+
+    // Write files INSIDE the transaction before COMMIT so any write failure rolls back DB changes.
+    if (deps.writeFiles !== false) {
+      const files = [
+        { name: 'accounts.csv', content: formatAccountsCsv(csvRows) },
+        { name: 'undo.json', content: JSON.stringify(undoDoc, null, 2) + '\n' },
+      ]
+      if (deps.writeFile) {
+        for (const file of files) deps.writeFile(join(targetDir, file.name), file.content)
+      } else {
+        writeRestrictedFiles(targetDir, files, { log: deps.log })
+      }
+    }
   })
-
-  const undoDoc = {
-    kind: 'hab-role-accounts-undo',
-    version: 1,
-    mode: 'provision',
-    projectRef,
-    createdAt: now,
-    note: 'Revoked sessions are not restorable by --undo.',
-    accounts: undoAccounts,
-  }
-
-  const targetDir = outDir ?? join(DEFAULT_OUT_BASE, now.replace(/[:.]/g, '-'))
-  if (deps.writeFiles !== false) {
-    const write = deps.writeFile ?? ((path, content) => {
-      mkdirSync(targetDir, { recursive: true, mode: 0o700 })
-      writeFileSync(path, content, { mode: 0o600 })
-    })
-    write(join(targetDir, 'accounts.csv'), formatAccountsCsv(csvRows))
-    write(join(targetDir, 'undo.json'), JSON.stringify(undoDoc, null, 2) + '\n')
-  }
 
   return { applied: true, toProvision, skipped, excludedTesters, csvRows, undoDoc, outDir: targetDir }
 }
 
 export async function planDisableTesters(port) {
-  const [user_accounts, agency_profiles, provider_profiles, provider_profile_versions, bookings] = await Promise.all([
-    port.findAll('user_accounts', {}),
-    port.findAll('agency_profiles', {}),
-    port.findAll('provider_profiles', {}),
-    port.findAll('provider_profile_versions', {}),
-    port.findAll('bookings', {}),
-  ])
-  const agencyByUserId = new Map(agency_profiles.map(a => [a.user_id, a]))
-  const providerByUserId = new Map(provider_profiles.map(p => [p.user_id, p]))
-  const versionByKey = new Map(provider_profile_versions.map(v => [`${v.provider_id}:${v.version_no}`, v]))
-
+  const candidates = await port.fetchTesterCandidates()
   const testers = []
-  for (const account of deterministicSort(user_accounts)) {
-    const agency = agencyByUserId.get(account.user_id)
-    const provider = providerByUserId.get(account.user_id)
-    const verNo = provider ? (provider.published_version_no || provider.current_version_no || '1') : ''
-    const version = provider ? versionByKey.get(`${provider.provider_id}:${verNo}`) : undefined
-    const orgName = agency?.company_name || version?.business_name || ''
-
-    if (!isTesterAccount(account, orgName)) continue
-
-    const bookingCount = bookings.filter(b =>
-      (agency && b.agency_id === agency.agency_id) || (provider && b.provider_id === provider.provider_id),
-    ).length
-
+  for (const row of deterministicSort(candidates)) {
+    if (!isTesterAccount(row, row.org_name ?? '')) continue
     testers.push({
-      action: account.account_status === 'Disabled' ? 'already_disabled' : 'disable',
-      user_id: account.user_id,
-      email: account.email,
-      full_name: account.full_name,
-      role_code: account.role_code,
-      account_status: account.account_status,
-      bookingCount,
+      action: row.account_status === 'Disabled' ? 'already_disabled' : 'disable',
+      user_id: row.user_id,
+      email: row.email,
+      full_name: row.full_name,
+      role_code: row.role_code,
+      account_status: row.account_status,
+      bookingCount: Number(row.booking_count ?? 0),
       previous: {
-        email: account.email,
-        password_hash: account.password_hash,
-        must_change_password: account.must_change_password,
-        password_changed_at: account.password_changed_at ?? null,
-        account_status: account.account_status,
-        updated_at: account.updated_at,
+        email: row.email,
+        account_status: row.account_status,
+        updated_at: row.updated_at,
       },
     })
   }
@@ -437,16 +461,18 @@ export async function runDisableTesters(port, deps, { apply = false, projectRef 
   }
 
   const now = deps.now().toISOString()
+  const targetDir = outDir ?? join(DEFAULT_OUT_BASE, `disable-testers-${now.replace(/[:.]/g, '-')}`)
   const undoAccounts = []
+  let undoDoc = null
 
   await port.transaction(async () => {
     for (const item of toDisable) {
-      await port.update('user_accounts', { user_id: item.user_id }, {
+      await port.updateUserAccount(item.user_id, {
         account_status: 'Disabled',
         updated_at: now,
       })
-      await port.update('sessions', { user_id: item.user_id, revoked_at: null }, { revoked_at: now })
-      await port.insert('account_status_history', {
+      await port.revokeUserSessions(item.user_id, now)
+      await port.insertStatusHistory({
         history_id: randomUUID(),
         user_id: item.user_id,
         from_status: item.account_status,
@@ -455,7 +481,7 @@ export async function runDisableTesters(port, deps, { apply = false, projectRef 
         changed_at: now,
         reason: 'Tester account disabled by db:provision-role-accounts --disable-testers',
       })
-      await port.insert('audit_logs', {
+      await port.insertAuditLog({
         audit_id: randomUUID(),
         actor_user_id: null,
         action: 'DISABLE_TESTER_ACCOUNT',
@@ -468,34 +494,47 @@ export async function runDisableTesters(port, deps, { apply = false, projectRef 
         user_id: item.user_id,
         previous: item.previous,
         applied: {
+          email: item.email,
           account_status: 'Disabled',
           updated_at: now,
         },
       })
       deps.log.info(`[role-accounts] disabled tester ${item.user_id} (${item.email}), bookings preserved: ${item.bookingCount}`)
     }
+
+    undoDoc = {
+      kind: 'hab-role-accounts-undo',
+      version: 1,
+      mode: 'disable-testers',
+      projectRef,
+      createdAt: now,
+      note: 'Revoked sessions are not restorable by --undo.',
+      accounts: undoAccounts,
+    }
+
+    // Write undo.json INSIDE the transaction before COMMIT so any write failure rolls back DB changes.
+    if (deps.writeFiles !== false) {
+      const files = [{ name: 'undo.json', content: JSON.stringify(undoDoc, null, 2) + '\n' }]
+      if (deps.writeFile) {
+        for (const file of files) deps.writeFile(join(targetDir, file.name), file.content)
+      } else {
+        writeRestrictedFiles(targetDir, files, { log: deps.log })
+      }
+    }
   })
 
-  const undoDoc = {
-    kind: 'hab-role-accounts-undo',
-    version: 1,
-    mode: 'disable-testers',
-    projectRef,
-    createdAt: now,
-    note: 'Revoked sessions are not restorable by --undo.',
-    accounts: undoAccounts,
-  }
-
-  const targetDir = outDir ?? join(DEFAULT_OUT_BASE, `disable-testers-${now.replace(/[:.]/g, '-')}`)
-  if (deps.writeFiles !== false) {
-    const write = deps.writeFile ?? ((path, content) => {
-      mkdirSync(targetDir, { recursive: true, mode: 0o700 })
-      writeFileSync(path, content, { mode: 0o600 })
-    })
-    write(join(targetDir, 'undo.json'), JSON.stringify(undoDoc, null, 2) + '\n')
-  }
-
   return { applied: true, toDisable, alreadyDisabled, undoDoc, outDir: targetDir }
+}
+
+function sameTimestamp(a, b) {
+  const da = Date.parse(String(a ?? ''))
+  const db = Date.parse(String(b ?? ''))
+  if (Number.isFinite(da) && Number.isFinite(db)) return da === db
+  return String(a ?? '') === String(b ?? '')
+}
+
+function asBool(val) {
+  return val === true || String(val) === 'true'
 }
 
 export async function runUndo(port, undoDoc, deps, { apply = false, projectRef = 'local' } = {}) {
@@ -505,9 +544,49 @@ export async function runUndo(port, undoDoc, deps, { apply = false, projectRef =
   if (undoDoc.projectRef && projectRef && undoDoc.projectRef !== projectRef) {
     throw new Error(`Undo file belongs to project "${undoDoc.projectRef}", not "${projectRef}". Nothing was changed.`)
   }
-  if (!apply) {
-    return { applied: false, restorable: undoDoc.accounts.length }
+
+  const userIds = undoDoc.accounts.map(entry => entry.user_id)
+  const currentByUserId = await port.fetchUndoTargets(userIds)
+  const conflicts = []
+
+  for (const entry of undoDoc.accounts) {
+    const current = currentByUserId.get(entry.user_id)
+    if (!current) {
+      conflicts.push(`user_accounts ${entry.user_id}: row not found`)
+      continue
+    }
+    const applied = entry.applied ?? {}
+    if (applied.updated_at && !sameTimestamp(current.updated_at, applied.updated_at)) {
+      conflicts.push(`user_accounts ${entry.user_id}: updated_at changed since script ran`)
+      continue
+    }
+    if (applied.account_status && current.account_status !== applied.account_status) {
+      conflicts.push(`user_accounts ${entry.user_id}: account_status changed from "${applied.account_status}" to "${current.account_status}"`)
+      continue
+    }
+    if (undoDoc.mode === 'provision') {
+      if (String(current.email ?? '').toLowerCase() !== String(applied.email ?? '').toLowerCase()) {
+        conflicts.push(`user_accounts ${entry.user_id}: email changed since provisioning`)
+        continue
+      }
+      if (applied.password_hash && current.password_hash !== applied.password_hash) {
+        conflicts.push(`user_accounts ${entry.user_id}: password_hash changed since provisioning`)
+        continue
+      }
+      if (typeof applied.must_change_password === 'boolean' && asBool(current.must_change_password) !== applied.must_change_password) {
+        conflicts.push(`user_accounts ${entry.user_id}: must_change_password changed since provisioning`)
+      }
+    }
   }
+
+  if (conflicts.length) {
+    throw new Error(`Undo aborted: ${conflicts.length} conflict(s) detected (${conflicts.slice(0, 5).join('; ')}). Nothing was changed.`)
+  }
+
+  if (!apply) {
+    return { applied: false, restorable: undoDoc.accounts.length, conflicts: [] }
+  }
+
   let restored = 0
   await port.transaction(async () => {
     for (const entry of undoDoc.accounts) {
@@ -517,55 +596,135 @@ export async function runUndo(port, undoDoc, deps, { apply = false, projectRef =
         : {
             email: prev.email,
             password_hash: prev.password_hash,
-            must_change_password: prev.must_change_password === true || String(prev.must_change_password) === 'true',
+            must_change_password: asBool(prev.must_change_password),
             password_changed_at: prev.password_changed_at || null,
             updated_at: prev.updated_at,
           }
-      const count = await port.update('user_accounts', { user_id: entry.user_id }, changes)
-      restored += count
+      restored += await port.updateUserAccount(entry.user_id, changes)
     }
   })
   deps.log.info(`[role-accounts] undo restored ${restored} account(s). Note: previously revoked sessions cannot be restored.`)
-  return { applied: true, restored }
+  return { applied: true, restored, conflicts: [] }
 }
 
 const IDENTIFIER = /^[a-z][a-z0-9_]*$/
 const quote = name => { if (!IDENTIFIER.test(name)) throw new Error('Invalid identifier'); return `"${name}"` }
-const where = (criteria, start) => {
-  const entries = Object.entries(criteria)
-  if (!entries.length) return { sql: 'TRUE', values: [] }
-  return {
-    sql: entries.map(([key], index) => `${quote(key)} IS NOT DISTINCT FROM $${start + index}`).join(' AND '),
-    values: entries.map(([, value]) => value),
-  }
-}
 const sqlValue = value => value !== null && typeof value === 'object' ? JSON.stringify(value) : value
 
 function postgresPort(client) {
   return {
-    async findAll(table, criteria = {}) {
-      const filter = where(criteria, 1)
-      return (await client.query(`SELECT * FROM public.${quote(table)} WHERE ${filter.sql}`, filter.values)).rows
+    async fetchAllUsedEmails() {
+      const { rows } = await client.query(
+        `SELECT LOWER(TRIM(email)) AS email FROM public.user_accounts WHERE email IS NOT NULL AND TRIM(email) <> ''`,
+      )
+      return rows.map(r => r.email)
     },
-    async findOne(table, criteria) {
-      const filter = where(criteria, 1)
-      return (await client.query(`SELECT * FROM public.${quote(table)} WHERE ${filter.sql} LIMIT 1`, filter.values)).rows[0]
+    async fetchProvisionCandidates() {
+      const { rows } = await client.query(
+        `SELECT user_id, email, role_code, admin_type, account_status, full_name, must_change_password,
+                created_at, updated_at, (password_hash NOT LIKE '%seedhash%') AS has_real_password
+         FROM public.user_accounts
+         WHERE (role_code = 'ADMIN' AND admin_type IN ('HDT', 'UBND') AND account_status = 'Active')
+            OR (role_code = 'Local_Provider' AND account_status = 'Active')
+            OR (role_code = 'Tour_Agency' AND account_status = 'Approved')`,
+      )
+      return rows
     },
-    async insert(table, row) {
-      const entries = Object.entries(row)
+    async fetchRoleContext() {
+      const [villages, ubnd, providers, versions, agencies] = await Promise.all([
+        client.query(`SELECT village_id, name FROM public.villages`),
+        client.query(`SELECT ubnd_user_id, village_id FROM public.ubnd_village_assignments`),
+        client.query(`SELECT provider_id, user_id, current_version_no, published_version_no FROM public.provider_profiles`),
+        client.query(
+          `SELECT pv.provider_id, pv.version_no, pv.business_name
+           FROM public.provider_profile_versions pv
+           JOIN public.provider_profiles p
+             ON p.provider_id = pv.provider_id
+            AND pv.version_no = COALESCE(p.published_version_no, p.current_version_no, 1)`,
+        ),
+        client.query(`SELECT agency_id, user_id, company_name FROM public.agency_profiles`),
+      ])
+      return {
+        villages: villages.rows,
+        ubnd_village_assignments: ubnd.rows,
+        provider_profiles: providers.rows,
+        provider_profile_versions: versions.rows,
+        agency_profiles: agencies.rows,
+      }
+    },
+    async fetchPreviousCredentials(userIds) {
+      if (!userIds.length) return new Map()
+      const { rows } = await client.query(
+        `SELECT user_id, email, password_hash, must_change_password, password_changed_at, account_status, updated_at
+         FROM public.user_accounts
+         WHERE user_id = ANY($1::uuid[])`,
+        [userIds],
+      )
+      return new Map(rows.map(r => [r.user_id, r]))
+    },
+    async fetchTesterCandidates() {
+      const { rows } = await client.query(
+        `SELECT u.user_id, u.email, u.full_name, u.role_code, u.account_status, u.created_at, u.updated_at,
+                COALESCE(ap.company_name, pv.business_name, '') AS org_name,
+                (
+                  SELECT COUNT(*)::int
+                  FROM public.bookings b
+                  WHERE (ap.agency_id IS NOT NULL AND b.agency_id = ap.agency_id)
+                     OR (pp.provider_id IS NOT NULL AND b.provider_id = pp.provider_id)
+                ) AS booking_count
+         FROM public.user_accounts u
+         LEFT JOIN public.agency_profiles ap ON ap.user_id = u.user_id
+         LEFT JOIN public.provider_profiles pp ON pp.user_id = u.user_id
+         LEFT JOIN public.provider_profile_versions pv
+           ON pv.provider_id = pp.provider_id
+          AND pv.version_no = COALESCE(pp.published_version_no, pp.current_version_no, 1)
+         WHERE u.email ~* '^(.*-tester|t-.*-agency|t-.*-hdt)@example\\.invalid$'
+            OR LTRIM(u.full_name) LIKE '[T-%'
+            OR LTRIM(u.full_name) LIKE '[Tester]%'
+            OR LTRIM(COALESCE(ap.company_name, '')) LIKE '[T-%'
+            OR LTRIM(COALESCE(ap.company_name, '')) LIKE '[Tester]%'
+            OR LTRIM(COALESCE(pv.business_name, '')) LIKE '[T-%'
+            OR LTRIM(COALESCE(pv.business_name, '')) LIKE '[Tester]%'`,
+      )
+      return rows
+    },
+    async fetchUndoTargets(userIds) {
+      if (!userIds.length) return new Map()
+      const { rows } = await client.query(
+        `SELECT user_id, email, password_hash, must_change_password, password_changed_at, account_status, updated_at
+         FROM public.user_accounts
+         WHERE user_id = ANY($1::uuid[])`,
+        [userIds],
+      )
+      return new Map(rows.map(r => [r.user_id, r]))
+    },
+    async updateUserAccount(userId, changes) {
+      const entries = Object.entries(changes)
+      const { rowCount } = await client.query(
+        `UPDATE public.user_accounts SET ${entries.map(([key], i) => `${quote(key)}=$${i + 1}`).join(',')} WHERE user_id = $${entries.length + 1}`,
+        [...entries.map(([, v]) => sqlValue(v)), userId],
+      )
+      return rowCount
+    },
+    async revokeUserSessions(userId, now) {
       await client.query(
-        `INSERT INTO public.${quote(table)} (${entries.map(([key]) => quote(key)).join(',')}) VALUES (${entries.map((_, index) => `$${index + 1}`).join(',')})`,
-        entries.map(([, value]) => sqlValue(value)),
+        `UPDATE public.sessions SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL`,
+        [now, userId],
       )
     },
-    async update(table, criteria, changes) {
-      if (!Object.keys(criteria).length) throw new Error('Unscoped updates are forbidden')
-      const entries = Object.entries(changes)
-      const filter = where(criteria, entries.length + 1)
-      return (await client.query(
-        `UPDATE public.${quote(table)} SET ${entries.map(([key], index) => `${quote(key)}=$${index + 1}`).join(',')} WHERE ${filter.sql}`,
-        [...entries.map(([, value]) => sqlValue(value)), ...filter.values],
-      )).rowCount
+    async insertStatusHistory(row) {
+      const entries = Object.entries(row)
+      await client.query(
+        `INSERT INTO public.account_status_history (${entries.map(([k]) => quote(k)).join(',')}) VALUES (${entries.map((_, i) => `$${i + 1}`).join(',')})`,
+        entries.map(([, v]) => sqlValue(v)),
+      )
+    },
+    async insertAuditLog(row) {
+      const entries = Object.entries(row)
+      await client.query(
+        `INSERT INTO public.audit_logs (${entries.map(([k]) => quote(k)).join(',')}) VALUES (${entries.map((_, i) => `$${i + 1}`).join(',')})`,
+        entries.map(([, v]) => sqlValue(v)),
+      )
     },
     async transaction(work) {
       await client.query('BEGIN')
@@ -620,6 +779,7 @@ async function main() {
       }
     } else {
       console.log(`[role-accounts] provisioned ${res.toProvision.length} account(s), skipped ${res.skipped.length}. Files written to ${res.outDir}`)
+      console.log('[role-accounts] Security note: delete accounts.csv after controlled handover.')
     }
   } finally {
     await client.end().catch(() => undefined)

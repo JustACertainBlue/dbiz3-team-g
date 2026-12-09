@@ -6,9 +6,11 @@ import {
   PRODUCTION_BCRYPT_COST,
   baseSlugForRole,
   generateRolePassword,
+  isAlreadyProvisioned,
   isTesterAccount,
   planDisableTesters,
   resolveUniqueGmail,
+  restrictWindowsAcl,
   rolePreflight,
   runDisableTesters,
   runProvision,
@@ -179,20 +181,117 @@ function createFakeTables(): TableMap {
 }
 
 function createFakePort(tables: TableMap) {
-  const matches = (criteria: Record<string, unknown>) => (row: Record<string, unknown>) =>
-    Object.entries(criteria).every(([k, v]) => (row[k] ?? null) === (v ?? null))
   return {
-    findAll: async (table: string, criteria: Record<string, unknown> = {}) => (tables[table] ?? []).filter(matches(criteria)),
-    findOne: async (table: string, criteria: Record<string, unknown>) => (tables[table] ?? []).find(matches(criteria)),
-    insert: async (table: string, row: Record<string, unknown>) => {
-      ;(tables[table] ??= []).push({ ...row })
+    async fetchAllUsedEmails() {
+      return (tables.user_accounts ?? []).map(u => String(u.email ?? '').trim().toLowerCase()).filter(Boolean)
     },
-    update: async (table: string, criteria: Record<string, unknown>, changes: Record<string, unknown>) => {
-      const rows = (tables[table] ?? []).filter(matches(criteria))
-      for (const row of rows) Object.assign(row, changes)
-      return rows.length
+    async fetchProvisionCandidates() {
+      return (tables.user_accounts ?? [])
+        .filter(u =>
+          (u.role_code === 'ADMIN' && ['HDT', 'UBND'].includes(String(u.admin_type)) && u.account_status === 'Active')
+          || (u.role_code === 'Local_Provider' && u.account_status === 'Active')
+          || (u.role_code === 'Tour_Agency' && u.account_status === 'Approved'),
+        )
+        .map(u => ({
+          user_id: u.user_id,
+          email: u.email,
+          role_code: u.role_code,
+          admin_type: u.admin_type,
+          account_status: u.account_status,
+          full_name: u.full_name,
+          must_change_password: u.must_change_password,
+          created_at: u.created_at,
+          updated_at: u.updated_at,
+          has_real_password: Boolean(u.password_hash) && !String(u.password_hash).includes('seedhash'),
+        }))
     },
-    transaction: async <T>(work: () => Promise<T>) => work(),
+    async fetchRoleContext() {
+      return {
+        villages: (tables.villages ?? []).map(v => ({ village_id: v.village_id, name: v.name })),
+        ubnd_village_assignments: (tables.ubnd_village_assignments ?? []).map(a => ({ ubnd_user_id: a.ubnd_user_id, village_id: a.village_id })),
+        provider_profiles: (tables.provider_profiles ?? []).map(p => ({
+          provider_id: p.provider_id, user_id: p.user_id, current_version_no: p.current_version_no, published_version_no: p.published_version_no,
+        })),
+        provider_profile_versions: (tables.provider_profile_versions ?? []).map(v => ({
+          provider_id: v.provider_id, version_no: v.version_no, business_name: v.business_name,
+        })),
+        agency_profiles: (tables.agency_profiles ?? []).map(a => ({
+          agency_id: a.agency_id, user_id: a.user_id, company_name: a.company_name,
+        })),
+      }
+    },
+    async fetchPreviousCredentials(userIds: string[]) {
+      const idSet = new Set(userIds)
+      const map = new Map<string, Record<string, unknown>>()
+      for (const u of tables.user_accounts ?? []) {
+        if (idSet.has(String(u.user_id))) map.set(String(u.user_id), { ...u })
+      }
+      return map
+    },
+    async fetchTesterCandidates() {
+      const agencyByUser = new Map((tables.agency_profiles ?? []).map(a => [a.user_id, a]))
+      const providerByUser = new Map((tables.provider_profiles ?? []).map(p => [p.user_id, p]))
+      const versionByKey = new Map((tables.provider_profile_versions ?? []).map(v => [`${v.provider_id}:${v.version_no}`, v]))
+      const rows = []
+      for (const u of tables.user_accounts ?? []) {
+        const ap = agencyByUser.get(u.user_id)
+        const pp = providerByUser.get(u.user_id)
+        const pv = pp ? versionByKey.get(`${pp.provider_id}:${pp.published_version_no || pp.current_version_no || '1'}`) : undefined
+        const orgName = String(ap?.company_name || pv?.business_name || '')
+        if (!isTesterAccount(u, orgName)) continue
+        const bookingCount = (tables.bookings ?? []).filter(b =>
+          (ap && b.agency_id === ap.agency_id) || (pp && b.provider_id === pp.provider_id),
+        ).length
+        rows.push({
+          user_id: u.user_id,
+          email: u.email,
+          full_name: u.full_name,
+          role_code: u.role_code,
+          account_status: u.account_status,
+          created_at: u.created_at,
+          updated_at: u.updated_at,
+          org_name: orgName,
+          booking_count: bookingCount,
+        })
+      }
+      return rows
+    },
+    async fetchUndoTargets(userIds: string[]) {
+      const idSet = new Set(userIds)
+      const map = new Map<string, Record<string, unknown>>()
+      for (const u of tables.user_accounts ?? []) {
+        if (idSet.has(String(u.user_id))) map.set(String(u.user_id), { ...u })
+      }
+      return map
+    },
+    async updateUserAccount(userId: string, changes: Record<string, unknown>) {
+      const row = (tables.user_accounts ?? []).find(u => u.user_id === userId)
+      if (!row) return 0
+      Object.assign(row, changes)
+      return 1
+    },
+    async revokeUserSessions(userId: string, now: string) {
+      for (const s of tables.sessions ?? []) {
+        if (s.user_id === userId && !s.revoked_at) s.revoked_at = now
+      }
+    },
+    async insertStatusHistory(row: Record<string, unknown>) {
+      ;(tables.account_status_history ??= []).push({ ...row })
+    },
+    async insertAuditLog(row: Record<string, unknown>) {
+      ;(tables.audit_logs ??= []).push({ ...row })
+    },
+    async transaction<T>(work: () => Promise<T>) {
+      // Simulate real PostgreSQL transaction rollback on error
+      const snapshot = structuredClone(tables)
+      try {
+        return await work()
+      } catch (error) {
+        for (const key of Object.keys(tables)) delete tables[key]
+        Object.assign(tables, snapshot)
+        throw error
+      }
+    },
   }
 }
 
@@ -201,10 +300,7 @@ function createFakeAppStore(tables: TableMap): ApplicationStore {
     Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)]))
   return {
     all: async name => (tables[name] ?? []).map(asStringRow),
-    find: async (name, predicate) => {
-      const hit = (tables[name] ?? []).map(asStringRow).find(predicate)
-      return hit
-    },
+    find: async (name, predicate) => (tables[name] ?? []).map(asStringRow).find(predicate),
     snapshot: async names => Object.fromEntries(names.map(n => [n, (tables[n] ?? []).map(asStringRow)])),
     insert: async (name, row) => {
       ;(tables[name] ??= []).push({ ...row })
@@ -250,6 +346,24 @@ describe('db:provision-role-accounts (mocked, no DB)', () => {
     expect(pw).toHaveLength(14)
   })
 
+  it('does NOT skip an unprovisioned account using a real @gmail.com address that does not match its role slug', async () => {
+    const tables = createFakeTables()
+    // Simulate an agency with a personal/real gmail.com address and a real hash
+    tables.user_accounts[3].email = 'real.owner.travel@gmail.com'
+    tables.user_accounts[3].password_hash = '$2b$12$realexistinghashvalue'
+    tables.user_accounts[3].must_change_password = 'false'
+
+    expect(isAlreadyProvisioned(tables.user_accounts[3], 'Tour_Agency', 'Công ty ABC')).toBe(false)
+    expect(isAlreadyProvisioned({ email: 'congty-abc@gmail.com', password_hash: '$2b$12$real', must_change_password: false }, 'Tour_Agency', 'Công ty ABC')).toBe(true)
+    expect(isAlreadyProvisioned({ email: 'congty-abc-2@gmail.com', password_hash: '$2b$12$real', must_change_password: false }, 'Tour_Agency', 'Công ty ABC')).toBe(true)
+
+    const port = createFakePort(tables)
+    const res = await runProvision(port, { hash: fastHash, now: () => new Date('2026-12-08T10:00:00.000Z'), log: { info: vi.fn(), warn: vi.fn() } }, { apply: false })
+    const agencyItem = res.toProvision.find(i => i.user_id === 'u-agency-1')
+    expect(agencyItem).toBeDefined()
+    expect(agencyItem!.toEmail).toBe('congty-abc@gmail.com')
+  })
+
   it('dry-run performs no writes and writes no output files', async () => {
     const tables = createFakeTables()
     const port = createFakePort(tables)
@@ -269,6 +383,34 @@ describe('db:provision-role-accounts (mocked, no DB)', () => {
     expect(tables.user_accounts.find(u => u.user_id === 'u-hdt-1')!.email).toBe('hdt-old@example.invalid')
     expect(tables.sessions[0].revoked_at).toBeNull()
     expect(writeFile).not.toHaveBeenCalled()
+  })
+
+  it('rolls back all database changes if writing accounts.csv or undo.json fails', async () => {
+    const tables = createFakeTables()
+    const port = createFakePort(tables)
+    const log = { info: vi.fn(), warn: vi.fn() }
+
+    await expect(runProvision(port, {
+      hash: fastHash,
+      now: () => new Date('2026-12-08T10:00:00.000Z'),
+      log,
+      writeFile: () => { throw new Error('EACCES: disk write denied') },
+    }, { apply: true, projectRef: DEV_PROJECT_REF })).rejects.toThrow(/EACCES/)
+
+    // DB must remain completely unchanged after rollback
+    expect(tables.user_accounts.find(u => u.user_id === 'u-hdt-1')!.email).toBe('hdt-old@example.invalid')
+    expect(tables.user_accounts.find(u => u.user_id === 'u-hdt-1')!.must_change_password).toBe('true')
+    expect(tables.sessions[0].revoked_at).toBeNull()
+
+    await expect(runDisableTesters(port, {
+      now: () => new Date('2026-12-08T10:00:00.000Z'),
+      log,
+      writeFile: () => { throw new Error('ENOSPC: no space left on device') },
+    }, { apply: true, projectRef: DEV_PROJECT_REF })).rejects.toThrow(/ENOSPC/)
+
+    expect(tables.user_accounts.find(u => u.user_id === 'u-test-1')!.account_status).toBe('Approved')
+    expect(tables.account_status_history).toHaveLength(0)
+    expect(tables.audit_logs).toHaveLength(0)
   })
 
   it('apply updates DB, revokes sessions, writes accounts.csv + undo.json, never logs passwords, and allows gmail login without email verification', async () => {
@@ -295,7 +437,6 @@ describe('db:provision-role-accounts (mocked, no DB)', () => {
     expect(csv).toContain('Tour_Agency,Công ty ABC,congty-abc@gmail.com,')
     expect(csv).toContain('Tour_Agency,Công ty ABC,congty-abc-2@gmail.com,')
 
-    // Passwords and hashes must never appear in logs
     const logged = log.info.mock.calls.flat().join('\n')
     for (const row of res.csvRows) {
       expect(logged).not.toContain(row.password)
@@ -303,11 +444,9 @@ describe('db:provision-role-accounts (mocked, no DB)', () => {
     expect(logged).not.toContain('$2b$')
     expect(logged).not.toContain('$2a$')
 
-    // Sessions revoked & must_change_password = false
     expect(tables.sessions[0].revoked_at).toBe('2026-12-08T10:00:00.000Z')
     expect(tables.user_accounts.find(u => u.user_id === 'u-hdt-1')!.must_change_password).toBe(false)
 
-    // Verify gmail.com identifier logs in under NODE_ENV=production without mailbox verification
     vi.stubEnv('NODE_ENV', 'production')
     const store = createFakeAppStore(tables)
     const hdtRow = res.csvRows.find(r => r.email === 'so-du-lich@gmail.com')!
@@ -317,7 +456,6 @@ describe('db:provision-role-accounts (mocked, no DB)', () => {
     })
     expect(loginResult).toEqual({ ok: true, path: '/admin' })
 
-    // Rerun is idempotent: skips already provisioned accounts, does not rotate passwords
     const rerun = await runProvision(port, {
       hash: fastHash,
       now: () => new Date('2026-12-08T11:00:00.000Z'),
@@ -328,11 +466,35 @@ describe('db:provision-role-accounts (mocked, no DB)', () => {
     expect(rerun.skipped).toHaveLength(5)
     expect(tables.user_accounts.find(u => u.user_id === 'u-hdt-1')!.email).toBe('so-du-lich@gmail.com')
 
-    // Undo restores changed fields
     const undoRes = await runUndo(port, res.undoDoc, { log }, { apply: true, projectRef: DEV_PROJECT_REF })
-    expect(undoRes).toEqual({ applied: true, restored: 5 })
+    expect(undoRes).toEqual({ applied: true, restored: 5, conflicts: [] })
     expect(tables.user_accounts.find(u => u.user_id === 'u-hdt-1')!.email).toBe('hdt-old@example.invalid')
     expect(tables.user_accounts.find(u => u.user_id === 'u-hdt-1')!.must_change_password).toBe(true)
+  })
+
+  it('aborts --undo when current DB state differs from the applied snapshot (conflict protection)', async () => {
+    const tables = createFakeTables()
+    const port = createFakePort(tables)
+    const log = { info: vi.fn(), warn: vi.fn() }
+
+    const res = await runProvision(port, {
+      hash: fastHash,
+      now: () => new Date('2026-12-08T10:00:00.000Z'),
+      log,
+      writeFiles: false,
+    }, { apply: true, projectRef: DEV_PROJECT_REF })
+
+    // Simulate someone changing password or email after provisioning
+    await port.updateUserAccount('u-hdt-1', {
+      password_hash: '$2b$12$userChangedPasswordAfterProvisioning',
+      updated_at: '2026-12-08T12:00:00.000Z',
+    })
+
+    await expect(runUndo(port, res.undoDoc, { log }, { apply: true, projectRef: DEV_PROJECT_REF }))
+      .rejects.toThrow(/conflict\(s\) detected/i)
+
+    // Ensure no other accounts were rolled back either
+    expect(tables.user_accounts.find(u => u.user_id === 'u-ubnd-1')!.email).toBe('ubnd-bat-trang@gmail.com')
   })
 
   it('disable-testers matches only exact handover patterns, counts bookings in dry-run, and never deletes bookings', async () => {
@@ -363,6 +525,20 @@ describe('db:provision-role-accounts (mocked, no DB)', () => {
     expect(tables.user_accounts.find(u => u.user_id === 'u-test-1')!.account_status).toBe('Disabled')
     expect(tables.user_accounts.find(u => u.user_id === 'u-agency-1')!.account_status).toBe('Approved')
     expect(tables.sessions.find(s => s.user_id === 'u-test-1')!.revoked_at).toBe('2026-12-08T10:00:00.000Z')
+  })
+
+  it('applies Windows NTFS ACLs via icacls for directory and output files', () => {
+    const exec = vi.fn()
+    restrictWindowsAcl('C:\\tmp\\accounts.csv', false, {
+      env: { USERNAME: 'truc_linh', USERDOMAIN: 'DESKTOP' },
+      exec,
+    })
+    restrictWindowsAcl('C:\\tmp', true, {
+      env: { USERNAME: 'truc_linh', USERDOMAIN: 'DESKTOP' },
+      exec,
+    })
+    expect(exec).toHaveBeenNthCalledWith(1, 'icacls', ['C:\\tmp\\accounts.csv', '/inheritance:r', '/grant:r', 'DESKTOP\\truc_linh:F'], { stdio: 'ignore' })
+    expect(exec).toHaveBeenNthCalledWith(2, 'icacls', ['C:\\tmp', '/inheritance:r', '/grant:r', 'DESKTOP\\truc_linh:(OI)(CI)F'], { stdio: 'ignore' })
   })
 
   it('enforces DEV/PROD/retired project ref guards in rolePreflight', () => {

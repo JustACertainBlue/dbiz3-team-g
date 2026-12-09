@@ -39,11 +39,13 @@ describe('composer: no counter, only a warning over 4000', () => {
 })
 
 describe('avatarIds: initials of the other side on the last message of each run', () => {
-  const other = 'Lý Gia Hân'
-  const message = (id: string, sender: string, kind = 'User Text') => ({ message_id: id, sender_name: sender, message_kind: kind })
+  // H16: runs are by sender_user_id; fixture ids: ME = viewer, OTHER = counterpart, '' = system (same expectations as before)
+  const other = 'OTHER'
+  const sid = (sender: string) => (sender === 'Tôi' ? 'ME' : sender === 'Hệ thống' ? '' : sender)
+  const message = (id: string, sender: string, kind = 'User Text') => ({ message_id: id, sender_user_id: sid(sender), message_kind: kind, text: 'x' })
   it('last of a run only; own messages and pills never get one', () => {
     const items = [message('1', other), message('2', other, 'Attachment'), message('3', 'Tôi'), message('4', other), message('5', 'Hệ thống', 'Booking Update'), message('6', other)]
-    expect([...avatarIds(items, other)]).toEqual(['2', '4', '6'])
+    expect([...avatarIds(items, 'ME')]).toEqual(['2', '4', '6'])
   })
 })
 

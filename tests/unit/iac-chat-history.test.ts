@@ -30,7 +30,7 @@ describe('T016 | getChatHistory', () => {
     expect(history).toMatchObject({ chat_session_id: PROVIDER_CHAT, chat_status: 'Active', has_more_messages: false })
     expect(history.message_history).toEqual([{
       message_id: '9f42b859-f056-52f2-8a86-57284255ab73', message_kind: 'Attachment', text: 'Tệp thông tin đoàn khách.',
-      sender_name: 'Chu Nhật Minh', sent_at: '2026-09-23T10:00:00+07:00',
+      sender_name: 'Chu Nhật Minh', sender_user_id: expect.any(String), sent_at: '2026-09-23T10:00:00+07:00',
       experience_id: EXPERIENCE, booking_id: '5782011c-b56d-5b61-bc01-80dd210c769c',
       attachments: [{ attachment_id: 'ce1092ad-7690-5ee9-b4b2-c8182ed7390b', file_name: 'Tai-lieu-chatfile-5.pdf', file_type: 'application/pdf', file_size: 240000 }],
     }])

@@ -10,7 +10,7 @@ import { composerState } from './composer-state'
 import { closedNotice } from './close-chat'
 import { ACCEPT_ATTRIBUTE, ATTACH_ERROR_TEXT, attachState } from './attach-state'
 import AttachmentCard from './AttachmentCard'
-import { avatarIds, senderLabelIds } from './message-view'
+import { avatarIds, isTextBubble, senderLabelIds } from './message-view'
 import { ChevronLeft, Plus, Search, X } from 'lucide-react'
 import IconButton from '@/app/ui-v3/IconButton'
 import { hanoiClock } from '@/lib/time/hanoi-time'
@@ -29,7 +29,7 @@ type ChatEntry = {
 }
 type Attachment = { attachment_id: string; file_name: string; file_type: string; file_size: number }
 type Message = {
-  message_id: string; message_kind: string; text: string; sender_name: string; sent_at: string;
+  message_id: string; message_kind: string; text: string; sender_name: string; sender_user_id: string; sent_at: string;
   experience_id: string; booking_id: string; attachments: Attachment[]
 }
 type History = { chat_session_id: string; chat_status: 'Active' | 'Closed'; message_history: Message[]; has_more_messages: boolean; closed_at?: string; closed_by_name?: string }
@@ -216,15 +216,15 @@ function MessagesContent() {
           {history.has_more_messages && <button type="button" className="ch9-older" onClick={loadOlder}>Tải tin nhắn cũ hơn</button>}
           {history.message_history.length === 0 && <p className="ch9-empty">Chưa có tin nhắn.</p>}
           {groupByDay(history.message_history, now).map(group => {
-            const labelled = senderLabelIds(group.items, selected.participant_name)
-            const avatars = avatarIds(group.items, selected.participant_name)
+            const labelled = senderLabelIds(group.items, session.userId)
+            const avatars = avatarIds(group.items, session.userId)
             // key = the Hanoi day, so loading older messages or midnight never remounts a day (and re-downloads its thumbnails).
             return <div key={group.date} className="ch9-day">
             <p className="ch9-day__label">{group.label}</p>
             {group.items.map(message => {
-              const card = message.message_kind === 'Quote Request' ? parseBookingRequest(message.text) : null
+              const card = message.message_kind === 'Quote Request' && !isTextBubble(message) ? parseBookingRequest(message.text) : null
               if (card) {
-                const own = message.sender_name !== selected.participant_name
+                const own = message.sender_user_id === session.userId
                 return <Fragment key={message.message_id}>
                   <div className="ch9-evt" role="status"><span className="ch9-evt__body"><b>{own ? 'Đã gửi yêu cầu đặt chỗ' : 'Nhận được yêu cầu đặt chỗ'}</b></span></div>
                   <article className={own ? 'ch9-msg ch9-msg--mine ch9-req' : 'ch9-msg ch9-req'}>
@@ -240,8 +240,8 @@ function MessagesContent() {
                   </article>
                 </Fragment>
               }
-              // A message is the reader's own when it is not from the counterpart (participant_name, #22).
-              const mine = message.sender_name !== selected.participant_name
+              // A message is the reader's own when the viewer sent it (sender_user_id; the name is only for display).
+              const mine = !message.sender_user_id || message.sender_user_id === session.userId // system messages (no sender) keep the own side, as before
               const hasFiles = message.attachments.length > 0
               const time = hanoiClock(message.sent_at)
               // Design 07/12 screen 04: the time sits under the bubble or the files, outside it. A text sent with files is a small caption under the files.

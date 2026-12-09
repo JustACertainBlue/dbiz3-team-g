@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { SessionContext } from '@/lib/auth/session'
-import AppHeader, { type HeaderAccount } from '@/app/components/header/AppHeader'
+import AppHeader, { nextAgencyNavScroll, type HeaderAccount } from '@/app/components/header/AppHeader'
 import { accountLinks, footerVisible, headerVariant, navItems } from '@/app/components/nav/nav-model'
 
 ;(globalThis as { React?: typeof React }).React = React
@@ -258,5 +258,38 @@ describe('Guest header below 900 px (human review 2026-11-19)', () => {
   })
   it('the guest menu button has an aria-label', () => {
     expect(render(guest, '/explore')).toMatch(/<button type="button" class="hab-nav__burger" aria-expanded="false" aria-label="Mở menu">/)
+  })
+})
+
+describe('Agency sticky header with hide-on-scroll-down', () => {
+  it('adds hab-nav--agency only for Tour Agency across shared routes', () => {
+    expect(render(agency, '/explore')).toMatch(/<header[^>]*class="[^"]*hab-nav--agency/)
+    expect(render(agency, `/agency/${AG}/bookings`)).toMatch(/<header[^>]*class="[^"]*hab-nav--agency/)
+    expect(render(agency, `/agency/${AG}/schedule`)).toMatch(/<header[^>]*class="[^"]*hab-nav--agency/)
+    expect(render(guest, '/explore')).not.toMatch(/<header[^>]*class="[^"]*hab-nav--agency/)
+    expect(render(provider, `/provider/${PV}/bookings`)).not.toMatch(/<header[^>]*class="[^"]*hab-nav--agency/)
+    expect(render(hdt, '/admin/agencies')).not.toMatch(/<header[^>]*class="[^"]*hab-nav--agency/)
+  })
+
+  it('pins at the top, hides on scroll down, shows immediately on scroll up, and stays visible when menu is open', () => {
+    expect(nextAgencyNavScroll(0, 200, true, false)).toEqual({ hidden: false, lastY: 0 })
+    expect(nextAgencyNavScroll(50, 0, false, false)).toEqual({ hidden: false, lastY: 50 })
+    expect(nextAgencyNavScroll(-10, 40, true, false)).toEqual({ hidden: false, lastY: 0 })
+    // Scrolling down past top zone hides bar
+    expect(nextAgencyNavScroll(120, 50, false, false)).toEqual({ hidden: true, lastY: 120 })
+    // Micro-jitter <= 4px preserves state and baseline so real directional scroll still accumulates
+    const j1 = nextAgencyNavScroll(118, 120, true, false)
+    expect(j1).toEqual({ hidden: true, lastY: 120 })
+    expect(nextAgencyNavScroll(114, j1.lastY, j1.hidden, false)).toEqual({ hidden: false, lastY: 114 })
+    // Scrolling down with menu/account open never hides bar
+    expect(nextAgencyNavScroll(300, 100, false, true)).toEqual({ hidden: false, lastY: 300 })
+  })
+
+  it('defines sticky agency and hidden slide styles without breaking .hab-nav relative base', () => {
+    const css = readFileSync('src/app/shell.css', 'utf8')
+    expect(css).toMatch(/\.hab-nav\s*\{[^}]*position:\s*relative;\s*z-index:\s*1000/)
+    expect(css).toMatch(/\.hab-nav--agency\s*\{[^}]*position:\s*sticky;\s*top:\s*0;[^}]*transition:\s*transform/)
+    expect(css).toMatch(/\.hab-nav--hidden\s*\{[^}]*transform:\s*translateY\(-100%\)/)
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.hab-nav,\s*\.hab-nav \*,\s*\.hab-menu \*/)
   })
 })

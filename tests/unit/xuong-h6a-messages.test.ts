@@ -30,15 +30,17 @@ describe('attachmentKind', () => {
 })
 
 describe('senderLabelIds: the name shows on the first message of each run of the same sender, never on own or system messages', () => {
-  const other = 'Lý Gia Hân'
-  const message = (id: string, sender: string, kind = 'User Text') => ({ message_id: id, sender_name: sender, message_kind: kind })
+  // H16: runs are by sender_user_id; fixture ids: ME = viewer, OTHER = counterpart, '' = system (same expectations as before)
+  const other = 'OTHER'
+  const sid = (sender: string) => (sender === 'Tôi' ? 'ME' : sender === 'Hệ thống' ? '' : sender)
+  const message = (id: string, sender: string, kind = 'User Text') => ({ message_id: id, sender_user_id: sid(sender), message_kind: kind, text: kind === 'Quote Request' ? '{"type":"booking_request","v":1,"experience_id":"e","experience_name":"n","date":"2026-10-11","group_size":2}' : 'x' })
   it('first of a run only; a different sender or an own message starts/ends the run', () => {
     const items = [message('1', other), message('2', other, 'Attachment'), message('3', 'Tôi'), message('4', other), message('5', 'Hệ thống', 'Booking Update'), message('6', other)]
-    expect([...senderLabelIds(items, other)]).toEqual(['1', '4', '6'])
+    expect([...senderLabelIds(items, 'ME')]).toEqual(['1', '4', '6'])
   })
   it('a Quote Request card or a pill between two messages of the same sender breaks the run', () => {
     const items = [message('1', other), message('2', other, 'Quote Request'), message('3', other)]
-    expect([...senderLabelIds(items, other)]).toEqual(['1', '3'])
+    expect([...senderLabelIds(items, 'ME')]).toEqual(['1', '3'])
   })
 })
 

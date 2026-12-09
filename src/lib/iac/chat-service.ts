@@ -207,6 +207,7 @@ async function historyItem(message: DemoRow) {
     message_kind: message.message_kind,
     text: message.text,
     sender_name: message.sender_user_id ? (await fullName(message.sender_user_id)) : SYSTEM_SENDER,
+    sender_user_id: message.sender_user_id || '', // H16: the thread decides own vs counterpart and runs by id, not by display name
     sent_at: message.sent_at,
     experience_id: message.experience_id, // spec-IAC #28
     booking_id: message.booking_id, // spec-IAC #28

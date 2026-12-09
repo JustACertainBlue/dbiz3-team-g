@@ -35,6 +35,21 @@ did and what the humans decided.
 | Outstanding | Agency detail untouched (shared pieces: `bookingView`, `list-tabs`, `arrivalLockReason` still serve it and `/arrival`). `loadProviderBooking` is also used by `/edit` and `/arrival` (now keyed). |
 | Deviations | `ui-v3-spec-deviations.md` row 46. |
 
+### Entry 156: 08/12 Claude Code + human — H10: delete the tester conversations and bookings on PROD (`chore/h10-xoa-du-lieu-tester`, from `origin/main` `2809bad6`)
+
+| Field | Value |
+|---|---|
+| Path and agent | Claude Code (Claude Sonnet 5.5), requested by linhkhanh-vu (08/12); worktree `../dbiz3-h10`. Phase 1 read-only table, six answers ("theo đề xuất"): leave Storage objects, STOP on stray references, keep `audit_logs`, keep `matching_*`/`preference_*`/`explore_*` (delete only the pair's `quote_requests`), slots free again, exact names. Not pushed. The agent ran nothing on DEV or PROD. |
+| Change | New, none a migration: `supabase/manual/h10_tester_{survey.sql,backup.sh,delete.sql,restore.sql,sets.sql}`, guide `docs/build/prod-h10-xoa-tester.md`, test `tests/postgres-local/h10-tester-delete.test.ts`. No change in `src/`, `data/`, `docs/spec/`. |
+| Migrations | None. The delete needs the table OWNER (it disables `chat_message_immutable_trg` inside its own transaction); `hab_app` cannot. |
+| Write path and scope | PROD-only manual deletion by pair (`agency_id` + `provider_id`), in 8 tables in FK order, one transaction, `lock_timeout` 5 s, advisory locks `provider → booking → pair → chat` hashed like `AsyncPostgresStore.lock`. Default ROLLBACK, COMMIT only with `-v apply=1`. No app query, no scan of a whole table, no polling; `egress-budget` unaffected. |
+| Tests (red first) | `h10-tester-delete.test.ts` (8, local PostgreSQL, opt-in `HAB_LOCAL_PG_URL`) was written first and failed for the right reason (the scripts did not exist). It then passes: survey, name mismatch (0 and 2 matches), shared file, backup, dry run unchanged, stray stops, apply only the tester pair, restore equal row by row. |
+| Found | `ON DELETE RESTRICT` is checked at once even on a DEFERRABLE foreign key, so the cycle `bookings.source_chat_session_id` ↔ `chat_sessions.booking_id` needs the first pointer set to NULL before deleting the chats. `chat_messages` refuses DELETE by trigger: switched off per transaction. |
+| Đã chạy trên PROD 09/12 (Khánh Linh) | Survey before: chat_participants 2, chat_attachments 0, chat_messages 3, chat_sessions 1, booking_status_history 2, bookings 1 (Cancelled, 2026-12-02 08:30), quote_requests 0, stored_files 0; stray rows 0. Backup matched the survey on 8/8 files. Real delete: COMMIT. Survey after: 0 in all 8 tables. Tester accounts untouched. No orphaned Storage object (0 `stored_files`, so no `storage_key` to note). The agent ran nothing on DEV or PROD; these numbers are the human's report. No ids, e-mails or chat text recorded here. |
+| Outstanding | None for H10. Open: nothing was restored, so the backup folder can be deleted by the human when the restore window is over. |
+| Deviations | None (no UI). |
+
+
 ### Entry 154: 08/12 Claude Code + human — Xưởng H6b: stop writing booking-status chat messages (`feat/xuong-h6b-bo-the-trang-thai`, from `origin/main` `19f64cf9`)
 
 | Field | Value |

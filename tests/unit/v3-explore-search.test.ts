@@ -63,6 +63,43 @@ describe('keyword, guests, filters', () => {
     expect(ids({ q: 'dao thuc' })).toEqual(['e3'])
     expect(ids({ q: 'det lua' })).toEqual(['e2'])
   })
+  it('splits craft and dynamic village/district/commune terms (no hardcoding), ranking both-match ahead of single-match', () => {
+    const custom = rawSeed()
+    custom.villages = custom.villages.map(v => v.village_id === 'v3' ? { ...v, editorial_craft: 'Múa rối nước' } : v)
+    custom.villages.push({ village_id: 'v4', name: 'Hương Canh', commune: 'Đạo Đức', district: 'Bình Xuyên', city_province: 'Vĩnh Phúc', is_active: 'true' })
+    custom.user_accounts.push({ user_id: 'u4', account_status: 'Active' }, { user_id: 'u5', account_status: 'Active' })
+    custom.provider_profiles.push(
+      { provider_id: 'p4', user_id: 'u4', village_id: 'v4', verification_status: 'Verified', published_version_no: '1' },
+      { provider_id: 'p5', user_id: 'u5', village_id: 'v1', verification_status: 'Verified', published_version_no: '1' },
+    )
+    custom.provider_profile_versions.push(
+      { provider_id: 'p4', version_no: '1', version_status: 'Verified', business_name: 'Xưởng gốm Hương Canh', craft_type: 'Ceramics' },
+      { provider_id: 'p5', version_no: '1', version_status: 'Verified', business_name: 'Không gian trà Bát Tràng', craft_type: 'Food/Culinary' },
+    )
+    custom.experiences.push(
+      { experience_id: 'e5', provider_id: 'p4', name: 'Chuốt gốm sành', category: 'Workshop/Hands-on', description: 'Trải nghiệm làm gốm truyền thống', duration_minutes: '90', max_participants: '10', price_per_person: '160000', notice_period_hours: '24', archived_at: '' },
+      { experience_id: 'e6', provider_id: 'p5', name: 'Thưởng trà sen', category: 'Food/Culinary', description: 'Hoạt động ẩm thực tại Bát Tràng', suitable_for: '["Đoàn gia đình"]', duration_minutes: '60', max_participants: '10', price_per_person: '120000', notice_period_hours: '24', archived_at: '' },
+    )
+    const customSeed = withVillageCovers(custom)
+    const runCustom = (q: string) => searchExperiences(customSeed, parseSearch({ q }), agency, true).items.map(item => item.id)
+
+    // "gốm bát tràng" and "gom bat trang": both-match (e1, e4) rank first, single-match (e5 other village gốm; e6 other Bát Tràng activity) follow
+    expect(runCustom('gốm bát tràng').slice(0, 2)).toEqual(['e1', 'e4'])
+    expect(runCustom('gốm bát tràng').slice(2).sort()).toEqual(['e5', 'e6'])
+    expect(runCustom('gom bat trang')).toEqual(runCustom('gốm bát tràng'))
+
+    // "múa rối đào thục": finds Đào Thục puppetry
+    expect(runCustom('múa rối đào thục')).toEqual(['e3'])
+    // District-only ("đông anh"): finds all experiences in Đông Anh
+    expect(runCustom('đông anh')).toEqual(['e3'])
+    // Dynamic commune & non-hardcoded village ("chuốt hương canh" / "đạo đức"): works without hardcoding
+    expect(runCustom('chuốt hương canh').slice(0, 1)).toEqual(['e5'])
+    expect(runCustom('đạo đức')).toEqual(['e5'])
+    // Craft-only ("gốm"): finds all ceramics across villages
+    expect(runCustom('gốm').sort()).toEqual(['e1', 'e4', 'e5'])
+    // Tag & description match
+    expect(runCustom('đoàn gia đình')).toEqual(['e6'])
+  })
   it('keeps experiences whose max_participants >= guests', () => {
     expect(ids({ guests: '10' }).sort()).toEqual(['e1', 'e2', 'e3'])
   })

@@ -18,6 +18,20 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 163: 09/12 Claude Code + human — H13: delete tester data at every workshop (A) and clean the "Synthetic fixture" title (B) (`chore/h13-don-du-lieu-test`, from `origin/main` `9d3af8bb`)
+
+| Field | Value |
+|---|---|
+| Path and agent | Claude Code (Claude Sonnet 5.5), requested by linhkhanh-vu (09/12); worktree `../dbiz3-h13`. Phase 1 read-only report, four answers: delete tester chats/bookings even when a real workshop replied; Agency-side rule only (company name, user full name, e-mail of #349); part B changes data only, no `AccountView` change; replace by the role default, never NULL. Not pushed. The agent ran nothing on DEV or PROD; the human runs every PROD command. |
+| Change | New, none a migration: `supabase/manual/h13_tester_{survey.sql,backup.sh,delete.sql,restore.sql,sets.sql}`, `h13_title_{sets,fix,restore}.sql`, guide `docs/build/prod-h13-don-du-lieu-test.md`, test `tests/postgres-local/h13-tester-delete.test.ts`. H10 files unchanged. No change in `src/`, `data/`, `docs/spec/`. |
+| Migrations | None (the local test database had all 20 files of `supabase/migrations` applied, 49 tables in `public`; the "49" is the table count, not the migration count). Part A needs the table OWNER (disables `chat_message_immutable_trg` inside its transaction). |
+| Write path and scope | PROD-only manual scripts. A: delete by `agency_id` of every tester Agency (any workshop) in 8 tables in FK order, one transaction, advisory locks `provider → booking → pair → chat`; stops on a stray row of a non-tester Agency or a notification, or when no tester matches. B: `UPDATE user_accounts SET title` only where the title contains "synthetic fixture" / "not a real account"; Local_Provider → "Chủ xưởng", Tour_Agency → "Đại diện đơn vị", other → "Chuyên viên". Both default to ROLLBACK, COMMIT only with `-v apply=1`. No app query; `egress-budget` unaffected. |
+| Found | The text "Synthetic fixture — not a real account" is in no file of the repository (grep of tree and git history): it is data in `user_accounts.title`, shown by `AccountView` as organisation · title for every role. Nothing in `data/seed` or `scripts/` writes it, so a re-seed cannot bring it back; its origin is outside the repo (not verified). |
+| Tests | `h13-tester-delete.test.ts` (13, local PostgreSQL `hab_tmp_h13`, opt-in `HAB_LOCAL_PG_URL`): 3 tester pairs over 2 workshops + 2 real pairs; survey, stray chat message, stray notification, no-match stop, backup, dry run, apply, restore; part B survey/backup/dry run/apply/restore. 13/13 pass. The scripts were derived from H10 and the test was written after them, so there was no red run before the code. Instead the test was checked by mutation (09/12), each mutation reverted and the suite green again (13/13): (a) stray stop disabled (`AND false`) → red on "NON-tester Agency chat points at a tester booking", "notification points at a tester booking" and (as a consequence, the stray data got deleted) "apply removes only the tester rows"; (b) rows chosen by workshop (`provider_id` of a tester chat or booking) instead of by tester Agency → 6 red, among them "apply removes only the tester rows" (the two real pairs of the real company disappear) and the survey/backup counts; (c) title match dropped (every non-null title) → 4 red in part B, among them "apply changes only the 3 rows" (the real title "Đại diện đơn vị" is overwritten). |
+| Đã chạy trên PROD | Not yet (Khánh Linh runs it in the order of the guide §4: survey → backup → dry run → real → survey). |
+| Outstanding | Run on PROD; copy the survey numbers and the Storage keys of A6 here afterwards. |
+| Deviations | None (no UI, `AccountView` untouched). |
+
 ### Entry 159: 09/12 Claude Code + human — Xưởng H12: company list check (A) and "Sửa đặt chỗ" on the design of 09/12 (B) (`fix/xuong-h12-dat-cho`, from `origin/main` `f97652f8`)
 
 | Field | Content |

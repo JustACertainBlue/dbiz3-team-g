@@ -78,7 +78,7 @@ describe('H9 | workshop booking detail', () => {
     expect(before).toContain('Đã nhận ')
     expect(before).toContain('Lịch đã chốt.')
     expect(before).toContain('Đoàn đến thì bấm “Đoàn đã đến”.')
-    expect(before).toContain('aria-label="Sửa đặt chỗ"')
+    expect(before).not.toContain('aria-label="Sửa đặt chỗ"') // H12: the pencil is only for Chờ thanh toán
     expect(before).not.toMatch(/<button[^>]*>(<svg.*?<\/svg>)?Đã nhận tiền/s) // the step of the same name is not a button
     vi.setSystemTime(new Date('2026-10-05T09:30:00+07:00'))
     const after = await html(HOLD)

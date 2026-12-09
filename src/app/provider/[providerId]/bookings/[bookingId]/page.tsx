@@ -8,6 +8,7 @@ import { bookingView } from '@/lib/booking/booking-view'
 import { rulesOf } from '@/lib/booking/group-price'
 import { banner, historyItems, moneyLines, policyLine, statusText, statusTone, steps } from '@/lib/booking/provider-detail-view'
 import BookingActionsBar from './BookingActionsBar'
+import EditBlockedNotice from './EditBlockedNotice'
 import { loadProviderBooking } from './load-provider-booking'
 import './provider-booking-h9.css'
 
@@ -46,6 +47,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
 
   return <main className="h9">
     <AutoRefresh />
+    <EditBlockedNotice />
     <Link href={`/provider/${params.providerId}/bookings`} className="h9-back"><ChevronLeft aria-hidden="true" size={18} strokeWidth={1.8} />Lịch sử đặt chỗ</Link>
 
     <div className="h9-head">

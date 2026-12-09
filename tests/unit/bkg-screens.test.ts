@@ -39,7 +39,7 @@ describe('G3 audit | BKG135 action buttons (011 M7, SC-007, BR-017)', () => {
     const actions = bookingActions('Booked', new Date('2026-10-01T00:00:00+07:00'), '2026-10-12T09:00:00+07:00', 'provider')
     const markup = renderToStaticMarkup(React.createElement(BookingActionsBar, { providerId: BAT_TRANG, bookingId: 'b1', status: 'Booked', actions }))
     // H9 (design 07/12): only what the status allows, no disabled "Đã nhận tiền" / "Nhắn tin"; the logic that locks arrival before the start is unchanged.
-    expect(markup).toContain('aria-label="Sửa đặt chỗ"')
+    expect(markup).not.toContain('aria-label="Sửa đặt chỗ"') // H12: the pencil is only for Chờ thanh toán
     expect(markup).toContain('Huỷ đặt chỗ')
     expect(markup).not.toContain('Đã nhận tiền')
     expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>(<svg.*?<\/svg>)?Đoàn đã đến/s)

@@ -42,11 +42,11 @@ describe('T010 | updateBooking (F-SCHED-04)', () => {
     expect(row(id).status).toBe('On hold')
   })
 
-  it('works on On hold and Booked; Completed and Cancelled are terminal (BR-011)', async () => {
+  it('works on On hold only (H12); Booked is refused; Completed and Cancelled are terminal (BR-011)', async () => {
     const id = await onHold()
     await expect(updateBooking(provider, id, { group_size: 11 }, options)).resolves.toBeTruthy()
     const booked = '4bf17b30-9819-5c47-b745-06be7171087b'
-    await expect(updateBooking(provider, booked, { group_size: 9 }, options)).resolves.toBeTruthy()
+    await rejects(updateBooking(provider, booked, { group_size: 9 }, options), 'INVALID_TRANSITION') // H12, deviation hàng 48
     demoRepository().update('bookings', r => r.booking_id === id, { status: 'Cancelled' })
     await rejects(updateBooking(provider, id, { group_size: 9 }, options), 'BOOKING_TERMINAL')
     demoRepository().update('bookings', r => r.booking_id === booked, { status: 'Completed' })

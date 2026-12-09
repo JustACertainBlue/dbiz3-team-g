@@ -130,7 +130,7 @@ describe('edit twin (BKG144): same price fields', () => {
   it('a stored total that is not a whole percent of the list price keeps its total (per guest = total ÷ guests, 0 %)', () => {
     const markup = edit(1400000)
     expect(markup.match(/<input[^>]*id="pp"[^>]*>/)?.[0]).toContain('value="140.000"') // was 140000 (H8)
-    expect(markup.match(/<input[^>]*id="dc"[^>]*>/)?.[0]).toContain('value="0"')
+    expect(markup.match(/<input[^>]*id="dc"[^>]*>/)?.[0]).not.toMatch(/value="[1-9]/) // 0 % shows as an empty box with the % unit (H12)
     expect(markup).toContain('1.400.000')
   })
   it('the start-time select is the shared Select', () => {

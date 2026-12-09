@@ -8,13 +8,15 @@ Needs the branch `chore/h16-tin-nhan-demo` (or `main` once merged). No migration
 
 ## 1. Part A: what changes
 
-PROD count of 09/12 (read-only, by Khánh Linh): 305 messages, **283** match the sample text, 7 `booking_status_history.reason`.
-Only two EXACT forms are rewritten (anchored `^…$`; any other sample-like text stops the script):
+PROD survey of 09/12 15:45 (read-only, by Khánh Linh): 305 messages, **283** match the sample text (form a 200, form b 76, form c 7), **200** `booking_status_history.reason`
+(193 of the shape `hab-demo-N-N-vN: simulated <status>` and 7 `[DEMO] Đoàn đổi kế hoạch; tình huống hủy giả lập`).
+Only three EXACT forms are rewritten (anchored `^…$`; any other sample-like text stops the script):
 
 | Form | Text today | Becomes |
 |---|---|---|
 | (a) 200 Booking Update | `[DEMO] Booking (On hold\|Booked\|Completed\|Cancelled); dữ liệu giả lập.` | `Đặt chỗ chuyển sang Chờ thanh toán.` / `Đã thanh toán.` / `Hoàn thành.` / `Đã huỷ.` (these messages are hidden in the UI since H6b; data cleanup only) |
-| (b) 83 Quote Request / User Text | `[DEMO] Nhờ tư vấn [DEMO] <name> N · Xưởng N, đoàn N khách. Yêu cầu mẫu, không phải giao dịch thật.` | one of 5 "company asks the workshop" sentences, picked by `hashtextextended(message_id)` (same id, same sentence) |
+| (b) 76 Quote Request / User Text | `[DEMO] Nhờ tư vấn [DEMO] <name> N · Xưởng N, đoàn N khách. Yêu cầu mẫu, không phải giao dịch thật.` | one of 5 "company asks the workshop" sentences, picked by `hashtextextended(message_id)` (same id, same sentence) |
+| (c) 7 Booking Update | `Booking Đã huỷ: [DEMO] <name> N · Xưởng N, YYYY-MM-DD HH:MM–HH:MM, N pax, 1,200,000 VND` (thousands with commas, 2 or 3 groups) | `Đặt chỗ chuyển sang Đã huỷ.` |
 
 Form (b): experience name = the **real** `experiences.name` (message → quote request → booking → chat); with none, the name in the text without `[DEMO] ` and the trailing number.
 Guests = `đoàn N khách` of the message itself. Date = start of the booking in Hanoi time when the message has a booking; otherwise a variant without a date.
@@ -24,11 +26,11 @@ Templates (`{n}` guests, `{d}` dd/mm; the `no date` variant drops the date words
 2. `Xin chào, mình đang tìm hiểu "{tên}" cho đoàn {n} khách. Xưởng cho mình hỏi lịch và giá nhé.` (no date slot)
 3. `Chào xưởng, bên mình muốn đặt "{tên}" cho {n} khách vào {d}. Mong xưởng tư vấn thêm giúp.`
 4. `Mình quan tâm đến "{tên}", đoàn khoảng {n} người. Xưởng gửi giúp mình thông tin chi tiết được không ạ?` (no date slot)
-5. `Chào xưởng, đoàn bên mình {n} khách, dự kiến {d}. Xưởng có thể nhận "{tên}" không?`
+5. `Chào xưởng, đoàn bên mình có {n} khách, dự kiến {d}. Xưởng có thể nhận "{tên}" không?`
 
-`booking_status_history.reason` (every row that looks like sample text, 7 on PROD) becomes a neutral reason of the target status:
+`booking_status_history.reason` (every row that looks like sample text, 200 on PROD) becomes a neutral reason of the target status:
 `On hold` → `Đặt chỗ được giữ chờ thanh toán.`, `Booked` → `Xưởng xác nhận đã nhận thanh toán.`, `Completed` → `Đoàn đã hoàn thành trải nghiệm.`, `Cancelled` → `Công ty lữ hành đổi kế hoạch.`
-(the survey prints the real shapes of the 7 first: **approve the wording from section 6 of the survey**). Public names (experiences, workshops, companies, accounts) are **not touched**.
+(the survey prints the real shapes first: **approve the wording from section 6 of the survey**; every row of a status gets the same neutral sentence, whatever its old shape). Public names (experiences, workshops, companies, accounts) are **not touched**.
 Not changed: `message_id`, `sender_user_id`, `sent_at`, kind, order, number of rows, real messages, attachments.
 
 | File (`supabase/manual/`) | What |
@@ -50,22 +52,22 @@ Check the owner first: `psql -X -c "SELECT tableowner, current_user FROM pg_tabl
 ```bash
 cd ~/Desktop/dbiz3-prod && [ "${PGUSER#*.}" = pdeioligjeksgfnodgzs ] && psql -X -v ON_ERROR_STOP=1 -f supabase/manual/h16_chat_text_survey.sql | tee ~/Desktop/h16-survey-before.txt
 ```
-Check: section 1 `form_a` 200, `form_b` 83, `stray` **0**; 1b all `Tour_Agency`; section 3 `no_name_at_all` 0; sections 4, 5, 6b read the sentences; section 6 `reasons_to_change` 7, `reasons_without_rule` 0.
+Check: section 1 `form_a` 200, `form_b` 76, `form_c` 7, `stray` **0**; 1b all `Tour_Agency`; section 3 `no_name_at_all` 0; sections 4, 5, 6b read the sentences; section 6 `reasons_to_change` 200, `reasons_without_rule` 0.
 
 ```bash
 cd ~/Desktop/dbiz3-prod && [ "${PGUSER#*.}" = pdeioligjeksgfnodgzs ] && bash supabase/manual/h16_chat_text_backup.sh ~/Desktop/h16-backup-$(date +%Y%m%d)
 ```
-Counts must be 283 and 7. The folder holds chat text: keep it private, outside the repository.
+Counts must be 283 and 200. The folder holds chat text: keep it private, outside the repository.
 
 ```bash
-cd ~/Desktop/dbiz3-prod && [ "${PGUSER#*.}" = pdeioligjeksgfnodgzs ] && psql -X -v ON_ERROR_STOP=1 -v expect_msgs=283 -v expect_reasons=7 -f supabase/manual/h16_chat_text_fix.sql
+cd ~/Desktop/dbiz3-prod && [ "${PGUSER#*.}" = pdeioligjeksgfnodgzs ] && psql -X -v ON_ERROR_STOP=1 -v expect_msgs=283 -v expect_reasons=200 -f supabase/manual/h16_chat_text_fix.sql
 ```
-Dry run: ends with `DRY RUN: ROLLBACK` and `chat_messages | 283 | 283`, `booking_status_history | 7 | 7`.
+Dry run: ends with `DRY RUN: ROLLBACK` and `chat_messages | 283 | 283`, `booking_status_history | 200 | 200`.
 
 ```bash
-cd ~/Desktop/dbiz3-prod && [ "${PGUSER#*.}" = pdeioligjeksgfnodgzs ] && psql -X -v ON_ERROR_STOP=1 -v apply=1 -v expect_msgs=283 -v expect_reasons=7 -f supabase/manual/h16_chat_text_fix.sql
+cd ~/Desktop/dbiz3-prod && [ "${PGUSER#*.}" = pdeioligjeksgfnodgzs ] && psql -X -v ON_ERROR_STOP=1 -v apply=1 -v expect_msgs=283 -v expect_reasons=200 -f supabase/manual/h16_chat_text_fix.sql
 ```
-Ends with `apply=1: COMMIT`. Then run the survey again (first command): `form_a` 0, `form_b` 0, `stray` 0, `reasons_to_change` 0. Running the real command a second time changes nothing.
+Ends with `apply=1: COMMIT`. Then run the survey again (first command): `form_a` 0, `form_b` 0, `form_c` 0, `stray` 0, `reasons_to_change` 0. Running the real command a second time changes nothing.
 
 Undo (only if needed):
 ```bash

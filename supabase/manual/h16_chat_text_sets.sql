@@ -1,23 +1,25 @@
 -- H16 (Entry 165). Shared by h16_chat_text_survey.sql, h16_chat_text_backup.sh and h16_chat_text_fix.sql. NOT run on its own.
 -- Finds the leftover sample text in chat_messages.text (immutable table) and booking_status_history.reason, and computes the replacement.
--- Only text that matches ONE of the two exact forms below (anchored ^...$) is ever rewritten. Anything else that still looks like sample text
+-- Only text that matches ONE of the three exact forms below (anchored ^...$) is ever rewritten. Anything else that still looks like sample text
 -- ends up in h16_stray; the fix script stops on it, it never guesses.
 --   (a) "[DEMO] Booking (On hold|Booked|Completed|Cancelled); dữ liệu giả lập."                                              -> Booking Update
 --   (b) "[DEMO] Nhờ tư vấn [DEMO] <name> N · Xưởng N, đoàn N khách. Yêu cầu mẫu, không phải giao dịch thật."               -> Agency asks the workshop
+--   (c) "Booking Đã huỷ: [DEMO] <name> N · Xưởng N, YYYY-MM-DD HH:MM–HH:MM, N pax, 1,200,000 VND" (thousands separated by commas) -> Booking Update "Đã huỷ"
 SET client_min_messages = warning;
 
 CREATE TEMP TABLE h16_msg AS
 WITH m AS (
   SELECT x.message_id, x.chat_session_id, x.sender_user_id, x.message_kind, x.text, x.experience_id, x.quote_request_id, x.booking_id, x.sent_at,
          regexp_match(x.text, '^\[DEMO\] Booking (On hold|Booked|Completed|Cancelled); dữ liệu giả lập\.$') AS a,
+         regexp_match(x.text, '^Booking Đã huỷ: \[DEMO\] (.+) ([0-9]+) · Xưởng ([0-9]+), ([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2})–([0-9]{2}:[0-9]{2}), ([0-9]+) pax, [0-9]{1,3}(,[0-9]{3})+ VND$') AS c,
          regexp_match(x.text, '^\[DEMO\] Nhờ tư vấn \[DEMO\] (.+) ([0-9]+) · Xưởng ([0-9]+), đoàn ([0-9]+) khách\. Yêu cầu mẫu, không phải giao dịch thật\.$') AS b
   FROM public.chat_messages x)
 SELECT message_id, chat_session_id, sender_user_id, message_kind, text AS old_text, experience_id, quote_request_id, booking_id, sent_at,
-       CASE WHEN a IS NOT NULL THEN 'a' ELSE 'b' END AS form,
+       CASE WHEN a IS NOT NULL THEN 'a' WHEN c IS NOT NULL THEN 'c' ELSE 'b' END AS form,
        a[1] AS status,
        b[1] AS name_raw,
        b[4]::integer AS group_size
-FROM m WHERE a IS NOT NULL OR b IS NOT NULL;
+FROM m WHERE a IS NOT NULL OR b IS NOT NULL OR c IS NOT NULL;
 
 -- Text that still looks like sample text but is not one of the two exact forms.
 CREATE TEMP TABLE h16_stray AS
@@ -41,7 +43,8 @@ WITH ctx AS (
     ((hashtextextended(m.message_id::text, 0) % 5) + 5) % 5 AS pick
   FROM h16_msg m LEFT JOIN public.user_accounts u ON u.user_id = m.sender_user_id)
 SELECT message_id, old_text, form, sender_role, exp_name, group_size, day, pick,
-  CASE WHEN form = 'a' THEN
+  CASE WHEN form = 'c' THEN 'Đặt chỗ chuyển sang Đã huỷ.'
+       WHEN form = 'a' THEN
          'Đặt chỗ chuyển sang ' || CASE status WHEN 'On hold' THEN 'Chờ thanh toán' WHEN 'Booked' THEN 'Đã thanh toán' WHEN 'Completed' THEN 'Hoàn thành' WHEN 'Cancelled' THEN 'Đã huỷ' END || '.'
        WHEN exp_name IS NULL THEN NULL
        WHEN day IS NOT NULL THEN CASE pick
@@ -49,13 +52,13 @@ SELECT message_id, old_text, form, sender_role, exp_name, group_size, day, pick,
          WHEN 1 THEN format('Xin chào, mình đang tìm hiểu "%s" cho đoàn %s khách. Xưởng cho mình hỏi lịch và giá nhé.', exp_name, group_size)
          WHEN 2 THEN format('Chào xưởng, bên mình muốn đặt "%s" cho %s khách vào %s. Mong xưởng tư vấn thêm giúp.', exp_name, group_size, day)
          WHEN 3 THEN format('Mình quan tâm đến "%s", đoàn khoảng %s người. Xưởng gửi giúp mình thông tin chi tiết được không ạ?', exp_name, group_size)
-         ELSE format('Chào xưởng, đoàn bên mình %s khách, dự kiến %s. Xưởng có thể nhận "%s" không?', group_size, day, exp_name) END
+         ELSE format('Chào xưởng, đoàn bên mình có %s khách, dự kiến %s. Xưởng có thể nhận "%s" không?', group_size, day, exp_name) END
        ELSE CASE pick
          WHEN 0 THEN format('Chào xưởng, bên mình có đoàn %s khách muốn tham gia "%s", xưởng còn nhận không ạ?', group_size, exp_name)
          WHEN 1 THEN format('Xin chào, mình đang tìm hiểu "%s" cho đoàn %s khách. Xưởng cho mình hỏi lịch và giá nhé.', exp_name, group_size)
          WHEN 2 THEN format('Chào xưởng, bên mình muốn đặt "%s" cho %s khách. Mong xưởng tư vấn thêm giúp.', exp_name, group_size)
          WHEN 3 THEN format('Mình quan tâm đến "%s", đoàn khoảng %s người. Xưởng gửi giúp mình thông tin chi tiết được không ạ?', exp_name, group_size)
-         ELSE format('Chào xưởng, đoàn bên mình %s khách. Xưởng có thể nhận "%s" không?', group_size, exp_name) END
+         ELSE format('Chào xưởng, đoàn bên mình có %s khách. Xưởng có thể nhận "%s" không?', group_size, exp_name) END
   END AS new_text
 FROM ctx;
 

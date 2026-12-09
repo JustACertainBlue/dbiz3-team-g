@@ -1,5 +1,5 @@
 -- H16 (Entry 165): rewrite the sample text in chat_messages.text and booking_status_history.reason into natural Vietnamese.
--- Only the exact forms in h16_chat_text_sets.sql are rewritten; only the columns "text" / "reason" change (message_id, sender, sent_at, order, row counts stay).
+-- Only the three exact forms (a, b, c) in h16_chat_text_sets.sql are rewritten; only the columns "text" / "reason" change (message_id, sender, sent_at, order, row counts stay).
 -- ONE transaction. By default it ends in ROLLBACK (dry run: it really updates, checks everything, then undoes it). It COMMITs only with  -v apply=1 .
 -- Optional guards: -v expect_msgs=283 -v expect_reasons=7  (stop when the number of rows to change differs).
 -- Run from the repository root with the OWNER connection (it must disable the trigger chat_message_immutable_trg inside the transaction):

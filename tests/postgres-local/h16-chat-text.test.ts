@@ -15,6 +15,7 @@ const SAMPLE = /demo|giả lập|yêu cầu mẫu|giao dịch thật|Xưởng [0
 const REAL_TEXT = 'Chào xưởng, cho mình hỏi giá đoàn 12 người ạ.'
 const REAL_REPLY = 'Xưởng nhận nhé, bạn gửi giờ giúp mình.'
 const BOOKING_TEXT = (status: string) => `[DEMO] Booking ${status}; dữ liệu giả lập.`
+const FORM_C = (amount: string) => `Booking Đã huỷ: [DEMO] Làm nón lá 2 · Xưởng 5, 2026-10-12 09:00–11:00, 4 pax, ${amount} VND`
 const FORM_B = (name: string, n: number) => `[DEMO] Nhờ tư vấn [DEMO] ${name} 1 · Xưởng 9, đoàn ${n} khách. Yêu cầu mẫu, không phải giao dịch thật.`
 
 const pgEnv = () => {
@@ -62,6 +63,8 @@ describe.skipIf(!localPgEnabled())('H16 rewrite the sample chat text', () => {
       await c.query(`INSERT INTO booking_status_history(history_id,booking_id,from_status,to_status,changed_by,changed_at,reason) VALUES
         ($1,$5,NULL,'On hold',$2,$3,'[DEMO] Giữ chỗ giả lập'),($4,$5,'On hold','Booked',$2,$3,'[DEMO] Xác nhận mẫu')`, [randomUUID(), pu, t0, randomUUID(), booking])
       await c.query(`INSERT INTO booking_status_history(history_id,booking_id,from_status,to_status,changed_by,changed_at,reason) VALUES($1,$2,'Booked','Cancelled',$3,$4,'Khách đổi lịch')`, [randomUUID(), booking, au, t0])
+      await c.query(`INSERT INTO booking_status_history(history_id,booking_id,from_status,to_status,changed_by,changed_at,reason) VALUES
+        ($1,$3,'Booked','Completed',$4,$5,'hab-demo-3-4-v1: simulated completed'),($2,$3,'On hold','Cancelled',$4,$5,'[DEMO] Đoàn đổi kế hoạch; tình huống hủy giả lập')`, [randomUUID(), randomUUID(), booking, au, t0])
       await c.query('COMMIT')
     } catch (error) { await c.query('ROLLBACK'); throw error } finally { c.release() }
     let minute = 0
@@ -73,6 +76,8 @@ describe.skipIf(!localPgEnabled())('H16 rewrite the sample chat text', () => {
     await insertMessage('b-nodate-3', 'User Text', FORM_B(exp2Name, 20), au, { exp: exp2 }, minute++)
     await insertMessage('b-nodate-4', 'Quote Request', FORM_B(exp2Name, 4), au, { exp: exp2 }, minute++)
     // no experience anywhere on the message: the chat context supplies one; for the fallback case a second chat without context follows below
+    await insertMessage('c-3groups', 'Booking Update', FORM_C('1,200,000'), null, { booking }, minute++)
+    await insertMessage('c-2groups', 'Booking Update', FORM_C('450,000'), null, { booking }, minute++)
     await insertMessage('real-agency', 'User Text', REAL_TEXT, au, {}, minute++)
     await insertMessage('real-provider', 'User Text', REAL_REPLY, pu, {}, minute++)
     await insertMessage('attachment', 'Attachment', null, au, {}, minute++)
@@ -84,7 +89,7 @@ describe.skipIf(!localPgEnabled())('H16 rewrite the sample chat text', () => {
     const before = await dump()
     const r = psql('h16_chat_text_survey.sql')
     expect(r.status, out(r)).toBe(0)
-    expect(r.stdout).toMatch(/form_a[^\n]*\n[-+\s]*\n\s*4\s*\|\s*6\s*\|\s*0\s*\|/)
+    expect(r.stdout).toMatch(/form_a[^\n]*\n[-+\s]*\n\s*4\s*\|\s*6\s*\|\s*2\s*\|\s*0\s*\|/)
     expect(r.stdout).toContain('Đặt chỗ chuyển sang Chờ thanh toán.')
     expect(r.stdout).toContain('Đặt chỗ được giữ chờ thanh toán.')
     expect(await dump()).toEqual(before)
@@ -117,9 +122,9 @@ describe.skipIf(!localPgEnabled())('H16 rewrite the sample chat text', () => {
 
   it('dry run (default) really updates, checks, then rolls back: nothing changes', async () => {
     const before = await dump()
-    const r = psql('h16_chat_text_fix.sql', { expect_msgs: '10', expect_reasons: '2' })
+    const r = psql('h16_chat_text_fix.sql', { expect_msgs: '12', expect_reasons: '4' })
     expect(r.status, out(r)).toBe(0)
-    expect(r.stdout).toMatch(/chat_messages\s*\|\s*10\s*\|\s*10/)
+    expect(r.stdout).toMatch(/chat_messages\s*\|\s*12\s*\|\s*12/)
     expect(r.stdout).toContain('DRY RUN: ROLLBACK')
     expect(await dump()).toEqual(before)
   })
@@ -127,7 +132,7 @@ describe.skipIf(!localPgEnabled())('H16 rewrite the sample chat text', () => {
   it('refuses when the expected count differs', async () => {
     const r = psql('h16_chat_text_fix.sql', { expect_msgs: '283' })
     expect(r.status).not.toBe(0)
-    expect(out(r)).toMatch(/10 message\(s\) to change, expected 283/)
+    expect(out(r)).toMatch(/12 message\(s\) to change, expected 283/)
   })
 
   it('apply: sample text rewritten, real messages untouched, ids / senders / times / counts unchanged, trigger back on; restore returns the old text', async () => {
@@ -136,12 +141,12 @@ describe.skipIf(!localPgEnabled())('H16 rewrite the sample chat text', () => {
     rmSync(backupDir, { recursive: true })
     const bk = spawnSync('bash', [join(MANUAL, 'h16_chat_text_backup.sh'), backupDir], { env: pgEnv(), encoding: 'utf8' })
     expect(bk.status, out(bk as never)).toBe(0)
-    expect(bk.stdout).toMatch(/chat_messages\s+10 rows/)
-    expect(bk.stdout).toMatch(/booking_status_history\s+2 rows/)
+    expect(bk.stdout).toMatch(/chat_messages\s+12 rows/)
+    expect(bk.stdout).toMatch(/booking_status_history\s+4 rows/)
     expect(statSync(backupDir).mode & 0o077).toBe(0)
     expect(readdirSync(backupDir).sort()).toEqual(['h16_booking_status_history.csv', 'h16_chat_messages.csv'])
 
-    const r = psql('h16_chat_text_fix.sql', { apply: '1', expect_msgs: '10', expect_reasons: '2' })
+    const r = psql('h16_chat_text_fix.sql', { apply: '1', expect_msgs: '12', expect_reasons: '4' })
     expect(r.status, out(r)).toBe(0)
     expect(r.stdout).toContain('apply=1: COMMIT')
     const after = await dump()
@@ -161,6 +166,9 @@ describe.skipIf(!localPgEnabled())('H16 rewrite the sample chat text', () => {
     expect(await text(ids['a-Booked'])).toBe('Đặt chỗ chuyển sang Đã thanh toán.')
     expect(await text(ids['a-Completed'])).toBe('Đặt chỗ chuyển sang Hoàn thành.')
     expect(await text(ids['a-Cancelled'])).toBe('Đặt chỗ chuyển sang Đã huỷ.')
+    // form c: a cancelled booking line (2 or 3 thousands groups in the amount)
+    expect(await text(ids['c-3groups'])).toBe('Đặt chỗ chuyển sang Đã huỷ.')
+    expect(await text(ids['c-2groups'])).toBe('Đặt chỗ chuyển sang Đã huỷ.')
     // form b: real experience name, group size from the text, date only when the booking is known, no sample words
     const withDate = [await text(ids['b-date-1']), await text(ids['b-date-2'])]
     expect(withDate[0]).toContain(`"${expName}"`); expect(withDate[0]).toContain('10')
@@ -173,11 +181,16 @@ describe.skipIf(!localPgEnabled())('H16 rewrite the sample chat text', () => {
     const noDate = await Promise.all(['b-nodate-1', 'b-nodate-2', 'b-nodate-3', 'b-nodate-4'].map(key => text(ids[key])))
     for (const t of noDate) { expect(t).toContain(`"${exp2Name}"`); expect(t).not.toMatch(/\d{2}\/\d{2}/) }
     expect(noDate[0]).toContain('8'); expect(noDate[1]).toContain('15'); expect(noDate[2]).toContain('20'); expect(noDate[3]).toContain('4')
-    for (const row of after.messages) expect(row.text ?? '').not.toMatch(SAMPLE)
+    for (const row of after.messages) {
+      expect(row.text ?? '').not.toMatch(SAMPLE)
+      expect(row.text ?? '').not.toMatch(/đoàn bên mình \d/) // the template reads "đoàn bên mình có N khách"
+    }
     const reasons = (await pg.pool.query('SELECT to_status, reason FROM booking_status_history ORDER BY history_id')).rows
     for (const row of reasons) expect(row.reason).not.toMatch(SAMPLE)
     expect(reasons.map(x => x.reason)).toContain('Khách đổi lịch')
     expect(reasons.map(x => x.reason)).toContain('Xưởng xác nhận đã nhận thanh toán.')
+    expect(reasons.map(x => x.reason)).toContain('Đoàn đã hoàn thành trải nghiệm.')
+    expect(reasons.map(x => x.reason)).toContain('Công ty lữ hành đổi kế hoạch.')
     expect(reasons.map(x => x.reason)).toContain('Đặt chỗ được giữ chờ thanh toán.')
     // the immutability trigger is enabled again
     expect((await one(`SELECT tgenabled FROM pg_trigger WHERE tgrelid='public.chat_messages'::regclass AND tgname='chat_message_immutable_trg'`)).tgenabled).toBe('O')
@@ -202,5 +215,8 @@ describe.skipIf(!localPgEnabled())('H16 rewrite the sample chat text', () => {
     const r = await pg.pool.query(`SELECT ((hashtextextended(g::text, 0) % 5) + 5) % 5 AS pick FROM (SELECT gen_random_uuid() g FROM generate_series(1, 200)) s`)
     expect(new Set(r.rows.map(x => x.pick)).size).toBe(5)
     expect(readFileSync(join(MANUAL, 'h16_chat_text_sets.sql'), 'utf8')).toContain('hashtextextended(m.message_id::text, 0)')
+    const sets = readFileSync(join(MANUAL, 'h16_chat_text_sets.sql'), 'utf8')
+    expect(sets.match(/đoàn bên mình có %s khách/g)).toHaveLength(2) // both variants (with and without a date)
+    expect(sets).not.toMatch(/đoàn bên mình %s/)
   })
 })

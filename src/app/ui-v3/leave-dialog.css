@@ -1,0 +1,11 @@
+/* "Rời trang khi chưa lưu?" box (H8). Same card look as the design of 07/12: white, #E2DED5 border, 14px radius. */
+.v3x-leave { position: fixed; inset: 0; z-index: 1200; background: rgba(15, 61, 42, .32); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.v3x-leave__box { box-sizing: border-box; width: 400px; max-width: 100%; background: #fff; border: 1px solid #E2DED5; border-radius: 14px; padding: 24px 28px; box-shadow: 0 12px 32px rgba(15, 61, 42, .18); font-family: Inter, system-ui, sans-serif; }
+.v3x-leave__title { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: #0F3D2A; }
+.v3x-leave__text { margin: 0 0 20px; font-size: 14px; color: #5F6B65; }
+.v3x-leave__actions { display: flex; justify-content: flex-end; gap: 12px; }
+.v3x-leave__btn { height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid #CFCAC0; background: #fff; color: #1E2F27; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+.v3x-leave__btn:hover { background: #F4F6F2; }
+.v3x-leave__btn--main { border-color: #24513A; background: #24513A; color: #fff; }
+.v3x-leave__btn--main:hover { background: #0F3D2A; }
+.v3x-leave__btn:focus-visible { outline: 3px solid #165235; outline-offset: 2px; }

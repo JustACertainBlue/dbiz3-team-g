@@ -83,6 +83,7 @@
 
 /* bottom bar */
 .v3h3-bar { position: sticky; bottom: 0; z-index: 10; background: #fff; border-top: 1px solid #E2DED5; }
+.v3h3-bar__count { font-size: 14px; color: #5F6B65; margin-right: auto; }
 .v3h3-bar__in { max-width: 880px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; box-sizing: border-box; }
 .v3h3-btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; padding: 0 18px; border: 1px solid #24513A; border-radius: 10px; background: #fff; color: #24513A; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 .v3h3-btn--main { padding: 0 22px; background: #24513A; color: #fff; }
@@ -91,7 +92,4 @@
 .v3h3-btn:disabled { opacity: .55; cursor: not-allowed; }
 .v3h3-btn:focus-visible { outline: 3px solid #165235; outline-offset: 2px; }
 
-/* Number box with its unit inside (design 07/12: "200.000 ₫", "90 phút", "14 khách"). */
-.v3h3 .v3h3-unit, .v3h3-page .v3h3-unit { position: relative; display: block; }
-.v3h3-unit .v3h3-in { padding-right: 56px; }
-.v3h3-unit__sfx { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #7A857E; font-size: 14px; pointer-events: none; }
+/* Number box with its unit inside: src/app/ui-v3/unit-input.css (moved there in H8). */

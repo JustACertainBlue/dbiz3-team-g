@@ -16,6 +16,8 @@
 .v3a-h2{margin:0 0 12px;font-size:24px;line-height:32px;font-weight:700;color:#0F3D2A}
 .v3a-name{margin:0;font-size:22px;line-height:30px;font-weight:700;color:#0F3D2A}
 .v3a-sm{margin:0;font-size:16px;line-height:23px}
+.v3a-chat-link{border:0;background:none;padding:0;text-align:left;color:#165235;text-decoration:underline;cursor:pointer;font-family:inherit}
+.v3a-chat-link:disabled,.v3a-chat-icon:disabled{opacity:.6;cursor:wait}
 .v3a-cap{margin:0;font-size:14px;line-height:20px;color:#5F6B64}
 .v3a-lbl{margin:12px 0 2px;font-size:15px;color:#5F6B64}
 .v3a-val{margin:0;font-size:18px;line-height:26px;font-weight:700;font-variant-numeric:tabular-nums}

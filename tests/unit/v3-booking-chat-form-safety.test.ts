@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 const SCOPED_FORMS = [
   'src/app/messages/page.tsx',
-  'src/app/provider/[providerId]/bookings/[bookingId]/BookingActionsBar.tsx',
+  'src/app/provider/[providerId]/bookings/[bookingId]/CancelDialog.tsx', // H9: the cancel form moved out of BookingActionsBar,
   'src/app/provider/[providerId]/bookings/new/CreateBookingForm.tsx',
   'src/app/provider/[providerId]/bookings/[bookingId]/edit/EditBookingForm.tsx',
   'src/app/agency/[agencyId]/bookings/[bookingId]/BookerForm.tsx',

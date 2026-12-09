@@ -11,9 +11,11 @@ export const CRAFT_LABELS: Record<string, string> = {
 }
 export const craftLabel = (value: string) => CRAFT_LABELS[value] ?? value
 
-/** Craft label of cards, page heads and craft filters (human review 2026-11-19, second round): the village's
- *  editorial_craft, else the Vietnamese label of the workshop's craft_type. */
-export function rowCraft(craftType: string | undefined, village: { editorial_craft?: string } | undefined): string {
+/** Craft label of cards, page heads and craft filters (human review 2026-11-19, second round): the typed name of a "Nghề khác"
+ *  workshop (H11), else the village's editorial_craft, else the Vietnamese label of the workshop's craft_type. */
+export function rowCraft(craftType: string | undefined, village: { editorial_craft?: string } | undefined, craftName?: string): string {
+  // H11: the name a workshop typed for "Nghề khác" (published version) wins over the village's craft; other groups ignore it.
+  if (craftType === 'Other' && craftName?.trim()) return craftName.trim()
   return village?.editorial_craft?.trim() || craftLabel(craftType ?? '')
 }
 

@@ -12,6 +12,7 @@ import { craftLabel, parseDistance, parseHighlights, parseStringList, SUITABLE_F
 import { initials } from '../../app/components/nav/nav-model'
 import { landscapeFirst, uniqueImages, type ImageRef } from '../prf/media-urls'
 import { WEEKDAY, computeWorkshopHighlights, workshopHours } from '@/lib/prf/workshop-highlights'
+import { experienceExtraInfo, extraInfoValue, providerExtraInfo } from '@/lib/prf/extra-info'
 
 const STATUS: Record<string, string> = { 'On hold': 'đang chờ thanh toán', Booked: 'đã đặt', Completed: 'hoàn tất', Cancelled: 'đã huỷ' }
 const HANOI_OFFSET = 7 * 3_600_000
@@ -72,7 +73,10 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
   const hours = hoursOf(seed, providerId)
   const founded = Number(provider.founded_year)
   const km = parseDistance(village.distance_km)
-  const child = own.map(row => row.experience.child_policy).find(Boolean) ?? ''
+  // H11: "Thông tin thêm" (provider_profiles.extra_info; only while it is NULL the old parking_note) and the first "Trẻ em" item of the experiences.
+  const extra = providerExtraInfo(provider)
+  const parking = extraInfoValue(extra, 'Đỗ xe')
+  const child = own.map(row => extraInfoValue(experienceExtraInfo(row.experience), 'Trẻ em')).find(Boolean) ?? ''
 
   let together: ProviderView['together'] = null
   if (viewer.kind === 'agency') {
@@ -95,7 +99,7 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
     { label: 'Giờ nhận đoàn', value: openingHoursText((seed.provider_operating_hours ?? []).filter(row => row.provider_id === providerId)) },
     { label: 'Sức chứa', value: max > 0 ? `Tối đa ${max} khách mỗi ca, nhiều ca liên tiếp trong ngày` : '' },
     { label: 'Ngôn ngữ hướng dẫn', value: languages.join(', ') },
-    { label: 'Đỗ xe', value: provider.parking_note ?? '' },
+    ...extra,
     { label: 'Thanh toán', value: payments ? 'Mã QR, tiền vào thẳng tài khoản của xưởng' : '' },
     { label: 'Điện thoại', value: isAgency ? contact.phone_number ?? '' : '' },
     { label: 'Email', value: isAgency ? contact.business_email ?? '' : '' },
@@ -103,7 +107,7 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
 
   const faq = [
     ...(max > 0 ? [{ q: 'Xưởng nhận đoàn bao nhiêu khách?', a: `Mỗi ca tối đa ${max} khách. Đoàn đông hơn có thể chia thành nhiều ca liên tiếp, bạn nhắn xưởng để sắp xếp.` }] : []),
-    ...(provider.parking_note ? [{ q: 'Xe đoàn đỗ ở đâu?', a: provider.parking_note }] : []),
+    ...(parking ? [{ q: 'Xe đoàn đỗ ở đâu?', a: parking }] : []),
     ...(child ? [{ q: 'Trẻ nhỏ tham gia được không?', a: child }] : []),
     { q: 'Làm sao liên hệ với xưởng?', a: 'Công ty lữ hành đã đăng nhập nhắn tin trực tiếp với xưởng ở mục Tin nhắn. Số điện thoại và email hiện trên trang này sau khi đăng nhập.' },
     ...(hours ? [{ q: 'Xưởng có nhận đoàn cuối tuần?', a: `${hours.closed.length ? `Hiện xưởng nghỉ ${hours.closed.join(' và ')}.` : 'Xưởng nhận đoàn cả tuần.'} Lịch trống luôn cập nhật theo lịch của xưởng.` }] : []),
@@ -117,7 +121,7 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
     ? uniqueImages([...workshopImages, ...own.flatMap(row => experienceImages(seed, row.experience.experience_id))])
     : landscapeFirst(uniqueImages(own.flatMap(row => experienceImage(seed, row.experience.experience_id) ?? []))).slice(0, 5)
 
-  const craft = rowCraft(version.craft_type, village)
+  const craft = rowCraft(version.craft_type, village, version.craft_name)
   const otherVillages = all.filter(row => row.village.village_id !== village.village_id && row.version.craft_type === version.craft_type)
   return {
     id: providerId, initials: initials(version.business_name), eyebrow: [craft, formatVillageName(village.name)].filter(Boolean).join(' · ').toUpperCase(),

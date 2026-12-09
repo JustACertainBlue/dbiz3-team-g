@@ -72,3 +72,9 @@
 .prf128 .xe-btn--main { border: 0; padding: 0 22px; background: #24513A; color: #fff; }
 .prf128 .xe-btn--main:disabled { opacity: .5; cursor: not-allowed; }
 .prf128 .xe-btn:focus-visible { outline: 3px solid #165235; outline-offset: 2px; }
+
+/* H11: "Tên nghề" under the craft group, error line, and the "Từ các trải nghiệm · Tự tổng hợp" heading of the read-only facts (design 08/12). */
+.prf128 .xe-in--bad { border-color: #B42318; }
+.prf128 .xe-err { font-size: 13px; color: #B42318; }
+.prf128 .xe-sync { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.prf128 .xe-extra-wrap { border-top: 1px solid #E2DED5; padding-top: 18px; }

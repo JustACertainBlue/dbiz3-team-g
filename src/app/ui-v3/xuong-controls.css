@@ -38,3 +38,25 @@
 .v3x-hl__in { box-sizing: border-box; width: 100%; height: 38px; border: 1px solid #CFCAC0; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; color: #1E2F27; background: #fff; }
 .v3x-hl__in--title { font-size: 15px; font-weight: 600; }
 .v3x-hl__in:focus-visible { outline: 3px solid #165235; outline-offset: 1px; }
+
+/* ExtraInfoField "Thông tin thêm" (design 08/12 01-sua-ho-so-xuong, 02-sua-trai-nghiem). */
+.v3x-extra { display: flex; flex-direction: column; gap: 12px; }
+.v3x-extra__head { display: flex; align-items: center; gap: 10px; }
+.v3x-extra__title { font-size: 15px; font-weight: 500; color: #1E2F27; }
+.v3x-extra__hint { font-size: 13px; color: #5F6B65; }
+.v3x-extra__add { margin-left: auto; }
+.v3x-extra__row { display: flex; gap: 10px; align-items: flex-start; }
+.v3x-extra__cell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.v3x-extra__cell--label { flex: 0 0 170px; }
+.v3x-extra__in { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid #CFCAC0; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 15px; color: #1E2F27; background: #fff; }
+.v3x-extra__in--label { font-weight: 500; }
+.v3x-extra__ta { padding: 11px 14px; line-height: 1.45; resize: vertical; height: auto; }
+.v3x-extra__in:focus-visible { outline: 3px solid #165235; outline-offset: 1px; }
+.v3x-extra__in--bad { border-color: #B42318; }
+.v3x-extra__err { font-size: 13px; color: #B42318; }
+.v3x-extra__rm { width: 40px; height: 44px; }
+.v3x-extra__tips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.v3x-extra__tiplb { font-size: 13px; color: #5F6B65; }
+.v3x-extra__tip { height: 30px; padding: 0 12px; border: 1px dashed #9FB3A6; border-radius: 999px; background: #fff; color: #24513A; font: inherit; font-size: 13px; cursor: pointer; }
+.v3x-extra__tip:hover { background: #F4F6F2; }
+.v3x-extra__tip:focus-visible { outline: 3px solid #165235; outline-offset: 2px; }

@@ -44,7 +44,7 @@ export default async function AdminProviderDetail({ params }: { params: { id: st
   const canDecide = pending && session.adminType === 'UBND'
   const tone = pending ? 'warn' : state.review_status === 'Verified' ? 'success' : 'warn'
   const rows: Array<[string, string]> = [
-    ['Mã đăng ký kinh doanh', String(version?.business_registration_number || '')], ['Làng nghề', String(village?.name || '')], ['Nghề', rowCraft(String(version?.craft_type || ''), village as { editorial_craft?: string } | undefined)],
+    ['Mã đăng ký kinh doanh', String(version?.business_registration_number || '')], ['Làng nghề', String(village?.name || '')], ['Nghề', rowCraft(String(version?.craft_type || ''), village as { editorial_craft?: string } | undefined, String(version?.craft_name || ''))],
     ['Địa chỉ', String(version?.location_address || '')], ['Nghệ nhân', readable(version?.artisan_names)],
     ['Liên hệ', [contact.phone_number, contact.business_email].filter(Boolean).join(' · ')], ['Mô tả', String(version?.description || '')],
   ]

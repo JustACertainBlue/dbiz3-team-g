@@ -319,3 +319,47 @@ describe('egress | workshop booking detail (/provider/[id]/bookings/[id], refres
     expect(meter.byTable.experience_discount_rules ?? 0).toBeLessThanOrEqual(json().all('experience_discount_rules').filter(row => row.experience_id === 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69').length)
   })
 })
+
+describe('egress | H11 "Thông tin thêm" and "Tên nghề" (no new query, no new scan)', () => {
+  beforeEach(() => json().reset())
+  const OWNER_PROVIDER = '50f2c8fc-3f94-5c6e-b3e3-a1bfb13c5374'
+  const EXPERIENCE = 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69'
+  const measure = async <T>(work: () => Promise<T>) => {
+    json().reset()
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, work)
+    return { rows: meter.rows, queries: meter.queries, scans: { ...meter.scans }, atomic: meter.atomic, lockKeys: [...meter.lockKeys], legacy: meter.legacy, keyedWrites: meter.keyedWrites }
+  }
+
+  it('saving the workshop list costs the same queries, rows, locks and keyed writes as saving the old Đỗ xe text', async () => {
+    const { updateProviderProfile } = await import('@/lib/prf/provider-service')
+    const { providerSession, SEED_IDS } = await import('../prf/helpers/mockSession')
+    const owner = providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId)
+    const old = await measure(() => updateProviderProfile(OWNER_PROVIDER, owner, { parking_note: 'Bãi xe' }))
+    const next = await measure(() => updateProviderProfile(OWNER_PROVIDER, owner, { extra_info: [{ label: 'Đỗ xe', value: 'Bãi xe' }, { label: 'Wifi', value: 'Có' }] }))
+    report('save workshop extra_info', { ...next, bytes: 0 })
+    expect(next).toEqual(old)
+    expect(next.lockKeys.every(key => key.includes(':')), `bare table-name lock in ${next.lockKeys}`).toBe(true)
+    expect(next.lockKeys).toContain(`provider:${OWNER_PROVIDER}`)
+  })
+
+  it('saving the experience list costs the same as saving the old Trẻ em text', async () => {
+    const { updateExperience } = await import('@/lib/prf/experience-service')
+    const { providerSession, SEED_IDS } = await import('../prf/helpers/mockSession')
+    const owner = providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId)
+    const old = await measure(() => updateExperience(EXPERIENCE, owner, { child_policy: 'Từ 6 tuổi' } as never))
+    const next = await measure(() => updateExperience(EXPERIENCE, owner, { extra_info: [{ label: 'Trẻ em', value: 'Từ 6 tuổi' }] } as never))
+    report('save experience extra_info', { ...next, bytes: 0 })
+    expect(next).toEqual(old)
+  })
+
+  it('the AI candidate list carries both lists from rows it already reads: three tables, one scan each, nothing else', async () => {
+    const { loadExperiences } = await import('@/lib/db/seed-loader')
+    const { store, meter } = countingStore()
+    const list = await withApplicationStore(store, () => loadExperiences())
+    report('loadExperiences', meter)
+    expect(Object.keys(meter.byTable).sort()).toEqual(['experiences', 'provider_profile_versions', 'provider_profiles'])
+    for (const table of Object.keys(meter.byTable)) expect(meter.scans[table], table).toBe(1)
+    expect(list.length).toBeGreaterThan(0)
+  })
+})

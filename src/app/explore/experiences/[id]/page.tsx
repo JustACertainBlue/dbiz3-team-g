@@ -37,7 +37,7 @@ export default async function ExperienceEntry({ params, searchParams }: { params
       <SearchBar q={query.q} date={query.date} guests={query.guests ? String(query.guests) : ''} label="Sửa tìm kiếm" />
       <nav aria-label="Đường dẫn" className="v3-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href="/explore/search">Khám phá</Link><span aria-hidden="true">›</span><Link href={`/village/${view.villageId}`}>{view.villageName}</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav>
     </div>
-    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, { href: '#hoi-dap', label: 'Câu hỏi thường gặp' }]} />
+    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
 
     <ExperienceDetailBody view={view} mode={isAgency ? 'agency' : 'guest'} query={query} slots={slots} week={week} dateLong={dateLong} />
   </div>;

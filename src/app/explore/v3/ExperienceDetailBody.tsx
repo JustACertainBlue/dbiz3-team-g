@@ -144,11 +144,11 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
         chips={[`Trải nghiệm khác ở ${view.villageName}`, 'Trải nghiệm cho 20 học sinh', 'Trải nghiệm tương tự ở làng nghề khác']} />, true)}
     </section>
 
-    <section id="hoi-dap" className="hab-band v3d-sec v3d-sec--last">
+    {view.faq.length > 0 && <section id="hoi-dap" className="hab-band v3d-sec v3d-sec--last">
       <h2 className="v3-h2">Câu hỏi thường gặp về {view.name}</h2>
       <div className="v3d-faqg">{[view.faq.slice(0, Math.ceil(view.faq.length / 2)), view.faq.slice(Math.ceil(view.faq.length / 2))].map((column, index) => <div key={index} className="v3d-faqc">
         {column.map(item => <details key={item.q} className="v3d-fq"><summary>{item.q}</summary><p>{item.a}</p></details>)}
       </div>)}</div>
-    </section>
+    </section>}
   </>
 }

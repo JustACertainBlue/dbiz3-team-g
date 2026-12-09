@@ -227,7 +227,7 @@
 .v3d-tabs a.is-active { color: var(--c-primary-dark); border-bottom-color: var(--c-primary-dark); }
 .v3d-sec { padding-top: 48px; scroll-margin-top: 16px; }
 .v3d-sec--top { padding-top: 24px; }
-.v3d-sec--last { padding-bottom: 72px; }
+.v3d-sec--last, .v3d-sec:last-child { padding-bottom: 72px; } /* H15: the FAQ section may be hidden, so the section that ends the page keeps the space */
 .v3d-titlebar { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
 .v3d-eyebrow { margin: 0; font: 700 14px/20px var(--font-body); color: var(--c-accent); letter-spacing: .08em; }
 .v3d-h1 { margin: 6px 0 0; font: 700 38px/46px var(--font-body); color: var(--c-primary-dark); }

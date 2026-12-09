@@ -33,6 +33,8 @@ export const ProviderProfilePatchSchema = z.object({
   // H11 "Thông tin thêm": the shape only; the rules (names, 10 rows, lengths, duplicates) are checked by extra-info.ts with the wording of the form.
   extra_info: z.array(z.object({ label: z.string(), value: z.string() })).max(50).optional(),
   craft_name: z.string().max(200).optional(),
+  // H15 "Câu hỏi thường gặp": the shape only; the rules (10 rows, lengths, duplicates) are checked by faq.ts with the wording of the form.
+  faq: z.array(z.object({ q: z.string(), a: z.string() })).max(50).optional(),
   founded_year: z.number().int().min(1000).max(2100).nullable().optional(),
   // provider_profiles.highlights (Xưởng D2): up to 4 {title, sub}; null or [] clears them and the page computes them again.
   highlights: z.array(z.object({ title: z.string().trim().min(1).max(80), sub: z.string().trim().max(160).optional() })).max(4).nullable().optional(),

@@ -18,6 +18,7 @@ import { getAuthHeaders } from '@/lib/prf/client-session'
 import { readSessionContext } from '@/lib/auth/client-session'
 import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
 import { extraInfoError } from '@/lib/prf/extra-info'
+import { faqError } from '@/lib/prf/faq'
 import useExperienceChanges from '../useExperienceChanges'
 
 export default function AddExperiencePage({
@@ -76,7 +77,7 @@ export default function AddExperiencePage({
 
   const save = async () => {
     // "Thông tin thêm": a row with a name but no content (or the reverse), or a repeated name, stops the save and is marked on its row.
-    if (extraInfoError(content.extra_info)) { setShowExtraErrors(true); return }
+    if (extraInfoError(content.extra_info) || faqError(content.faq)) { setShowExtraErrors(true); return }
     setSaving(true)
     if (!authorized) return fail('Chỉ tài khoản xưởng này mới được thêm trải nghiệm.')
     const missing = missingCategories(images)

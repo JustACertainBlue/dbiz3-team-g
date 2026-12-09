@@ -9,7 +9,7 @@ import { ExperienceCancellationField, ExperienceDiscountsField } from './Experie
 import ExperienceChip from './ExperienceChip'
 import ExperienceLocationField from './ExperienceLocationField'
 import ExperienceImagesField, { type ExperienceImageItem } from './ExperienceImagesField'
-import { SuitableCard, InclusionsCard, ExtraInfoPolicyField } from './ExperienceContentFields'
+import { SuitableCard, InclusionsCard, ExtraInfoPolicyField, FaqCard } from './ExperienceContentFields'
 import ExperienceUnitInput from '@/app/ui-v3/ExperienceUnitInput'
 import HighlightsField from '@/app/ui-v3/HighlightsField'
 import { parseWholeNumber } from '@/lib/prf/number-format'
@@ -111,5 +111,7 @@ export default function ExperienceFormBody(p: Props) {
         <div className="v3x-fact"><span>Thanh toán</span><strong>Trực tiếp cho xưởng</strong></div>
       </div>
     </section>
+
+    <FaqCard value={p.content} onChange={p.setContent} showErrors={p.showExtraErrors} />
   </>
 }

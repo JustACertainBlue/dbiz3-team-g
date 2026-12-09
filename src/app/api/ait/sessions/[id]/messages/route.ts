@@ -99,7 +99,7 @@ async function handlePost(
       if (!isRetry) {
         const cleaned = sanitizeInput(body.text)
         if (!cleaned.ok) {
-          const isVi = isVietnameseText(String(body.text ?? ''))
+          const isVi = cleaned.reason === 'no_valid_content' || isVietnameseText(String(body.text ?? ''))
           return NextResponse.json({
             error_code: 'INVALID_MESSAGE',
             error: 'Invalid message',

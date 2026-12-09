@@ -18,6 +18,15 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 163: 09/12 Copilot SDK — fix AIT CI failures (`fix/ait-discovery-safety-net`)
+
+| Field | Value |
+|---|---|
+| Change | Markup-only requests now use the default Vietnamese validation message when no user language can be inferred. The revoked-session test now revokes the exact session identified by the cookie token hash (and verifies it was live first). The route-coverage scanner now recognizes HTTP status expressions instead of treating numeric limits such as `> 500` and `slice(-500)` as HTTP 500 responses. |
+| Tests first | Reproduced all three CI failures with `npx.cmd vitest run tests/integration/ait-ai-guard.test.ts tests/integration/ait-matching-access.test.ts tests/unit/route-error-coverage.test.ts`: 3 failed / 15 passed. |
+| Checks | The same selector passed: 3 files / 19 tests. `npm.cmd run lint`: passed after `npm.cmd ci` synchronized dependencies from the merged lockfile. `git diff --check`: passed. AI tests used fake clients; no replay or real LLM inference was run. Local Node was v24.19.0; the project engine specifies Node 22.x. |
+| Changed files | `src/app/api/ait/sessions/[id]/messages/route.ts`, `tests/integration/ait-matching-access.test.ts`, `tests/unit/route-error-coverage.test.ts`, and `docs/build/build-log.md`. |
+
 ### Entry 162: 09/12 Copilot SDK — resolve AIT conflicts with `main` (`fix/ait-discovery-safety-net`)
 
 | Field | Value |

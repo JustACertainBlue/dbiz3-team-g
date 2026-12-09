@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST as matching } from '@/app/api/ait/matching/route'
-import { authenticateAccount, PRODUCT_SESSION_COOKIE } from '@/lib/auth/product-session'
+import { authenticateAccount, hashProductSessionToken, PRODUCT_SESSION_COOKIE } from '@/lib/auth/product-session'
 import { demoRepository } from '@/lib/db/application-store'
 import { demoRepository as fixtureRepository } from '@/lib/demo/json-repository'
 
@@ -58,7 +58,14 @@ describe('AIT matching API access by role', () => {
 
   it('ACC-04 | a revoked session gets 401', async () => {
     const cookie = await login(AGENCY)
-    fixtureRepository().update('sessions', () => true, { revoked_at: T0.toISOString() })
+    expect((await call(cookie)).status).toBe(200)
+    const token = cookie.slice(PRODUCT_SESSION_COOKIE.length + 1)
+    const revoked = fixtureRepository().update(
+      'sessions',
+      row => row.token_hash === hashProductSessionToken(token),
+      { revoked_at: T0.toISOString() },
+    )
+    expect(revoked).toBeDefined()
     expect((await call(cookie)).status).toBe(401)
   })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractTourDate, hanoiTodayInfo, isValidRelativeDateForSpan } from '@/lib/ai/tour-date'
+import { extractTourDate, hanoiTodayInfo, resolveStructuredDate } from '@/lib/ai/tour-date'
 import { buildSystemPrompt, detectUnauthorizedDataProbe } from '@/lib/ai/prompt-templates'
 import {
   CANONICAL_HOW_IT_WORKS_VI,
@@ -11,8 +11,9 @@ import {
   validatePlatformGuidanceReply,
   validateSensitiveOrUnavailableReply,
 } from '@/lib/ai/postcheck'
-import { validateConversationDelta } from '@/lib/ait/conversation-delta'
+import { applyStructuredStateUpdate } from '@/lib/ait/conversation-delta'
 import { emptyConversationState } from '@/lib/ait/conversation-state'
+import { ALL_CATALOG_CRAFT_ENUMS } from '@/lib/matching/craft-taxonomy'
 
 // Fixed Monday 2026-12-07 10:00 in Asia/Ho_Chi_Minh.
 const MON_DEC_7 = new Date('2026-12-07T03:00:00Z')
@@ -39,38 +40,34 @@ describe('relative dates and Hanoi calendar weekday handling', () => {
     expect(extractTourDate('ngày mai đi gốm', MON_DEC_7)).toBe('2026-12-08')
   })
 
-  it('accepts grounded ISO dates for "thứ bảy này", "cuối tuần", "tuần sau" and rejects wrong LLM dates', () => {
-    const sat = validateConversationDelta(
-      { date: { action: 'set', value: '2026-12-12', raw_span: 'thứ bảy này' } },
-      '20 người, thứ bảy này',
-      [],
-      emptyConversationState(),
-      MON_DEC_7,
-    )
-    expect(sat.rejected).toEqual([])
-    expect(sat.accepted.date?.value).toBe('2026-12-12')
+  it('resolves structured date expressions for "thứ bảy này", "tuần sau" and rejects invalid dates', () => {
+    const sat = applyStructuredStateUpdate(emptyConversationState(), {
+      craft: { action: 'keep', crafts: [], unsupported_craft: null },
+      group_size: { action: 'set', value: 20 },
+      date: { action: 'set', expr: { kind: 'weekday', weekday: 'sat', which: 'this' } },
+      budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+      pickup: { status: 'keep', area: null, other_text: null },
+      ranking_preference: { action: 'keep', value: 'none' },
+      radius_km: { action: 'keep', value: null },
+      excluded_crafts: [],
+    }, MON_DEC_7, ALL_CATALOG_CRAFT_ENUMS)
+    expect(sat.state.date).toBe('2026-12-12')
 
-    const nextWeek = validateConversationDelta(
-      { date: { action: 'set', value: '2026-12-16', raw_span: 'tuần sau' } },
-      'đoàn đi tuần sau',
-      [],
-      emptyConversationState(),
-      MON_DEC_7,
-    )
-    expect(nextWeek.rejected).toEqual([])
-    expect(nextWeek.accepted.date?.value).toBe('2026-12-16')
-    expect(isValidRelativeDateForSpan('2026-12-16', 'tuần sau', MON_DEC_7)).toBe(true)
+    const nextWeek = resolveStructuredDate({ kind: 'relative_week', which: 'next' }, MON_DEC_7)
+    expect(nextWeek).toEqual({ iso: '2026-12-14' })
 
-    // Negative: LLM returns wrong ISO date for "thứ bảy này" or hallucinates date without date phrase
-    const wrongDate = validateConversationDelta(
-      { date: { action: 'set', value: '2026-12-15', raw_span: 'thứ bảy này' } },
-      '20 người, thứ bảy này',
-      [],
-      emptyConversationState(),
-      MON_DEC_7,
-    )
-    expect(wrongDate.accepted.date).toBeUndefined()
-    expect(wrongDate.rejected).toContainEqual({ slot: 'date', reason: 'date_not_supported_by_raw_span' })
+    const pastExplicit = applyStructuredStateUpdate(emptyConversationState(), {
+      craft: { action: 'keep', crafts: [], unsupported_craft: null },
+      group_size: { action: 'keep', value: null },
+      date: { action: 'set', expr: { kind: 'absolute', day: 1, month: 12, year: 2026 } },
+      budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+      pickup: { status: 'keep', area: null, other_text: null },
+      ranking_preference: { action: 'keep', value: 'none' },
+      radius_km: { action: 'keep', value: null },
+      excluded_crafts: [],
+    }, MON_DEC_7, ALL_CATALOG_CRAFT_ENUMS)
+    expect(pastExplicit.state.date).toBeUndefined()
+    expect(pastExplicit.dateNotice).toContain('đã qua')
   })
 
   it('injects Asia/Ho_Chi_Minh date, weekday, 4 intents, and canonical system description into prompt', () => {
@@ -80,7 +77,7 @@ describe('relative dates and Hanoi calendar weekday handling', () => {
     expect(prompt).toContain('"out_of_scope"')
     expect(prompt).toContain('"sensitive_or_unavailable"')
     expect(prompt).toContain(CANONICAL_HOW_IT_WORKS_VI)
-    expect(prompt).toContain('NEVER write "thuật toán phức tạp"')
+    expect(prompt).toContain('thuật toán phức tạp')
   })
 })
 

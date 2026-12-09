@@ -12,7 +12,8 @@
 import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/ai/safe-error'
 import { sessionContextFromRequest } from '@/lib/auth/session'
-import { getMatchingSession } from '@/lib/matching/session-service'
+import { getMatchingSession, getMessages } from '@/lib/matching/session-service'
+import { isVietnameseText } from '@/lib/ai/llm-service'
 import { getVerifiedCandidates } from '@/lib/matching/candidate-repo'
 import { applyHardConstraints } from '@/lib/matching/constraint-engine'
 import { rankCandidates } from '@/lib/matching/scoring-engine'
@@ -26,10 +27,21 @@ import { loadExploreRuntime } from '@/lib/explore/seed-repository'
 import { listableRows } from '@/lib/explore/v3-home'
 import { craftDisplay, matchingCardView, profileGuests } from '@/lib/matching/card-data'
 import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
-import { craftLabelVi } from '@/lib/ai/turn-guards'
-import { classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
+import { craftLabelFor, craftLabelVi } from '@/lib/ai/turn-guards'
+import { classifyCandidateCraft, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
+import { loadConversationState, saveConversationState } from '@/lib/ai/conversation-store'
+import { buildTourPreferenceProfile } from '@/lib/ai/extractor'
+import { applyConversationState } from '@/lib/ait/conversation-state'
+import { evaluateSameDayCombination } from '@/lib/matching/same-day-availability'
+import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
+import {
+  coordinatesForVillage,
+  estimateDistanceKm,
+  findPickupLocationByName,
+} from '@/lib/ai/pickup-locations'
 
 export async function POST(request: Request) {
+  let language: 'English' | 'Vietnamese' = 'Vietnamese'
   try {
     // Authorize before reading the body (contract: authorize → validate → read/write).
     const actor = (await sessionContextFromRequest(request))
@@ -43,7 +55,45 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Matching session access denied' }, { status: 403 })
       }
     }
-    const profile = body.tour_preference_profile
+    if (body.language === 'English' || body.language === 'Vietnamese') {
+      language = body.language
+    } else if (body.session_id) {
+      const latestAgency = (await getMessages(body.session_id)).filter(message => message.sender === 'Agency').at(-1)
+      if (latestAgency?.text) language = isVietnameseText(latestAgency.text) ? 'Vietnamese' : 'English'
+    }
+    const isVi = language === 'Vietnamese'
+    const sessionState = typeof body.session_id === 'string'
+      ? await loadConversationState(body.session_id)
+      : undefined
+    const suggestionsOnly = body.suggestions_only === true
+    const excludedIdsValue = body.exclude_experience_ids
+    if (
+      excludedIdsValue !== undefined
+      && (!Array.isArray(excludedIdsValue)
+        || excludedIdsValue.length > 500
+        || excludedIdsValue.some((id: unknown) => typeof id !== 'string' || id.length < 1 || id.length > 100))
+    ) {
+      return NextResponse.json({ error: 'Invalid excluded experience list' }, { status: 400 })
+    }
+    const excludedIds = new Set<string>([
+      ...(excludedIdsValue ?? []),
+      ...(sessionState?.shown_experience_ids ?? []),
+    ])
+    const selectedExperienceId = body.selected_experience_id
+    if (selectedExperienceId !== undefined && (typeof selectedExperienceId !== 'string' || selectedExperienceId.length < 1 || selectedExperienceId.length > 100)) {
+      return NextResponse.json({ error: 'Invalid selected experience' }, { status: 400 })
+    }
+    let profile = body.tour_preference_profile
+    if (!profile && suggestionsOnly && typeof body.session_id === 'string') {
+      const state = sessionState!
+      profile = await buildTourPreferenceProfile(applyConversationState({}, state), {
+        villages: state.exclusions.villages,
+        crafts: state.exclusions.crafts,
+      }, {
+        cheapest: state.ranking_preferences?.cheapest === true,
+        nearest: state.ranking_preferences?.nearest === true,
+      })
+    }
 
     if (!profile) {
       return NextResponse.json(
@@ -62,20 +112,42 @@ export async function POST(request: Request) {
     const allExperiences = await loadExperiences()
     const expMap = new Map(allExperiences.map(e => [e.experience_id, e]))
 
+    const rawOrigin = profile.hard_constraints?.origin
+    const originName = typeof rawOrigin?.origin_address === 'string'
+      ? rawOrigin.origin_address
+      : typeof rawOrigin?.address === 'string'
+        ? rawOrigin.address
+        : undefined
+    const resolvedPickup = originName ? findPickupLocationByName(originName) : undefined
+    const pickupCoords = typeof rawOrigin?.lat === 'number' && typeof rawOrigin?.lng === 'number'
+      ? { lat: rawOrigin.lat, lng: rawOrigin.lng }
+      : resolvedPickup
+        ? { lat: resolvedPickup.lat, lng: resolvedPickup.lng }
+        : undefined
+    const pickupLabel = resolvedPickup?.address ?? originName
+
     const enrichedCandidates = rawCandidates.map(c => {
       const exp = expMap.get(c.experience_id)
       // Derive village name from experience_location_address (last 2 segments before city)
       const village_name = exp?.experience_location_address?.split(',')[1]?.trim() ?? ''
       const card = matchingCardView(exploreSeed, c.experience_id, profileGuests(profile))
-      const distanceText = card?.distance.match(/([\d.,]+)\s*km/i)?.[1]
-      const distance_km = distanceText
-        ? Number(distanceText.replace(/\./g, '').replace(',', '.'))
+      const defaultDistanceText = card?.distance.match(/([\d.,]+)\s*km/i)?.[1]
+      const defaultDistanceKm = defaultDistanceText
+        ? Number(defaultDistanceText.replace(/\./g, '').replace(',', '.'))
         : undefined
+      const villageCoords = pickupCoords
+        ? coordinatesForVillage(village_name, exp?.experience_location_address ?? c.experience_location_address)
+        : undefined
+      const pickupDistanceKm = pickupCoords && villageCoords
+        ? estimateDistanceKm(pickupCoords, villageCoords)
+        : undefined
+      const distance_km = pickupDistanceKm ?? defaultDistanceKm
       return {
         ...c,
         village_name,
         provider_name: c.provider_name || '',
         distance_km,
+        ...(pickupDistanceKm !== undefined ? { pickup_distance_km: pickupDistanceKm } : {}),
         recommendation_facts: {
           experience_name: card?.name || c.name,
           craft: card?.craft || c.craft_type,
@@ -83,6 +155,7 @@ export async function POST(request: Request) {
           price_per_person: c.price_per_person,
           group_price: card?.price,
           distance_km,
+          ...(pickupLabel && pickupDistanceKm !== undefined ? { pickup_origin: pickupLabel } : {}),
           duration_minutes: c.duration_minutes,
           schedule: card?.availability?.text,
           highlights: card?.highlights?.map(text => text.trim()).filter(Boolean) ?? [],
@@ -95,6 +168,9 @@ export async function POST(request: Request) {
         },
       }
     })
+    const candidatesForSearch = enrichedCandidates.filter(candidate =>
+      !excludedIds.has(candidate.experience_id) || candidate.experience_id === selectedExperienceId,
+    )
 
     // 2. Apply hard constraints: capacity + budget (BR-005)
     const matchingAttributes: unknown[] = Array.isArray(profile.matching_attributes) ? profile.matching_attributes : []
@@ -106,25 +182,61 @@ export async function POST(request: Request) {
         : []
     }))]
     const constraints = { ...(profile.hard_constraints || {}), craft_preferences: requestedCrafts }
-    const craftCandidates = enrichedCandidates.filter(candidate => matchesCraftPreferences(candidate, requestedCrafts))
-    const filtered = await applyHardConstraints(enrichedCandidates, constraints)
-    const eligible = filtered.eligible_candidates
+    const craftCandidates = candidatesForSearch.filter(candidate => matchesCraftPreferences(candidate, requestedCrafts))
+    const filtered = await applyHardConstraints(candidatesForSearch, constraints)
+    const nearestRequested = profile.ranking_preferences?.nearest === true
+    const nearestPool = nearestRequested && requestedCrafts.length > 0
+      ? await applyHardConstraints(candidatesForSearch, { ...constraints, craft_preferences: [] })
+      : filtered
+    const eligible = nearestPool.eligible_candidates
+    const craftEligibility = await Promise.all(requestedCrafts.map(async craft => {
+      const byCraft = await applyHardConstraints(candidatesForSearch, { ...constraints, craft_preferences: [craft] })
+      return { craft, candidates: byCraft.eligible_candidates }
+    }))
+    const missingCrafts = craftEligibility.filter(item => item.candidates.length === 0).map(item => item.craft)
 
     // 3. Score + rank surviving candidates (FR-007) and drop those below 60/100 (BR-020, #30)
-    const ranked = applyScoreThreshold(await rankCandidates(eligible, profile))
+    let ranked = applyScoreThreshold(await rankCandidates(eligible, profile))
+    let selectedCandidate: typeof enrichedCandidates[number] | undefined
+    if (selectedExperienceId) {
+      selectedCandidate = enrichedCandidates.find(candidate => candidate.experience_id === selectedExperienceId)
+      if (!selectedCandidate) {
+        return NextResponse.json({ error: 'Selected experience is unavailable' }, { status: 404 })
+      }
+      const { craft_preferences: _craftPreferences, ...withoutCraft } = constraints
+      const selectedCheck = await applyHardConstraints([selectedCandidate], { ...withoutCraft, craft_preferences: [] })
+      if (selectedCheck.eligible_candidates.length === 0) {
+        return NextResponse.json({ error: 'Selected experience no longer meets the tour constraints' }, { status: 409 })
+      }
+      const selectedRanked = await rankCandidates([selectedCandidate], profile)
+      ranked = [
+        ...selectedRanked,
+        ...ranked.filter(candidate => candidate.experience_id !== selectedExperienceId),
+      ]
+    }
 
     // 4. No candidate left → relaxation suggestions (BR-011, FR-012, #23, #24)
     if (ranked.length === 0) {
       const availableCraftKeys = [...new Set(
-        enrichedCandidates
+        candidatesForSearch
           .map(candidate => classifyCandidateCraft(candidate))
           .filter((craft): craft is string => Boolean(craft))
       )]
-      const availableCrafts = availableCraftKeys.map(craftLabelVi)
+      const availableCrafts = availableCraftKeys.map(craft => craftLabelFor(craft, isVi))
       const availableCraftsText = availableCrafts.length > 0
-        ? `Hiện hệ thống đang có các nghề: ${availableCrafts.join(', ')}.`
+        ? (isVi
+          ? `Hiện hệ thống đang có các nghề: ${availableCrafts.join(', ')}.`
+          : `The platform currently has these crafts: ${availableCrafts.join(', ')}.`)
         : ''
 
+      if (suggestionsOnly) {
+        return NextResponse.json({
+          top_matches: [],
+          additional_suggestions: [],
+          suggestions_exhausted: true,
+          missing_crafts: missingCrafts.map(craftLabelVi),
+        })
+      }
       if (requestedCrafts.length > 0 && craftCandidates.length === 0) {
         const label = requestedCrafts.map(craftLabelVi).join(' / ')
         return NextResponse.json({
@@ -132,6 +244,7 @@ export async function POST(request: Request) {
           additional_suggestions: [],
           available_crafts: availableCrafts,
           available_crafts_text: availableCraftsText,
+          missing_crafts: missingCrafts.map(craftLabelVi),
           relaxation_suggestions: {
             relaxation_suggestions: [],
             conversation_prompt: `Hiện chưa có trải nghiệm nghề ${label} trong danh sách xưởng đã xác minh.`,
@@ -139,15 +252,17 @@ export async function POST(request: Request) {
         })
       }
       const { max_budget_per_person: _budget, budget_per_person: _legacyBudget, ...withoutBudget } = constraints
-      const budgetFree = await applyHardConstraints(enrichedCandidates, withoutBudget)
+      const budgetFree = await applyHardConstraints(candidatesForSearch, withoutBudget)
       const budgetFreeRanked = await rankCandidates(budgetFree.eligible_candidates, profile)
-      const relevantCandidates = requestedCrafts.length > 0 ? craftCandidates : enrichedCandidates
+      const relevantCandidates = requestedCrafts.length > 0 ? craftCandidates : candidatesForSearch
       const largestGroup = relevantCandidates.reduce((max, c) => Math.max(max, Number(c.max_participants) || 0), 0)
       const relaxation = await buildRelaxationSuggestions(budgetFreeRanked, constraints, {
         largest_group_size: enrichedCandidates.length > 0 ? largestGroup : undefined,
+        language,
       })
       return NextResponse.json({
         top_matches: [],
+        missing_crafts: missingCrafts.map(craftLabelVi),
         available_crafts: availableCrafts,
         available_crafts_text: availableCraftsText,
         relaxation_suggestions: {
@@ -159,25 +274,123 @@ export async function POST(request: Request) {
 
     // 5. Build recommendation output (FR-008, BR-007, #25)
     // Screen 22: card data of screen 02 added to every recommendation (additive; no existing field changes).
+    // "Gợi ý thêm": with a craft filter, experiences of other crafts that still meet every other constraint, led
+    // by a stable per-session-turn seeded selection.
+    let otherCraftPool: any[] = []
+    const recentCrafts: string[] = []
+    if (requestedCrafts.length > 0) {
+      const { craft_preferences: _currentCrafts, ...withoutCraft } = constraints
+      const crossCraft = await applyHardConstraints(candidatesForSearch, { ...withoutCraft, craft_preferences: [] })
+      const otherCrafts = crossCraft.eligible_candidates.filter(candidate => !matchesCraftPreferences(candidate, requestedCrafts))
+      otherCraftPool = applyScoreThreshold(await rankCandidates(otherCrafts, profile)).map(c => ({
+        ...c,
+        craft_display: craftDisplay(exploreSeed, c.experience_id),
+      }))
+      const historyCrafts = (sessionState?.turn_history ?? []).flatMap(entry => {
+        const val = entry.slots.craft?.value
+        return Array.isArray(val) ? val : typeof val === 'string' ? [val] : []
+      })
+      for (const rawCraft of [...historyCrafts].reverse()) {
+        const craft = normalizeCraftPreference(rawCraft)
+        if (craft && !requestedCrafts.includes(craft) && !recentCrafts.includes(craft)) recentCrafts.push(craft)
+      }
+    }
     const recs = await buildRecommendations(ranked.map(c => ({
       ...c,
       craft_display: craftDisplay(exploreSeed, c.experience_id),
-    })), profile)
-    const withCard = <T extends { experience_id: string }>(m: T) => ({ ...m, card: matchingCardView(exploreSeed, m.experience_id, profileGuests(profile)) })
+    })), profile, {
+      otherCraftPool,
+      recentCrafts,
+      suggestionSeed: `${body.session_id ?? 'anonymous'}:${sessionState?.turn_history.length ?? 0}`,
+    })
+    const lookup = (id: string) => ranked.find(r => r.experience_id === id) ?? otherCraftPool.find(r => r.experience_id === id)
+    const withCard = <T extends { experience_id: string }>(m: T) => {
+      const card = matchingCardView(exploreSeed, m.experience_id, profileGuests(profile))
+      const matched = lookup(m.experience_id) as { pickup_distance_km?: number } | undefined
+      if (card && pickupLabel && typeof matched?.pickup_distance_km === 'number') {
+        return {
+          ...m,
+          card: {
+            ...card,
+            distance: `Cách điểm đón ${pickupLabel} khoảng ${matched.pickup_distance_km.toLocaleString('vi-VN')} km`,
+          },
+        }
+      }
+      return { ...m, card }
+    }
+    const withDistanceReason = <T extends { explanation?: string; experience_id: string }>(item: T) => {
+      if (!nearestRequested || /\bkm\b/i.test(item.explanation ?? '')) return item
+      const distance = lookup(item.experience_id)?.distance_km
+      if (typeof distance !== 'number' || !Number.isFinite(distance)) return item
+      const reason = `Được ưu tiên theo khoảng cách gần; khoảng ${distance.toLocaleString('vi-VN')} km.`
+      return { ...item, explanation: [item.explanation?.trim(), reason].filter(Boolean).join(' ') }
+    }
 
-    return NextResponse.json({
-      top_matches: recs.top_matches.map(m => withCard({
+    const topMatches = recs.top_matches.map(m => withDistanceReason(withCard({
         ...m,
         // Carry through display fields
         village_name: ranked.find(r => r.experience_id === m.experience_id)?.village_name ?? '',
         price_per_person: ranked.find(r => r.experience_id === m.experience_id)?.price_per_person,
         max_participants: ranked.find(r => r.experience_id === m.experience_id)?.max_participants,
         provider_name: ranked.find(r => r.experience_id === m.experience_id)?.provider_name ?? '',
-      })),
-      additional_suggestions: recs.additional_suggestions.map(withCard),
+        craft_preference: m.craft_preference ?? classifyCandidateCraft(ranked.find(r => r.experience_id === m.experience_id) ?? {}),
+        craft_label: m.craft_label || craftLabelVi(classifyCandidateCraft(ranked.find(r => r.experience_id === m.experience_id) ?? {}) ?? ''),
+        group_size: profile.hard_constraints?.group_size,
+      })))
+    const additionalSuggestions = recs.additional_suggestions.map(m => withDistanceReason(withCard({
+        ...m,
+        village_name: lookup(m.experience_id)?.village_name ?? '',
+        price_per_person: lookup(m.experience_id)?.price_per_person,
+        max_participants: lookup(m.experience_id)?.max_participants,
+        craft_preference: m.craft_preference ?? classifyCandidateCraft(lookup(m.experience_id) ?? {}),
+        craft_label: m.craft_label || craftLabelVi(classifyCandidateCraft(lookup(m.experience_id) ?? {}) ?? ''),
+        group_size: profile.hard_constraints?.group_size,
+      })))
+    const requestedDate = profile.hard_constraints?.target_date_or_range?.start_date
+      ?? profile.hard_constraints?.target_date_or_range?.date
+    const sameDayCombination = requestedCrafts.length > 1 && requestedDate
+      ? evaluateSameDayCombination(
+          requestedCrafts.map(craft => ({
+            craft,
+            candidates: craftEligibility.find(item => item.craft === craft)?.candidates ?? [],
+          })),
+          requestedDate,
+          exploreSeed,
+        )
+      : undefined
+    const suggestionItems = suggestionsOnly
+      ? [...topMatches, ...additionalSuggestions].slice(0, 5)
+      : additionalSuggestions
+    const visibleItems = suggestionsOnly ? suggestionItems : [...topMatches, ...additionalSuggestions]
+    const craftQuotas = allocateCraftQuotas(requestedCrafts.length)
+    const craftShortfalls = nearestRequested
+      ? []
+      : requestedCrafts.filter((craft, index) =>
+          topMatches.filter(item => item.craft_preference === craft).length < (craftQuotas[index] ?? 0),
+        )
+    if (body.session_id && sessionState && visibleItems.length > 0) {
+      await saveConversationState(body.session_id, {
+        ...sessionState,
+        shown_experience_ids: [...new Set([
+          ...(sessionState.shown_experience_ids ?? []),
+          ...visibleItems.map(item => item.experience_id),
+        ])].slice(-500),
+      })
+    }
+    return NextResponse.json({
+      top_matches: suggestionsOnly ? [] : topMatches,
+      additional_suggestions: suggestionItems,
+      suggestions_exhausted: suggestionItems.length === 0,
+      missing_crafts: missingCrafts.map(craftLabelVi),
+      craft_shortfalls: craftShortfalls.map(craftLabelVi),
+      requested_crafts: requestedCrafts,
+      expanded_by_nearest: nearestRequested && topMatches.some(item =>
+        Boolean(item.craft_preference && !requestedCrafts.includes(item.craft_preference)),
+      ),
+      ...(sameDayCombination ? { same_day_combination: sameDayCombination } : {}),
     })
   } catch (err: any) {
     // Database or host details stay on the server; the browser only gets a generic text.
-    return errorResponse(err, 'matching')
+    return errorResponse(err, 'matching', undefined, language)
   }
 }

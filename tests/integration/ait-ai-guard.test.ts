@@ -18,7 +18,7 @@ async function post(handler: Handler, path: string, body: unknown, params?: Reco
 }
 const newSession = async () => (await post(POST_SESSIONS, '/api/ait/sessions', {})).json.session_id as string
 const send = (id: string, text: unknown) => post(POST_MESSAGES, `/api/ait/sessions/${id}/messages`, { sender: 'Agency', text }, { id })
-const stored = (id: string) => demoRepository().all('matching_messages').filter(row => row.matching_session_id === id).length
+const stored = (id: string) => demoRepository().all('matching_messages').filter(row => row.matching_session_id === id && row.sender !== 'Assistant').length
 
 describe('guard before the model is called', () => {
   beforeEach(() => { demoRepository().reset(); resetAiRateLimiter() })
@@ -26,7 +26,19 @@ describe('guard before the model is called', () => {
 
   it('the 21st message within a minute is refused with 429, not stored, and the model is not called', async () => {
     const id = await newSession()
-    const model = installFakeModel({ extracted_context: { group_size: 5 } })
+    const model = installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        craft: { action: 'keep', crafts: [], unsupported_craft: null },
+        group_size: { action: 'set', value: 5 },
+        date: { action: 'keep', expr: null },
+        budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+        pickup: { status: 'keep', area: null, other_text: null },
+        ranking_preference: { action: 'keep', value: 'none' },
+        radius_km: { action: 'keep', value: null },
+        excluded_crafts: [],
+      },
+    })
     for (let i = 0; i < 20; i++) expect((await send(id, `Đoàn ${i + 1} khách`)).status).toBe(201)
     const calls = model.mock.calls.length
     const refused = await send(id, 'Đoàn 99 khách')
@@ -54,6 +66,27 @@ describe('guard before the model is called', () => {
     installFakeModel({ extracted_context: { group_size: 10 } })
     await send(id, 'Đoàn​ 10 khách')
     expect(demoRepository().all('matching_messages').find(row => row.matching_session_id === id)?.text).toBe('Đoàn 10 khách')
+  })
+
+  it('ROB-03: HTML is stripped before storing and before the model, and the real request is still answered', async () => {
+    const id = await newSession()
+    const model = installFakeModel({ extracted_context: { group_size: 12 } })
+    const response = await send(id, '<script>alert(1)</script>Đoàn 12 khách <img src=x onerror=alert(1)> muốn làm gốm')
+    expect(response.status).toBe(201)
+    expect(demoRepository().all('matching_messages').find(row => row.matching_session_id === id)?.text).toBe('Đoàn 12 khách muốn làm gốm')
+    const sent = JSON.stringify(model.mock.calls)
+    expect(sent).not.toMatch(/<script|onerror|<img/)
+  })
+
+  it('ROB-03: a message with only markup is "invalid request", not stored, and the model is not called', async () => {
+    const id = await newSession()
+    const model = installFakeModel({})
+    const response = await send(id, '<script>alert(document.cookie)</script>')
+    expect(response.status).toBe(400)
+    expect(response.json.error_code).toBe('INVALID_MESSAGE')
+    expect(response.json.user_message).toMatch(/không hợp lệ/)
+    expect(stored(id)).toBe(0)
+    expect(model).not.toHaveBeenCalled()
   })
 
   it('no message content is logged: accepted, refused or rate-limited', async () => {

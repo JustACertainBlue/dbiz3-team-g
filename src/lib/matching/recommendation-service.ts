@@ -1,6 +1,9 @@
 import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
 import { activityOther, activityTypesOf } from './activity-types'
-import { classifyCandidateCraft, detectAllCraftPreferences } from '@/lib/matching/craft-taxonomy'
+import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
+import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
+import { CATALOG_CRAFTS, classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
+import { composeGroundedReason, unconfirmedSentence, validFactIds, type CriterionEntry } from './grounded-reasons'
 import { logger } from '../log'
 
 export interface RecommendationItem {
@@ -8,6 +11,8 @@ export interface RecommendationItem {
   provider_id?: string
   experience_name?: string
   provider_name?: string
+  craft_label?: string
+  craft_preference?: string
   rank: number
   match_score: number
   explanation: string
@@ -127,8 +132,74 @@ function compareAdditionalCandidates(left: any, right: any, topMatches: any[]): 
   return (Number(left.rank) || 0) - (Number(right.rank) || 0)
 }
 
+/** Share of the additional suggestions that may repeat the current craft; the rest must come from other crafts. */
+const MAX_ADDITIONAL = 5
+const MAX_SAME_CRAFT_ADDITIONAL = 2
+const MIN_OTHER_CRAFT_ADDITIONAL = 3
+
+/**
+ * Other-craft suggestions: crafts the Agency mentioned recently come first (most recent first), then the
+ * remaining crafts in ranking order; one experience per craft per round so the list stays varied.
+ */
+function seededOrder(seed: string, value: string): number {
+  let hash = 2166136261
+  for (const char of `${seed}:${value}`) {
+    hash ^= char.charCodeAt(0)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+function pickOtherCraftSuggestions(pool: any[], used: any[], recentCrafts: string[], count: number, seed?: string): any[] {
+  const byCraft = new Map<string, any[]>()
+  for (const candidate of pool) {
+    if (isNearDuplicate(candidate, used)) continue
+    const craft = classifyCandidateCraft(candidate) ?? `other:${candidate.craft_type ?? ''}`
+    byCraft.set(craft, [...(byCraft.get(craft) ?? []), candidate])
+  }
+  if (seed) {
+    for (const [craft, candidates] of byCraft) {
+      byCraft.set(craft, candidates.sort((a, b) =>
+        seededOrder(seed, a.experience_id) - seededOrder(seed, b.experience_id),
+      ))
+    }
+  }
+  const recentOrder = (craft: string) => {
+    const index = recentCrafts.indexOf(craft)
+    return index < 0 ? Number.MAX_SAFE_INTEGER : index
+  }
+  const crafts = [...byCraft.keys()].sort((a, b) => {
+    if (seed) return seededOrder(seed, a) - seededOrder(seed, b)
+    const byRecent = recentOrder(a) - recentOrder(b)
+    if (byRecent !== 0) return byRecent
+    return (Number(byCraft.get(a)![0].rank) || 0) - (Number(byCraft.get(b)![0].rank) || 0)
+  })
+  const picked: any[] = []
+  while (picked.length < count) {
+    let addedInRound = false
+    for (const craft of crafts) {
+      const next = byCraft.get(craft)!.find(candidate => !isNearDuplicate(candidate, [...used, ...picked]))
+      if (!next) continue
+      picked.push(next)
+      addedInRound = true
+      if (picked.length === count) break
+    }
+    if (!addedInRound) break
+  }
+  return picked
+}
+
 function topMatchesFor(profile: any, candidates: any[]): any[] {
-  if (currentCrafts(profile).length > 0) return candidates.slice(0, 5)
+  const crafts = currentCrafts(profile)
+  if (profile?.ranking_preferences?.nearest === true) return candidates.slice(0, 5)
+  if (crafts.length > 0) {
+    const quotas = allocateCraftQuotas(crafts.length)
+    return crafts.flatMap((craft, index) =>
+      candidates
+        .filter(candidate => matchesCraftPreferences(candidate, [craft]))
+        .slice(0, quotas[index]),
+    )
+  }
 
   const remaining = [...candidates]
   const selected: any[] = []
@@ -220,10 +291,30 @@ function hasUnsupportedNumbers(reason: string, item: any): boolean {
   return money.some(match => !prices.has(normalizedAmount(match[1], match[2])))
 }
 
+const REASON_CRAFT_TOKENS: Array<{ preference: string; tokens: string[] }> = [
+  { preference: 'pottery', tokens: ['làm gốm', 'gốm'] },
+  { preference: 'silk', tokens: ['dệt lụa', 'lụa'] },
+  { preference: 'embroidery', tokens: ['thêu tay', 'thêu'] },
+  { preference: 'bamboo', tokens: ['mây tre'] },
+  { preference: 'conical hat', tokens: ['nón lá'] },
+  { preference: 'water puppetry', tokens: ['rối nước'] },
+  { preference: 'painting', tokens: ['sơn mài'] },
+  { preference: 'woodcarving', tokens: ['chạm gỗ', 'tạc tượng'] },
+  { preference: 'metalwork', tokens: ['đúc đồng'] },
+  { preference: 'food', tokens: ['ẩm thực'] },
+]
+
+function mentionedCatalogCrafts(reason: string): string[] {
+  const lower = reason.toLowerCase()
+  return REASON_CRAFT_TOKENS
+    .filter(c => c.tokens.some(t => lower.includes(t)) || lower.includes(c.preference))
+    .map(c => c.preference)
+}
+
 function acceptedReason(reason: string, item: any, crafts: string[], usedReasons: Set<string>): string {
   const text = reason.trim()
   if (!text || hasUnsupportedNumbers(text, item)) return ''
-  if (detectAllCraftPreferences(text).some(preference => !crafts.includes(preference))) return ''
+  if (crafts.length > 0 && mentionedCatalogCrafts(text).some(preference => !crafts.includes(preference))) return ''
   const key = foldName(text)
   if (!key || usedReasons.has(key)) return ''
   usedReasons.add(key)
@@ -236,14 +327,24 @@ async function generateReasons(items: any[], profile: any): Promise<Map<string, 
 
   try {
     const crafts = currentCrafts(profile)
+    const requirements = requirementsFor(profile, crafts)
+    const criteria: CriterionEntry[] = [
+      ...(typeof requirements.group_size === 'number' ? [{ id: 'group_size', label: `số khách ${requirements.group_size}` }] : []),
+      ...(typeof requirements.budget_per_person === 'number' ? [{ id: 'budget', label: `ngân sách tối đa ${requirements.budget_per_person.toLocaleString('vi-VN')}` }] : []),
+    ]
     const generated = await ConversationalAiService.generateRecommendationReasons({
-      customer_requirements: requirementsFor(profile, crafts),
+      customer_requirements: requirements,
+      criteria,
       experiences: items.map(item => ({ experience_id: item.experience_id, facts: factsFor(item) })),
     })
     const usedReasons = new Set<string>()
     for (const item of items) {
-      const reason = generated[item.experience_id]
-      if (reason) reasons.set(item.experience_id, acceptedReason(reason, item, crafts, usedReasons))
+      const raw = generated[item.experience_id]
+      if (!raw) continue
+      const composed = composeGroundedReason(raw, validFactIds(item.experience_id, factsFor(item)), criteria)
+      if (composed.claims.length === 0) continue
+      const sentence = [composed.claims.join(' '), unconfirmedSentence(composed.unconfirmed)].filter(Boolean).join(' ')
+      if (sentence) reasons.set(item.experience_id, acceptedReason(sentence, item, crafts, usedReasons))
     }
   } catch (error) {
     if (!(error instanceof AiServiceUnavailableError)) throw error
@@ -252,9 +353,19 @@ async function generateReasons(items: any[], profile: any): Promise<Map<string, 
   return reasons
 }
 
+export interface RecommendationOptions {
+  /** Ranked candidates that pass every constraint except the craft filter, for the other-craft suggestions. */
+  otherCraftPool?: any[]
+  /** Crafts the Agency mentioned earlier in the conversation, most recent first (not the current craft). */
+  recentCrafts?: string[]
+  /** Stable per-session-turn seed for choosing other-craft suggestions. */
+  suggestionSeed?: string
+}
+
 export async function buildRecommendations(
   rankedCandidates: any[],
-  profile?: any
+  profile?: any,
+  options: RecommendationOptions = {},
 ): Promise<RecommendationOutput> {
   const shown = applyScoreThreshold(rankedCandidates)
   const topMatchesRaw = topMatchesFor(profile, shown)
@@ -268,19 +379,37 @@ export async function buildRecommendations(
     if (selectedAdditional.length === 5) break
   }
 
-  const reasons = await generateReasons([...topMatchesRaw, ...selectedAdditional], profile)
+  // With a craft filter, "Gợi ý thêm" holds at most 2 more experiences of that craft and at least 3 of other
+  // crafts, preferring crafts the Agency mentioned recently. Without a craft filter nothing changes.
+  let additionalFinal = selectedAdditional
+  let sameCraftAdditional = selectedAdditional
+  if (currentCrafts(profile).length > 0 && options.otherCraftPool) {
+    sameCraftAdditional = selectedAdditional.slice(0, MAX_SAME_CRAFT_ADDITIONAL)
+    const otherCount = Math.max(MIN_OTHER_CRAFT_ADDITIONAL, MAX_ADDITIONAL - sameCraftAdditional.length)
+    const others = pickOtherCraftSuggestions(
+      options.otherCraftPool,
+      [...topMatchesRaw, ...sameCraftAdditional],
+      options.recentCrafts ?? [],
+      otherCount,
+      options.suggestionSeed,
+    )
+    additionalFinal = [...sameCraftAdditional, ...others]
+  }
+
+  const reasons = await generateReasons([...topMatchesRaw, ...sameCraftAdditional], profile)
   const formatItem = (item: any, index: number, offset: number): RecommendationItem => ({
     experience_id: item.experience_id,
     provider_id: item.provider_id,
     experience_name: item.experience_name || item.name || `Experience ${item.experience_id}`,
     provider_name: item.provider_name,
+    craft_preference: classifyCandidateCraft(item),
     rank: item.rank || offset + index + 1,
     match_score: item.match_score ?? 85,
     explanation: reasons.get(item.experience_id) ?? '',
   })
 
   const top_matches = topMatchesRaw.map((item, idx) => formatItem(item, idx, 0))
-  const additional_suggestions = selectedAdditional.map((item, idx) => formatItem(item, idx, 5))
+  const additional_suggestions = additionalFinal.map((item, idx) => formatItem(item, idx, 5))
 
   return {
     top_matches,
@@ -295,7 +424,7 @@ export async function buildRecommendations(
 export async function buildRelaxationSuggestions(
   candidates: any[],
   criteria: any,
-  options: { largest_group_size?: number } = {}
+  options: { largest_group_size?: number; language?: 'English' | 'Vietnamese' } = {}
 ): Promise<RelaxationOutput> {
   const suggestions: RelaxationSuggestion[] = []
   const budget = criteria?.max_budget_per_person
@@ -321,12 +450,18 @@ export async function buildRelaxationSuggestions(
 
   const groupSize = criteria?.group_size
   const largest = options.largest_group_size
-  let conversation_prompt =
-    'Chưa có trải nghiệm nào đạt đủ tiêu chí trên 60/100. Bạn có thể nới ngân sách hoặc khoảng cách di chuyển, hoặc đổi số khách để xem thêm lựa chọn.'
+  const en = options.language === 'English'
+  let conversation_prompt = en
+    ? 'No experience reaches the 60/100 match threshold. You can loosen the budget or travel distance, or change the group size to see more options.'
+    : 'Chưa có trải nghiệm nào đạt đủ tiêu chí trên 60/100. Bạn có thể nới ngân sách hoặc khoảng cách di chuyển, hoặc đổi số khách để xem thêm lựa chọn.'
   if (groupSize !== undefined && largest !== undefined && groupSize > largest) {
-    conversation_prompt = `Chưa có trải nghiệm nào nhận đoàn ${groupSize} khách: đoàn lớn nhất một trải nghiệm phù hợp nhận được là ${largest} khách. Bạn có thể chia đoàn hoặc giảm số khách.`
+    conversation_prompt = en
+      ? `No experience takes a group of ${groupSize}: the largest group a matching experience accepts is ${largest}. You can split the group or reduce the number of guests.`
+      : `Chưa có trải nghiệm nào nhận đoàn ${groupSize} khách: đoàn lớn nhất một trải nghiệm phù hợp nhận được là ${largest} khách. Bạn có thể chia đoàn hoặc giảm số khách.`
   } else if (suggestions[0]?.criterion === 'Budget' && cheapest !== undefined) {
-    conversation_prompt = `Chưa có trải nghiệm nào có giá trong ngân sách ${viNumber(budget)} ₫/khách. Giá thấp nhất đáp ứng các yêu cầu còn lại là ${viNumber(cheapest)} ₫/khách.`
+    conversation_prompt = en
+      ? `No experience is priced within the budget of ${budget.toLocaleString('en-US')} VND/guest. The lowest price that meets your other requirements is ${cheapest.toLocaleString('en-US')} VND/guest.`
+      : `Chưa có trải nghiệm nào có giá trong ngân sách ${viNumber(budget)} ₫/khách. Giá thấp nhất đáp ứng các yêu cầu còn lại là ${viNumber(cheapest)} ₫/khách.`
   }
 
   return {

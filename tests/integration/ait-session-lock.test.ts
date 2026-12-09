@@ -51,10 +51,28 @@ describe('messages of one session are handled one at a time', () => {
         runChat: async (messages: Array<{ role: string; content: string }>) => {
           await new Promise(resolve => setTimeout(resolve, 40))
           const latest = messages.filter(m => m.role === 'user').at(-1)?.content ?? ''
-          const conversation_delta = latest.includes('khách')
-            ? { group_size: { action: 'set', value: 10, raw_span: '10 khách' } }
-            : { craft: { action: 'set', value: 'pottery', raw_span: 'gốm' } }
-          return { success: true, modelUsed: 'fake', text: JSON.stringify({ intent: 'tour_matching', conversational_reply: 'Đã ghi nhận.', conversation_delta, follow_up_questions: [] }) }
+          const state_update = latest.includes('khách')
+            ? {
+              craft: { action: 'keep', crafts: [], unsupported_craft: null },
+              group_size: { action: 'set', value: 10 },
+              date: { action: 'keep', expr: null },
+              budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+              pickup: { status: 'keep', area: null, other_text: null },
+              ranking_preference: { action: 'keep', value: 'none' },
+              radius_km: { action: 'keep', value: null },
+              excluded_crafts: [],
+            }
+            : {
+              craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+              group_size: { action: 'keep', value: null },
+              date: { action: 'keep', expr: null },
+              budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+              pickup: { status: 'keep', area: null, other_text: null },
+              ranking_preference: { action: 'keep', value: 'none' },
+              radius_km: { action: 'keep', value: null },
+              excluded_crafts: [],
+            }
+          return { success: true, modelUsed: 'fake', text: JSON.stringify({ intent: 'tour_matching', conversational_reply: 'Đã ghi nhận.', state_update }) }
         },
       } as unknown as CloudflareAiClient,
       { isConfigured: () => false } as unknown as OpenRouterClient,

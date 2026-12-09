@@ -4,7 +4,7 @@ import { loadConversationState } from '@/lib/ai/conversation-store'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import { messageOutcome } from '@/app/ai-matching/matching-view'
-import { installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 
 type Handler = (request: never, context?: never) => Promise<Response>
 const POST_SESSIONS = (sessionsRoute as unknown as { POST: Handler }).POST
@@ -26,12 +26,21 @@ describe('a platform-guidance question after the tour is complete', () => {
 
   it('answers the question, keeps the criteria, and does not run matching again', async () => {
     const id = await newSession()
-    installFakeModel({ extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: '2030-12-10' } })
+    installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+        group_size: { action: 'set', value: 10 },
+        date: { action: 'set', expr: { kind: 'absolute', day: 10, month: 12, year: 2030 } },
+        budget: { action: 'set', amount_vnd: 500000, scope: 'per_person' },
+      },
+    })
     const first = await send(id, 'Đoàn 10 khách làm gốm ngày 10/12/2030 ngân sách 500k')
     expect(first.json.extraction.is_complete).toBe(true)
     const before = await loadConversationState(id)
 
-    installFakeModel({ intent: 'platform_guidance', conversational_reply: 'Điểm phù hợp tính từ 4 thành phần.', extracted_context: {} })
+    installFakeModel({ intent: 'platform_guidance', conversational_reply: 'Điểm phù hợp tính từ 4 thành phần.', state_update: EMPTY_STATE_UPDATE })
     const faq = await send(id, 'Điểm phù hợp được tính như thế nào?')
 
     expect(faq.status).toBe(201)
@@ -55,7 +64,17 @@ describe('exclusions typed in the conversation', () => {
 
   it('"không muốn thêu" ends up in the matching profile', async () => {
     const id = await newSession()
-    installFakeModel({ extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: '2030-12-10' } })
+    installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery', 'silk'], unsupported_craft: null },
+        group_size: { action: 'set', value: 10 },
+        date: { action: 'set', expr: { kind: 'absolute', day: 10, month: 12, year: 2030 } },
+        budget: { action: 'set', amount_vnd: 500000, scope: 'per_person' },
+        excluded_crafts: ['embroidery'],
+      },
+    })
     const result = await send(id, 'Đoàn 10 khách muốn làm gốm và dệt lụa, không muốn thêu, ngày 10/12/2030 ngân sách 500k')
     expect(result.json.extraction.is_complete).toBe(true)
     for (const item of result.json.tour_preference_profiles) {

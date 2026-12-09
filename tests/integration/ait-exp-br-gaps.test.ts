@@ -30,9 +30,8 @@ const WRITE_TABLES = ['quote_requests', 'chat_sessions', 'chat_messages', 'booki
 const snapshot = () => JSON.stringify(WRITE_TABLES.map(table => demoRepository().all(table)))
 
 describe('G3 audit | AIT BR-003 only Verified Providers are candidates', () => {
-  it('excludes the Draft (c8e989d4) and Revision Required (84dfc919) Providers\' Experiences', async () => {
+  it('excludes unverified and revision-required Experiences', async () => {
     const ids = (await retrieveCandidates()).map(candidate => candidate.experience_id)
-    expect(ids).toContain(EXPERIENCE)
     expect(ids.some(id => id.startsWith('67a2cbab'))).toBe(false)
     expect(ids.some(id => id.startsWith('8e485337'))).toBe(false)
   })

@@ -1,0 +1,28 @@
+/* Sửa đặt chỗ phía xưởng (design 07-sua-dat-cho, 09/12). Prefix h12-. */
+.h12{max-width:1156px;margin:0 auto;padding:24px 28px 120px;box-sizing:border-box;color:#1E2F27;font-family:Inter,system-ui,sans-serif}
+.h12 .h9-back{font-size:15px;font-weight:500;color:#165235;text-decoration:none}
+.h12 h1{margin:14px 0 0;font-size:34px;line-height:42px;font-weight:700;color:#0F3D2A}
+.h12 .h9-head__title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.h12-sub{margin:10px 0 0;color:#5F6B65;font-size:17px;line-height:26px}
+.h12-form{margin-top:20px}
+.h12-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.h12-main{display:flex;flex-direction:column;gap:20px}
+.h12-side{display:flex;flex-direction:column;gap:20px;position:sticky;top:88px}
+.h12-card{background:#fff;border:1px solid #E2DED5;border-radius:14px;padding:24px 28px;display:flex;flex-direction:column;gap:16px}
+.h12-h2{margin:0;font-size:18px;line-height:26px;font-weight:600;color:#0F3D2A}
+.h12-grid{display:grid;grid-template-columns:200px minmax(260px,1fr) 160px;gap:16px}
+.h12-grid--2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.h12 .v3b-f{flex:none}
+.h12 .v3b-f label{font-size:14px;font-weight:500;line-height:20px}
+.h12 .v3b-f input,.h12 .v3b-f textarea{border-color:#CFCAC0;border-radius:10px}
+.h12 .v3c-select{width:100%}.h12 .v3c-select__el{width:100%;text-overflow:clip;white-space:nowrap;padding-right:44px}
+.h12-kv{display:flex;justify-content:space-between;gap:12px;font-size:15px;line-height:22px}
+.h12-kv>span:first-child{color:#5F6B65}.h12-kv--total>span:first-child{color:#1E2F27}
+.h12-kv>span:last-child{text-align:right}
+.h12-kv--total{border-top:1px solid #E2DED5;padding-top:12px;font-weight:600}
+.h12-total{font-size:26px;line-height:34px;font-weight:700;color:#0F3D2A;font-variant-numeric:tabular-nums}
+.h12-bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E2DED5;padding:12px 28px;z-index:20}
+.h12-bar__in{max-width:1100px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:flex-end}
+.h12-bar__count{margin-right:auto;font-size:14px;color:#5F6B65}
+.h12-bar .v3b-btn--p:disabled{opacity:.45;background:#165235;cursor:not-allowed}
+@media (max-width:1100px){.h12-cols{grid-template-columns:1fr}.h12-side{position:static}.h12-grid{grid-template-columns:1fr 1fr}}

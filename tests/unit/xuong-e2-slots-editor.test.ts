@@ -19,7 +19,7 @@ const base = 'src/app/provider/[providerId]/experiences'
 const noop = () => {}
 const line = (start: string, extra: Record<string, unknown> = {}) => ({ label: '', start, end: '', weekdays: [1], ...extra })
 const body = (slots: unknown[], mode: 'create' | 'edit' = 'edit', duration = 120) => renderToStaticMarkup(React.createElement(ExperienceFormBody, {
-  formData: { name: 'Nặn gốm', category: 'Sightseeing', duration_minutes: duration, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
+  formData: { name: 'Nặn gốm', categories: ['Sightseeing'], category_other: null, duration_minutes: duration, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
   setFormData: noop, hasActiveBookings: false, images: [], setImages: noop, setUploading: noop, content: emptyContentForm(), setContent: noop,
   slots, setSlots: noop, slotMode: mode, policy: { rules: [] }, group: [], special: [], onPolicy: noop, onGroup: noop, onSpecial: noop, craftLine: '',
 } as never))
@@ -44,8 +44,8 @@ describe('slot editor', () => {
     expect(markup).toContain('09:00 – 11:00'); expect(markup).toContain('14:00 – 16:00')
   })
   it('the end follows "Thời lượng mỗi ca"', () => { expect(body([line('09:00')], 'edit', 45)).toContain('09:00 – 09:45') })
-  it('a trash icon button named for the slot, and "Thêm ca" with an icon', () => {
-    expect(markup).toMatch(/<button[^>]*aria-label="Xoá ca 09:00"[^>]*><svg/)
+  it('a ✕ icon button "Xoá ca" per slot (design 07/12), and "Thêm ca" with an icon', () => {
+    expect(markup.match(/<button[^>]*aria-label="Xoá ca"[^>]*><svg/g)).toHaveLength(2)
     expect(markup).toMatch(/<button[^>]*><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>Thêm ca<\/button>/)
   })
   it('the read-only wording is gone', () => {
@@ -56,8 +56,7 @@ describe('slot editor', () => {
     const inputs = locked.match(/<input[^>]*type="time"[^>]*>/g) ?? []   // React prints value last, so match whole tags
     expect(inputs.find(tag => tag.includes('value="09:00"'))).toContain('disabled=""')
     expect(inputs.find(tag => tag.includes('value="14:00"'))).not.toContain('disabled=""')
-    expect(locked).toMatch(/<button[^>]*aria-label="Xoá ca 09:00"[^>]*aria-disabled="true"/)
-    expect(locked).toContain('Ca đang có 2 đoàn, không đổi được')
+    expect(locked).toMatch(/<button[^>]*aria-label="Xoá ca"[^>]*title="Ca 09:00 đang có 2 đoàn, không đổi được"[^>]*aria-disabled="true"/)
   })
   it('edit with no slot warns; create with no slot asks for one', () => {
     expect(body([], 'edit')).toContain('Trải nghiệm chưa có ca nào, công ty lữ hành chưa gửi được yêu cầu đặt chỗ')

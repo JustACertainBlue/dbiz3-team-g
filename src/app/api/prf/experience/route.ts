@@ -1,6 +1,7 @@
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { createExperience, ExperienceError, listProviderExperiences } from '@/lib/prf/experience-service'
 import { ZodError } from 'zod'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 export async function GET(req: Request): Promise<Response> {
   try {
@@ -10,7 +11,7 @@ export async function GET(req: Request): Promise<Response> {
     return new Response(JSON.stringify({ experiences: result }), { status: 200, headers: { 'Content-Type': 'application/json' } })
   } catch (error: unknown) {
     const status = error instanceof ExperienceError ? error.statusCode : 500
-    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'Internal Server Error' }), { status, headers: { 'Content-Type': 'application/json' } })
+    return new Response(JSON.stringify(internalErrorBody(error, { route: '/api/prf/experience', op: 'list experiences' }, { error: error instanceof Error ? error.message : 'Internal Server Error' })), { status, headers: { 'Content-Type': 'application/json' } })
   }
 }
 
@@ -38,7 +39,7 @@ export async function POST(req: Request): Promise<Response> {
         headers: { 'Content-Type': 'application/json' },
       })
     }
-    return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
+    return new Response(JSON.stringify(internalErrorBody(error, { route: '/api/prf/experience', op: 'create experience' }, { error: 'Internal Server Error' })), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })

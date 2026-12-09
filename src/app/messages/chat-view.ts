@@ -2,7 +2,6 @@
 // Content stays inside the screen specs: element #5 Active / Closed, #3 list with unread count, #4 chronological
 // messages, COM048 #8–#10 (Close Chat, Bookings, Schedule), COM065 #8–#10 (Create booking, Close Chat, Bookings).
 import { hanoiClock, hanoiDate } from '@/lib/time/hanoi-time'
-import { sizeLabel } from './attach-state'
 import { fold } from '@/lib/text/fold'
 
 /** Avatar text from the organization name: first letters of the last two words ("Xưởng gốm Minh Châu" → "MC"). */
@@ -13,8 +12,6 @@ export function initials(name: string): string {
   return words.slice(-2).map(word => [...word][0]).join('').toUpperCase()
 }
 
-/** Element #5. A Closed Chat is terminal and its history is read-only (SR-004). */
-export const chatStatusLine = (status: string) => status === 'Active' ? 'Đang hoạt động' : 'Đã đóng · chỉ xem'
 
 const previousDay = (date: string) => {
   const day = new Date(`${date}T00:00:00Z`)
@@ -33,6 +30,17 @@ export function listTime(value: string | undefined, now: Date): string {
   return dayMonth(date)
 }
 
+/** Second line of a conversation in the list (design 07/12 screen 04): "<trải nghiệm> · <thời gian>", plus " · Đã đóng" for a Closed Chat. */
+export function listLine(
+  chat: { experience_name: string; last_message_preview?: string; last_message_at?: string; chat_status: string },
+  now: Date,
+): string {
+  const topic = chat.experience_name || chat.last_message_preview || 'Hội thoại mới'
+  const parts = [topic, listTime(chat.last_message_at, now)]
+  if (chat.chat_status !== 'Active') parts.push('Đã đóng')
+  return parts.filter(Boolean).join(' · ')
+}
+
 /** Day separator in the message log, Hanoi time: "Hôm nay, 18/10", "Hôm qua, 17/10", otherwise "30/09/2026". */
 export function dayLabel(value: string, now: Date): string {
   const date = hanoiDate(value)
@@ -43,7 +51,7 @@ export function dayLabel(value: string, now: Date): string {
 }
 
 /** Splits the chronological history into Hanoi days without reordering it. */
-export function groupByDay<T extends { sent_at: string }>(messages: T[], now: Date): { label: string; items: T[] }[] {
+export function groupByDay<T extends { sent_at: string }>(messages: T[], now: Date): { date: string; label: string; items: T[] }[] {
   const groups: { date: string; label: string; items: T[] }[] = []
   for (const message of messages) {
     const date = hanoiDate(message.sent_at)
@@ -51,10 +59,8 @@ export function groupByDay<T extends { sent_at: string }>(messages: T[], now: Da
     if (last && last.date === date) last.items.push(message)
     else groups.push({ date, label: dayLabel(message.sent_at, now), items: [message] })
   }
-  return groups.map(({ label, items }) => ({ label, items }))
+  return groups
 }
-
-export const attachmentLine = (file: { file_name: string; file_size: number }) => `Đính kèm: ${file.file_name} · ${sizeLabel(file.file_size)}`
 
 export type ChatAction = { key: 'create_booking'; label: string; href: string }
 
@@ -80,24 +86,6 @@ export function mergeLatestPage<M extends { message_id: string }, H extends { ch
   const older = current.message_history.slice(0, firstIndex).filter(message => !latestIds.has(message.message_id))
   return { ...latest, message_history: [...older, ...latest.message_history], has_more_messages: current.has_more_messages }
 }
-
-// Pill of a Booking Update message (mockup 25 ".evt", UI v3 decision #6). The stored sentence (spec-BKG #49,
-// "Đặt chỗ {status label}: …" or legacy "Booking {status label}: …") stays the sub line; the title is derived from its status label.
-const EVENT_TITLE: Record<string, string> = {
-  'chờ thanh toán': 'Xưởng đã giữ chỗ',
-  'đã thanh toán': 'Xưởng đã nhận tiền',
-  // Sentences stored before the 21/11 wording change.
-  'tạm giữ': 'Xưởng đã giữ chỗ',
-  'đã đặt': 'Xưởng đã nhận tiền',
-  'hoàn tất': 'Tour đã hoàn thành',
-  'đã huỷ': 'Đặt chỗ đã huỷ',
-  'công ty báo đã thanh toán': 'Công ty báo đã thanh toán',
-}
-export function eventView(text: string): { title: string; sub: string } {
-  const label = (/^(?:Booking |Đặt chỗ )?([^:]+): /.exec(text)?.[1] ?? '').toLowerCase()
-  return { title: EVENT_TITLE[label] ?? 'Cập nhật đặt chỗ', sub: text }
-}
-
 
 /** Screen 25 search box: keeps the chats whose organization, participant or experience contains the text (no case, no accents). */
 export function filterChats<T extends { organization: string; participant_name: string; experience_name: string }>(chats: readonly T[], query: string): T[] {

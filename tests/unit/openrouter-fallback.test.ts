@@ -30,14 +30,20 @@ describe('OpenRouter Client & Fallback Integration', () => {
   })
 
   describe('2. ConversationalAiService Fallback to OpenRouter', () => {
-    it('falls back to OpenRouter when Cloudflare free quota is exhausted', async () => {
+    it.each([
+      { reason: 'Workers AI daily quota exhaustion', isQuotaExhausted: true, status: 429 },
+      { reason: 'Workers AI 503', isQuotaExhausted: false, status: 503 },
+    ])('falls back to OpenRouter on $reason', async ({ isQuotaExhausted, status }) => {
       // Mock Cloudflare client that returns quota exhaustion
       const mockCloudflare = {
         isConfigured: () => true,
         runChat: vi.fn().mockResolvedValue({
           success: false,
-          isQuotaExhausted: true,
-          error: 'Daily 10,000 Neurons quota exceeded (error 10016)',
+          status,
+          isQuotaExhausted,
+          error: isQuotaExhausted
+            ? 'Daily 10,000 Neurons quota exceeded (error 10016)'
+            : 'Workers AI temporarily unavailable (503)',
           modelUsed: '@cf/zai-org/glm-4.7-flash',
         }),
       } as unknown as CloudflareAiClient
@@ -50,14 +56,16 @@ describe('OpenRouter Client & Fallback Integration', () => {
           text: JSON.stringify({
             intent: 'tour_matching',
             conversational_reply: 'OpenRouter đã ghép thành công đoàn đi Bát Tràng!',
-            extracted_context: {
-              group_size: 12,
-              target_date: '2026-11-20',
-              origin: 'Hoàn Kiếm',
-              craft_preference: 'pottery',
-              budget_per_person: 200000,
+            state_update: {
+              craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+              group_size: { action: 'set', value: 12 },
+              date: { action: 'set', expr: { kind: 'absolute', day: 20, month: 11, year: 2026 } },
+              budget: { action: 'set', amount_vnd: 200000, scope: 'per_person' },
+              pickup: { status: 'specified', area: 'Hoàn Kiếm', other_text: null },
+              ranking_preference: { action: 'keep', value: 'none' },
+              radius_km: { action: 'keep', value: null },
+              excluded_crafts: [],
             },
-            follow_up_questions: [],
           }),
           modelUsed: 'google/gemini-2.0-flash-lite:free',
         }),
@@ -75,12 +83,11 @@ describe('OpenRouter Client & Fallback Integration', () => {
       // The result must reflect successful LLM usage via OpenRouter
       expect(result.usedLlm).toBe(true)
       expect(result.modelUsed).toContain('openrouter')
-      expect(result.tour_context.group_size).toBe(12)
-      expect(result.tour_context.craft_preference).toBe('pottery')
+      expect(result.state_update?.group_size).toEqual({ action: 'set', value: 12 })
+      expect(result.state_update?.craft.crafts).toEqual(['pottery'])
       expect(result.conversational_reply).toContain('OpenRouter')
 
-      // Quota cooldown should be activated on Cloudflare for 24h
-      expect(result.quota_status.inCooldown).toBe(true)
+      expect(result.quota_status.inCooldown).toBe(isQuotaExhausted)
 
       // Restore default clients
       ConversationalAiService.setClients(new CloudflareAiClient(), new OpenRouterClient())
@@ -102,14 +109,16 @@ describe('OpenRouter Client & Fallback Integration', () => {
           text: JSON.stringify({
             intent: 'tour_matching',
             conversational_reply: 'OpenRouter phục vụ trong thời gian Cloudflare cooldown.',
-            extracted_context: {
-              group_size: 15,
-              target_date: '2026-12-01',
-              origin: 'Ba Đình',
-              craft_preference: 'silk',
-              budget_per_person: 250000,
+            state_update: {
+              craft: { action: 'set', crafts: ['silk'], unsupported_craft: null },
+              group_size: { action: 'set', value: 15 },
+              date: { action: 'set', expr: { kind: 'absolute', day: 1, month: 12, year: 2026 } },
+              budget: { action: 'set', amount_vnd: 250000, scope: 'per_person' },
+              pickup: { status: 'specified', area: 'Ba Đình', other_text: null },
+              ranking_preference: { action: 'keep', value: 'none' },
+              radius_km: { action: 'keep', value: null },
+              excluded_crafts: [],
             },
-            follow_up_questions: [],
           }),
           modelUsed: 'meta-llama/llama-3.3-70b-instruct:free',
         }),
@@ -127,7 +136,7 @@ describe('OpenRouter Client & Fallback Integration', () => {
 
       expect(result.usedLlm).toBe(true)
       expect(result.modelUsed).toContain('openrouter')
-      expect(result.tour_context.group_size).toBe(15)
+      expect(result.state_update?.group_size).toEqual({ action: 'set', value: 15 })
 
       // Restore
       ConversationalAiService.setClients(new CloudflareAiClient(), new OpenRouterClient())
@@ -148,7 +157,7 @@ describe('OpenRouter Client & Fallback Integration', () => {
 
       const messages = [{ sender: 'Agency', text: 'Đoàn 10 khách gốm Bát Tràng ngày 20/11/2026 xuất phát từ Hoàn Kiếm' }]
       try {
-        await expect(ConversationalAiService.processConversation(messages)).rejects.toThrow('AI_SERVICE_UNAVAILABLE')
+        await expect(ConversationalAiService.processConversation(messages)).rejects.toThrow('All AI providers are unavailable')
       } finally {
         ConversationalAiService.setClients(new CloudflareAiClient(), new OpenRouterClient())
       }

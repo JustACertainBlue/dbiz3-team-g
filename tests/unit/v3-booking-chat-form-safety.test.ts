@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 const SCOPED_FORMS = [
   'src/app/messages/page.tsx',
-  'src/app/provider/[providerId]/bookings/[bookingId]/BookingActionsBar.tsx',
+  'src/app/provider/[providerId]/bookings/[bookingId]/CancelDialog.tsx', // H9: the cancel form moved out of BookingActionsBar,
   'src/app/provider/[providerId]/bookings/new/CreateBookingForm.tsx',
   'src/app/provider/[providerId]/bookings/[bookingId]/edit/EditBookingForm.tsx',
   'src/app/agency/[agencyId]/bookings/[bookingId]/BookerForm.tsx',
@@ -23,8 +23,9 @@ describe('booking & chat forms are POST and wait for hydration', () => {
       expect(forms.length).toBeGreaterThan(0)
       for (const tag of forms) expect(tag, 'form tag').toMatch(/method="post"/)
 
-      const submits = (source.match(/<(?:button|Button)\b(?:[^>]|=>)*>/g) ?? []).filter(
-        tag => !/\btype="(?:button|reset)"/.test(tag),
+      // H6a: the shared <IconButton> renders type="button" unless it says type="submit", so only its submit form counts.
+      const submits = (source.match(/<(?:button|Button|IconButton)\b(?:[^>]|=>)*>/g) ?? []).filter(
+        tag => /^<IconButton/.test(tag) ? /\btype="submit"/.test(tag) : !/\btype="(?:button|reset)"/.test(tag),
       )
       expect(submits.length, 'submit buttons').toBeGreaterThan(0)
       for (const button of submits) expect(button, button).toMatch(/disabled=\{[^}]*!hydrated/)

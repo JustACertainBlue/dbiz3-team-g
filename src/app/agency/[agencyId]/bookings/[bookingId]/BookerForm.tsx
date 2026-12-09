@@ -1,15 +1,15 @@
 'use client'
 // Screen 06 "Thông tin người đặt" + "Ghi chú cho xưởng" + "Hoàn tất đặt chỗ" (mockup ChiTietDatCho).
 // Company name and email are read from the profile and shown only. "Ai dẫn đoàn", "Hoá đơn" and "Giờ xe đoàn đến" are not
-// built (no column). No payment gateway: "Hoàn tất đặt chỗ" saves the contact and sends "Công ty báo đã thanh toán".
+// built (no column). No payment gateway: "Hoàn tất đặt chỗ" saves the contact and records the first report time (bookings.paid_reported_at).
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import AgencyCancel from './AgencyCancel'
 import './agency-booking-v3.css'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
 
-export default function BookerForm({ bookingId, companyName, email, contactName, contactPhone, note, saved }: {
-  bookingId: string; companyName: string; email: string; contactName: string; contactPhone: string; note: string; saved: boolean
+export default function BookerForm({ bookingId, companyName, email, contactName, contactPhone, note, saved, conditions = '' }: {
+  bookingId: string; companyName: string; email: string; contactName: string; contactPhone: string; note: string; saved: boolean; conditions?: string
 }) {
   const hydrated = useHydrated()
   const router = useRouter()
@@ -30,6 +30,10 @@ export default function BookerForm({ bookingId, companyName, email, contactName,
     } catch { setError('Không kết nối được máy chủ. Thử lại.') } finally { setPending(false) }
   }
   return <form method="post" onSubmit={submit} className="v3a-right" aria-label="Thông tin người đặt">
+    {conditions && <section className="v3a-card" aria-labelledby="v3a-cond">
+      <h2 id="v3a-cond" className="v3a-h2">Điều kiện đã thống nhất</h2>
+      <p className="v3a-sm" style={{ whiteSpace: 'pre-line' }}>{conditions}</p>
+    </section>}
     <section className="v3a-card" aria-labelledby="v3a-info">
       <h2 id="v3a-info" className="v3a-h2">Thông tin người đặt</h2>
       <p className="v3a-sm">Gần xong rồi! Chỉ cần kiểm tra phần thông tin <span className="v3a-req">*</span> bắt buộc.</p>

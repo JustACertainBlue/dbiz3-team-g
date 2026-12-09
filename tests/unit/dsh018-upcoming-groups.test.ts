@@ -32,10 +32,12 @@ describe('DSH018 | stats and removed blocks', () => {
     const html = await render()
     expect(html).not.toContain('Cần bạn xử lý')
     expect(html).not.toContain('NGÀY ĐÃ CHỌN')
-    expect(html).toContain('Đoàn sắp tới (30 ngày)')
-    expect(html).toContain('Đã nhận qua QR tháng')
-    expect(html).toContain('Trải nghiệm đang hiển thị')
-    expect([...html.matchAll(/class="pv3-stat"/g)]).toHaveLength(3)
+    // Design 07/12 (Xưởng H5): labels renamed, see h5-tong-quan.test.ts. Old → new: "Đoàn sắp tới (30 ngày)" → "Đoàn trong 30 ngày tới",
+    // "Đã nhận qua QR tháng N" → "Đã nhận tiền", "Trải nghiệm đang hiển thị" → "Trải nghiệm đang hiện", class pv3-stat → pv3-h5-stat.
+    expect(html).toContain('Đoàn trong 30 ngày tới')
+    expect(html).toContain('Đã nhận tiền')
+    expect(html).toContain('Trải nghiệm đang hiện')
+    expect([...html.matchAll(/class="pv3-h5-stat"/g)]).toHaveLength(3)
   })
   it('has no link to /schedule ("Xem lịch đầy đủ" removed) but keeps Create booking, the pencil and the profile', async () => {
     const html = await render()
@@ -51,13 +53,13 @@ describe('DSH018 | "Đoàn sắp tới"', () => {
   beforeEach(() => demoRepository().reset())
   it('empty: one sentence and no rows', async () => {
     const html = await render()
-    expect(html).toContain('Đoàn sắp tới</h2>')
+    expect(html).toContain('Đoàn sắp tới<a ')
     expect(html).toContain('Chưa có đoàn sắp tới.')
   })
   it('lists at most 5 upcoming groups with date, time, experience, company, guests, payment label and detail link, then the history link', async () => {
     for (let i = 1; i <= 6; i++) addBooking(`up-${i}`, i + 1, '09:30', i % 2 ? 'On hold' : 'Booked', 4 + i)
     const html = await render()
-    const block = html.slice(html.indexOf('Đoàn sắp tới</h2>'))
+    const block = html.slice(html.indexOf('Đoàn sắp tới<a '), html.indexOf('pv3-h5-side')) // the cards only, not the calendar day links
     expect([...block.matchAll(/href="\/provider\/[^"]+\/bookings\/up-\d"/g)]).toHaveLength(5)
     expect(block).not.toContain('bookings/up-6')
     expect(block).toContain('09:30')
@@ -65,7 +67,7 @@ describe('DSH018 | "Đoàn sắp tới"', () => {
     expect(block).toContain('Đã thanh toán')
     expect(block).toContain('5 khách')
     expect(block).toContain(`href="/provider/${BAT_TRANG}/bookings"`)
-    expect(block).toContain('Xem lịch sử đặt chỗ ›')
+    expect(block).toContain('Lịch sử đặt chỗ ›') // was "Xem lịch sử đặt chỗ ›" below the list; now in the card title
   })
 })
 
@@ -85,8 +87,9 @@ describe('BKG133 | day filter from the dashboard calendar (several groups on one
   beforeEach(() => demoRepository().reset())
   it('date_from = date_to limits the list to that Hanoi day', async () => {
     const run = async (searchParams: Record<string, string>) => renderToStaticMarkup(await BookingManagementPage({ params: { providerId: BAT_TRANG }, searchParams }))
-    expect(await run({ date_from: '2026-10-10', date_to: '2026-10-10' })).toContain('Tất cả (1)')
+    const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    expect(text(await run({ date_from: '2026-10-10', date_to: '2026-10-10' }))).toContain('Tất cả 1 ')
     expect(await run({ date_from: '2026-10-10', date_to: '2026-10-10' })).toContain('date_from=2026-10-10&amp;date_to=2026-10-10')
-    expect(await run({})).not.toContain('Tất cả (1)')
+    expect(text(await run({}))).not.toContain('Tất cả 1 ')
   })
 })

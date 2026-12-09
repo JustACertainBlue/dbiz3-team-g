@@ -13,11 +13,17 @@ import { ProviderProfilePatchSchema } from './validators'
 import { recordAuditLog } from './audit-logger'
 import { demoRepository } from '../db/application-store'
 import { parseStringList } from '../explore/vocabulary'
+import { computeWorkshopHighlights, workshopHours } from './workshop-highlights'
 import { providerKey } from '../db/lock-keys'
 import { randomUUID } from 'node:crypto'
 import { mediaUrl } from './media-urls'
 import { providerCompletion } from './provider-completion'
 import { imageMetadataError } from './experience-images'
+import { experienceExtraInfo, extraInfoValue, parseExtraInfo, providerExtraInfo, validateExtraInfo } from './extra-info'
+import { parseFaq, validateFaq } from './faq'
+import { workshopAutoFaq } from './faq-auto'
+import { paymentsEnabled } from '../flags'
+import { craftNameFor } from './craft-name'
 
 export class ProviderNotFoundError extends Error {
   statusCode = 404
@@ -146,6 +152,22 @@ export async function getProviderProfile(
     }
   }
 
+  // Owner view of the "Trải nghiệm trên trang xưởng" rows: the first image of each experience, one keyed read for all of them.
+  const firstImage = new Map<string, string>()
+  if (activeExperiences.length > 0) {
+    const media = await demoRepository().where('profile_media', { experience_id: activeExperiences.map(exp => exp.experience_id) })
+    for (const row of [...media].sort((a, b) => Number(a.display_order) - Number(b.display_order))) {
+      if (!firstImage.has(row.experience_id)) firstImage.set(row.experience_id, `/api/prf/media/${row.file_id}`)
+    }
+  }
+  const weekly = await weeklyOperatingHours(providerId)
+  const workshopOpen = workshopHours(Object.entries(weekly).flatMap(([weekday, ranges]) => ranges.map(range => ({ weekday, ...range }))))
+  const fromExperiencesLanguages = [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.guide_languages)))]
+
+  // H15: the generated FAQ is computed from the same facts as the public page (keyed read of this workshop's experiences, name order like the page).
+  const ownExperienceRows = (await demoRepository().where('experiences', { provider_id: providerId })).filter(row => !row.archived_at)
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi') || a.experience_id.localeCompare(b.experience_id))
+
   const fullProfile: ProviderProfileInput = {
     provider_id: provider.provider_id,
     provider_name: version?.business_name || 'Local Provider',
@@ -170,25 +192,39 @@ export async function getProviderProfile(
     contact,
     // Public, non-versioned facts of the workshop (provider_profiles); '' when not set.
     parking_note: String(provider.parking_note ?? ''),
+    extra_info: parseExtraInfo(provider.extra_info),
+    // H15: null while NULL (the public page shows the generated questions); faq_default is exactly that text for the public guest.
+    faq: parseFaq(provider.faq),
+    faq_default: workshopAutoFaq({
+      max: ownExperienceRows.reduce((value, row) => Math.max(value, Number(row.max_participants)), 0), parking: extraInfoValue(providerExtraInfo(provider as unknown as { extra_info?: unknown; parking_note?: unknown }), 'Đỗ xe'),
+      child: ownExperienceRows.map(row => extraInfoValue(experienceExtraInfo(row), 'Trẻ em')).find(Boolean) ?? '',
+      hours: workshopOpen, payments: paymentsEnabled(),
+    }),
+    craft_name: String(version?.craft_name ?? ''),
     founded_year: String(provider.founded_year ?? ''),
     highlights: parseStoredHighlights(provider.highlights),
     // What the public page shows as the craft, and the facts it gathers from the experiences (read only in PRF128).
     village_editorial_craft: String(village?.editorial_craft ?? '').trim(),
     from_experiences: {
       capacity,
-      guide_languages: [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.guide_languages)))],
+      guide_languages: fromExperiencesLanguages,
       suitable_for: [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.suitable_for)))],
     },
     // FR-003 (#40): booking conditions of the shown version and the real weekly operating hours.
     booking_conditions: parseJsonObject(version?.booking_conditions),
-    availability: { operating_hours: (await weeklyOperatingHours(providerId)) },
+    availability: { operating_hours: weekly },
     experiences: activeExperiences
       .map(exp => ({
         experience_id: exp.experience_id, name: exp.name, category: exp.category,
         duration_minutes: exp.duration_minutes, max_participants: exp.max_participants, price_per_person: exp.price_per_person,
       })),
     // Owner only (agencies get a whitelist): the switch "Hiện trên trang xưởng" of each experience (Xưởng D2).
-    experience_switches: activeExperiences.map(exp => ({ experience_id: exp.experience_id, name: exp.name, show_on_profile: String(exp.show_on_profile ?? 'true') !== 'false' })),
+    experience_switches: activeExperiences.map(exp => ({
+      experience_id: exp.experience_id, name: exp.name, show_on_profile: String(exp.show_on_profile ?? 'true') !== 'false',
+      duration_minutes: Number(exp.duration_minutes), max_participants: Number(exp.max_participants), image_url: firstImage.get(exp.experience_id) ?? null,
+    })),
+    // The four items the public page computes while `highlights` is empty: the edit page shows them and fills them in on the first edit.
+    computed_highlights: computeWorkshopHighlights({ founded: Number(provider.founded_year ?? 0), maxParticipants: capacity ?? 0, languages: fromExperiencesLanguages, hours: workshopOpen, year: new Date().getUTCFullYear() }),
     quality_metrics: {
       total_bookings: (await demoRepository().all('bookings')).filter(row => experiences.some(exp => exp.experience_id === row.experience_id)).length,
       average_booking_value: 0,
@@ -261,6 +297,11 @@ export async function updateProviderProfile(
     }
   }
 
+  // H11: "Thông tin thêm" and "Tên nghề" are checked before anything is written (400 with the wording of the form).
+  const extraInfo = data.extra_info === undefined ? undefined : validateExtraInfo(data.extra_info)
+  const faq = data.faq === undefined ? undefined : validateFaq(data.faq)
+  const craftName = craftNameFor(data.craft_type, data.craft_name, currentVersion.craft_type, String(currentVersion.craft_name ?? ''))
+
   // Experience switches: every id must be an experience of this Provider (keyed read), checked before anything is written.
   if (data.experience_visibility?.length) {
     const own = new Set((await repository.where('experiences', { provider_id: providerId })).map(row => row.experience_id))
@@ -276,6 +317,7 @@ export async function updateProviderProfile(
   const hasMajorChange =
     (data.business_name !== undefined && data.business_name !== currentVersion.business_name) ||
     (data.craft_type !== undefined && data.craft_type !== currentVersion.craft_type) ||
+    (craftName !== undefined && craftName !== String(currentVersion.craft_name ?? '')) ||
     (data.business_registration !== undefined && data.business_registration !== currentVersion.business_registration_number) || certificateChanged
 
   let verification_status = provider.verification_status
@@ -313,6 +355,7 @@ export async function updateProviderProfile(
     const changes: Record<string, string> = {}
     if (data.business_name !== undefined) changes.business_name = data.business_name
     if (data.craft_type !== undefined) changes.craft_type = data.craft_type
+    if (craftName !== undefined) changes.craft_name = craftName
     if (data.business_registration !== undefined) changes.business_registration_number = data.business_registration
     if (data.artisan_names !== undefined) changes.artisan_names = JSON.stringify(data.artisan_names)
     if (data.location_address !== undefined) changes.location_address = data.location_address
@@ -335,6 +378,7 @@ export async function updateProviderProfile(
       business_registration_number: versionChanges.business_registration_number ?? currentVersion.business_registration_number,
       business_name: versionChanges.business_name ?? currentVersion.business_name,
       craft_type: versionChanges.craft_type ?? currentVersion.craft_type,
+      craft_name: versionChanges.craft_name ?? currentVersion.craft_name ?? '',
       artisan_names: versionChanges.artisan_names ?? currentVersion.artisan_names,
       location_address: versionChanges.location_address ?? currentVersion.location_address,
       description: versionChanges.description ?? currentVersion.description,
@@ -368,6 +412,10 @@ export async function updateProviderProfile(
   // Public workshop facts: one keyed write on provider_profiles, inside the provider:<id> lock held by this function.
   const publicFacts: Record<string, string> = {}
   if (data.parking_note !== undefined) publicFacts.parking_note = data.parking_note.trim()
+  // H11: an emptied list is saved as '[]' (not NULL), so the old parking_note does not come back.
+  if (extraInfo !== undefined) publicFacts.extra_info = JSON.stringify(extraInfo)
+  // H15: same rule for the FAQ: an emptied list is '[]' (the section is hidden); a save that does not send faq never touches it.
+  if (faq !== undefined) publicFacts.faq = JSON.stringify(faq)
   if (data.founded_year !== undefined) publicFacts.founded_year = data.founded_year === null ? '' : String(data.founded_year)
   if (data.highlights !== undefined) publicFacts.highlights = data.highlights?.length ? JSON.stringify(data.highlights.map(item => item.sub ? { title: item.title, sub: item.sub } : { title: item.title })) : ''
   if (Object.keys(publicFacts).length) (await repository.updateWhere('provider_profiles', { provider_id: providerId }, publicFacts))

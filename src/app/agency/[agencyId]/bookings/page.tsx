@@ -1,6 +1,7 @@
 import { CalendarDays, Search } from 'lucide-react'
 import Link from 'next/link'
 import AutoRefresh from '@/app/components/AutoRefresh'
+import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import CoverImage from '@/app/explore/v3/CoverImage'
 import { listAgencyBookings } from '@/lib/booking/agency-bookings'
 import { AGENCY_TABS, agencyRowChips, agencyTabCount, parseAgencyTab } from '@/lib/booking/agency-list'
@@ -98,7 +99,7 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
               {view.price.discount > 0 && <span className="v3g-disc">Giảm {view.price.discountPct}% {discountKind(view.price.agreedDiscount)}</span>}
               {view.price.adjustment !== 0 && <span className="v3g-cap" data-testid="adjustment">{adjustmentLine(view.price.adjustment)}</span>}
               {chips.payNow && <Link className="v3g-pay" href={detail}>Thanh toán ngay</Link>}
-              <div className="v3g-links"><Link href={detail}>Xem chi tiết</Link><Link href="/messages" aria-label="Nhắn xưởng" title="Nhắn xưởng">Nhắn xưởng</Link></div>
+              <div className="v3g-links"><Link href={detail}>Xem chi tiết</Link><ChatOpenButton bookingId={row.booking_id} label="Nhắn xưởng" className="v3g-chat" /></div>
             </div>
           </div>
         </article>

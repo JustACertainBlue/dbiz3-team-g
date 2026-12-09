@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { changeBookingStatus } from '@/lib/booking/change-status'
 import { BookingError } from '@/lib/booking/create-booking'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 // F-SCHED-05 Booking status change. Contract: specs/011-bkg-manage/contracts/manage-booking-api.md
 
@@ -24,6 +25,6 @@ export async function POST(request: NextRequest, { params }: Context) {
     if (error instanceof BookingError) {
       return NextResponse.json({ error: { code: error.code, message: error.message } }, { status: error.statusCode })
     }
-    return NextResponse.json({ error: { code: 'BOOKING_FAILED', message: 'Booking status could not be changed' } }, { status: 500 })
+    return NextResponse.json(internalErrorBody(error, { route: '/api/bkg/bookings/[bookingId]/status', op: 'change booking status' }, { error: { code: 'BOOKING_FAILED', message: 'Booking status could not be changed' } }), { status: 500 })
   }
 }

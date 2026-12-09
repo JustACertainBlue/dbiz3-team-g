@@ -1,0 +1,4 @@
+/* Number box with its unit inside ("200.000 ₫"), moved here from experience-form.css (H8). */
+.v3h3 .v3h3-unit, .v3h3-page .v3h3-unit, .v3b-f .v3h3-unit { position: relative; display: block; }
+.v3h3-unit .v3h3-in, .v3b-f .v3h3-unit input { padding-right: 56px; }
+.v3h3-unit__sfx { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #7A857E; font-size: 14px; pointer-events: none; }

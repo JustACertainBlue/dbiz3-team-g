@@ -11,6 +11,7 @@ import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { isPastTourDate } from '@/lib/booking/list-tabs'
 import BookerForm from './BookerForm'
+import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import ExperienceCard from './ExperienceCard'
 import { resolveViewer } from '@/lib/explore/catalog'
 import { detailView } from '@/lib/explore/v3-detail'
@@ -72,7 +73,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
           {view.holdUntil && <p className="v3a-sm" style={{ marginTop: 12 }}>Giữ chỗ còn <b className="v3a-warn">{view.holdLeft}</b>, đến {view.holdUntil}</p>}
           <p className="v3a-lbl">Bạn đã chọn</p><p className="v3a-sm">1 ca, {view.price.guests} khách</p><p className="v3a-sm">{view.experienceName} · {view.period}</p>
           <p className="v3a-cap">Mã đặt chỗ: {view.code}</p>
-          <Link className="v3a-sm" href="/messages">Nhắn xưởng để đổi ngày hoặc số khách</Link>
+          <ChatOpenButton className="v3a-sm v3a-chat-link" bookingId={booking.booking_id} label="Nhắn xưởng để đổi ngày hoặc số khách" />
         </div>
         <div className="v3a-card">
           <p className="v3a-ct">Tóm tắt giá</p>
@@ -83,31 +84,32 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
         </div>
       </aside>
       {view.status === 'On hold'
-        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} />
+        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} conditions={booking.agreed_conditions ?? ''} />
         : <div className="v3a-right">
           {view.status === 'Booked' && <div className="v3a-banner"><b>Đặt chỗ của đoàn đã được xác nhận!</b>
             <p className="v3a-sm">{pastBooked ? <><b className="v3a-warn">Chờ xưởng xác nhận</b> — Ngày tour ({view.dateLong}) đã qua; đang chờ {view.providerName} xác nhận đoàn đã đến.</> : <>{view.providerName} đã nhận {vnd(view.price.total)} và đang chờ đón đoàn {view.price.guests} khách lúc {view.range.slice(0, 5)}, {view.dateLong}.</>}</p></div>}
           {view.status === 'Booked' && <div className="v3a-card">
             <p className="v3a-ct">Việc tiếp theo</p>
-            <ol className="v3a-next">
+            {pastBooked ? <p className="v3a-sm">Đang chờ xưởng xác nhận đoàn đã đến. Nếu trạng thái chưa đúng, hãy nhắn xưởng để đối soát.</p> : <ol className="v3a-next">
               <li><b>Báo giờ xe đến cho xưởng</b> trước ngày trải nghiệm để xưởng chuẩn bị đón đoàn.</li>
               <li><b>Nhắc khách mặc trang phục phù hợp</b> với hoạt động thủ công tại xưởng.</li>
               <li><b>Đến đúng giờ</b> tại {view.providerName}{view.address ? `, ${view.address}` : ''}. Ca của đoàn bắt đầu lúc {view.range.slice(0, 5)}.</li>
-            </ol>
+            </ol>}
           </div>}
           {view.status === 'Completed' && <div className="v3a-banner"><b>Tour đã hoàn thành</b><p className="v3a-sm">Cảm ơn bạn đã đồng hành cùng làng nghề.</p></div>}
           <div className="v3a-card"><p className="v3a-ct">Thông tin người đặt</p>
             <p className="v3a-sm">{view.agencyName}{view.contactName && ` · ${view.contactName}`}{view.contactPhone && ` · ${view.contactPhone}`}</p>
-            {view.note && <p className="v3a-cap">Yêu cầu riêng: {view.note}</p>}</div>
+            {view.note && <p className="v3a-cap">Yêu cầu riêng: {view.note}</p>}
+            {booking.agreed_conditions && <p className="v3a-cap" style={{ whiteSpace: 'pre-line' }}>Điều kiện đã thống nhất: {booking.agreed_conditions}</p>}</div>
           {view.cancelLine && <div className="v3a-card"><p className="v3a-ct">{view.experienceName} · {view.period}</p><p className="v3a-row">{view.cancelLine}</p></div>}
           {view.status === 'Booked' && <div className="v3a-card v3a-ask">
             <div>
               <p className="v3a-ct" style={{ marginBottom: 4 }}>Cần hỏi gì thêm?</p>
               <p className="v3a-sm">{ownerName ? `Nhắn trực tiếp cho ${ownerName}, chủ xưởng.` : `Nhắn trực tiếp cho ${view.providerName}.`}</p>
             </div>
-            <Link className="v3a-chat-icon" href="/messages" aria-label="Nhắn tin cho xưởng" title="Nhắn tin cho xưởng">
+            <ChatOpenButton className="v3a-chat-icon" bookingId={booking.booking_id} label="Nhắn tin cho xưởng">
               <MessageCircle size={20} aria-hidden="true" />
-            </Link>
+            </ChatOpenButton>
           </div>}
           <div className="v3a-actions"><Link className="v3a-btn v3a-btn--p" href="/explore">Tìm trải nghiệm cho đoàn khác</Link><Link className="v3a-btn v3a-btn--s" href={`/agency/${params.agencyId}/bookings`}>Về lịch sử đặt chỗ</Link></div>
         </div>}

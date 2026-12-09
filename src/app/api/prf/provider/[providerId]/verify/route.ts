@@ -6,6 +6,7 @@ import {
 } from '@/lib/prf/provider-service'
 import { VerifyProviderSchema } from '@/lib/prf/validators'
 import { ZodError } from 'zod'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 export async function POST(
   req: Request,
@@ -75,7 +76,7 @@ export async function POST(
       })
     }
 
-    return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
+    return new Response(JSON.stringify(internalErrorBody(error, { route: '/api/prf/provider/[providerId]/verify', op: 'verify provider' }, { error: 'Internal Server Error' })), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })

@@ -10,7 +10,10 @@ import { describe, expect, it } from 'vitest'
 const page = readFileSync('src/app/provider/[providerId]/edit/page.tsx', 'utf8')
 
 describe('#218 | PRF128 Manage Experiences → EXP067', () => {
-  it('renders a "Quản lý trải nghiệm" link to /provider/{providerId}/experiences', () => {
-    expect(page).toMatch(/<Link href=\{`\/provider\/\$\{params\.providerId\}\/experiences`\}[^>]*>\s*Quản lý trải nghiệm\s*<\/Link>/)
+  // H2 (design 07/12): the "Quản lý trải nghiệm" button is not drawn. EXP067 stays reachable from the header menu "Trải nghiệm"
+  // and each experience row has an edit icon to its own form (screen 32).
+  it('has no "Quản lý trải nghiệm" button; each experience row links to its edit form', () => {
+    expect(page).not.toContain('Quản lý trải nghiệm')
+    expect(page).toMatch(/href=\{`\/provider\/\$\{params\.providerId\}\/experiences\/\$\{item\.experience_id\}\/edit`\}/)
   })
 })

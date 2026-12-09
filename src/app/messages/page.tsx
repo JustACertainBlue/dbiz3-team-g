@@ -8,10 +8,13 @@ import { readSessionContext } from '@/lib/auth/client-session'
 import { renderChatMarkdown } from '@/lib/iac/markdown-utils'
 import { composerState } from './composer-state'
 import { closedNotice } from './close-chat'
-import { ACCEPT_ATTRIBUTE, ATTACH_ERROR_TEXT, attachState, typeLabel } from './attach-state'
-import { ChevronLeft, Paperclip, Search } from 'lucide-react'
+import { ACCEPT_ATTRIBUTE, ATTACH_ERROR_TEXT, attachState } from './attach-state'
+import AttachmentCard from './AttachmentCard'
+import { avatarIds, senderLabelIds } from './message-view'
+import { ChevronLeft, Plus, Search, X } from 'lucide-react'
+import IconButton from '@/app/ui-v3/IconButton'
 import { hanoiClock } from '@/lib/time/hanoi-time'
-import { attachmentLine, chatActions, chatStatusLine, eventView, filterChats, groupByDay, initials, listTime, mergeLatestPage } from './chat-view'
+import { chatActions, filterChats, groupByDay, initials, listLine, mergeLatestPage } from './chat-view'
 import { parseBookingRequest } from '@/lib/booking/request-card'
 import { usePolling } from '@/lib/client/use-polling'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
@@ -50,6 +53,8 @@ function MessagesContent() {
   const [attachOpen, setAttachOpen] = useState(false)
   const [attachFiles, setAttachFiles] = useState<File[]>([])
   const [attaching, setAttaching] = useState(false)
+  // In-page lightbox of an image attachment (design 07/12 screen 04).
+  const [lightbox, setLightbox] = useState<{ src: string; name: string } | null>(null)
   // Phones show the list or one thread (Figma 360); desktop shows both.
   const [threadOpen, setThreadOpen] = useState(Boolean(requestedId))
   const logRef = useRef<HTMLDivElement>(null)
@@ -84,6 +89,13 @@ function MessagesContent() {
     setHistory(body.data)
     setChats(list => list.map(chat => chat.chat_session_id === chatId ? { ...chat, unread_count: 0 } : chat))
   }, [])
+
+  useEffect(() => {
+    if (!lightbox) return
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setLightbox(null) }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [lightbox])
 
   useEffect(() => { loadList().catch(() => setError('Không thể tải hội thoại')) }, [loadList])
   useEffect(() => { loadHistory(selectedId).catch(() => setError('Không thể tải lịch sử hội thoại')) }, [selectedId, loadHistory])
@@ -176,7 +188,7 @@ function MessagesContent() {
     <aside className="ch9-list" aria-label="Danh sách hội thoại">
       <h1 className="ch9-sr">Tin nhắn</h1>
       <label className="ch9-search"><span className="ch9-sr">Tìm cuộc trò chuyện</span><Search size={18} aria-hidden="true" />
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Tìm theo tên hoặc trải nghiệm" /></label>
+        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Tìm công ty hoặc trải nghiệm" /></label>
       {chats.length === 0 && <p className="ch9-empty">Chưa có hội thoại. {isAgency ? 'Agency có thể bắt đầu từ Explore hoặc AI Tour Matching.' : 'Mở Chat từ một Booking.'}</p>}
       {chats.length > 0 && visibleChats.length === 0 && <p className="ch9-empty">Không có hội thoại khớp.</p>}
       <ul>{visibleChats.map(chat => <li key={chat.chat_session_id}>
@@ -185,8 +197,7 @@ function MessagesContent() {
           <span className="ch9-item__body">
             <span className="ch9-item__top"><strong>{chat.organization}</strong>
               {chat.unread_count > 0 && <em className="ch9-unread" aria-label={`${chat.unread_count} tin chưa đọc`}>{chat.unread_count}</em>}</span>
-            <span className="ch9-item__exp">{chat.experience_name || chat.last_message_preview || 'Hội thoại mới'}</span>
-            <span className="ch9-item__time"><time>{listTime(chat.last_message_at, now)}</time>{chat.chat_status !== 'Active' && <span className="ch9-state-text"> · {chatStatusLine(chat.chat_status).split(' · ')[0]}</span>}</span>
+            <span className="ch9-item__exp">{listLine(chat, now)}</span>
           </span>
         </button>
       </li>)}</ul>
@@ -198,25 +209,19 @@ function MessagesContent() {
           <button type="button" className="ch9-back" onClick={() => setThreadOpen(false)} aria-label="Quay lại danh sách hội thoại"><ChevronLeft size={22} aria-hidden="true" /></button>
           <span className="ch9-avatar" aria-hidden="true">{initials(selected.organization)}</span>
           <div className="ch9-head__name"><h2>{selected.organization}</h2>
-            <p>{selected.experience_name ? `Trải nghiệm: ${selected.experience_name}` : selected.participant_name}<span className={history.chat_status === 'Active' ? 'ch9-state-text is-active' : 'ch9-state-text'}> · {chatStatusLine(history.chat_status)}</span></p></div>
-          <div className="ch9-actions">{actions.map(action => <Link key={action.key} href={action.href} className="ch9-btn ch9-btn--primary">{action.label}</Link>)}</div>
+            <p>{selected.experience_name || selected.participant_name}</p></div>
+          <div className="ch9-actions">{actions.map(action => <Link key={action.key} href={action.href} className="ch9-btn ch9-btn--primary"><Plus size={16} strokeWidth={2} aria-hidden="true" />{action.label}</Link>)}</div>
         </header>
         <div className="ch9-log" ref={logRef}>
           {history.has_more_messages && <button type="button" className="ch9-older" onClick={loadOlder}>Tải tin nhắn cũ hơn</button>}
           {history.message_history.length === 0 && <p className="ch9-empty">Chưa có tin nhắn.</p>}
-          {groupByDay(history.message_history, now).map(group => <div key={`${group.label}-${group.items[0].message_id}`} className="ch9-day">
+          {groupByDay(history.message_history, now).map(group => {
+            const labelled = senderLabelIds(group.items, selected.participant_name)
+            const avatars = avatarIds(group.items, selected.participant_name)
+            // key = the Hanoi day, so loading older messages or midnight never remounts a day (and re-downloads its thumbnails).
+            return <div key={group.date} className="ch9-day">
             <p className="ch9-day__label">{group.label}</p>
             {group.items.map(message => {
-              const system = message.message_kind === 'Booking Update'
-              const bookingHref = message.booking_id ? (isAgency ? `/agency/${session.agencyId}/bookings/${message.booking_id}` : `/provider/${session.providerId}/bookings/${message.booking_id}`) : ''
-              if (system) {
-                // Mockup 25 pill: one per status change (UI v3 decision #6).
-                const event = eventView(message.text)
-                return <div key={message.message_id} className="ch9-evt" role="status">
-                  <span className="ch9-evt__body"><b>{event.title}</b><span>{event.sub}</span></span>
-                  {bookingHref && <Link href={bookingHref}>Xem ›</Link>}
-                </div>
-              }
               const card = message.message_kind === 'Quote Request' ? parseBookingRequest(message.text) : null
               if (card) {
                 const own = message.sender_name !== selected.participant_name
@@ -235,20 +240,28 @@ function MessagesContent() {
                   </article>
                 </Fragment>
               }
-              // A message is the reader's own when it is not from the counterpart (participant_name, #22) or the system.
-              const mine = !system && message.sender_name !== selected.participant_name
-              return <article key={message.message_id} className={system ? 'ch9-msg ch9-msg--system' : mine ? 'ch9-msg ch9-msg--mine' : 'ch9-msg'}>
-                {!system && !mine && <small className="ch9-msg__sender">{message.sender_name}{message.message_kind !== 'User Text' ? ` · ${message.message_kind}` : ''}</small>}
-                {message.text && <p dangerouslySetInnerHTML={{ __html: renderChatMarkdown(message.text) }} />}
-                {message.attachments.map(file => <p key={file.attachment_id} className="ch9-file"><a href={`/api/iac/chats/${encodeURIComponent(history.chat_session_id)}/attachments/${encodeURIComponent(file.attachment_id)}`} download={file.file_name}>{attachmentLine(file)}</a> <span>· {typeLabel(file.file_name)}</span></p>)}
-                {(message.experience_id || message.booking_id) && <p className="ch9-context">
-                  {message.experience_id && <Link href={`/explore/experiences/${message.experience_id}`}>Experience</Link>}
-                  {message.booking_id && <Link href={isAgency ? `/agency/${session.agencyId}/bookings/${message.booking_id}` : `/provider/${session.providerId}/bookings/${message.booking_id}`}>Xem đặt chỗ</Link>}
-                </p>}
-                {!system && <time>{hanoiClock(message.sent_at)}</time>}
-              </article>
+              // A message is the reader's own when it is not from the counterpart (participant_name, #22).
+              const mine = message.sender_name !== selected.participant_name
+              const hasFiles = message.attachments.length > 0
+              const time = hanoiClock(message.sent_at)
+              // Design 07/12 screen 04: the time sits under the bubble or the files, outside it. A text sent with files is a small caption under the files.
+              return <div key={message.message_id} className={mine ? 'ch9-row ch9-row--mine' : 'ch9-row'}>
+                {!mine && <span className="ch9-avatar ch9-avatar--sm" aria-hidden="true">{avatars.has(message.message_id) ? initials(selected.organization) : ''}</span>}
+                <div className="ch9-row__col">
+                  {labelled.has(message.message_id) && <small className="ch9-sender">{message.sender_name}</small>}
+                  {message.text && !hasFiles && <article className={mine ? 'ch9-msg ch9-msg--mine' : 'ch9-msg'}>
+                    <p dangerouslySetInnerHTML={{ __html: renderChatMarkdown(message.text) }} />
+                  </article>}
+                  {message.attachments.map(file => <article key={file.attachment_id} className={mine ? 'ch9-msg ch9-msg--file ch9-msg--mine' : 'ch9-msg ch9-msg--file'}>
+                    <AttachmentCard chatId={history.chat_session_id} file={file} onOpenImage={setLightbox} />
+                  </article>)}
+                  <span className={hasFiles && message.text ? 'ch9-caption' : 'ch9-outtime'}>
+                    {hasFiles && message.text && <><span dangerouslySetInnerHTML={{ __html: renderChatMarkdown(message.text) }} /> · </>}{time}
+                  </span>
+                </div>
+              </div>
             })}
-          </div>)}
+          </div>})}
         </div>
         {attachOpen && history.chat_status === 'Active' && <div className="ch9-dialog" role="dialog" aria-label="Đính kèm tài liệu">
           <p><strong>Đính kèm tài liệu</strong> 1–5 tệp PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG, PNG; tối đa 10 MB mỗi tệp.</p>
@@ -263,12 +276,16 @@ function MessagesContent() {
         {composer.readOnly
           ? <div className="ch9-closed"><p>{closed?.title ?? 'Hội thoại đã đóng — chỉ xem.'}</p><small>{closed?.hint}</small></div>
           : <form className="ch9-composer" method="post" onSubmit={submit}>
-            <button type="button" className="ch9-clip" onClick={() => setAttachOpen(true)} aria-label="Đính kèm tệp"><Paperclip size={22} aria-hidden="true" /></button>
+            <IconButton icon="attach" label="Đính kèm tệp" onClick={() => setAttachOpen(true)} />
             <div className="ch9-input"><textarea value={messageText} onChange={event => setMessageText(event.target.value)} placeholder="Nhập tin nhắn…" title="Hỗ trợ **đậm** và *nghiêng*" rows={1} aria-label="Nội dung tin nhắn" />
-              <small className={composer.canSend || !messageText.trim() ? '' : 'is-over'}>{composer.counter}</small></div>
-            <button type="submit" className="ch9-btn ch9-btn--primary ch9-send" disabled={!hydrated || !composer.canSend}>{pending ? 'Đang gửi…' : 'Gửi'}</button>
+              {composer.counter && <small className="is-over">{composer.counter}</small>}</div>
+            <IconButton icon="send" tone="primary" label="Gửi" type="submit" disabled={!hydrated || !composer.canSend} />
           </form>}
       </>}
+      {lightbox && <div className="ch9-lightbox" role="dialog" aria-modal="true" aria-label="Xem ảnh" onClick={() => setLightbox(null)}>
+        <button type="button" className="ch9-lightbox__x" aria-label="Đóng" title="Đóng" onClick={() => setLightbox(null)}><X size={22} aria-hidden="true" /></button>
+        <img src={lightbox.src} alt={lightbox.name} onClick={event => event.stopPropagation()} />
+      </div>}
     </section>
   </main>
 }

@@ -48,7 +48,7 @@ export default async function ProviderPage({ params, searchParams }: { params: {
   return <div className="v3p">
     <ExploreTracker demoAgencyId={isAgency ? viewer.agencyId : undefined} />
     <div className="hab-band"><nav aria-label="Đường dẫn" className="v3-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href={`/village/${view.villageId}`}>{view.villageTitle}</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav></div>
-    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#trai-nghiem', label: 'Trải nghiệm' }, { href: '#lich', label: 'Lịch trống' }, { href: '#thong-tin', label: 'Thông tin & liên hệ' }, { href: '#hoi-dap', label: 'Câu hỏi thường gặp' }]} />
+    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#trai-nghiem', label: 'Trải nghiệm' }, { href: '#lich', label: 'Lịch trống' }, { href: '#thong-tin', label: 'Thông tin & liên hệ' }, ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
 
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
       <div className="v3p-head">
@@ -66,7 +66,7 @@ export default async function ProviderPage({ params, searchParams }: { params: {
           <div className="v3-card v3d-owner">
             <div className="v3d-owner__who"><span className="v3d-avatar v3p-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title}</p></div></div>
             {view.owner.phone && <p className="v3d-owner__phone v3-tnum">{view.owner.phone}</p>}
-            {view.owner.email && <p className="v3d-owner__phone v3p-brk">{view.owner.email}</p>}
+            {view.owner.email && <p className="v3d-owner__mail" title={view.owner.email}>{view.owner.email}</p>}
           </div>
           {view.together && <div className="v3d-perfect v3p-together">
             <p className="v3d-perfect__t v3p-together__t">Bạn và xưởng này</p>
@@ -102,7 +102,7 @@ export default async function ProviderPage({ params, searchParams }: { params: {
 
     {view.info.length > 0 && <section id="thong-tin" className="hab-band v3d-sec">
       <h2 className="v3-h2 v3d-mb">Thông tin &amp; liên hệ</h2>
-      <div className="v3-card v3p-kv"><div className="v3p-kvg">{view.info.map(row => { const Icon = INFO_ICONS[row.label] ?? Info; return <div key={row.label} className="v3p-kvi"><Icon aria-hidden="true" /><div><b>{row.label}</b><span className={row.label === 'Email' ? 'v3p-brk' : undefined}>{row.value}</span></div></div> })}</div></div>
+      <div className="v3-card v3p-kv"><div className="v3p-kvg">{view.info.map(row => { const Icon = INFO_ICONS[row.label] ?? Info; return <div key={row.label} className="v3p-kvi"><Icon aria-hidden="true" /><div><b>{row.label}</b><span className={row.label === 'Email' ? 'v3p-brk' : undefined} title={row.label === 'Email' ? row.value : undefined}>{row.value}</span></div></div> })}</div></div>
     </section>}
 
     {view.similar.length > 0 && <section className="hab-band v3d-sec" aria-labelledby="v3p-sim">
@@ -113,12 +113,12 @@ export default async function ProviderPage({ params, searchParams }: { params: {
       </Link>)}</div><div className="v3-more-row"><Link href="/explore/search" className="v3-more">Xem tất cả ›</Link></div>
     </section>}
 
-    <section id="hoi-dap" className="hab-band v3d-sec v3d-sec--last">
+    {view.faq.length > 0 && <section id="hoi-dap" className="hab-band v3d-sec v3d-sec--last">
       <h2 className="v3-h2">Câu hỏi thường gặp về xưởng</h2>
       <div className="v3d-faqg">{[view.faq.slice(0, Math.ceil(view.faq.length / 2)), view.faq.slice(Math.ceil(view.faq.length / 2))].map((column, index) => <div key={index} className="v3d-faqc">
         {column.map(item => <details key={item.q} className="v3d-fq"><summary>{item.q}</summary><p>{item.a}</p></details>)}
       </div>)}</div>
-    </section>
+    </section>}
   </div>;
 }
 

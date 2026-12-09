@@ -32,9 +32,10 @@ describe('native form submits throughout the app', () => {
         const end = source.indexOf('</form>', match.index + tag.length)
         expect(end).toBeGreaterThan(match.index)
         const body = source.slice(match.index + tag.length, end)
-        const submits = [...body.matchAll(/<(?:button|Button)\b[^>]*>/gs)]
+        // H6a: the shared <IconButton> is type="button" unless it says type="submit".
+        const submits = [...body.matchAll(/<(?:button|Button|IconButton)\b[^>]*>/gs)]
           .map(item => item[0])
-          .filter(button => /type="submit"/.test(button) || !/\btype=/.test(button))
+          .filter(button => /type="submit"/.test(button) || (!/\btype=/.test(button) && !/^<IconButton/.test(button)))
         expect(submits.length).toBeGreaterThan(0)
         for (const button of submits) expect(button).toMatch(/disabled=\{[^}]*(?:!hydrated|!ready)/)
       }

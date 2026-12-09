@@ -45,11 +45,12 @@ describe('BKG135 lock reason for "Đánh dấu đoàn đã đến" (FR-007 / FR-
     }
   })
 
-  it('render: the locked button points at its reason (aria-describedby); the enabled button has none', () => {
+  it('render: the locked button carries the reason as its tooltip (H9: "Chưa tới giờ bắt đầu", cut after the colon); the enabled button has none', () => {
     const locked = renderToStaticMarkup(React.createElement(BookingActionsBar, { providerId: 'p', bookingId: 'b', status: 'Booked', actions: bookingActions('Booked', before, START, 'provider') }))
-    expect(locked).toMatch(/<button[^>]*aria-describedby="bkg-arrival-reason"[^>]*>Đánh dấu đoàn đã đến<\/button>/)
-    expect(locked).toContain('<p id="bkg-arrival-reason" class="bkg-reason">Đánh dấu đoàn đã đến: chưa tới giờ bắt đầu</p>')
+    expect(locked).toMatch(/<button[^>]*aria-disabled="true"[^>]*title="Chưa tới giờ bắt đầu"[^>]*>(<svg.*?<\/svg>)?Đoàn đã đến<\/button>/s)
+    expect(locked).not.toContain('bkg-arrival-reason')
     const enabled = renderToStaticMarkup(React.createElement(BookingActionsBar, { providerId: 'p', bookingId: 'b', status: 'Booked', actions: bookingActions('Booked', after, START, 'provider') }))
-    expect(enabled).not.toContain('bkg-arrival-reason')
+    expect(enabled).not.toContain('aria-disabled')
+    expect(enabled).not.toContain('Chưa tới giờ bắt đầu')
   })
 })

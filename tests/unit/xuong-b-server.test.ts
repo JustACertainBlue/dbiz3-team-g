@@ -71,14 +71,12 @@ describe('updateBooking price fields', () => {
 // Xưởng B: the data of screen 35 is read by keys (provider_id / the Provider's own ids), never by scanning a table.
 describe('screen 35 data loaders', () => {
   beforeEach(() => demoRepository().reset())
-  it('chattedAgencies and loadProviderFormData scan no table', async () => {
+  it('loadProviderFormData scans no table', async () => {
     const { withApplicationStore } = await import('@/lib/db/application-store')
     const { countingStore } = await import('../helpers/counting-store')
-    const { chattedAgencies } = await import('@/lib/booking/chatted-agencies')
     const { loadProviderFormData } = await import('@/lib/booking/create-form-data')
     const { store, meter } = countingStore()
-    const result = await withApplicationStore(store, async () => ({ agencies: await chattedAgencies(provider.providerId!), data: await loadProviderFormData(provider.providerId!, new Date(SEED_NOW)) }))
-    expect(result.agencies.map(a => a.agency_id)).toContain(DEMO_IDENTITIES.agency.agencyId)
+    const result = await withApplicationStore(store, async () => ({ data: await loadProviderFormData(provider.providerId!, new Date(SEED_NOW)) }))
     expect(result.data.experiences.length).toBeGreaterThan(0)
     expect(result.data.hours.length).toBeGreaterThan(0)
     expect(meter.scans, `whole-table reads ${JSON.stringify(meter.scans)}`).toEqual({})

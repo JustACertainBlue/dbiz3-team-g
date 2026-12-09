@@ -129,10 +129,12 @@ describe('D2 | updateProviderProfile writes experience visibility', () => {
 
 describe('D2 | page', () => {
   it('has the highlights section and a switch per experience, with the scope sentence', () => {
-    expect(page).toContain('prf128-highlight-')
-    expect(page).toContain('Điểm nổi bật của xưởng')
-    expect(page).toMatch(/Hiện trên trang xưởng/)
-    expect(page).toMatch(/Khám phá, trang làng và gợi ý AI vẫn hiện/)
+    // H2: the four inputs are the shared HighlightsField (view / edit); the switch per experience is the shared Switch labelled
+    // "Hiện trên trang xưởng"; the sentence "Khám phá, trang làng và gợi ý AI vẫn hiện" is not in the design and is gone.
+    expect(page).toContain('<HighlightsField')
+    expect(page).toContain('title="Điểm nổi bật của xưởng"')
+    expect(page).toMatch(/Hiện \$\{[^}]*\} trên trang xưởng/)
+    expect(page).not.toMatch(/Khám phá, trang làng và gợi ý AI vẫn hiện/)
     expect(page).not.toMatch(/<select\b/)
   })
 })

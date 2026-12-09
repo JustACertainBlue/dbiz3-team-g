@@ -3,68 +3,51 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import React from 'react'
+import { Check } from 'lucide-react'
 import { arrivalLockReason, type BookingActions } from '@/lib/booking/booking-actions'
-import { useHydrated } from '@/app/auth-v3/useHydrated'
+import { lockTooltip } from '@/lib/booking/provider-detail-view'
+import IconButton from '@/app/ui-v3/IconButton'
+import { useToast } from '@/app/ui-v3/Toast'
+import { CancelDialog } from './CancelDialog'
+import { postStatusChange } from './status-change'
+import './provider-booking-h9.css'
 
-// BKG135 buttons from bookingActions (BR-017): disabled buttons stay visible and disabled (SC-007).
-// The server re-checks every action (SR-001); the buttons are only a guide.
-export default function BookingActionsBar({ providerId, bookingId, actions, status, chat }: {
+// Workshop booking detail buttons (design 07/12): only what the status allows. The server re-checks every action (SR-001).
+// On hold → edit, "Huỷ đặt chỗ", "Đã nhận tiền"; Booked → edit, "Huỷ đặt chỗ", "Đoàn đã đến" (dimmed until the start, BR-017); Completed / Cancelled → none.
+export default function BookingActionsBar({ providerId, bookingId, actions, status }: {
   providerId: string
   bookingId: string
   actions: BookingActions
   status?: string
-  chat?: React.ReactNode
 }) {
-  const hydrated = useHydrated()
   const router = useRouter()
+  const toast = useToast()
   const base = `/provider/${providerId}/bookings/${bookingId}`
   const [pending, setPending] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
-  const [error, setError] = useState<string | null>(null)
 
-  const changeStatus = async (body: Record<string, string>) => {
+  const change = async (body: Record<string, string>) => {
     setPending(true)
-    setError(null)
     try {
-      const response = await fetch(`/api/bkg/bookings/${bookingId}/status`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-      })
-      const json = await response.json() as { error?: { code: string; message: string } }
-      if (!response.ok) {
-        setError(json.error ? `${json.error.code}: ${json.error.message}` : 'Không đổi được trạng thái.')
-        return
-      }
-      setCancelling(false)
-      setReason('')
-      router.refresh()
-    } catch {
-      setError('Không kết nối được máy chủ. Thử lại.')
-    } finally {
-      setPending(false)
-    }
+      await postStatusChange({ bookingId, body, toast, onDone: () => { setCancelling(false); setReason(''); router.refresh() } })
+    } finally { setPending(false) }
   }
 
-  // FR-007 matrix; Figma "Màn 3" order and labels. The lock reason line is a Figma addition (arrivalLockReason).
-  const arrivalReason = status ? arrivalLockReason(status, actions) : ''
+  const showArrival = status === 'Booked'
+  if (!actions.update && !actions.cancel && !actions.confirm && !showArrival) return null
+  const lock = showArrival && !actions.mark_arrival ? lockTooltip(arrivalLockReason(status!, actions)) : ''
+  const tick = <Check aria-hidden="true" size={18} strokeWidth={2} />
   return <>
-    <div className="bkg-actions bkg-actions--bar">
-      {chat}
-      <button type="button" className="bkg-btn bkg-btn--outline" disabled={!actions.update || pending} onClick={() => router.push(`${base}/edit`)}>Cập nhật</button>
-      <button type="button" className="bkg-btn bkg-btn--danger" disabled={!actions.cancel || pending} onClick={() => setCancelling(true)}>Huỷ</button>
-      <button type="button" className="bkg-btn bkg-btn--outline bkg-btn--lockable" disabled={!actions.mark_arrival || pending} aria-describedby={arrivalReason ? 'bkg-arrival-reason' : undefined} onClick={() => router.push(`${base}/arrival`)}>Đánh dấu đoàn đã đến</button>
-      <button type="button" className="bkg-btn bkg-btn--primary" disabled={!actions.confirm || pending} onClick={() => changeStatus({ target_status: 'Booked' })}>Đã nhận tiền</button>
+    <div className="h9-actions">
+      {actions.update && <IconButton icon="edit" label="Sửa đặt chỗ" href={`${base}/edit`} />}
+      {actions.cancel && <button type="button" className="h9-btn h9-btn--danger" disabled={pending} onClick={() => setCancelling(true)}>Huỷ đặt chỗ</button>}
+      {actions.confirm && <button type="button" className="h9-btn h9-btn--pri" disabled={pending} onClick={() => change({ target_status: 'Booked' })}>{tick}Đã nhận tiền</button>}
+      {showArrival && (lock
+        ? <button type="button" className="h9-btn h9-btn--pri is-locked" aria-disabled="true" title={lock}>{tick}Đoàn đã đến</button>
+        : <button type="button" className="h9-btn h9-btn--pri" disabled={pending} onClick={() => router.push(`${base}/arrival`)}>{tick}Đoàn đã đến</button>)}
     </div>
-    {arrivalReason && <p id="bkg-arrival-reason" className="bkg-reason">{arrivalReason}</p>}
-    {cancelling && actions.cancel && <form className="bkg-form" method="post" onSubmit={event => { event.preventDefault(); changeStatus({ target_status: 'Cancelled', cancellation_reason: reason }) }}>
-      <label>Lý do huỷ (bắt buộc)
-        <input value={reason} onChange={event => { setReason(event.target.value); setError(null) }} required />
-      </label>
-      <div className="bkg-actions">
-        <button type="submit" className="bkg-btn bkg-btn--danger" disabled={!hydrated || pending || !reason.trim()}>Xác nhận huỷ</button>
-        <button type="button" className="bkg-btn bkg-btn--outline" onClick={() => { setCancelling(false); setError(null) }}>Giữ đặt chỗ</button>
-      </div>
-    </form>}
-    {error && <p className="bkg-error" role="alert">{error}</p>}
+    <CancelDialog open={cancelling && actions.cancel} reason={reason} pending={pending} onReason={setReason}
+      onKeep={() => { setCancelling(false); setReason('') }} onConfirm={() => change({ target_status: 'Cancelled', cancellation_reason: reason })} />
   </>
 }

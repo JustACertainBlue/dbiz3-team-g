@@ -1,17 +1,21 @@
-// Screen 29 (DSH018): "Tổng quan xưởng". Mockup hab-mockup-v3/png/29. The booking numbers only read existing data.
+// Screen 29 (DSH018): "Tổng quan xưởng". Design of 07/12 (thiet-ke-0712/03-tong-quan.html, Xưởng H5) replaces mockup v3 29. The booking numbers only read existing data.
 import Link from 'next/link'
 import { currentServerSession } from '@/lib/auth/server-session'
 import { canOpenCreateBooking } from '@/lib/booking/create-booking'
 import { hanoiDate } from '@/lib/booking/clock'
 import { demoRepository } from '@/lib/db/application-store'
 import { Button } from '@/app/components/ui'
+import { holdBanner } from '@/lib/provider/dashboard-h5'
 import { hoursByWeekday, hoursSummary, monthDays, providerStats, upcomingBookings } from '@/lib/provider/month-calendar'
 import { monthWindow } from '@/lib/provider/month-window'
-import { formatReceived, receivedViaQr } from '@/lib/provider/qr-received'
+import { receivedViaQr } from '@/lib/provider/qr-received'
+import IconButton from '@/app/ui-v3/IconButton'
 import MonthCalendar from '../../v3/MonthCalendar'
 import '../../v3/provider-v3.css'
 
 export const dynamic = 'force-dynamic'
+
+const svg = (children: React.ReactNode, size = 18, width = 1.8) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 
 export default async function ProviderDashboardPage({ params }: { params: { providerId: string } }) {
   const session = await currentServerSession()
@@ -36,31 +40,47 @@ export default async function ProviderDashboardPage({ params }: { params: { prov
   const stats = providerStats({ bookings: own, experiences: ownExperiences }, id, now)
   const cells = monthDays({ hours, bookings: own, experiences: ownExperiences, agencies }, from, to, today)
   const upcoming = upcomingBookings({ bookings: own, experiences: ownExperiences, agencies }, id, now)
+  const banner = holdBanner({ bookings: own, agencies, experiences: ownExperiences }, id, now)
   const revision = reviews.filter(row => row.provider_id === params.providerId && row.version_no === profile?.current_version_no && row.revision_comments).sort((a, b) => b.reviewed_at.localeCompare(a.reviewed_at))[0]
   const name = account?.full_name
-  return <main className="pv3-page">
-    <div className="pv3-head"><h1 className="pv3-h1">{name ? `Chào ${name}` : 'Tổng quan xưởng'}</h1>
-      <div className="pv3-head__btns"><Button variant="secondary" size="sm" href={`/provider/${id}`}>Xem hồ sơ xưởng</Button><Button variant="secondary" size="sm" href={`/provider/${id}/experiences`}>Xem trải nghiệm</Button></div></div>
+  const received = receivedViaQr({ bookings: own, history }, id, today.slice(0, 7))
+  const summary = hoursSummary(hours)
+  const openText = summary.filter(row => row.text !== 'Nghỉ').map(row => `${row.days} ${row.text}`).join('; ')
+  return <main className="pv3-page pv3-h5">
+    <div className="pv3-h5-head"><h1 className="pv3-h5-h1">{name ? `Chào ${name}` : 'Tổng quan xưởng'}</h1>
+      <Link className="pv3-h5-ghost" href={`/provider/${id}`}>Xem hồ sơ xưởng</Link>
+      <Link className="pv3-h5-primary" href={`/provider/${id}/bookings/new`}>{svg(<path d="M12 5v14M5 12h14" />, 16, 2)}Tạo đặt chỗ</Link></div>
     {revision && <p className="pv3-notice" role="status"><strong>UBND yêu cầu bổ sung hồ sơ:</strong> {revision.revision_comments} <Link className="pv3-link" href={`/provider/${id}/edit`}>Cập nhật hồ sơ ›</Link></p>}
-    <section className="pv3-stats" aria-label="Số liệu">
-      <div className="pv3-stat"><span className="pv3-stat__t">Đoàn sắp tới (30 ngày)</span><b className="pv3-stat__v">{stats.upcomingGroups} đoàn · {stats.upcomingGuests} khách</b></div>
-      <div className="pv3-stat"><span className="pv3-stat__t">Đã nhận qua QR tháng {Number(today.slice(5, 7))}</span><b className="pv3-stat__v">{formatReceived(receivedViaQr({ bookings: own, history }, params.providerId, today.slice(0, 7)))}</b></div>
-      <Link className="pv3-stat" href={`/provider/${id}/experiences`}><span className="pv3-stat__t">Trải nghiệm đang hiển thị</span><b className="pv3-stat__v">{stats.activeExperiences}</b></Link>
+    {banner && <div className="pv3-h5-hold" role="status">{svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16h.01" /></>)}
+      <span><strong>{banner.count} đặt chỗ chờ thanh toán</strong> · {banner.company}, {banner.underOneHour ? 'sắp hết giữ chỗ (dưới 1 giờ)' : `hết giữ chỗ sau ${banner.hoursLeft} giờ`}</span>
+      <Link href={banner.count === 1 ? `/provider/${id}/bookings/${banner.bookingId}` : `/provider/${id}/bookings?tab=hold`}>Xem</Link></div>}
+    <section className="pv3-h5-month" aria-labelledby="month-title">
+      <h2 id="month-title" className="pv3-h5-h2 pv3-h5-h2--plain">Tháng {today.slice(5, 7)}/{today.slice(0, 4)}</h2>
+      <div className="pv3-h5-stats">
+        <div className="pv3-h5-stat"><span className="pv3-h5-stat__t">Đoàn trong 30 ngày tới</span><strong className="pv3-h5-stat__v">{stats.upcomingGroups} <span>đoàn · {stats.upcomingGuests} khách</span></strong></div>
+        <div className="pv3-h5-stat"><span className="pv3-h5-stat__t">Đã nhận tiền</span><strong className="pv3-h5-stat__v">{received.toLocaleString('vi-VN')} <span>₫</span></strong></div>
+        <div className="pv3-h5-stat"><span className="pv3-h5-stat__t">Trải nghiệm đang hiện</span><strong className="pv3-h5-stat__v">{stats.activeExperiences}</strong></div>
+      </div>
     </section>
-    <div id="lich" className="pv3-head pv3-head--cal"><h2 className="pv3-h2">Lịch xưởng</h2><div className="pv3-head__btns"><Button size="sm" href={`/provider/${id}/bookings/new`}>+ Tạo đặt chỗ</Button></div></div>
-    <div className="pv3-dash">
-      <MonthCalendar cells={cells} today={today} variant="full" hoursByWeekday={hoursByWeekday(hours)}
-        bookingHref={`/provider/${id}/bookings/__ID__`} bookingsHref={`/provider/${id}/bookings`} scheduleHref={`/provider/${id}/dashboard#lich`} />
-      <aside className="pv3-hours"><div className="pv3-hours__head"><h3>Giờ mở cửa</h3>
-        <Link className="pv3-iconbtn" href={`/provider/${id}/edit`} aria-label="Sửa giờ mở cửa"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg></Link></div>
-        <dl>{hoursSummary(hours).map(row => <div key={row.days}><dt>{row.days}</dt><dd>{row.text}</dd></div>)}</dl></aside>
+    <div className="pv3-h5-cols">
+      <section className="pv3-h5-card pv3-h5-main" aria-label="Đoàn sắp tới">
+        <h2 className="pv3-h5-h2">Đoàn sắp tới<Link className="pv3-h5-more" href={`/provider/${id}/bookings`}>Lịch sử đặt chỗ ›</Link></h2>
+        {upcoming.length === 0 ? <p className="pv3-h5-empty">Chưa có đoàn sắp tới.{openText ? ` Xưởng đang nhận đoàn ${openText}.` : ''}</p>
+          : upcoming.map(row => <Link key={row.bookingId} className="pv3-h5-trip" href={`/provider/${id}/bookings/${row.bookingId}`}>
+            <span className="pv3-h5-trip__date"><span>{row.weekday}</span><strong>{row.day}</strong></span>
+            <span className="pv3-h5-trip__body"><strong>{row.company}</strong><span>{row.experience} · {row.slot} {row.time}–{row.endTime} · {row.guests} khách</span></span>
+            <span className={`pv3-h5-pill pv3-h5-pill--${row.status === 'On hold' ? 'hold' : 'booked'}`}>{row.label}</span></Link>)}
+      </section>
+      <div className="pv3-h5-side">
+        <section className="pv3-h5-card">
+          <MonthCalendar cells={cells} today={today} variant="mini" hoursByWeekday={hoursByWeekday(hours)}
+            bookingHref={`/provider/${id}/bookings/__ID__`} bookingsHref={`/provider/${id}/bookings`} scheduleHref={`/provider/${id}/dashboard`} />
+        </section>
+        <section className="pv3-h5-card">
+          <h2 className="pv3-h5-h2">Giờ nhận đoàn<IconButton href={`/provider/${id}/edit`} icon="edit" label="Sửa giờ nhận đoàn" /></h2>
+          {summary.map(row => <div key={row.days} className={`pv3-h5-hrow${row.text === 'Nghỉ' ? ' is-off' : ''}`}><span>{row.days}</span><strong>{row.text}</strong></div>)}
+        </section>
+      </div>
     </div>
-    <section className="pv3-upcoming" aria-labelledby="upcoming-title">
-      <h2 id="upcoming-title" className="pv3-h2">Đoàn sắp tới</h2>
-      {upcoming.length === 0 ? <p className="pv3-upcoming__empty">Chưa có đoàn sắp tới.</p>
-        : <ul>{upcoming.map(row => <li key={row.bookingId}><Link className="pv3-upcoming__row" href={`/provider/${id}/bookings/${row.bookingId}`}>
-          <span className="pv3-upcoming__when">{row.date.split('-').reverse().join('/')} · {row.time}</span><span>{row.experience}</span><span>{row.company}</span><span>{row.guests} khách</span><span className="pv3-upcoming__state">{row.label}</span></Link></li>)}</ul>}
-      <Link className="pv3-link pv3-upcoming__more" href={`/provider/${id}/bookings`}>Xem lịch sử đặt chỗ ›</Link>
-    </section>
   </main>
 }

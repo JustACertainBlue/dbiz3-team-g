@@ -11,6 +11,7 @@ import { createManagedAccount, requestPasswordReset, resetPassword } from '@/lib
 import { createBooking } from '@/lib/booking/create-booking'
 import { updateBooking } from '@/lib/booking/update-booking'
 import { changeBookingStatus } from '@/lib/booking/change-status'
+import { confirmBookerInfo } from '@/lib/booking/booker-info'
 import { expireDueHolds, EXPIRY_REASON } from '@/lib/booking/expire-holds'
 import { SEED_NOW } from '@/lib/booking/clock'
 import { openChat } from '@/lib/iac/chat-service'
@@ -84,8 +85,29 @@ describe.skipIf(!localPgEnabled())('local PostgreSQL | concurrent writes keep th
         createBooking(provider, body('2026-10-12T09:00:00+07:00', EXPERIENCE, 4), { now }),
         createBooking(provider, body('2026-10-12T13:00:00+07:00', EXPERIENCE, 4), { now }),
       ))
-      expect(failed, `run ${i}`).toHaveLength(0)
+      expect(failed.map(e => e.message), `run ${i}`).toEqual([])
       expect(ok).toHaveLength(2)
+    }
+  }, 300000)
+
+  it('H6b: two simultaneous "báo đã thanh toán" presses leave one paid_reported_at, no chat message, and keep On hold', async () => {
+    for (let i = 0; i < RUNS; i++) {
+      await fresh()
+      await pg.db.query('UPDATE bookings SET agency_id=$1 WHERE booking_id=$2', [AGENCY_ID, HOLD]) // the demo Agency owns this hold
+      const agency = await run(() => sessionContextFor(DEMO_IDENTITIES.agency))
+      const info = { contact_name: 'Lý Gia Hân', contact_phone: '0932 000 002', note: '' }
+      const messagesBefore = await count("SELECT 1 FROM chat_messages WHERE booking_id=$1", [HOLD])
+      const at = (iso: string) => ({ now: () => new Date(iso) })
+      const { failed } = await run(async () => {
+        const work = [confirmBookerInfo(agency, HOLD, info, at('2026-09-29T09:00:00+07:00')), confirmBookerInfo(agency, HOLD, { ...info, contact_phone: '0911 111 111' }, at('2026-09-29T09:00:07+07:00'))]
+        if (i % 2) await jitter(4)
+        return settle(...work)
+      })
+      expect(failed.map(e => e.message), `run ${i}`).toEqual([])
+      const row = await one('SELECT status, paid_reported_at FROM bookings WHERE booking_id=$1', [HOLD])
+      expect(row.status).toBe('On hold')
+      expect(row.paid_reported_at, `run ${i}`).not.toBeNull()
+      expect(await count("SELECT 1 FROM chat_messages WHERE booking_id=$1", [HOLD])).toBe(messagesBefore)
     }
   }, 300000)
 
@@ -109,7 +131,7 @@ describe.skipIf(!localPgEnabled())('local PostgreSQL | concurrent writes keep th
       expect((await one('SELECT status FROM bookings WHERE booking_id=$1', [HOLD])).status).toBe('Cancelled')
       expect(await count("SELECT 1 FROM booking_status_history WHERE booking_id=$1 AND to_status='Cancelled' AND reason=$2", [HOLD, EXPIRY_REASON])).toBe(1)
       expect(await count("SELECT 1 FROM booking_status_history WHERE booking_id=$1 AND to_status='Booked'", [HOLD])).toBe(0)
-      expect(await count("SELECT 1 FROM chat_messages WHERE booking_id=$1 AND message_kind='Booking Update'", [HOLD])).toBe(messagesBefore + 1)
+      expect(await count("SELECT 1 FROM chat_messages WHERE booking_id=$1 AND message_kind='Booking Update'", [HOLD])).toBe(messagesBefore) // H6b: expiry writes no chat message
     }
   }, 300000)
 
@@ -257,7 +279,7 @@ describe.skipIf(!localPgEnabled())('local PostgreSQL | concurrent writes keep th
         openChat(agency, { source: 'Explore', experienceId: EXPERIENCE }, { afterPairCheck: pause }),
         openChat(agency, { source: 'Explore', experienceId: EXPERIENCE }, { afterPairCheck: pause }),
       ))
-      expect(failed, `run ${i}`).toHaveLength(0)
+      expect(failed.map(e => e.message), `run ${i}`).toEqual([])
       expect(ok[0].chat_session_id).toBe(ok[1].chat_session_id)
       expect(await count("SELECT 1 FROM chat_sessions WHERE agency_id=$1 AND provider_id=$2 AND status='Active'", [AGENCY_ID, PROVIDER_ID])).toBe(1)
     }

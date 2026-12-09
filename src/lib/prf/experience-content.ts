@@ -3,10 +3,12 @@
 //   highlights    jsonb  NULL or 1–4 items, each a non-empty string or {title non-empty, sub string}; stored as [{title, sub}]
 //   suitable_for  text[] only terms of SUITABLE_FOR
 //   inclusions    jsonb  object {per_guest[], included[], take_home, notes{trong_buoi, chup_anh, an_toan, luu_y}}
-//   guide_languages text[], group_note text (not blank), child_policy text
+//   guide_languages text[], group_note text (not blank), child_policy text (old; H11 extra_info jsonb [{label, value}] replaces it)
 // A field that is absent is not touched; an empty list or blank text clears the column (NULL).
 // text[] values are returned as JS arrays (pg serialises them; the fixture store keeps them as JSON); jsonb as JSON strings.
 import { SUITABLE_FOR } from '@/lib/explore/vocabulary'
+import { ExtraInfoError, validateExtraInfo } from './extra-info'
+import { FaqError, validateFaq } from './faq'
 
 export class ContentFieldError extends Error { readonly statusCode = 400 }
 
@@ -45,6 +47,20 @@ export function parseExperienceContent(input: Record<string, unknown>): ContentC
   if (input.guide_languages !== undefined) { const list = textList('guide_languages', input.guide_languages); out.guide_languages = list.length ? list : '' }
   if (input.group_note !== undefined) out.group_note = text('group_note', input.group_note)
   if (input.child_policy !== undefined) out.child_policy = text('child_policy', input.child_policy)
+  // H11: the list as jsonb text; an emptied list is "[]", never NULL (NULL would bring the old child_policy back).
+  if (input.extra_info !== undefined) {
+    try { out.extra_info = JSON.stringify(validateExtraInfo(input.extra_info)) } catch (error) {
+      if (error instanceof ExtraInfoError) fail(error.message)
+      throw error
+    }
+  }
+  // H15: "Câu hỏi thường gặp" as jsonb text; an emptied list is "[]", never NULL (NULL would bring the generated questions back).
+  if (input.faq !== undefined) {
+    try { out.faq = JSON.stringify(validateFaq(input.faq)) } catch (error) {
+      if (error instanceof FaqError) fail(error.message)
+      throw error
+    }
+  }
   if (input.inclusions !== undefined) {
     if (!isObject(input.inclusions)) return fail('inclusions must be an object')
     const row = input.inclusions, notes = isObject(row.notes) ? row.notes : {}
@@ -59,4 +75,4 @@ export function parseExperienceContent(input: Record<string, unknown>): ContentC
   return out
 }
 
-export const CONTENT_FIELDS = ['highlights', 'suitable_for', 'group_note', 'inclusions', 'guide_languages', 'child_policy'] as const
+export const CONTENT_FIELDS = ['highlights', 'suitable_for', 'group_note', 'inclusions', 'guide_languages', 'child_policy', 'extra_info', 'faq'] as const

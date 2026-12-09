@@ -18,7 +18,7 @@ describe('egress | provider dashboard', () => {
   it('reads bookings, experiences, hours, reviews, agencies and status history by key, not by whole-table scans', async () => {
     const { store, meter } = countingStore()
     const html = await withApplicationStore(store, async () => renderToStaticMarkup(await ProviderDashboardPage({ params: { providerId: BAT_TRANG } })))
-    expect(html).toContain('Lịch xưởng')
+    expect(html).toContain('Giờ nhận đoàn') // was 'Lịch xưởng' (heading removed by the design of 07/12)
     for (const table of ['bookings', 'experiences', 'provider_operating_hours', 'provider_verification_reviews', 'agency_profiles', 'booking_status_history']) expect(meter.scans[table] ?? 0, table).toBe(0)
     expect(meter.legacy).toBe(0)
   })

@@ -5,6 +5,8 @@ import { legacyRow } from './repository'
 import { invalidateReadCache } from './read-cache'
 import { isLegacyLockKey,orderLockKeys } from './lock-keys'
 import { EMPTY,assertScope,lockOrderOf,scopeColumn,scopeList,type RowScope,type TableScope,type TxScope } from './scope'
+import { logger } from '../log'
+import { containsPattern,PROVIDER_LIST_COLUMNS,type ProviderBookingFilter,type ProviderBookingPageQuery } from './booking-list-query'
 
 type Table={schema:string;name:string;columns:Array<{name:string;nullable:boolean}>;keys:string[]}
 const quote=(name:string)=>{if(!/^[a-z][a-z0-9_]*$/.test(name))throw new Error('Invalid identifier');return `"${name}"`}
@@ -23,7 +25,7 @@ function callSite():string {
 export function legacyWritePath(kind:string,table:string):void {
   const where=callSite()
   if(process.env.NODE_ENV==='test')throw new Error(`Full-table write path refused in tests: ${kind} ${table} at ${where}; declare a row scope or lock key`)
-  console.warn(`[hab] legacy full-table write path: ${kind} ${table} at ${where}`)
+  logger.warn('legacy full-table write path', { kind, table, where })
 }
 
 /** Async compatibility contract for existing domain services, with SQL-enforced atomic writes. */
@@ -154,9 +156,9 @@ export class AsyncPostgresStore {
   async update(name:string,predicate:(row:DemoRow)=>boolean,changes:Partial<DemoRow>){try{return await this.updateRaw(name,predicate,changes)}finally{invalidateReadCache([name])}}
   async remove(name:string,predicate:(row:DemoRow)=>boolean){try{return await this.removeRaw(name,predicate)}finally{invalidateReadCache([name])}}
   async applyBatch(operations:readonly BatchOperation[]){try{return await this.applyBatchRaw(operations)}finally{invalidateReadCache(operations.map(operation=>operation.table))}}
-  async where(name:string,criteria:Readonly<Record<string,string>>):Promise<DemoRow[]> {
+  async where(name:string,criteria:Readonly<Record<string,string|readonly string[]>>):Promise<DemoRow[]> {
     const table=await this.table(name),entries=Object.entries(criteria)
-    if(!entries.length||entries.some(([,value])=>value===''))throw new Error('where() needs non-empty criteria')
+    if(!entries.length||entries.some(([,value])=>value===''||(typeof value!=='string'&&value.length===0)))throw new Error('where() needs non-empty criteria')
     const {sql,values}=this.filter(table,criteria) // keys may be 'lower(col)' for case-insensitive lookups
     try{return(await this.database.query(`SELECT * FROM ${qualified(table)} WHERE ${sql}`,values)).rows.map(legacyRow)}
     catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid from a request matches nothing
@@ -171,6 +173,47 @@ export class AsyncPostgresStore {
   async dueHolds(at:Date,providerId?:string):Promise<DemoRow[]> {
     const table=await this.table('bookings')
     return(await this.database.query(`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at<=$1${providerId?' AND provider_id=$2':''}`,providerId?[at.toISOString(),providerId]:[at.toISOString()])).rows.map(legacyRow)
+  }
+ /** Approved Tour Agencies by name: ILIKE (% _ \\ in the text are plain characters), ORDER BY name, LIMIT; only two columns leave the database. */
+  async activeAgencies(text:string,limit:number):Promise<DemoRow[]> {
+    if(!Number.isInteger(limit)||limit<1||limit>100)throw new Error('Invalid limit')
+    const [agencies,accounts]=await Promise.all([this.table('agency_profiles'),this.table('user_accounts')])
+    const pattern=`%${text.replace(/[\\%_]/g,'\\$&')}%`
+    return(await this.database.query(`SELECT a.agency_id,a.company_name FROM ${qualified(agencies)} a JOIN ${qualified(accounts)} u ON u.user_id=a.user_id WHERE u.account_status='Approved' AND a.company_name ILIKE $1 ORDER BY a.company_name LIMIT $2`,[pattern,limit])).rows.map(legacyRow)
+  }
+  /** WHERE of the workshop booking list (b = bookings, e = experiences, a = agency_profiles); `withStatus` false is the counts query. */
+  private providerListWhere(filter:ProviderBookingFilter,withStatus:boolean):{sql:string;values:unknown[]} {
+    const values:unknown[]=[filter.providerId],parts=['b."provider_id"=$1']
+    const add=(sql:string,value:unknown)=>{values.push(value);parts.push(sql.replace('?',`$${values.length}`))}
+    if(withStatus&&filter.status)add('b."status"=?',filter.status)
+    if(filter.from)add('b."start_at">=?::timestamptz',filter.from.toISOString())
+    if(filter.to)add('b."start_at"<?::timestamptz',filter.to.toISOString())
+    if(filter.search){values.push(containsPattern(filter.search));parts.push(`(e."name" ILIKE $${values.length} OR a."company_name" ILIKE $${values.length})`)}
+    return {sql:parts.join(' AND '),values}
+  }
+  private async providerListFrom():Promise<string> {
+    const [bookings,experiences,agencies]=await Promise.all([this.table('bookings'),this.table('experiences'),this.table('agency_profiles')])
+    return `${qualified(bookings)} b LEFT JOIN ${qualified(experiences)} e ON e."experience_id"=b."experience_id" LEFT JOIN ${qualified(agencies)} a ON a."agency_id"=b."agency_id"`
+  }
+  /** One Provider's Bookings: a single GROUP BY returns one count per status (the status filter is ignored here). */
+  async providerBookingCounts(filter:ProviderBookingFilter):Promise<Record<string,number>> {
+    const {sql,values}=this.providerListWhere(filter,false)
+    const rows=(await this.database.query(`SELECT b."status" AS status,count(*)::int AS n FROM ${await this.providerListFrom()} WHERE ${sql} GROUP BY b."status"`,values)).rows
+    return Object.fromEntries(rows.map((row:Record<string,unknown>)=>[String(row.status),Number(row.n)]))
+  }
+  /** One page of one Provider's Bookings: filter, search (ILIKE, escaped), ORDER BY, LIMIT and OFFSET all run in SQL; only the page leaves the database. */
+  async providerBookingPage(query:ProviderBookingPageQuery):Promise<DemoRow[]> {
+    if(!Number.isInteger(query.limit)||query.limit<1||query.limit>100||!Number.isInteger(query.offset)||query.offset<0)throw new Error('Invalid page')
+    const {sql,values}=this.providerListWhere(query,true)
+    let order='b."start_at"'
+    if(query.order==='hold')order='b."hold_expires_at",b."start_at"'
+    if(query.order==='group'){ // only this order uses the day boundary; a parameter that is never used has no type
+      values.push(query.todayStart.toISOString());const today=`$${values.length}::timestamptz`
+      order=`(b."start_at"<${today}),CASE WHEN b."start_at">=${today} THEN b."start_at" END ASC,CASE WHEN b."start_at"<${today} THEN b."start_at" END DESC`
+    }
+    values.push(query.limit,query.offset)
+    const columns=PROVIDER_LIST_COLUMNS.map(column=>`b.${quote(column)}`).join(',')
+    return(await this.database.query(`SELECT ${columns},e."name" AS experience_name,a."company_name" AS agency_name FROM ${await this.providerListFrom()} WHERE ${sql} ORDER BY ${order},b."booking_id" LIMIT $${values.length-1} OFFSET $${values.length}`,values)).rows.map(legacyRow)
   }
   async find(name:string,predicate:(row:DemoRow)=>boolean){return(await this.all(name)).find(predicate)}
   async snapshot(names:readonly string[]) {return Object.fromEntries(await Promise.all(names.map(async name=>[name,await this.all(name)])))}

@@ -1,0 +1,41 @@
+/* Workshop booking list (H14), design 08 of 09/12. Prefix h14-. The agency screens keep list-v3.css and are not touched. */
+.h14-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.h14-head .v3l-h1{margin-right:auto}
+.h14-search{position:relative;display:flex;align-items:center;flex:0 1 360px;min-width:240px}
+.h14-search svg{position:absolute;left:14px;width:18px;height:18px;color:#5F6B65;pointer-events:none}
+.h14-search input{width:100%;height:44px;box-sizing:border-box;padding:0 14px 0 42px;border:1px solid #CFCAC0;border-radius:999px;background:#fff;font:inherit;font-size:15px;color:#1E2F27}
+.h14-search input:focus-visible{outline:2px solid #165235;outline-offset:2px}
+.h14-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 20px}
+.h14-tab{height:36px;padding:0 14px;border:1px solid #E2DED5;border-radius:999px;background:#fff;color:#3F4D46;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;text-decoration:none}
+.h14-tab b{font-weight:600;font-size:12px;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#F1EFE9;color:#3F4D46;display:inline-flex;align-items:center;justify-content:center}
+.h14-tab[aria-current="page"]{background:#0F3D2A;border-color:#0F3D2A;color:#fff}
+.h14-tab[aria-current="page"] b{background:rgba(255,255,255,.18);color:#fff}
+.h14-tab:focus-visible,.h14-row:focus-visible,.h14-arrow:focus-visible{outline:2px solid #165235;outline-offset:2px}
+.h14-list{background:#fff;border:1px solid #E2DED5;border-radius:14px;overflow:hidden}
+.h14-group{margin:20px 0 8px;font-size:15px;line-height:22px;font-weight:600;color:#0F3D2A}
+.h14-group:first-child{margin-top:0}
+.h14-row{display:grid;grid-template-columns:64px minmax(0,1fr) 190px 150px 120px 20px;gap:20px;align-items:center;padding:16px 20px;border-top:1px solid #EFECE5;text-decoration:none;color:inherit}
+.h14-list>.h14-row:first-child{border-top:0}
+.h14-row:hover{background:#F7F8F5}
+.h14-day{width:56px;height:58px;border-radius:12px;background:#F4F6F2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.h14-day strong{font-size:20px;line-height:1;color:#0F3D2A}
+.h14-day span{font-size:12px;color:#5F6B65}
+.h14-day--past{background:#F5F4F0}.h14-day--past strong{color:#5F6B65}
+.h14-main{min-width:0}
+.h14-name,.h14-company{display:block;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h14-name{font-size:15px;line-height:22px;font-weight:600;color:#1E2F27}
+.h14-company{font-size:14px;line-height:20px;color:#5F6B65}
+.h14-when{font-size:14px;line-height:21px;color:#3F4D46;white-space:nowrap}
+.h14-when span{display:block}
+.h14-status{align-self:start}
+.h14-pill{display:inline-block;font-size:13px;line-height:18px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.h14-pill--hold{background:#FDF0D5;color:#8A5A00}.h14-pill--booked{background:#E3F1E4;color:#1F5E36}.h14-pill--done{background:#EEF1EE;color:#3F4D46}.h14-pill--cancel{background:#F6E3E1;color:#A23B2E}
+.h14-note{display:block;margin:4px 0 0;font-size:12px;line-height:18px;color:#8A5A00;white-space:nowrap}
+.h14-money{font-size:15px;font-weight:600;color:#1E2F27;text-align:right;white-space:nowrap}
+.h14-chev{color:#5F6B65;font-size:20px;line-height:1;text-align:right}
+.h14-empty{padding:32px;text-align:center;background:#fff;border:1px solid #E2DED5;border-radius:14px;color:#4B5851}
+.h14-foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px}
+.h14-arrows{display:flex;gap:8px}
+.h14-arrow{width:36px;height:36px;border-radius:50%;border:1px solid #CFCAC0;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#3F4D46;text-decoration:none}
+.h14-arrow[aria-disabled="true"]{opacity:.45;pointer-events:none}
+@media (max-width:1100px){.h14-row{grid-template-columns:64px minmax(0,1fr) 150px 130px 110px 16px;gap:14px}}

@@ -50,7 +50,7 @@ export default async function ProviderExperienceDetail({ params, searchParams }:
 
   return <div className="v3p pv3-root">
     <div className="hab-band"><nav aria-label="Đường dẫn" className="v3-crumbs"><Link href={`/provider/${id}/dashboard`}>Tổng quan</Link><span aria-hidden="true">›</span><Link href={base}>Trải nghiệm của xưởng</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav></div>
-    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, { href: '#hoi-dap', label: 'Câu hỏi thường gặp' }]} />
+    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
 
     <ExperienceDetailBody view={view} mode="preview" query={{ date, guests }} slots={slots} week={week} dateLong={date ? longDate(date) : ''} controls={<>
       <span className="pv3-pill-on" role="status">Đang hiển thị công khai</span>

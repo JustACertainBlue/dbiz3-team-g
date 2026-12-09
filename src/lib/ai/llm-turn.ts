@@ -1,23 +1,25 @@
 import type { ConversationMessage } from '@/lib/matching/session-service'
 import type { TourContext, TourPreferenceProfile } from '@/lib/matching/types'
 import { systemClock } from '@/lib/booking/clock'
-import { loadVillages } from '@/lib/db/seed-loader'
-import { applyConversationDelta } from '@/lib/ait/conversation-delta'
+import { applyStructuredStateUpdate } from '@/lib/ait/conversation-delta'
 import {
   type AitConversationState,
   applyConversationState,
   emptyConversationState,
   sanitizeUnsupportedFollowUpQuestions,
   isCompleteConversationState,
-  mergeConversationState,
 } from '@/lib/ait/conversation-state'
+import { ALL_CATALOG_CRAFT_ENUMS } from '@/lib/matching/craft-taxonomy'
 import { buildTourPreferenceProfile } from './extractor'
 import { loadConversationState, saveConversationState } from './conversation-store'
 import { ConversationalAiService, isVietnameseText } from './llm-service'
 import { postCheckReply, sanitizeTourMatchingIntro } from './postcheck'
 import { preCheckTurn } from './turn-validators'
-import { craftLabelVi, craftSuggestionTargets, pastDateNotice } from './turn-guards'
+import { craftLabelFor, craftLabelVi, craftSuggestionTargets } from './turn-guards'
 import { fallbackFollowUpText, followUpFieldsForProfile } from './follow-up-text'
+import { isKnownPlace } from './place-names'
+import { languageOf, placeDetailUnavailable, requirementConflictFallback, unknownPlaceNotice, unsupportedCraftFallback } from './system-messages'
+import { loadVillages } from '@/lib/db/seed-loader'
 
 export interface CraftProfile {
   craft: string
@@ -41,33 +43,33 @@ export interface LlmTurn {
   tour_preference_profiles: CraftProfile[]
 }
 
-/**
- * Analyses one turn with the language model. It throws AiServiceUnavailableError when no provider can
- * answer: the caller returns 503 and never falls back to rules. Matching itself is not done here; the
- * profiles returned feed the existing /api/ait/matching pipeline.
- */
-const exclusionsOf = (state: AitConversationState) => ({ villages: state.exclusions.villages, crafts: state.exclusions.crafts })
+const exclusionsOf = (state: AitConversationState) => ({
+  villages: state.exclusions.villages,
+  crafts: state.exclusions.crafts,
+})
 
-const rankingOf = (state: AitConversationState) => ({ cheapest: state.ranking_preferences?.cheapest === true })
+const rankingOf = (state: AitConversationState) => ({
+  cheapest: state.ranking_preferences?.cheapest === true,
+  nearest: state.ranking_preferences?.nearest === true,
+})
 
-/** Model reply after the checks: no question about topics the platform does not handle, no leak or booking claim. */
-function finalReply(reply: string): string {
+function finalReply(reply: string, isVi = true): string {
   const cleaned = sanitizeUnsupportedFollowUpQuestions(reply).trim()
-  return postCheckReply(cleaned || 'Mình đã ghi nhận yêu cầu của đoàn.').message
+  return postCheckReply(cleaned || (isVi ? 'Mình đã ghi nhận yêu cầu của đoàn.' : 'I have noted your group request.')).message
 }
 
 export async function runLlmTurn(
   sessionId: string,
   messages: ConversationMessage[],
-  options: { isRetry?: boolean } = {}
+  options: { isRetry?: boolean; additionalContext?: string } = {},
 ): Promise<LlmTurn> {
   const now = systemClock
   const userTurns = messages.filter(message => message.sender?.toLowerCase() !== 'assistant')
   const latest = userTurns.at(-1)?.text ?? ''
+  const isVi = isVietnameseText(latest)
   const current = await loadConversationState(sessionId)
 
-  // Invalid or unsupported requests are answered here, without calling the model.
-  const pre = options.isRetry ? null : preCheckTurn(latest)
+  const pre = options.isRetry ? null : preCheckTurn(latest, isVi)
   if (pre) {
     if (pre.kind === 'reset') await saveConversationState(sessionId, emptyConversationState())
     const kept = pre.kind === 'reset' ? emptyConversationState() : current
@@ -88,11 +90,28 @@ export async function runLlmTurn(
     }
   }
 
-  const result = await ConversationalAiService.processConversation(messages, { now, state: current, recentTurns: messages })
+  const result = await ConversationalAiService.processConversation(messages, {
+    now,
+    state: current,
+    additionalContext: options.additionalContext,
+  })
 
-  // Non-matching intents (platform guidance, out of scope, sensitive or unavailable) do not mutate
-  // search state, never run matching, and never emit follow-up questions.
+  const messageLanguage = languageOf(isVi)
+  const villages = await loadVillages()
+  const unknownPlace = result.unknown_place && !isKnownPlace(result.unknown_place, villages)
+    ? result.unknown_place
+    : undefined
+  const detailNotice = result.place_detail_topic
+    ? placeDetailUnavailable(result.place_detail_topic, messageLanguage)
+    : ''
+  const conflict = result.requirement_conflict
+
+  // Non-matching intents do not mutate search state, never run matching, and never emit follow-ups.
   if (result.intent !== 'tour_matching') {
+    const baseReply = detailNotice || finalReply(result.conversational_reply, isVi)
+    const reply = unknownPlace
+      ? `${unknownPlaceNotice(unknownPlace, messageLanguage)} ${baseReply}`.trim()
+      : baseReply
     return {
       extraction: {
         is_complete: false,
@@ -101,7 +120,7 @@ export async function runLlmTurn(
         follow_up_questions: [],
         follow_up_text: '',
         tour_context: applyConversationState({}, current),
-        conversational_reply: finalReply(result.conversational_reply),
+        conversational_reply: reply,
         intent: result.intent,
         missing_primary: [],
       },
@@ -110,47 +129,87 @@ export async function runLlmTurn(
     }
   }
 
-  const villages = await loadVillages()
-  let state = Object.keys(result.tour_context).length > 0
-    ? mergeConversationState(current, latest, result.tour_context, now(), undefined, villages)
-    : result.delta_validation
-      ? applyConversationDelta(current, result.delta_validation, now())
-      : current
-
-  // A date already behind us is named as such; it is not kept, so the next turn asks for a new one.
-  const pastNotice = pastDateNotice(latest, now())
-  if (pastNotice && state.date) {
-    state = { ...state, slots: { ...state.slots } }
-    delete state.date
-    delete state.slots.date
+  const allowedCraftEnums = result.allowed_craft_enums?.length
+    ? result.allowed_craft_enums
+    : ALL_CATALOG_CRAFT_ENUMS
+  const outcome = applyStructuredStateUpdate(current, result.state_update, now(), allowedCraftEnums)
+  const state: AitConversationState = {
+    ...outcome.state,
+    relaxed_fields: [...outcome.state.relaxed_fields],
+    slots: { ...outcome.state.slots },
   }
 
-  const followUpFields = followUpFieldsForProfile(null, state)
   const previousFollowUpTexts = state.previous_follow_up_texts ?? []
-  const isVi = isVietnameseText(latest)
   const language = isVi ? 'Vietnamese' : 'English'
-  const followUpText = state.craft_no_data
-    ? ''
-    : fallbackFollowUpText(followUpFields, previousFollowUpTexts, language)
+  let followUpText = ''
+  const unsupportedCraft = result.unsupported_craft
+
+  if (outcome.pickupAmbiguous && !state.origin && !state.relaxed_fields.includes('origin')) {
+    if (!state.origin_clarification_asked) {
+      state.origin_clarification_asked = true
+      followUpText = isVi
+        ? 'Khu vực đón bạn nêu chưa có trong danh sách quận chuẩn, bạn cho mình biết rõ quận tại Hà Nội (ví dụ Ba Đình, Phố cổ, Cầu Giấy) hoặc nhắn "không cần đón" nhé.'
+        : 'Could you share a specific district in Hanoi for pickup (for example Ba Dinh, Old Quarter, Cau Giay), or let me know if no pickup is needed?'
+    } else {
+      state.relaxed_fields.push('origin')
+    }
+  }
+
+  if (!followUpText) {
+    const followUpFields = followUpFieldsForProfile(null, state)
+    followUpText = state.craft_no_data || unsupportedCraft || conflict
+      ? ''
+      : fallbackFollowUpText(followUpFields, previousFollowUpTexts, language)
+  }
+
   if (followUpText) state.previous_follow_up_texts = [...previousFollowUpTexts, followUpText].slice(-30)
   await saveConversationState(sessionId, state)
-  const isComplete = !pastNotice && isCompleteConversationState(state)
+
+  const dateNotice = outcome.dateNotice
+  const isComplete = !dateNotice && !unsupportedCraft && !conflict && isCompleteConversationState(state)
   const tourContext = applyConversationState({}, state)
 
-  // One profile per craft the Agency named: crafts are suggested separately, never merged.
   const profiles: CraftProfile[] = []
-  const shouldMatch = !pastNotice
+  const shouldMatch = !dateNotice && !unsupportedCraft && !conflict
   if (shouldMatch) {
     for (const craft of craftSuggestionTargets(state)) {
       const context: TourContext = { ...tourContext, craft_preference: craft }
       delete context.craft_preferences
-      profiles.push({ craft, label: craftLabelVi(craft), profile: await buildTourPreferenceProfile(context, exclusionsOf(state), rankingOf(state)) })
+      profiles.push({
+        craft,
+        label: craftLabelFor(craft, isVi),
+        profile: await buildTourPreferenceProfile(context, exclusionsOf(state), rankingOf(state)),
+      })
     }
-    if (profiles.length === 0) profiles.push({ craft: '', label: '', profile: await buildTourPreferenceProfile(tourContext, exclusionsOf(state), rankingOf(state)) })
+    if (profiles.length === 0) {
+      profiles.push({
+        craft: '',
+        label: '',
+        profile: await buildTourPreferenceProfile(tourContext, exclusionsOf(state), rankingOf(state)),
+      })
+    }
   }
 
-  const conversationalReply = pastNotice
-    ?? sanitizeTourMatchingIntro(finalReply(result.conversational_reply), state, isVi)
+  const craftQuestion = unsupportedCraft
+    ? (result.conversational_reply.trim()
+      ? postCheckReply(result.conversational_reply.trim()).message
+      : unsupportedCraftFallback(
+          unsupportedCraft.phrase,
+          unsupportedCraft.closest ? craftLabelVi(unsupportedCraft.closest) : undefined,
+          messageLanguage,
+        ))
+    : ''
+  const baseReply = sanitizeTourMatchingIntro(finalReply(result.conversational_reply, isVi), state, isVi)
+  const withPlaceNotice = unknownPlace
+    ? `${unknownPlaceNotice(unknownPlace, messageLanguage)} ${[baseReply, detailNotice].filter(Boolean).join(' ')}`.trim()
+    : [baseReply, detailNotice].filter(Boolean).join(' ')
+  const conflictReply = result.conversational_reply.trim()
+    ? finalReply(result.conversational_reply, isVi)
+    : requirementConflictFallback(conflict ?? [], messageLanguage)
+  const conversationalReply = dateNotice
+    ?? (conflict
+      ? conflictReply
+      : (craftQuestion || withPlaceNotice))
 
   return {
     extraction: {
@@ -162,7 +221,7 @@ export async function runLlmTurn(
       tour_context: tourContext,
       conversational_reply: conversationalReply,
       intent: result.intent,
-      missing_primary: result.missing_primary,
+      missing_primary: [],
     },
     tour_preference_profile: profiles[0]?.profile ?? null,
     tour_preference_profiles: profiles,

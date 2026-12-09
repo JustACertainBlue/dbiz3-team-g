@@ -35,16 +35,15 @@ const TRANG_AN = '02e568d8-d65e-54b1-a554-b411150d1dcb'
 const html = async (element: Promise<React.ReactElement> | React.ReactElement) => renderToStaticMarkup(await element)
 
 describe('G3 audit | BKG135 action buttons (011 M7, SC-007, BR-017)', () => {
-  it('keeps all four buttons visible and disables what a Booked Booking before start does not allow', () => {
+  it('shows only the buttons a Booked Booking allows and dims "Đoàn đã đến" before the start', () => {
     const actions = bookingActions('Booked', new Date('2026-10-01T00:00:00+07:00'), '2026-10-12T09:00:00+07:00', 'provider')
-    const markup = renderToStaticMarkup(React.createElement(BookingActionsBar, { providerId: BAT_TRANG, bookingId: 'b1', actions }))
-    // spec đổi (nhãn tiếng Việt, FR-007 / screen-spec-BKG135 amended 2026-11-08) → kỳ vọng đổi; logic bật/khoá không đổi.
-    const button = (label: string) => markup.match(new RegExp(`<button[^>]*>${label.replace('/', '\\/')}</button>`))?.[0] ?? ''
-    for (const label of ['Đã nhận tiền', 'Cập nhật', 'Huỷ', 'Đánh dấu đoàn đã đến']) expect(button(label)).not.toBe('')
-    expect(button('Đã nhận tiền')).toContain('disabled')
-    expect(button('Đánh dấu đoàn đã đến')).toContain('disabled')
-    expect(button('Cập nhật')).not.toContain('disabled')
-    expect(button('Huỷ')).not.toContain('disabled')
+    const markup = renderToStaticMarkup(React.createElement(BookingActionsBar, { providerId: BAT_TRANG, bookingId: 'b1', status: 'Booked', actions }))
+    // H9 (design 07/12): only what the status allows, no disabled "Đã nhận tiền" / "Nhắn tin"; the logic that locks arrival before the start is unchanged.
+    expect(markup).not.toContain('aria-label="Sửa đặt chỗ"') // H12: the pencil is only for Chờ thanh toán
+    expect(markup).toContain('Huỷ đặt chỗ')
+    expect(markup).not.toContain('Đã nhận tiền')
+    expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>(<svg.*?<\/svg>)?Đoàn đã đến/s)
+    expect(markup).not.toMatch(/<button[^>]*disabled=""[^>]*>[^<]*Huỷ đặt chỗ/)
   })
 })
 

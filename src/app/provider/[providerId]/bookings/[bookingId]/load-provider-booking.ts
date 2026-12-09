@@ -6,7 +6,7 @@ import { getBookingDetail, type BookingDetail } from '@/lib/booking/booking-deta
 // Gate for BKG135, BKG144 and BKG136: the owning Local Provider on its own URL (BR-001, BR-014).
 export async function loadProviderBooking(providerId: string, bookingId: string): Promise<BookingDetail | null> {
   const session = (await currentServerSession())
-  const booking = (await demoRepository().find('bookings', row => row.booking_id === bookingId))
+  const booking = (await demoRepository().where('bookings', { booking_id: bookingId }))[0]
   if (!booking || !(await canManageBooking(session, providerId, booking))) return null
   return (await getBookingDetail(session, bookingId)) // runs expiry first (#50)
 }

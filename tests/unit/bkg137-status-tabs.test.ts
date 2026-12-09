@@ -25,7 +25,7 @@ describe('#193 (screen 05, mockup 19/11) | BKG137 tabs', () => {
     expect(html).not.toMatch(/<select[^>]*name="status"/)
     const nav = html.match(/<nav[^>]*aria-label="Lọc theo trạng thái"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? ''
     const tabs = [...nav.matchAll(/<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map(m => ({ href: decode(m[1]), text: m[2].replace(/<[^>]+>/g, '') }))
-    expect(tabs.map(t => t.text.replace(/ \(\d+\)$/, ''))).toEqual(['Sắp tới', 'Chờ thanh toán', 'Đã hoàn thành', 'Đã huỷ', 'Tất cả'])
+    expect(tabs.map(t => t.text.replace(/ \(\d+\)$/, ''))).toEqual(['Chưa hoàn tất', 'Chờ thanh toán', 'Đã hoàn thành', 'Đã huỷ', 'Tất cả'])
     expect(tabs[1].href).toContain('tab=pending')
   })
 

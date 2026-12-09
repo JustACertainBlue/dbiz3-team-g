@@ -10,6 +10,10 @@ import { demoRuntime } from '@/lib/explore/demo-runtime'
 import { AGENCY, PROVIDER_CHAT, PROVIDER, DEMO_AGENCY } from './iac-fixtures'
 import { countingStore } from '../helpers/counting-store'
 
+// H9: the workshop booking detail is a Server Component; it reads the demo-session cookie of the test user.
+vi.mock('next/headers', () => ({ cookies: () => ({ get: () => ({ value: 'provider' }) }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), redirect: () => { throw new Error('redirect') }, notFound: () => { throw new Error('notFound') } }))
+
 // Egress audit (docs/build/drafts/egress-audit.md): Supabase "Shared Pooler Egress" is the bytes the app pulls
 // from PostgreSQL. AsyncPostgresStore.all / find / update read whole tables, so the budget is counted in rows.
 const ON_HOLD = '54d7a276-90a2-5c70-be22-cb59ea95ea14' // hold until 2026-10-01 08:00 +07:00
@@ -291,5 +295,27 @@ describe('egress | write paths (no whole-table SELECT ... FOR UPDATE)', () => {
       await demoRepository().atomic(['bookings'], async () => undefined)
     })
     expect(meter.legacy).toBe(1)
+  })
+})
+
+describe('egress | workshop booking detail (/provider/[id]/bookings/[id], refreshed every 15 s)', () => {
+  beforeEach(() => json().reset())
+  const BOOKED = '4bf17b30-9819-5c47-b745-06be7171087b' // Booked, Provider 50f2c8fc…, Agency Tràng An
+
+  it('reads the booking, its history, its agency and the people named in the history by key: no whole table', async () => {
+    const React = (await import('react')).default
+    ;(globalThis as { React?: typeof React }).React = React
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const Page = (await import('@/app/provider/[providerId]/bookings/[bookingId]/page')).default
+    const { store, meter } = countingStore()
+    const markup = await withApplicationStore(store, async () => renderToStaticMarkup(await Page({ params: { providerId: PROVIDER.providerId!, bookingId: BOOKED } })))
+    report('workshop booking detail', meter)
+    expect(markup).toContain('Công ty') // rendered, not the "only the owner" fallback
+    expect(markup).not.toContain('Chỉ xưởng sở hữu')
+    for (const table of ['bookings', 'experiences', 'agency_profiles', 'user_accounts', 'experience_discount_rules', 'booking_status_history']) expect(meter.scans[table] ?? 0, table).toBe(0)
+    expect(meter.legacy).toBe(0)
+    expect(meter.byTable.booking_status_history ?? 0).toBe(json().all('booking_status_history').filter(row => row.booking_id === BOOKED).length)
+    expect(meter.byTable.user_accounts ?? 0).toBeLessThanOrEqual(4) // the people in the history and the agency contact, not the table
+    expect(meter.byTable.experience_discount_rules ?? 0).toBeLessThanOrEqual(json().all('experience_discount_rules').filter(row => row.experience_id === 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69').length)
   })
 })

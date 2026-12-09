@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { BookingError, createBooking } from '@/lib/booking/create-booking'
 import { listProviderBookings } from '@/lib/booking/list-bookings'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 // F-SCHED-03 Create Booking (screen BKG134). Contract: specs/004-bkg-core/contracts/create-booking-api.md
 export async function POST(request: NextRequest) {
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof BookingError) {
       return NextResponse.json({ error: { code: error.code, message: error.message } }, { status: error.statusCode })
     }
-    return NextResponse.json({ error: { code: 'BOOKING_FAILED', message: 'Booking could not be created' } }, { status: 500 })
+    return NextResponse.json(internalErrorBody(error, { route: '/api/bkg/bookings', op: 'create booking' }, { error: { code: 'BOOKING_FAILED', message: 'Booking could not be created' } }), { status: 500 })
   }
 }
 
@@ -37,6 +38,6 @@ export async function GET(request: NextRequest) {
     if (error instanceof BookingError) {
       return NextResponse.json({ error: { code: error.code, message: error.message } }, { status: error.statusCode })
     }
-    return NextResponse.json({ error: { code: 'BOOKING_FAILED', message: 'Bookings could not be listed' } }, { status: 500 })
+    return NextResponse.json(internalErrorBody(error, { route: '/api/bkg/bookings', op: 'list provider bookings' }, { error: { code: 'BOOKING_FAILED', message: 'Bookings could not be listed' } }), { status: 500 })
   }
 }

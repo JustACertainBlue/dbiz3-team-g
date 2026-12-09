@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { filterDashboardMetrics } from '@/lib/adm/metrics-service'
 import { adminSessionFromRequest } from '@/lib/adm/admin-session'
 import { TimePreset, CollaborationSortBy } from '@/lib/adm/types'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 const getSessionFromRequest = adminSessionFromRequest
 
@@ -55,6 +56,6 @@ export async function GET(req: NextRequest) {
     if (message.includes('Forbidden')) {
       return NextResponse.json({ error: message }, { status: 403 })
     }
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json(internalErrorBody(err, { route: '/api/adm/dashboard', op: 'load dashboard' }, { error: message }), { status: 500 })
   }
 }

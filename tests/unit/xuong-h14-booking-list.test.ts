@@ -170,14 +170,16 @@ describe('H14 | labels', () => {
 })
 
 describe('H14 | the page', () => {
-  beforeEach(() => { json().reset(); cookie.account = 'provider'; vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); givenBookings([...MIXED.slice(0, 6), { id: id(8), start: '2026-12-12T09:00:00+07:00', status: 'On hold', created: '2026-12-07T16:00:00+07:00' }]) })
+  // 12 rows, page size 10: ten upcoming rows fill page 1 exactly, the two past rows start page 2 (the group boundary is the page break).
+  const UPCOMING = Array.from({ length: 10 }, (_, n) => ({ id: id(20 + n), start: `2026-12-${String(11 + n).padStart(2, '0')}T09:00:00+07:00`, status: n === 2 ? 'On hold' : 'Booked', created: '2026-12-07T16:00:00+07:00' }))
+  beforeEach(() => { json().reset(); cookie.account = 'provider'; vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); givenBookings([...UPCOMING, { id: id(31), start: '2026-12-09T09:00:00+07:00' }, { id: id(32), start: '2026-11-30T09:00:00+07:00', status: 'Completed' }]) })
   afterEach(() => vi.useRealTimers())
   const render = (searchParams: Record<string, string> = {}) => html(BookingManagementPage({ params: { providerId: PROVIDER_ID }, searchParams }))
 
   it('one row = one link with an aria-label; no "Xem chi tiết" link and no "Thanh toán" column', async () => {
     const markup = await render({ page: '1' })
     const rows = [...markup.matchAll(/<a[^>]*class="[^"]*h14-row[^"]*"[^>]*>/g)].map(m => m[0])
-    expect(rows).toHaveLength(5)
+    expect(rows).toHaveLength(10)
     for (const row of rows) { expect(row).toMatch(/href="\/provider\/[^"]+\/bookings\/[0-9a-f-]{36}"/); expect(row).toMatch(/aria-label="[^"]+"/) }
     expect(markup).not.toContain('Xem chi tiết')
     expect(markup).not.toMatch(/<th[^>]*>\s*Thanh toán/)
@@ -187,6 +189,15 @@ describe('H14 | the page', () => {
     const first = plain(await render({ page: '1' })), second = plain(await render({ page: '2' }))
     expect(first).toContain('Sắp diễn ra'); expect(first).not.toContain('Đã qua')
     expect(second).toContain('Đã qua'); expect(second).not.toContain('Sắp diễn ra')
+    expect(plain(await render({ page: '2' }))).toContain('Hiển thị 11–12 / 12 đặt chỗ')
+  })
+
+  it('a group boundary inside a page prints both titles on that page, upcoming first', async () => {
+    givenBookings([...UPCOMING.slice(0, 9), { id: id(31), start: '2026-12-09T09:00:00+07:00' }, { id: id(32), start: '2026-11-30T09:00:00+07:00', status: 'Completed' }])
+    const one = await render({ page: '1' })
+    expect(one.indexOf('Sắp diễn ra')).toBeGreaterThan(-1)
+    expect(one.indexOf('Đã qua')).toBeGreaterThan(one.indexOf('Sắp diễn ra'))
+    expect([...one.matchAll(/class="h14-row"/g)]).toHaveLength(10)
   })
 
   it('shows the hold line, the arrival note, the amount and the search box with its placeholder', async () => {
@@ -218,6 +229,6 @@ describe('H14 | egress: the list reads no whole table', () => {
     const markup = await withApplicationStore(store, () => html(BookingManagementPage({ params: { providerId: PROVIDER_ID }, searchParams: { q: 'a' } })))
     expect(markup).toContain('h14-')
     for (const table of ['bookings', 'experiences', 'agency_profiles', 'user_accounts']) expect(meter.scans[table] ?? 0, table).toBe(0)
-    expect(meter.byTable.bookings ?? 0).toBeLessThanOrEqual(5 + 4) // one page (5) + one count row per status
+    expect(meter.byTable.bookings ?? 0).toBeLessThanOrEqual(10 + 4) // one page (10) + one count row per status
   })
 })

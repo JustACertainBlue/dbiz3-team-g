@@ -18,6 +18,17 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 164: 09/12 Claude Code + human — Xưởng H14b: page size 10, status column centred, gap above "Đã qua" (`fix/xuong-h14b-trang-10`, from `origin/main` `72dfc755`)
+
+| Field | Content |
+|---|---|
+| Path and agent | H14b (Claude Code, Claude Sonnet 5.5), requested by linhkhanh-vu. Worktree `../dbiz3-h14b`. Not pushed, no PR (Khánh Linh pushes). No deviation row. Follow-up of Entry 161 (#359), which was merged before the last commit of its branch (`a45f0c8d`); that commit was cherry-picked here without its build-log edit, so **Entry 161 still says "Page size stays 5" and "Browser check … 10 added bookings": the page size is now 10 (this entry).** |
+| 1. Page size | `PAGE = 10` in `bookings/page.tsx` (design 08 draws 8 rows). Test `xuong-h14-booking-list.test.ts` now builds 12 rows: ten "Sắp diễn ra" fill page 1, two "Đã qua" start page 2 (the group boundary is the page break; "Hiển thị 11–12 / 12 đặt chỗ"); one more case puts the boundary inside page 1 (both titles on one page, upcoming first); egress bound is one page (10) + one count row per status. Test first: with `PAGE = 5` put back, 4 of the 20 tests failed (10 rows expected, got 5; no "Đã qua" on page 2 …), then green. Also carried in from `a45f0c8d`: search box radius 8 px and 300 px wide, plus and chevrons as icons (`lucide-react`, already a dependency), group spacing. |
+| 2. Status column | `.h14-status`: `align-self:center` and a flex column, so the label and its note are one block and the block is centred in the row; a row without a note has the label exactly in the middle. Was `align-self:start` (label stuck to the top edge, seen on PROD). Test `xuong-h14b-list-layout.test.ts` (5, stylesheet rules; 3 failed first). |
+| 3. Gap above "Đã qua" | One variable `--h14-gap: 32px` used for the space under the tab row (above "Sắp diễn ra") and for the space above the second group title (the title has no margin of its own), test above. |
+| Browser check (1440 px) | App on `hab_tmp_h14` (Postgres.app, local TLS proxy with a throw-away CA, role `hab_app.h14`, no `.env`, no Supabase), seed provider with 14 bookings. Measured in the page: for all 10 rows of page 1 the middle of the row, the name block, the amount and (no note) the label coincide to the pixel; with a note the pill + note block is centred (the pill sits 11 px above the middle); tab row → "Sắp diễn ra" 32 px, last card → "Đã qua" 32 px. Compared with `08-lich-su-dat-cho.png` on screen: same as the drawing for these points. Differences left on purpose: the data (one experience, one company), and in this DB the group boundary falls inside page 1 (8 upcoming + 2 past) because of the data, not the page break (the page-break case is the unit test). |
+| Checks | `npx tsc --noEmit` and `npm run lint`: no errors. `npx vitest run` 477 files: 3644 passed, 1 failed (`ai-matching-mockup22`, reads a mockup file outside the repo, fails the same on `main`). `npm run build`: compiled successfully. |
+
 ### Entry 162: 09/12 Claude Code + human — Xưởng H15: "Câu hỏi thường gặp" on the workshop profile and the experience form (`feat/xuong-h15-cau-hoi-thuong-gap`, from `origin/main` `9d3af8bb`)
 
 | Field | Value |

@@ -3,6 +3,7 @@
 // 2026-11-04), and Save sends only the fields the Provider changed.
 import { craftLabel } from '@/lib/explore/vocabulary'
 import { cleanExtraInfo, effectiveExtraInfo, type ExtraInfoItem } from './extra-info'
+import { cleanFaq, effectiveFaq, sameFaq, type FaqItem } from './faq'
 
 export const PROVIDER_CRAFT_TYPES = ['Ceramics', 'Silk/Textile', 'Woodcarving', 'Food/Culinary', 'Metalwork', 'Paper/Painting', 'Other'] as const
 
@@ -37,6 +38,8 @@ export interface ProviderEditForm {
   craft_name: string
   /** "Thông tin thêm" (H11): public workshop facts (provider_profiles.extra_info, saved at once). Rows may be blank in the form. */
   extra_info: ExtraInfoItem[]
+  /** "Câu hỏi thường gặp" (H15): provider_profiles.faq, saved at once. Opens with the generated questions while NULL. Rows may be blank in the form. */
+  faq: FaqItem[]
   /** Digits as typed; '' = not set. */
   founded_year: string
   /** Always HIGHLIGHT_ROWS rows; blank rows are not saved. */
@@ -56,6 +59,9 @@ export interface ProviderProfileForForm {
   parking_note?: string | null
   /** H11: null = never edited (the old parking_note then shows as the first row), [] = emptied. */
   extra_info?: ExtraInfoItem[] | null
+  /** H15: null = never saved (faq_default, what the public page shows, then fills the form), [] = emptied. */
+  faq?: FaqItem[] | null
+  faq_default?: FaqItem[]
   craft_name?: string | null
   founded_year?: string | number | null
   /** villages.editorial_craft: what the public page shows as the craft. */
@@ -91,6 +97,7 @@ export function profileToForm(profile: ProviderProfileForForm, hours: OperatingH
     phone_number: profile.contact?.phone_number ?? '',
     business_email: profile.contact?.business_email ?? '',
     extra_info: effectiveExtraInfo(profile.extra_info, 'Đỗ xe', profile.parking_note),
+    faq: effectiveFaq(profile.faq, profile.faq_default ?? []),
     founded_year: profile.founded_year ? String(profile.founded_year) : '',
     highlights: Array.from({ length: HIGHLIGHT_ROWS }, (_, index) => ({ title: profile.highlights?.[index]?.title ?? '', sub: profile.highlights?.[index]?.sub ?? '' })),
     operating_hours: operatingHoursToRows(hours),
@@ -129,6 +136,8 @@ export function buildProviderPatch(initial: ProviderEditForm, current: ProviderE
   }
   const extra = cleanExtraInfo(current.extra_info)
   if (JSON.stringify(extra) !== JSON.stringify(cleanExtraInfo(initial.extra_info))) patch.extra_info = extra
+  // H15: only a changed block is written (also []); an untouched generated list or another field alone never carries faq, so NULL stays NULL.
+  if (!sameFaq(current.faq, initial.faq)) patch.faq = cleanFaq(current.faq)
   if (current.founded_year !== initial.founded_year) patch.founded_year = current.founded_year.trim() === '' ? null : Number(current.founded_year)
   const highlights = savedHighlights(current.highlights)
   if (JSON.stringify(highlights) !== JSON.stringify(savedHighlights(initial.highlights))) patch.highlights = highlights.length ? highlights : null

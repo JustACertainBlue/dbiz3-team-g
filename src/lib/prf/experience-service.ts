@@ -8,7 +8,10 @@ import { categoriesLiteral, checkCategoryInput } from './experience-categories'
 import type { DiscountRule } from './experience-terms'
 import { mediaUrl } from './media-urls'
 import { missingCategories, type ExperienceImageCategory } from './experience-images'
-import { parseSlots } from '../explore/vocabulary'
+import { parseDistance, parseSlots } from '../explore/vocabulary'
+import { extraInfoValue, providerExtraInfo } from './extra-info'
+import { experienceAutoFaq } from './faq-auto'
+import { paymentsEnabled } from '../flags'
 import { lockedCount, parseSlotStarts, planSlotChanges, SlotRuleError, type SlotPlan } from './experience-slots'
 import { ZodError } from 'zod'
 import { ContentFieldError, parseExperienceContent, type ContentChanges } from './experience-content'
@@ -57,6 +60,8 @@ export interface ExperienceInput {
   child_policy?: unknown
   /** H11 "Thông tin thêm": [{ label, value }], at most 10 (extra-info.ts). */
   extra_info?: unknown
+  /** H15 "Câu hỏi thường gặp": [{ q, a }], at most 10 (faq.ts). Absent = untouched; [] is stored as "[]". */
+  faq?: unknown
   /** Screen 32 "Các ca trong ngày": the whole list of slots as { start: 'HH:MM' }; end, name and weekdays are derived (experience-slots.ts). */
   slots?: unknown
 }
@@ -500,8 +505,15 @@ export async function getExperienceById(experienceId: string, options: ClockOpti
         width_px: Number(file.width_px), height_px: Number(file.height_px),
       }] : []
     }))).flat()
+  // H15: what the public page shows while faq is NULL, so the form can open with it (keyed reads of this workshop and its village).
+  const provider = (await repository.where('provider_profiles', { provider_id: row.provider_id }))[0]
+  const village = provider ? (await repository.where('villages', { village_id: provider.village_id }))[0] : undefined
+  const faqDefault = experienceAutoFaq({
+    max: Number(row.max_participants), km: parseDistance(village?.distance_km), parking: extraInfoValue(providerExtraInfo(provider ?? {}), 'Đỗ xe'), payments: paymentsEnabled(),
+  })
   return {
     ...row,
+    faq_default: faqDefault,
     duration_minutes: Number(row.duration_minutes),
     price_per_person: Number(row.price_per_person),
     max_participants: Number(row.max_participants),

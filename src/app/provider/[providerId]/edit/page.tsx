@@ -17,6 +17,7 @@ import SectionHeading from '@/app/ui-v3/SectionHeading'
 import Switch from '@/app/ui-v3/Switch'
 import HighlightsField from '@/app/ui-v3/HighlightsField'
 import ExtraInfoField from '@/app/ui-v3/ExtraInfoField'
+import FaqField from '@/app/ui-v3/FaqField'
 import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
 import { useToast } from '@/app/ui-v3/Toast'
 import { readSessionContext } from '@/lib/auth/client-session'
@@ -37,6 +38,7 @@ import {
 } from '@/lib/prf/provider-edit-form'
 import { craftLabel } from '@/lib/explore/vocabulary'
 import { PROVIDER_EXTRA_SUGGESTIONS, extraInfoError } from '@/lib/prf/extra-info'
+import { PROVIDER_FAQ_SUGGESTIONS, faqError } from '@/lib/prf/faq'
 import { CRAFT_NAME_MAX, CRAFT_NAME_TEXT } from '@/lib/prf/craft-name'
 import StatusBadge from '@/app/components/StatusBadge'
 import './edit-profile.css'
@@ -44,7 +46,7 @@ import './edit-profile.css'
 const EMPTY_FORM: ProviderEditForm = {
   business_name: '', craft_type: '', craft_name: '', business_registration: '', location_address: '',
   general_description: '', artisan_names: '', phone_number: '', business_email: '',
-  extra_info: [], founded_year: '', operating_hours: [],
+  extra_info: [], faq: [], founded_year: '', operating_hours: [],
   highlights: Array.from({ length: HIGHLIGHT_ROWS }, () => ({ title: '', sub: '' })),
 }
 
@@ -86,6 +88,8 @@ export default function EditProviderProfilePage({
   // Shown for every row of "Thông tin thêm" / for "Tên nghề" after a save attempt that was stopped.
   const [showExtraErrors, setShowExtraErrors] = useState(false)
   const [craftNameError, setCraftNameError] = useState('')
+  // Same for "Câu hỏi thường gặp" (H15).
+  const [showFaqErrors, setShowFaqErrors] = useState(false)
   const [dropping, setDropping] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
   const certificateInput = useRef<HTMLInputElement>(null)
@@ -178,7 +182,7 @@ export default function EditProviderProfilePage({
     // "Tên nghề" must be filled for "Nghề khác" once the craft group or the name was touched (an old profile is not forced to fill it for other edits).
     const craftTouched = formData.craft_type !== initial.craft_type || formData.craft_name !== initial.craft_name
     if (formData.craft_type === 'Other' && craftTouched && !formData.craft_name.trim()) { setCraftNameError(CRAFT_NAME_TEXT.missing); return }
-    if (extraInfoError(formData.extra_info)) { setShowExtraErrors(true); return }
+    if (extraInfoError(formData.extra_info) || faqError(formData.faq)) { setShowExtraErrors(true); setShowFaqErrors(true); return }
     const highlightProblem = highlightsError(formData.highlights)
     if (highlightProblem) {
       failure(highlightProblem)
@@ -394,6 +398,11 @@ export default function EditProviderProfilePage({
               <div className="xe-fact"><span>Sức chứa</span><strong>{fromExperiences.capacity ? `${fromExperiences.capacity} khách mỗi ca` : '—'}</strong></div>
               <div className="xe-fact"><span>Ngôn ngữ hướng dẫn</span><strong>{languages || '—'}</strong></div>
             </div>
+          </section>
+
+          <section className="xe-card" aria-label="Câu hỏi thường gặp">
+            <FaqField idPrefix="prf128-faq" items={formData.faq} suggestions={PROVIDER_FAQ_SUGGESTIONS} target="xưởng" showErrors={showFaqErrors}
+              onChange={rows => setFormData(prev => ({ ...prev, faq: rows }))} />
           </section>
         </div>
 

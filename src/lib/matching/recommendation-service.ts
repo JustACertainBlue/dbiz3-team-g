@@ -177,6 +177,8 @@ export function factsFor(item: any): Record<string, unknown> {
   const types = activityTypesOf(item)
   // H11 "Thông tin thêm": quoted "tên: nội dung" lines of the experience and of the workshop (prepared by loadExperiences).
   const experienceLines = stringLines(item.experience_extra_info), workshopLines = stringLines(item.workshop_extra_info)
+  // H15 "Câu hỏi thường gặp": quoted lines of the owner's stored list (NULL adds nothing).
+  const experienceFaqLines = stringLines(item.experience_faq), workshopFaqLines = stringLines(item.workshop_faq)
   return item.recommendation_facts ?? {
     experience_name: item.experience_name ?? item.name,
     craft: item.craft_display ?? item.craft_type,
@@ -190,6 +192,8 @@ export function factsFor(item: any): Record<string, unknown> {
     ...(other ? { activity_other: other } : {}),
     ...(experienceLines.length ? { experience_extra_info: experienceLines } : {}),
     ...(workshopLines.length ? { workshop_extra_info: workshopLines } : {}),
+    ...(experienceFaqLines.length ? { experience_faq: experienceFaqLines } : {}),
+    ...(workshopFaqLines.length ? { workshop_faq: workshopFaqLines } : {}),
   }
 }
 

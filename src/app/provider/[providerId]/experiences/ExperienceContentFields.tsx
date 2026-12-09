@@ -8,6 +8,8 @@ import { type ContentForm } from '@/lib/prf/experience-content-form'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
 import ExtraInfoField from '@/app/ui-v3/ExtraInfoField'
 import { EXPERIENCE_EXTRA_SUGGESTIONS } from '@/lib/prf/extra-info'
+import FaqField from '@/app/ui-v3/FaqField'
+import { EXPERIENCE_FAQ_SUGGESTIONS } from '@/lib/prf/faq'
 import ExperienceChip from './ExperienceChip'
 import ExperienceTagInput from './ExperienceTagInput'
 import './experience-form.css'
@@ -43,4 +45,12 @@ export function InclusionsCard({ value, onChange }: Props) {
 export function ExtraInfoPolicyField({ value, onChange, showErrors }: Props & { showErrors?: boolean }) {
   return <ExtraInfoField idPrefix="exp-extra" items={value.extra_info} suggestions={EXPERIENCE_EXTRA_SUGGESTIONS} showErrors={showErrors}
     onChange={rows => onChange({ ...value, extra_info: rows })} />
+}
+
+/** "Câu hỏi thường gặp", the last block of the form (design 09/12 09; same component as the workshop profile). */
+export function FaqCard({ value, onChange, showErrors }: Props & { showErrors?: boolean }) {
+  return <section className="v3h3-card" aria-label="Câu hỏi thường gặp">
+    <FaqField idPrefix="exp-faq" items={value.faq} suggestions={EXPERIENCE_FAQ_SUGGESTIONS} target="trải nghiệm" showErrors={showErrors}
+      onChange={rows => onChange({ ...value, faq: rows })} />
+  </section>
 }

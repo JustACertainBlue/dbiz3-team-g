@@ -19,7 +19,10 @@ import { randomUUID } from 'node:crypto'
 import { mediaUrl } from './media-urls'
 import { providerCompletion } from './provider-completion'
 import { imageMetadataError } from './experience-images'
-import { parseExtraInfo, validateExtraInfo } from './extra-info'
+import { experienceExtraInfo, extraInfoValue, parseExtraInfo, providerExtraInfo, validateExtraInfo } from './extra-info'
+import { parseFaq, validateFaq } from './faq'
+import { workshopAutoFaq } from './faq-auto'
+import { paymentsEnabled } from '../flags'
 import { craftNameFor } from './craft-name'
 
 export class ProviderNotFoundError extends Error {
@@ -161,6 +164,10 @@ export async function getProviderProfile(
   const workshopOpen = workshopHours(Object.entries(weekly).flatMap(([weekday, ranges]) => ranges.map(range => ({ weekday, ...range }))))
   const fromExperiencesLanguages = [...new Set(activeExperiences.flatMap(exp => parseStringList(exp.guide_languages)))]
 
+  // H15: the generated FAQ is computed from the same facts as the public page (keyed read of this workshop's experiences, name order like the page).
+  const ownExperienceRows = (await demoRepository().where('experiences', { provider_id: providerId })).filter(row => !row.archived_at)
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi') || a.experience_id.localeCompare(b.experience_id))
+
   const fullProfile: ProviderProfileInput = {
     provider_id: provider.provider_id,
     provider_name: version?.business_name || 'Local Provider',
@@ -186,6 +193,13 @@ export async function getProviderProfile(
     // Public, non-versioned facts of the workshop (provider_profiles); '' when not set.
     parking_note: String(provider.parking_note ?? ''),
     extra_info: parseExtraInfo(provider.extra_info),
+    // H15: null while NULL (the public page shows the generated questions); faq_default is exactly that text for the public guest.
+    faq: parseFaq(provider.faq),
+    faq_default: workshopAutoFaq({
+      max: ownExperienceRows.reduce((value, row) => Math.max(value, Number(row.max_participants)), 0), parking: extraInfoValue(providerExtraInfo(provider as unknown as { extra_info?: unknown; parking_note?: unknown }), 'Đỗ xe'),
+      child: ownExperienceRows.map(row => extraInfoValue(experienceExtraInfo(row), 'Trẻ em')).find(Boolean) ?? '',
+      hours: workshopOpen, payments: paymentsEnabled(),
+    }),
     craft_name: String(version?.craft_name ?? ''),
     founded_year: String(provider.founded_year ?? ''),
     highlights: parseStoredHighlights(provider.highlights),
@@ -285,6 +299,7 @@ export async function updateProviderProfile(
 
   // H11: "Thông tin thêm" and "Tên nghề" are checked before anything is written (400 with the wording of the form).
   const extraInfo = data.extra_info === undefined ? undefined : validateExtraInfo(data.extra_info)
+  const faq = data.faq === undefined ? undefined : validateFaq(data.faq)
   const craftName = craftNameFor(data.craft_type, data.craft_name, currentVersion.craft_type, String(currentVersion.craft_name ?? ''))
 
   // Experience switches: every id must be an experience of this Provider (keyed read), checked before anything is written.
@@ -399,6 +414,8 @@ export async function updateProviderProfile(
   if (data.parking_note !== undefined) publicFacts.parking_note = data.parking_note.trim()
   // H11: an emptied list is saved as '[]' (not NULL), so the old parking_note does not come back.
   if (extraInfo !== undefined) publicFacts.extra_info = JSON.stringify(extraInfo)
+  // H15: same rule for the FAQ: an emptied list is '[]' (the section is hidden); a save that does not send faq never touches it.
+  if (faq !== undefined) publicFacts.faq = JSON.stringify(faq)
   if (data.founded_year !== undefined) publicFacts.founded_year = data.founded_year === null ? '' : String(data.founded_year)
   if (data.highlights !== undefined) publicFacts.highlights = data.highlights?.length ? JSON.stringify(data.highlights.map(item => item.sub ? { title: item.title, sub: item.sub } : { title: item.title })) : ''
   if (Object.keys(publicFacts).length) (await repository.updateWhere('provider_profiles', { provider_id: providerId }, publicFacts))

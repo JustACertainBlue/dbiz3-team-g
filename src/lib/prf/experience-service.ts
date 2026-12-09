@@ -55,6 +55,8 @@ export interface ExperienceInput {
   inclusions?: unknown
   guide_languages?: unknown
   child_policy?: unknown
+  /** H11 "Thông tin thêm": [{ label, value }], at most 10 (extra-info.ts). */
+  extra_info?: unknown
   /** Screen 32 "Các ca trong ngày": the whole list of slots as { start: 'HH:MM' }; end, name and weekdays are derived (experience-slots.ts). */
   slots?: unknown
 }

@@ -144,7 +144,7 @@ describe('H2 | "Có N thay đổi chưa lưu"', () => {
   const initial = profileToForm({ provider_name: 'A', contact: { phone_number: '1' } }, undefined)
   it('counts changed fields, photos, certificate and switches', () => {
     expect(countChanges(initial, initial, {})).toBe(0)
-    expect(countChanges(initial, { ...initial, business_name: 'B', parking_note: 'x' }, {})).toBe(2)
+    expect(countChanges(initial, { ...initial, business_name: 'B', extra_info: [{ label: 'Wifi', value: 'Có' }] }, {})).toBe(2)
     expect(countChanges(initial, initial, { media: true, certificate: true, visibility: true })).toBe(3)
   })
 })
@@ -198,7 +198,7 @@ describe('H2 | page, wording of the design 07/12', () => {
   it('labels as drawn', () => {
     for (const text of ['Tên xưởng', 'Nhóm nghề', 'Số đăng ký kinh doanh', 'Nghệ nhân', 'Giới thiệu xưởng', 'Trang công khai:', 'Nhiều người thì cách nhau bằng dấu phẩy',
       'Ảnh bìa', 'Thêm ảnh', 'Giấy đăng ký kinh doanh', 'chỉ UBND xem', 'Chưa có file gốc', 'Xưởng hợp với', 'Tự tổng hợp', 'Hiện', 'Nghỉ',
-      'Địa chỉ', 'Điện thoại', 'Email', 'Năm thành lập', 'VD 1965', 'Đỗ xe', 'VD: xe 16 chỗ vào tận xưởng, xe lớn đỗ đầu làng', 'Sức chứa', 'Ngôn ngữ hướng dẫn', 'Huỷ', 'Lưu hồ sơ']) {
+      'Địa chỉ', 'Điện thoại', 'Email', 'Năm thành lập', 'VD 1965', 'Đỗ xe', 'Từ các trải nghiệm', 'Nhập tên nghề, VD Đan mây tre', 'Sức chứa', 'Ngôn ngữ hướng dẫn', 'Huỷ', 'Lưu hồ sơ']) {
       expect(page, text).toContain(text)
     }
   })

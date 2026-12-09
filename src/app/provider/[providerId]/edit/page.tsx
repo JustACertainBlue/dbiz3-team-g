@@ -16,6 +16,7 @@ import RemoveButton from '@/app/ui-v3/RemoveButton'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
 import Switch from '@/app/ui-v3/Switch'
 import HighlightsField from '@/app/ui-v3/HighlightsField'
+import ExtraInfoField from '@/app/ui-v3/ExtraInfoField'
 import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
 import { useToast } from '@/app/ui-v3/Toast'
 import { readSessionContext } from '@/lib/auth/client-session'
@@ -35,13 +36,15 @@ import {
   type ProviderProfileForForm,
 } from '@/lib/prf/provider-edit-form'
 import { craftLabel } from '@/lib/explore/vocabulary'
+import { PROVIDER_EXTRA_SUGGESTIONS, extraInfoError } from '@/lib/prf/extra-info'
+import { CRAFT_NAME_MAX, CRAFT_NAME_TEXT } from '@/lib/prf/craft-name'
 import StatusBadge from '@/app/components/StatusBadge'
 import './edit-profile.css'
 
 const EMPTY_FORM: ProviderEditForm = {
-  business_name: '', craft_type: '', business_registration: '', location_address: '',
+  business_name: '', craft_type: '', craft_name: '', business_registration: '', location_address: '',
   general_description: '', artisan_names: '', phone_number: '', business_email: '',
-  parking_note: '', founded_year: '', operating_hours: [],
+  extra_info: [], founded_year: '', operating_hours: [],
   highlights: Array.from({ length: HIGHLIGHT_ROWS }, () => ({ title: '', sub: '' })),
 }
 
@@ -80,6 +83,9 @@ export default function EditProviderProfilePage({
   const [visibility, setVisibility] = useState<Record<string, boolean>>({})
   const [initialVisibility, setInitialVisibility] = useState<Record<string, boolean>>({})
   const [uploading, setUploading] = useState(false)
+  // Shown for every row of "Thông tin thêm" / for "Tên nghề" after a save attempt that was stopped.
+  const [showExtraErrors, setShowExtraErrors] = useState(false)
+  const [craftNameError, setCraftNameError] = useState('')
   const [dropping, setDropping] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
   const certificateInput = useRef<HTMLInputElement>(null)
@@ -169,6 +175,10 @@ export default function EditProviderProfilePage({
       failure('Năm thành lập gồm 4 chữ số, ví dụ 1965.')
       return
     }
+    // "Tên nghề" must be filled for "Nghề khác" once the craft group or the name was touched (an old profile is not forced to fill it for other edits).
+    const craftTouched = formData.craft_type !== initial.craft_type || formData.craft_name !== initial.craft_name
+    if (formData.craft_type === 'Other' && craftTouched && !formData.craft_name.trim()) { setCraftNameError(CRAFT_NAME_TEXT.missing); return }
+    if (extraInfoError(formData.extra_info)) { setShowExtraErrors(true); return }
     const highlightProblem = highlightsError(formData.highlights)
     if (highlightProblem) {
       failure(highlightProblem)
@@ -242,7 +252,7 @@ export default function EditProviderProfilePage({
               <h1 className="xe-h1">Sửa hồ sơ xưởng</h1>
               {status ? <StatusBadge family="provider" status={status} /> : <span>Chưa có hồ sơ</span>}
             </div>
-            <p className="xe-note">Đổi tên xưởng, nhóm nghề hoặc số đăng ký kinh doanh thì bản sửa chờ UBND duyệt.</p>
+            <p className="xe-note">Đổi tên xưởng, nhóm nghề, tên nghề hoặc số đăng ký kinh doanh thì bản sửa chờ UBND duyệt.</p>
           </div>
 
           <section className="xe-card">
@@ -254,10 +264,15 @@ export default function EditProviderProfilePage({
                   <span>Nhóm nghề <RequiredMark /></span>
                   {editorialCraft && <span className="xe-lb__side">Trang công khai: {editorialCraft}</span>}
                 </label>
-                <Select id="prf128-craft_type" value={formData.craft_type} onChange={e => set('craft_type', e.target.value)}>
+                <Select id="prf128-craft_type" value={formData.craft_type} onChange={e => { set('craft_type', e.target.value); setCraftNameError('') }}>
                   {!knownCraft && <option value={formData.craft_type}>{formData.craft_type ? craftLabel(formData.craft_type) : '—'}</option>}
                   {PROVIDER_CRAFT_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </Select>
+                {formData.craft_type === 'Other' && <>
+                  <input id="prf128-craft_name" type="text" className={`xe-in${craftNameError ? ' xe-in--bad' : ''}`} aria-label="Tên nghề" placeholder="Nhập tên nghề, VD Đan mây tre" maxLength={CRAFT_NAME_MAX}
+                    aria-invalid={Boolean(craftNameError)} value={formData.craft_name} onChange={e => { set('craft_name', e.target.value); setCraftNameError('') }} />
+                  {craftNameError && <span className="xe-err" role="alert">{craftNameError}</span>}
+                </>}
               </div>
               {field(<>Số đăng ký kinh doanh <RequiredMark /></>, 'business_registration')}
               {field('Nghệ nhân', 'artisan_names', 'Nhiều người thì cách nhau bằng dấu phẩy')}
@@ -370,10 +385,11 @@ export default function EditProviderProfilePage({
               {field(<>Email <RequiredMark /></>, 'business_email')}
               {field('Năm thành lập', 'founded_year', 'VD 1965', 'numeric')}
             </div>
-            <label className="xe-field">
-              <span className="xe-lb">Đỗ xe</span>
-              <textarea id="prf128-parking_note" rows={2} className="xe-ta" placeholder="VD: xe 16 chỗ vào tận xưởng, xe lớn đỗ đầu làng" value={formData.parking_note} onChange={e => set('parking_note', e.target.value)} />
-            </label>
+            <div className="xe-extra-wrap">
+              <ExtraInfoField idPrefix="prf128-extra" items={formData.extra_info} suggestions={PROVIDER_EXTRA_SUGGESTIONS} labelExample="Đỗ xe" showErrors={showExtraErrors}
+                onChange={rows => setFormData(prev => ({ ...prev, extra_info: rows }))} />
+            </div>
+            <div className="xe-sync"><span className="xe-lb">Từ các trải nghiệm</span><span className="xe-tag">Tự tổng hợp</span></div>
             <div className="xe-grid2">
               <div className="xe-fact"><span>Sức chứa</span><strong>{fromExperiences.capacity ? `${fromExperiences.capacity} khách mỗi ca` : '—'}</strong></div>
               <div className="xe-fact"><span>Ngôn ngữ hướng dẫn</span><strong>{languages || '—'}</strong></div>

@@ -1,11 +1,13 @@
 'use client'
 // Screen 32 part A: blocks of the content columns, in the order of mockup 32 (hab-mockup-v3/source/FormTraiNghiem.dc.html).
-// Only columns that exist are shown: highlights, suitable_for, group_note, inclusions, guide_languages, child_policy.
+// Only columns that exist are shown: highlights, suitable_for, group_note, inclusions, guide_languages, extra_info (H11, replaces child_policy).
 // H3 (design 07/12): chips for "Rất hợp cho", tags for "Bao gồm"; "Điểm nổi bật" is H2's HighlightsField, placed by the form body.
 import React from 'react'
 import { SUITABLE_FOR } from '@/lib/explore/vocabulary'
 import { type ContentForm } from '@/lib/prf/experience-content-form'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
+import ExtraInfoField from '@/app/ui-v3/ExtraInfoField'
+import { EXPERIENCE_EXTRA_SUGGESTIONS } from '@/lib/prf/extra-info'
 import ExperienceChip from './ExperienceChip'
 import ExperienceTagInput from './ExperienceTagInput'
 import './experience-form.css'
@@ -37,8 +39,8 @@ export function InclusionsCard({ value, onChange }: Props) {
   </section>
 }
 
-export function ChildPolicyField({ value, onChange }: Props) {
-  return <label className="v3h3-field"><span className="v3h3-lb v3h3-lb--l">Trẻ em</span>
-    <input id="child-policy" className="v3h3-in" maxLength={200} value={value.child_policy} onChange={e => onChange({ ...value, child_policy: e.target.value })} />
-  </label>
+/** "Thông tin thêm" in the Chính sách block (design 08/12 02; replaces the fixed "Trẻ em" box). */
+export function ExtraInfoPolicyField({ value, onChange, showErrors }: Props & { showErrors?: boolean }) {
+  return <ExtraInfoField idPrefix="exp-extra" items={value.extra_info} suggestions={EXPERIENCE_EXTRA_SUGGESTIONS} showErrors={showErrors}
+    onChange={rows => onChange({ ...value, extra_info: rows })} />
 }

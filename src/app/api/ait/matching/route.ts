@@ -86,6 +86,9 @@ export async function POST(request: Request) {
           duration_minutes: c.duration_minutes,
           schedule: card?.availability?.text,
           highlights: card?.highlights?.map(text => text.trim()).filter(Boolean) ?? [],
+          // H11 "Thông tin thêm": quoted "tên: nội dung" lines (already read with the experience rows), never joined into a sentence.
+          ...(exp?.experience_extra_info?.length ? { experience_extra_info: exp.experience_extra_info } : {}),
+          ...(exp?.workshop_extra_info?.length ? { workshop_extra_info: exp.workshop_extra_info } : {}),
         },
       }
     })

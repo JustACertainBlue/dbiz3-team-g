@@ -18,6 +18,17 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 158: 09/12 Claude Code + human — Xưởng H11: "Thông tin thêm" and typed "Tên nghề" (`feat/xuong-h11-thong-tin-them`, from `origin/main` `f97652f8`)
+
+| Field | Value |
+|---|---|
+| Path and agent | Claude Code (Claude Sonnet 5.5), requested by linhkhanh-vu (09/12); worktree `../dbiz3-h11`. Phase 1 read-only analysis, then "DUYỆT" with answers Q1–Q8. Not pushed. |
+| Change | Migration `20261209100000` (`extra_info` jsonb on `provider_profiles` and `experiences`, `craft_name varchar(60)` on `provider_profile_versions`, three CHECKs, idempotent backfill of `parking_note` / `child_policy` ≤300 only), undo, check (12 rows), backfill_rerun, `docs/build/prod-h11-extra-info.md`. Rules in `src/lib/prf/extra-info.ts` and `craft-name.ts`; shared `ExtraInfoField` (ui-v3) on Sửa hồ sơ and the experience form. Provider save: `extra_info` in the profile lock as a public fact, `craft_name` versioned with the craft group (UBND). Explore: workshop info rows, experience policy blocks, FAQ answers, `rowCraft` uses the typed name. AI: `experience_extra_info` / `workshop_extra_info` in `recommendation_facts`, prompt says they are quoted data. PRF routes untouched (#354). |
+| Write path and scope | Same writes and lock keys as before (`provider:<id>`, experience by id); no new read: the AI list reuses rows `loadExperiences` already reads. `tests/unit/egress-budget.test.ts` gains 3 tests: both saves cost the same queries, rows and locks as the old text save; `loadExperiences` stays at one scan per table. |
+| Deliberate deviations | `ui-v3-spec-deviations.md` row 47. |
+| Tests (red first) | `tests/prf/unit/xuong-h11-extra-info.test.ts` (28), `tests/postgres-local/extra-info.test.ts` (7: migrate / undo / reapply, backfill, rerun, CHECKs, check file, `hab_app` paths). Old → new asserts: `experience-content-form`, `prf128-d1-edit-page`, `prf128-d1-public-facts`, `xuong-h2-edit-profile` — `parking_note` / `child_policy` assertions replaced by `extra_info` ones; none loosened. |
+| Browser check | 1440 px on throw-away `hab_tmp_h11` (Postgres.app, role `hab_app.h11`, local TLS proxy 5435, throw-away CA, no `.env`), Playwright; images in `~/Desktop/dbiz3-h11-shots/` (not committed). Verified by the agent: add / remove / suggestion chips, per-row errors ("Nhập tên mục", "Nhập nội dung", "Tên mục này đã có"), 10 rows disable the button with tooltip "Tối đa 10 mục", "Tên nghề" box and error for "Nghề khác", save toast, DB row, public workshop page and experience detail show the items. Fixes from comparing with the design: content box grows with its text; divider above the list. **Not verified:** save-bar count for a pure list edit on the experience page was seen ("Có 1 thay đổi chưa lưu"); H8 leave dialog not clicked; phones out of scope. |
+
 ### Entry 158: 09/12 Claude Code + human — M4: every API 500 logs a redacted stack and returns a `reference` (`fix/m4-api-error-logging`, from `origin/main` `2809bad6`)
 
 | Field | Value |

@@ -2,6 +2,7 @@
 // The form shows only FR-004 inputs, filled from the API (no hard-coded demo values, decision Q1
 // 2026-11-04), and Save sends only the fields the Provider changed.
 import { craftLabel } from '@/lib/explore/vocabulary'
+import { cleanExtraInfo, effectiveExtraInfo, type ExtraInfoItem } from './extra-info'
 
 export const PROVIDER_CRAFT_TYPES = ['Ceramics', 'Silk/Textile', 'Woodcarving', 'Food/Culinary', 'Metalwork', 'Paper/Painting', 'Other'] as const
 
@@ -32,8 +33,10 @@ export interface ProviderEditForm {
   artisan_names: string
   phone_number: string
   business_email: string
-  /** Public workshop facts (provider_profiles, saved at once). */
-  parking_note: string
+  /** "Tên nghề" (design 08/12): typed when the craft group is "Nghề khác"; part of the versioned craft, so it goes to UBND with it. */
+  craft_name: string
+  /** "Thông tin thêm" (H11): public workshop facts (provider_profiles.extra_info, saved at once). Rows may be blank in the form. */
+  extra_info: ExtraInfoItem[]
   /** Digits as typed; '' = not set. */
   founded_year: string
   /** Always HIGHLIGHT_ROWS rows; blank rows are not saved. */
@@ -51,6 +54,9 @@ export interface ProviderProfileForForm {
   artisan_names?: string[]
   contact?: { phone_number?: string; business_email?: string }
   parking_note?: string | null
+  /** H11: null = never edited (the old parking_note then shows as the first row), [] = emptied. */
+  extra_info?: ExtraInfoItem[] | null
+  craft_name?: string | null
   founded_year?: string | number | null
   /** villages.editorial_craft: what the public page shows as the craft. */
   highlights?: Array<{ title: string; sub?: string }> | null
@@ -77,13 +83,14 @@ export function profileToForm(profile: ProviderProfileForForm, hours: OperatingH
   return {
     business_name: profile.provider_name ?? '',
     craft_type: profile.craft_type ?? '',
+    craft_name: profile.craft_name ?? '',
     business_registration: profile.business_registration_number ?? '',
     location_address: profile.location_address ?? '',
     general_description: profile.general_description ?? '',
     artisan_names: (profile.artisan_names ?? []).join(', '),
     phone_number: profile.contact?.phone_number ?? '',
     business_email: profile.contact?.business_email ?? '',
-    parking_note: profile.parking_note ?? '',
+    extra_info: effectiveExtraInfo(profile.extra_info, 'Đỗ xe', profile.parking_note),
     founded_year: profile.founded_year ? String(profile.founded_year) : '',
     highlights: Array.from({ length: HIGHLIGHT_ROWS }, (_, index) => ({ title: profile.highlights?.[index]?.title ?? '', sub: profile.highlights?.[index]?.sub ?? '' })),
     operating_hours: operatingHoursToRows(hours),
@@ -112,7 +119,7 @@ const sameHours = (a: OperatingHourRow[], b: OperatingHourRow[]) =>
   a.length === b.length && a.every((row, index) =>
     row.weekday === b[index].weekday && row.local_start === b[index].local_start && row.local_end === b[index].local_end)
 
-const TEXT_FIELDS = ['business_name', 'craft_type', 'business_registration', 'location_address', 'general_description', 'phone_number', 'business_email'] as const
+const TEXT_FIELDS = ['business_name', 'craft_type', 'craft_name', 'business_registration', 'location_address', 'general_description', 'phone_number', 'business_email'] as const
 
 /** PATCH body with only the changed fields; an unchanged form gives {}. */
 export function buildProviderPatch(initial: ProviderEditForm, current: ProviderEditForm): Record<string, unknown> {
@@ -120,7 +127,8 @@ export function buildProviderPatch(initial: ProviderEditForm, current: ProviderE
   for (const field of TEXT_FIELDS) {
     if (current[field] !== initial[field]) patch[field] = current[field]
   }
-  if (current.parking_note !== initial.parking_note) patch.parking_note = current.parking_note
+  const extra = cleanExtraInfo(current.extra_info)
+  if (JSON.stringify(extra) !== JSON.stringify(cleanExtraInfo(initial.extra_info))) patch.extra_info = extra
   if (current.founded_year !== initial.founded_year) patch.founded_year = current.founded_year.trim() === '' ? null : Number(current.founded_year)
   const highlights = savedHighlights(current.highlights)
   if (JSON.stringify(highlights) !== JSON.stringify(savedHighlights(initial.highlights))) patch.highlights = highlights.length ? highlights : null

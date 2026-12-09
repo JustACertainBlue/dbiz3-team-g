@@ -2,6 +2,7 @@
 
 import { demoRepository } from '@/lib/db/application-store'
 import { readCategories, readCategoryOther } from '../prf/experience-categories'
+import { experienceExtraInfo, extraInfoFacts, providerExtraInfo } from '../prf/extra-info'
 
 export interface Village {
   village_id: string
@@ -27,6 +28,9 @@ export interface Experience {
   experience_types?: string[]
   /** H4: the workshop's own "Khác" text; reaches prompts only as a quoted value (activity-types.ts). */
   activity_other?: string
+  /** H11: "Thông tin thêm" as quoted "tên: nội dung" lines (extraInfoFacts); never joined into a sentence. */
+  experience_extra_info?: string[]
+  workshop_extra_info?: string[]
   craft_type?: string
   duration_minutes: number
   price_per_person: number
@@ -75,6 +79,8 @@ export async function loadExperiences(): Promise<Experience[]> {
     // For general AI matching seed catalog, return verified active experiences
     if (isVerified) {
       const publishedVersion = providerVersions.find(version => version.provider_id === row.provider_id && version.version_no === prov?.published_version_no)
+      const experienceLines = extraInfoFacts(experienceExtraInfo(row))
+      const workshopLines = extraInfoFacts(providerExtraInfo(prov ?? {}))
       experiences.push({
         experience_id: row.experience_id,
         provider_id: row.provider_id,
@@ -88,6 +94,8 @@ export async function loadExperiences(): Promise<Experience[]> {
         experience_type: readCategories(row)[0] ?? row.category,
         experience_types: readCategories(row),
         ...(readCategoryOther(row) ? { activity_other: readCategoryOther(row) } : {}),
+        ...(experienceLines.length ? { experience_extra_info: experienceLines } : {}),
+        ...(workshopLines.length ? { workshop_extra_info: workshopLines } : {}),
         duration_minutes: parseInt(row.duration_minutes || '60', 10),
         price_per_person: parseFloat(row.price_per_person || '0'),
         max_participants: parseInt(row.max_participants || '20', 10),

@@ -28,7 +28,7 @@ export function DateSearchForm({ onSubmit, ...props }: React.FormHTMLAttributes<
     }
     onSubmit?.(event)
   }
-  return <form {...props} noValidate onSubmit={handleSubmit} />
+  return <form method="get" action="/explore/search" {...props} noValidate onSubmit={handleSubmit} />
 }
 
 /** Date segment sharing local min=today, red border, inline error, and URL cleanup for Guest & Agency. */

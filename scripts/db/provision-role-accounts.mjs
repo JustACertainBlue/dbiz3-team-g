@@ -17,7 +17,7 @@
 //   cannot be restored.
 import { execFileSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import bcrypt from 'bcryptjs'
@@ -155,6 +155,28 @@ export function formatAccountsCsv(rows) {
   return [header, ...lines].join('\n') + '\n'
 }
 
+export function verifyWindowsAclOutput(targetPath, output, principal) {
+  const lines = String(output ?? '')
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line && !/^Successfully processed \d+ files/i.test(line))
+
+  const escapedPath = targetPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pathPrefix = new RegExp(`^${escapedPath}\\s+`, 'i')
+  const aceLines = lines.map(line => line.replace(pathPrefix, '').trim()).filter(Boolean)
+
+  if (!aceLines.length) {
+    throw new Error(`NTFS ACL verification failed on ${targetPath}: no ACL entries returned`)
+  }
+  const expectedPrefix = `${principal.toLowerCase()}:`
+  for (const ace of aceLines) {
+    const lower = ace.toLowerCase()
+    if (!lower.startsWith(expectedPrefix) || !ace.includes('(F)')) {
+      throw new Error(`NTFS ACL verification failed on ${targetPath}: unexpected ACL entry "${ace}"`)
+    }
+  }
+}
+
 /** @param {string} targetPath @param {boolean} isDir @param {{ env?: Record<string, string | undefined>, exec?: any }} [deps] */
 export function restrictWindowsAcl(targetPath, isDir, { env = process.env, exec = execFileSync } = {}) {
   const username = env.USERNAME
@@ -163,21 +185,62 @@ export function restrictWindowsAcl(targetPath, isDir, { env = process.env, exec 
   }
   const principal = env.USERDOMAIN ? `${env.USERDOMAIN}\\${username}` : username
   const grant = isDir ? `${principal}:(OI)(CI)F` : `${principal}:F`
-  exec('icacls', [targetPath, '/inheritance:r', '/grant:r', grant], { stdio: 'ignore' })
+  exec('icacls', [targetPath, '/inheritance:r', '/grant:r', grant], { encoding: 'utf8' })
+  const aclOutput = exec('icacls', [targetPath], { encoding: 'utf8' })
+  verifyWindowsAclOutput(targetPath, aclOutput, principal)
 }
 
-function writeRestrictedFiles(targetDir, files, { platform = process.platform, log = console } = {}) {
-  mkdirSync(targetDir, { recursive: true, mode: 0o700 })
-  for (const { name, content } of files) {
-    writeFileSync(join(targetDir, name), content, { mode: 0o600 })
-  }
-  if (platform === 'win32') {
-    try {
-      restrictWindowsAcl(targetDir, true)
-      for (const { name } of files) restrictWindowsAcl(join(targetDir, name), false)
-    } catch (error) {
-      log.warn(`[role-accounts] Warning: failed to apply Windows NTFS ACL automatically (${error?.message ?? error}). Manually restrict permissions on ${targetDir} and delete accounts.csv after handover.`)
+/**
+ * Creates output dir (if new), applies & verifies ACL on dir BEFORE writing any sensitive file,
+ * writes each file, applies & verifies ACL on each file, and returns a cleanup() function.
+ * Any failure cleans up only the files/dir created by this run and throws (never warns and continues).
+ * @param {string} targetDir
+ * @param {Array<{ name: string, content: string }>} files
+ * @param {{ platform?: string, env?: Record<string, string | undefined>, exec?: any, fs?: any }} [opts]
+ */
+export function writeRestrictedFiles(
+  targetDir,
+  files,
+  {
+    platform = process.platform,
+    env = process.env,
+    exec = execFileSync,
+    fs = { existsSync, mkdirSync, writeFileSync, rmSync },
+  } = {},
+) {
+  const dirExisted = fs.existsSync(targetDir)
+  let createdDir = false
+  const createdFiles = []
+
+  const cleanup = () => {
+    for (const filePath of [...createdFiles].reverse()) {
+      try { fs.rmSync(filePath, { force: true }) } catch { /* best-effort cleanup */ }
     }
+    if (createdDir) {
+      try { fs.rmSync(targetDir, { recursive: true, force: true }) } catch { /* best-effort cleanup */ }
+    }
+  }
+
+  try {
+    if (!dirExisted) {
+      fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 })
+      createdDir = true
+    }
+    if (platform === 'win32') {
+      restrictWindowsAcl(targetDir, true, { env, exec })
+    }
+    for (const { name, content } of files) {
+      const filePath = join(targetDir, name)
+      fs.writeFileSync(filePath, content, { mode: 0o600 })
+      createdFiles.push(filePath)
+      if (platform === 'win32') {
+        restrictWindowsAcl(filePath, false, { env, exec })
+      }
+    }
+    return cleanup
+  } catch (error) {
+    cleanup()
+    throw error
   }
 }
 
@@ -357,72 +420,78 @@ export async function runProvision(port, deps, { apply = false, projectRef = 'lo
   const undoAccounts = []
   let undoDoc = null
 
-  await port.transaction(async () => {
-    const prevByUserId = await port.fetchPreviousCredentials(toProvision.map(item => item.user_id))
-    for (const item of toProvision) {
-      const prev = prevByUserId.get(item.user_id)
-      if (!prev) throw new Error(`Missing user_accounts row for ${item.user_id} during apply`)
-      const password = (deps.generatePassword ?? generateRolePassword)()
-      const hash = await deps.hash(password)
-      await port.updateUserAccount(item.user_id, {
-        email: item.toEmail,
-        password_hash: hash,
-        must_change_password: false,
-        password_changed_at: now,
-        updated_at: now,
-      })
-      await port.revokeUserSessions(item.user_id, now)
-      csvRows.push({
-        role: item.role,
-        organization: item.organization,
-        email: item.toEmail,
-        password,
-      })
-      undoAccounts.push({
-        user_id: item.user_id,
-        previous: {
-          email: prev.email,
-          password_hash: prev.password_hash,
-          must_change_password: prev.must_change_password,
-          password_changed_at: prev.password_changed_at ?? null,
-          account_status: prev.account_status,
-          updated_at: prev.updated_at,
-        },
-        applied: {
+  let cleanupFiles = null
+  try {
+    await port.transaction(async () => {
+      const prevByUserId = await port.fetchPreviousCredentials(toProvision.map(item => item.user_id))
+      for (const item of toProvision) {
+        const prev = prevByUserId.get(item.user_id)
+        if (!prev) throw new Error(`Missing user_accounts row for ${item.user_id} during apply`)
+        const password = (deps.generatePassword ?? generateRolePassword)()
+        const hash = await deps.hash(password)
+        await port.updateUserAccount(item.user_id, {
           email: item.toEmail,
           password_hash: hash,
           must_change_password: false,
           password_changed_at: now,
-          account_status: prev.account_status,
           updated_at: now,
-        },
-      })
-      deps.log.info(`[role-accounts] provisioned ${item.user_id} (${item.role}) -> ${item.toEmail}`)
-    }
-
-    undoDoc = {
-      kind: 'hab-role-accounts-undo',
-      version: 1,
-      mode: 'provision',
-      projectRef,
-      createdAt: now,
-      note: 'Revoked sessions are not restorable by --undo.',
-      accounts: undoAccounts,
-    }
-
-    // Write files INSIDE the transaction before COMMIT so any write failure rolls back DB changes.
-    if (deps.writeFiles !== false) {
-      const files = [
-        { name: 'accounts.csv', content: formatAccountsCsv(csvRows) },
-        { name: 'undo.json', content: JSON.stringify(undoDoc, null, 2) + '\n' },
-      ]
-      if (deps.writeFile) {
-        for (const file of files) deps.writeFile(join(targetDir, file.name), file.content)
-      } else {
-        writeRestrictedFiles(targetDir, files, { log: deps.log })
+        })
+        await port.revokeUserSessions(item.user_id, now)
+        csvRows.push({
+          role: item.role,
+          organization: item.organization,
+          email: item.toEmail,
+          password,
+        })
+        undoAccounts.push({
+          user_id: item.user_id,
+          previous: {
+            email: prev.email,
+            password_hash: prev.password_hash,
+            must_change_password: prev.must_change_password,
+            password_changed_at: prev.password_changed_at ?? null,
+            account_status: prev.account_status,
+            updated_at: prev.updated_at,
+          },
+          applied: {
+            email: item.toEmail,
+            password_hash: hash,
+            must_change_password: false,
+            password_changed_at: now,
+            account_status: prev.account_status,
+            updated_at: now,
+          },
+        })
+        deps.log.info(`[role-accounts] provisioned ${item.user_id} (${item.role}) -> ${item.toEmail}`)
       }
-    }
-  })
+
+      undoDoc = {
+        kind: 'hab-role-accounts-undo',
+        version: 1,
+        mode: 'provision',
+        projectRef,
+        createdAt: now,
+        note: 'Revoked sessions are not restorable by --undo.',
+        accounts: undoAccounts,
+      }
+
+      // Write files INSIDE the transaction before COMMIT so any write/ACL failure rolls back DB changes.
+      if (deps.writeFiles !== false) {
+        const files = [
+          { name: 'accounts.csv', content: formatAccountsCsv(csvRows) },
+          { name: 'undo.json', content: JSON.stringify(undoDoc, null, 2) + '\n' },
+        ]
+        if (deps.writeFile) {
+          for (const file of files) deps.writeFile(join(targetDir, file.name), file.content)
+        } else {
+          cleanupFiles = writeRestrictedFiles(targetDir, files, deps.fileOpts)
+        }
+      }
+    })
+  } catch (error) {
+    cleanupFiles?.()
+    throw error
+  }
 
   return { applied: true, toProvision, skipped, excludedTesters, csvRows, undoDoc, outDir: targetDir }
 }
@@ -465,63 +534,69 @@ export async function runDisableTesters(port, deps, { apply = false, projectRef 
   const undoAccounts = []
   let undoDoc = null
 
-  await port.transaction(async () => {
-    for (const item of toDisable) {
-      await port.updateUserAccount(item.user_id, {
-        account_status: 'Disabled',
-        updated_at: now,
-      })
-      await port.revokeUserSessions(item.user_id, now)
-      await port.insertStatusHistory({
-        history_id: randomUUID(),
-        user_id: item.user_id,
-        from_status: item.account_status,
-        to_status: 'Disabled',
-        changed_by: null,
-        changed_at: now,
-        reason: 'Tester account disabled by db:provision-role-accounts --disable-testers',
-      })
-      await port.insertAuditLog({
-        audit_id: randomUUID(),
-        actor_user_id: null,
-        action: 'DISABLE_TESTER_ACCOUNT',
-        target_type: 'UserAccount',
-        target_id: item.user_id,
-        occurred_at: now,
-        change_or_result: { previous_status: item.account_status, status: 'Disabled', email: item.email },
-      })
-      undoAccounts.push({
-        user_id: item.user_id,
-        previous: item.previous,
-        applied: {
-          email: item.email,
+  let cleanupFiles = null
+  try {
+    await port.transaction(async () => {
+      for (const item of toDisable) {
+        await port.updateUserAccount(item.user_id, {
           account_status: 'Disabled',
           updated_at: now,
-        },
-      })
-      deps.log.info(`[role-accounts] disabled tester ${item.user_id} (${item.email}), bookings preserved: ${item.bookingCount}`)
-    }
-
-    undoDoc = {
-      kind: 'hab-role-accounts-undo',
-      version: 1,
-      mode: 'disable-testers',
-      projectRef,
-      createdAt: now,
-      note: 'Revoked sessions are not restorable by --undo.',
-      accounts: undoAccounts,
-    }
-
-    // Write undo.json INSIDE the transaction before COMMIT so any write failure rolls back DB changes.
-    if (deps.writeFiles !== false) {
-      const files = [{ name: 'undo.json', content: JSON.stringify(undoDoc, null, 2) + '\n' }]
-      if (deps.writeFile) {
-        for (const file of files) deps.writeFile(join(targetDir, file.name), file.content)
-      } else {
-        writeRestrictedFiles(targetDir, files, { log: deps.log })
+        })
+        await port.revokeUserSessions(item.user_id, now)
+        await port.insertStatusHistory({
+          history_id: randomUUID(),
+          user_id: item.user_id,
+          from_status: item.account_status,
+          to_status: 'Disabled',
+          changed_by: null,
+          changed_at: now,
+          reason: 'Tester account disabled by db:provision-role-accounts --disable-testers',
+        })
+        await port.insertAuditLog({
+          audit_id: randomUUID(),
+          actor_user_id: null,
+          action: 'DISABLE_TESTER_ACCOUNT',
+          target_type: 'UserAccount',
+          target_id: item.user_id,
+          occurred_at: now,
+          change_or_result: { previous_status: item.account_status, status: 'Disabled', email: item.email },
+        })
+        undoAccounts.push({
+          user_id: item.user_id,
+          previous: item.previous,
+          applied: {
+            email: item.email,
+            account_status: 'Disabled',
+            updated_at: now,
+          },
+        })
+        deps.log.info(`[role-accounts] disabled tester ${item.user_id} (${item.email}), bookings preserved: ${item.bookingCount}`)
       }
-    }
-  })
+
+      undoDoc = {
+        kind: 'hab-role-accounts-undo',
+        version: 1,
+        mode: 'disable-testers',
+        projectRef,
+        createdAt: now,
+        note: 'Revoked sessions are not restorable by --undo.',
+        accounts: undoAccounts,
+      }
+
+      // Write undo.json INSIDE the transaction before COMMIT so any write/ACL failure rolls back DB changes.
+      if (deps.writeFiles !== false) {
+        const files = [{ name: 'undo.json', content: JSON.stringify(undoDoc, null, 2) + '\n' }]
+        if (deps.writeFile) {
+          for (const file of files) deps.writeFile(join(targetDir, file.name), file.content)
+        } else {
+          cleanupFiles = writeRestrictedFiles(targetDir, files, deps.fileOpts)
+        }
+      }
+    })
+  } catch (error) {
+    cleanupFiles?.()
+    throw error
+  }
 
   return { applied: true, toDisable, alreadyDisabled, undoDoc, outDir: targetDir }
 }

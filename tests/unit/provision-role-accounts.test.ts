@@ -16,6 +16,7 @@ import {
   runProvision,
   runUndo,
   slugifyVietnamese,
+  writeRestrictedFiles,
 } from '../../scripts/db/provision-role-accounts.mjs'
 import { DEV_PROJECT_REF, PROD_PROJECT_REF, RETIRED_PROJECT_REFS } from '../../scripts/db/project-refs.mjs'
 
@@ -527,8 +528,13 @@ describe('db:provision-role-accounts (mocked, no DB)', () => {
     expect(tables.sessions.find(s => s.user_id === 'u-test-1')!.revoked_at).toBe('2026-12-08T10:00:00.000Z')
   })
 
-  it('applies Windows NTFS ACLs via icacls for directory and output files', () => {
-    const exec = vi.fn()
+  it('applies and verifies Windows NTFS ACLs via icacls, and throws if icacls or verification fails', () => {
+    const exec = vi.fn((_cmd: string, args: string[]) => {
+      if (args.length === 1) {
+        return `${args[0]} DESKTOP\\truc_linh:(F)\nSuccessfully processed 1 files; Failed processing 0 files\n`
+      }
+      return ''
+    })
     restrictWindowsAcl('C:\\tmp\\accounts.csv', false, {
       env: { USERNAME: 'truc_linh', USERDOMAIN: 'DESKTOP' },
       exec,
@@ -537,8 +543,129 @@ describe('db:provision-role-accounts (mocked, no DB)', () => {
       env: { USERNAME: 'truc_linh', USERDOMAIN: 'DESKTOP' },
       exec,
     })
-    expect(exec).toHaveBeenNthCalledWith(1, 'icacls', ['C:\\tmp\\accounts.csv', '/inheritance:r', '/grant:r', 'DESKTOP\\truc_linh:F'], { stdio: 'ignore' })
-    expect(exec).toHaveBeenNthCalledWith(2, 'icacls', ['C:\\tmp', '/inheritance:r', '/grant:r', 'DESKTOP\\truc_linh:(OI)(CI)F'], { stdio: 'ignore' })
+    expect(exec).toHaveBeenNthCalledWith(1, 'icacls', ['C:\\tmp\\accounts.csv', '/inheritance:r', '/grant:r', 'DESKTOP\\truc_linh:F'], { encoding: 'utf8' })
+    expect(exec).toHaveBeenNthCalledWith(2, 'icacls', ['C:\\tmp\\accounts.csv'], { encoding: 'utf8' })
+    expect(exec).toHaveBeenNthCalledWith(3, 'icacls', ['C:\\tmp', '/inheritance:r', '/grant:r', 'DESKTOP\\truc_linh:(OI)(CI)F'], { encoding: 'utf8' })
+    expect(exec).toHaveBeenNthCalledWith(4, 'icacls', ['C:\\tmp'], { encoding: 'utf8' })
+
+    // Unexpected ACE (e.g. Everyone) must fail verification and throw
+    expect(() => restrictWindowsAcl('C:\\tmp\\accounts.csv', false, {
+      env: { USERNAME: 'truc_linh', USERDOMAIN: 'DESKTOP' },
+      exec: (_cmd: string, args: string[]) => args.length === 1
+        ? `${args[0]} DESKTOP\\truc_linh:(F)\n Everyone:(R)\n`
+        : '',
+    })).toThrow(/NTFS ACL verification failed/)
+  })
+
+  it('never writes credentials if directory ACL fails, and cleans up partial writes without touching previous runs', async () => {
+    const mockFsState = new Map<string, string>()
+    const mockDirs = new Set<string>(['.demo-data/role-accounts', '.demo-data/role-accounts/prev-run'])
+    mockFsState.set('.demo-data/role-accounts/prev-run/accounts.csv', 'prev-csv')
+
+    const makeMockFs = (failOnFile?: string) => ({
+      existsSync: (p: string) => mockDirs.has(p) || mockFsState.has(p),
+      mkdirSync: (p: string) => { mockDirs.add(p) },
+      writeFileSync: (p: string, c: string) => {
+        if (failOnFile && p.endsWith(failOnFile)) throw new Error(`simulated write error on ${failOnFile}`)
+        mockFsState.set(p, c)
+      },
+      rmSync: (p: string) => {
+        mockFsState.delete(p)
+        mockDirs.delete(p)
+        for (const k of [...mockFsState.keys()]) if (k.startsWith(p + '\\') || k.startsWith(p + '/')) mockFsState.delete(k)
+      },
+    })
+
+    // 1. Directory icacls fails -> no credentials file is created, new dir is cleaned up, DB rolls back
+    const tables1 = createFakeTables()
+    const port1 = createFakePort(tables1)
+    await expect(runProvision(port1, {
+      hash: fastHash,
+      now: () => new Date('2026-12-09T01:00:00.000Z'),
+      log: { info: vi.fn(), warn: vi.fn() },
+      fileOpts: {
+        platform: 'win32',
+        env: { USERNAME: 'truc_linh', USERDOMAIN: 'DESKTOP' },
+        exec: () => { throw new Error('icacls denied') },
+        fs: makeMockFs(),
+      },
+    }, { apply: true, projectRef: DEV_PROJECT_REF, outDir: '.demo-data/role-accounts/run-acl-fail' })).rejects.toThrow(/icacls denied/)
+    expect([...mockFsState.keys()].some(k => k.includes('run-acl-fail'))).toBe(false)
+    expect(mockDirs.has('.demo-data/role-accounts/run-acl-fail')).toBe(false)
+    expect(tables1.user_accounts[0].email).toBe('hdt-old@example.invalid')
+    expect(mockFsState.get('.demo-data/role-accounts/prev-run/accounts.csv')).toBe('prev-csv')
+
+    // 2. First file (accounts.csv) succeeds, second file (undo.json) fails -> accounts.csv and new dir are cleaned up, DB rolls back
+    const tables2 = createFakeTables()
+    const port2 = createFakePort(tables2)
+    await expect(runProvision(port2, {
+      hash: fastHash,
+      now: () => new Date('2026-12-09T01:00:00.000Z'),
+      log: { info: vi.fn(), warn: vi.fn() },
+      fileOpts: {
+        platform: 'linux',
+        fs: makeMockFs('undo.json'),
+      },
+    }, { apply: true, projectRef: DEV_PROJECT_REF, outDir: '.demo-data/role-accounts/run-2nd-fail' })).rejects.toThrow(/undo\.json/)
+    expect([...mockFsState.keys()].some(k => k.includes('run-2nd-fail'))).toBe(false)
+    expect(mockDirs.has('.demo-data/role-accounts/run-2nd-fail')).toBe(false)
+    expect(tables2.user_accounts[0].email).toBe('hdt-old@example.invalid')
+    expect(mockFsState.get('.demo-data/role-accounts/prev-run/accounts.csv')).toBe('prev-csv')
+
+    // 3. COMMIT fails after both files were written -> both files & new dir are cleaned up, DB rolls back
+    const tables3 = createFakeTables()
+    const basePort3 = createFakePort(tables3)
+    const commitFailPort = {
+      ...basePort3,
+      async transaction<T>(work: () => Promise<T>): Promise<T> {
+        const snap = structuredClone(tables3)
+        await work()
+        // Simulate PostgreSQL COMMIT failure after callback returns
+        for (const k of Object.keys(tables3)) delete tables3[k]
+        Object.assign(tables3, snap)
+        throw new Error('COMMIT failed: serialization failure')
+      },
+    }
+    await expect(runProvision(commitFailPort, {
+      hash: fastHash,
+      now: () => new Date('2026-12-09T01:00:00.000Z'),
+      log: { info: vi.fn(), warn: vi.fn() },
+      fileOpts: { platform: 'linux', fs: makeMockFs() },
+    }, { apply: true, projectRef: DEV_PROJECT_REF, outDir: '.demo-data/role-accounts/run-commit-fail' })).rejects.toThrow(/COMMIT failed/)
+    expect([...mockFsState.keys()].some(k => k.includes('run-commit-fail'))).toBe(false)
+    expect(mockDirs.has('.demo-data/role-accounts/run-commit-fail')).toBe(false)
+    expect(tables3.user_accounts[0].email).toBe('hdt-old@example.invalid')
+
+    // 4. Same COMMIT failure in runDisableTesters -> cleans up undo.json & dir, rolls back DB, preserves prev-run
+    const tables4 = createFakeTables()
+    const basePort4 = createFakePort(tables4)
+    const commitFailPort4 = {
+      ...basePort4,
+      async transaction<T>(work: () => Promise<T>): Promise<T> {
+        const snap = structuredClone(tables4)
+        await work()
+        for (const k of Object.keys(tables4)) delete tables4[k]
+        Object.assign(tables4, snap)
+        throw new Error('COMMIT failed: connection lost')
+      },
+    }
+    await expect(runDisableTesters(commitFailPort4, {
+      now: () => new Date('2026-12-09T01:00:00.000Z'),
+      log: { info: vi.fn(), warn: vi.fn() },
+      fileOpts: { platform: 'linux', fs: makeMockFs() },
+    }, { apply: true, projectRef: DEV_PROJECT_REF, outDir: '.demo-data/role-accounts/disable-commit-fail' })).rejects.toThrow(/COMMIT failed/)
+    expect([...mockFsState.keys()].some(k => k.includes('disable-commit-fail'))).toBe(false)
+    expect(mockDirs.has('.demo-data/role-accounts/disable-commit-fail')).toBe(false)
+    expect(tables4.user_accounts.find(u => u.user_id === 'u-test-1')!.account_status).toBe('Approved')
+    expect(mockFsState.get('.demo-data/role-accounts/prev-run/accounts.csv')).toBe('prev-csv')
+
+    // 5. writeRestrictedFiles on an existing dir only removes files created by this run
+    expect(() => writeRestrictedFiles('.demo-data/role-accounts/prev-run', [
+      { name: 'new.csv', content: 'x' },
+      { name: 'undo.json', content: 'y' },
+    ], { platform: 'linux', fs: makeMockFs('undo.json') })).toThrow(/undo\.json/)
+    expect(mockDirs.has('.demo-data/role-accounts/prev-run')).toBe(true)
+    expect(mockFsState.get('.demo-data/role-accounts/prev-run/accounts.csv')).toBe('prev-csv')
   })
 
   it('enforces DEV/PROD/retired project ref guards in rolePreflight', () => {

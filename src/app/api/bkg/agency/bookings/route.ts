@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { listAgencyBookings } from '@/lib/booking/agency-bookings'
 import { BookingError } from '@/lib/booking/create-booking'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 // F-SCHED-02 Agency bookings (screens BKG137, SCH141). Contract: specs/013-bkg-schedule/contracts/schedule-api.md
 export async function GET(request: NextRequest) {
@@ -14,6 +15,6 @@ export async function GET(request: NextRequest) {
     if (error instanceof BookingError) {
       return NextResponse.json({ error: { code: error.code, message: error.message } }, { status: error.statusCode })
     }
-    return NextResponse.json({ error: { code: 'BOOKING_FAILED', message: 'Bookings could not be listed' } }, { status: 500 })
+    return NextResponse.json(internalErrorBody(error, { route: '/api/bkg/agency/bookings', op: 'list agency bookings' }, { error: { code: 'BOOKING_FAILED', message: 'Bookings could not be listed' } }), { status: 500 })
   }
 }

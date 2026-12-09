@@ -7,6 +7,7 @@ import {
 } from '@/lib/prf/experience-service'
 import { ZodError } from 'zod'
 import { demoRepository } from '@/lib/db/application-store'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 export async function GET(
   req: Request,
@@ -45,7 +46,7 @@ export async function PATCH(
         headers: { 'Content-Type': 'application/json' },
       })
     }
-    return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
+    return new Response(JSON.stringify(internalErrorBody(error, { route: '/api/prf/experience/[experienceId]', op: 'update experience' }, { error: 'Internal Server Error' })), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })
@@ -72,7 +73,7 @@ export async function DELETE(
         headers: { 'Content-Type': 'application/json' },
       })
     }
-    return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
+    return new Response(JSON.stringify(internalErrorBody(error, { route: '/api/prf/experience/[experienceId]', op: 'archive experience' }, { error: 'Internal Server Error' })), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })

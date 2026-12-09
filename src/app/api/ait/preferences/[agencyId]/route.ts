@@ -6,6 +6,7 @@ import {
 } from '@/lib/preferences/preference-service'
 import { loadExperiences } from '@/lib/db/seed-loader'
 import { sessionContextFromRequest } from '@/lib/auth/session'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 // AIT BR-001 / BR-015 (checklist §3 #46): only the authenticated Tour Agency itself reads or writes its
 // preference profile. Guest → 401, other roles and other Agencies → 403 (as the other AIT routes).
@@ -34,7 +35,7 @@ export async function GET(
       reranked_explore: reranked,
     })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Internal error' }, { status: 500 })
+    return NextResponse.json(internalErrorBody(err, { route: '/api/ait/preferences/[agencyId]', op: 'read preferences' }, { error: err.message || 'Internal error' }), { status: 500 })
   }
 }
 
@@ -60,6 +61,6 @@ export async function POST(
       reranked_explore: reranked,
     }, { status: 200 })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Internal error' }, { status: 500 })
+    return NextResponse.json(internalErrorBody(err, { route: '/api/ait/preferences/[agencyId]', op: 'save preferences' }, { error: err.message || 'Internal error' }), { status: 500 })
   }
 }

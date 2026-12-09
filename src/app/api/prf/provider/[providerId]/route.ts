@@ -6,6 +6,7 @@ import {
   ForbiddenError,
 } from '@/lib/prf/provider-service'
 import { ZodError } from 'zod'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 export async function GET(
   req: Request,
@@ -44,7 +45,7 @@ export async function GET(
       })
     }
 
-    return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
+    return new Response(JSON.stringify(internalErrorBody(error, { route: '/api/prf/provider/[providerId]', op: 'load provider profile' }, { error: 'Internal Server Error' })), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })
@@ -97,7 +98,7 @@ export async function PATCH(
       })
     }
 
-    return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
+    return new Response(JSON.stringify(internalErrorBody(error, { route: '/api/prf/provider/[providerId]', op: 'update provider profile' }, { error: 'Internal Server Error' })), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })

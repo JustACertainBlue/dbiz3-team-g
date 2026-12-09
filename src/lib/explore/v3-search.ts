@@ -110,6 +110,10 @@ export function resultView(seed: ExploreSeed, row: Row, query: Pick<SearchQuery,
   }
 }
 
+const splitTokens = (value: string): string[] =>
+  [...new Set(value.split(/[\s,.;:!?/\\\-–—|+()]+/).filter(Boolean))]
+
+/** Match query tokens (unaccented, case-insensitive) across row fields; any token match is kept and more matched tokens rank higher. */
 function matches(row: Row, folded: string): number {
   if (!folded) return 1
   const name = foldText(row.experience.name), craft = foldText(`${rowCraft(row.version.craft_type, row.village, row.version.craft_name)} ${craftLabel(row.version.craft_type ?? '')}`), village = foldText(row.village.name)

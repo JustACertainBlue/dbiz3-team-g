@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
 import { currentServerSession } from '@/lib/auth/server-session'
 import { BookingError, canOpenCreateBooking } from '@/lib/booking/create-booking'
 import { listProviderBookings, type ListedBooking } from '@/lib/booking/list-bookings'
@@ -10,7 +10,7 @@ import './list-h14.css'
 
 export const dynamic = 'force-dynamic'
 
-const PAGE = 5
+const PAGE = 10
 const WEEKDAY = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
 const dmy = (value: string) => hanoiDate(value).split('-').reverse().join('/')
 const vnd = (value: number) => `${value.toLocaleString('vi-VN')} ₫`
@@ -60,14 +60,14 @@ export default async function BookingManagementPage({ params, searchParams }: { 
         <Search aria-hidden="true" />
         <input type="search" name="q" defaultValue={q} maxLength={100} placeholder="Tìm công ty hoặc trải nghiệm" aria-label="Tìm công ty hoặc trải nghiệm" />
       </form>
-      <Link className="v3l-btn" href={`${base}/new`}>+ Tạo đặt chỗ</Link>
+      <Link className="v3l-btn h14-create" href={`${base}/new`}><Plus aria-hidden="true" />Tạo đặt chỗ</Link>
     </div>
     <nav className="h14-tabs" aria-label="Lọc đặt chỗ">
       {LIST_TABS.map(item => <Link key={item.id} className="h14-tab" href={href(item.id)} aria-current={item.id === tab ? 'page' : undefined}>{item.label} <b>{tabCount(item.id, list.status_counts)}</b></Link>)}
     </nav>
     {list.bookings.length === 0
       ? <p className="h14-empty">{tab === 'all' && !q ? 'Chưa có đặt chỗ.' : 'Không có đặt chỗ nào ở mục này.'}</p>
-      : sections.map(section => <section key={section.title + section.rows[0].booking_id}>
+      : sections.map(section => <section key={section.title + section.rows[0].booking_id} className="h14-list-section">
         {section.title && <h2 className="h14-group">{section.title}</h2>}
         <div className="h14-list">{section.rows.map(row => {
           const day = hanoiDate(row.start_at)
@@ -80,15 +80,15 @@ export default async function BookingManagementPage({ params, searchParams }: { 
             <span className="h14-when"><span>{weekday}, {hanoiClock(row.start_at)}–{hanoiClock(row.end_at)}</span><span>{row.group_size} khách</span></span>
             <span className="h14-status"><span className={`h14-pill h14-pill--${pill.cls}`}>{pill.label}</span>{note && <span className="h14-note">{note}</span>}</span>
             <span className="h14-money">{vnd(row.agreed_price ?? 0)}</span>
-            <span className="h14-chev" aria-hidden="true">›</span>
+            <ChevronRight className="h14-chev" aria-hidden="true" />
           </Link>
         })}</div>
       </section>)}
     <div className="h14-foot">
       <p className="v3l-note">{list.total_count ? `Hiển thị ${from + 1}–${from + list.bookings.length} / ${list.total_count} đặt chỗ` : 'Chưa có đặt chỗ'}</p>
       <div className="h14-arrows">
-        <Link className="h14-arrow" href={href(tab, page - 1)} aria-label="Trang trước" aria-disabled={page <= 1}>‹</Link>
-        <Link className="h14-arrow" href={href(tab, page + 1)} aria-label="Trang sau" aria-disabled={page >= last}>›</Link>
+        <Link className="h14-arrow" href={href(tab, page - 1)} aria-label="Trang trước" aria-disabled={page <= 1}><ChevronLeft aria-hidden="true" /></Link>
+        <Link className="h14-arrow" href={href(tab, page + 1)} aria-label="Trang sau" aria-disabled={page >= last}><ChevronRight aria-hidden="true" /></Link>
       </div>
     </div>
   </main>

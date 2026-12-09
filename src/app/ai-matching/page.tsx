@@ -1,15 +1,16 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, handoffOutcome, matchResultsView, messageOutcome, noMatchText, noMatchView, understoodChips, understoodDateLine, type ApiResult } from './matching-view'
+import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, messageOutcome, noMatchText, noMatchView, understoodChips, understoodDateLine } from './matching-view'
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
 import { hasRecommendationDetails, recommendationCardView, recommendationPriceSummary } from './card-view'
 import { additionalSuggestionPrompt } from './suggestion-prompt'
 import { resizeChatComposer } from './composer-sizing'
+import { postJsonWithTimeout } from './request'
 import { useAgencySession } from './agency-name'
 import { ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles } from 'lucide-react'
 import CoverImage from '../explore/v3/CoverImage'
@@ -19,6 +20,8 @@ import '../explore/v3/explore-v3.css'
 import './ai-matching.css'
 import { useHydrated } from '../auth-v3/useHydrated'
 
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
 interface Message {
   id: string
   sender: 'Agency' | 'Assistant'
@@ -27,11 +30,16 @@ interface Message {
   dateLine?: string
   followUpText?: string
   recommendations?: any[]
+  recommendationGroups?: string[]
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
+  suggestionsLoaded?: boolean
+  suggestionsExhausted?: boolean
+  suggestionsUnavailable?: boolean
   relaxationLines?: string[]
   recomputed?: boolean // answer rebuilt by re-running the analysis (no memory of the original on this browser)
   retry?: 'reanalyze' | 'resend'
   retryText?: string
+  retryBody?: Record<string, unknown>
 }
 
 const browserStorage = (): StorageLike | null => { try { return window.localStorage } catch { return null } }
@@ -56,8 +64,13 @@ export default function AiMatchingScreen() {
   const [chips, setChips] = useState<string[]>([])
   const [history, setHistory] = useState<{ session_id: string; title: string; last_activity_at: string }[]>([])
   const [chatStatus, setChatStatus] = useState<Record<string, string>>({})
-  const latestAssistantRef = useRef<HTMLDivElement>(null)
   const chatStreamRef = useRef<HTMLElement>(null)
+  const pendingUserRef = useRef<HTMLDivElement>(null)
+  const pendingLoadingRef = useRef<HTMLDivElement>(null)
+  const resultsAnchorRef = useRef<HTMLDivElement>(null)
+  const shownExperienceIdsRef = useRef<Set<string>>(new Set())
+  const [pendingScrollMessageId, setPendingScrollMessageId] = useState<string | null>(null)
+  const [resultsOutsideViewport, setResultsOutsideViewport] = useState(false)
   const epochRef = useRef(0) // bumps when another conversation is opened: late answers of the old one are dropped
   const shownRef = useRef<string | null | undefined>(undefined) // session id of the URL the screen shows (null = new)
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
@@ -81,35 +94,49 @@ export default function AiMatchingScreen() {
     return () => window.removeEventListener('resize', resize)
   }, [])
 
+  useIsomorphicLayoutEffect(() => {
+    if (!pendingScrollMessageId || !loading) return
+    const stream = chatStreamRef.current
+    const userMessage = pendingUserRef.current
+    const loadingMessage = pendingLoadingRef.current
+    if (!stream || !userMessage || !loadingMessage) return
+
+    const streamRect = stream.getBoundingClientRect()
+    const bottom = Math.max(
+      userMessage.getBoundingClientRect().bottom,
+      loadingMessage.getBoundingClientRect().bottom,
+    )
+    const targetTop = stream.scrollTop + bottom - streamRect.top - stream.clientHeight + 20
+    stream.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' })
+    setPendingScrollMessageId(null)
+  }, [pendingScrollMessageId, loading])
+
   useEffect(() => {
-    if (messages[messages.length - 1]?.sender === 'Assistant') {
-      const stream = chatStreamRef.current
-      const images = stream
-        ? Array.from(stream.querySelectorAll('img')).filter(image => !image.complete)
-        : []
-      const alignLatestAssistant = () => {
-        const assistant = latestAssistantRef.current
-        const chatStream = chatStreamRef.current
-        if (!assistant || !chatStream) return
-        const top = chatStream.scrollTop
-          + assistant.getBoundingClientRect().top
-          - chatStream.getBoundingClientRect().top
-        chatStream.scrollTo({ top: Math.max(0, top), behavior: 'instant' })
+    const stream = chatStreamRef.current
+    if (!stream) return
+    const updateResultsVisibility = () => {
+      const results = resultsAnchorRef.current
+      if (!results) {
+        setResultsOutsideViewport(false)
+        return
       }
-      images.forEach(image => {
-        image.addEventListener('load', alignLatestAssistant)
-        image.addEventListener('error', alignLatestAssistant)
-      })
-      const firstFrame = requestAnimationFrame(() => {
-        requestAnimationFrame(alignLatestAssistant)
-      })
-      return () => {
-        cancelAnimationFrame(firstFrame)
-        images.forEach(image => {
-          image.removeEventListener('load', alignLatestAssistant)
-          image.removeEventListener('error', alignLatestAssistant)
-        })
-      }
+      const viewport = stream.getBoundingClientRect()
+      const bounds = results.getBoundingClientRect()
+      setResultsOutsideViewport(bounds.bottom > viewport.bottom || bounds.top < viewport.top)
+    }
+
+    updateResultsVisibility()
+    stream.addEventListener('scroll', updateResultsVisibility, { passive: true })
+    window.addEventListener('resize', updateResultsVisibility)
+    const observer = typeof ResizeObserver === 'undefined'
+      ? undefined
+      : new ResizeObserver(updateResultsVisibility)
+    observer?.observe(stream)
+    if (resultsAnchorRef.current) observer?.observe(resultsAnchorRef.current)
+    return () => {
+      stream.removeEventListener('scroll', updateResultsVisibility)
+      window.removeEventListener('resize', updateResultsVisibility)
+      observer?.disconnect()
     }
   }, [messages])
 
@@ -135,6 +162,7 @@ export default function AiMatchingScreen() {
 
   const resetConversation = () => {
     epochRef.current += 1
+    shownExperienceIdsRef.current.clear()
     setMessages([]); setChips([]); setSessionId(null); setChatStatus({}); setInputText('')
     setLoading(false); setReloading(false)
   }
@@ -167,6 +195,11 @@ export default function AiMatchingScreen() {
       setSessionId(id)
       setMessages(remembered.messages as unknown as Message[])
       setChips(remembered.chips)
+      for (const message of remembered.messages as unknown as Message[]) {
+        for (const item of [...(message.recommendations ?? []), ...(message.additionalSuggestions ?? [])]) {
+          if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
+        }
+      }
     }
     try {
       const res = await fetch(`/api/ait/sessions/${id}`)
@@ -210,23 +243,13 @@ export default function AiMatchingScreen() {
     )
   }
 
-  const addAssistant = (message: Omit<Message, 'id' | 'sender' | 'sent_at'>) =>
+  const addAssistant = (message: Omit<Message, 'id' | 'sender' | 'sent_at'>) => {
+    const id = `assistant-${Date.now()}`
     setMessages(prev => [
       ...prev,
-      { id: `assistant-${Date.now()}-${prev.length}`, sender: 'Assistant', sent_at: new Date().toLocaleTimeString(), ...message },
+      { id, sender: 'Assistant', sent_at: new Date().toLocaleTimeString(), ...message },
     ])
-
-  const postJson = async (url: string, body: unknown): Promise<ApiResult> => {
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) }
-    } catch {
-      return { networkError: true }
-    }
+    return id
   }
 
   // Analyze a new Agency message, or on Retry the stored conversation without adding a message (#33).
@@ -236,43 +259,85 @@ export default function AiMatchingScreen() {
     try {
       const id = idArg ?? sessionId ?? await initializeSession()
       if (epoch !== epochRef.current) return
-      if (!id) { addAssistant({ text: AI_FAILURE_TEXT, retry: 'resend', retryText: typeof body.text === 'string' ? body.text : undefined }); return }
-      const result = await postJson(`/api/ait/sessions/${id}/messages`, body)
+      if (!id) {
+        addAssistant({
+          text: AI_FAILURE_TEXT,
+          retry: 'resend',
+          retryText: typeof body.text === 'string' ? body.text : undefined,
+          retryBody: body,
+        })
+        return
+      }
+      const result = await postJsonWithTimeout(`/api/ait/sessions/${id}/messages`, body)
       if (epoch !== epochRef.current) return
       const outcome = messageOutcome(result)
       // #156: show the date understood so the Agency can correct it.
       if ('body' in result) { const found = understoodChips(result.body); if (found.length > 0) setChips(found) }
       const dateLine = 'body' in result ? understoodDateLine(result.body) ?? undefined : undefined
       if (outcome.kind === 'clarify') {
-        addAssistant({
+        const assistantId = addAssistant({
           text: outcome.reply ?? 'Mình sẽ tìm trải nghiệm phù hợp với yêu cầu hiện tại của đoàn.',
           followUpText: outcome.followUpText,
           dateLine,
         })
+        await fetchSuggestionsOnly(id, assistantId)
       } else if (outcome.kind === 'match') {
         const intro = [outcome.reply, dateLine].filter(Boolean).join(' ')
+        const selectedExperienceId = typeof body.selected_experience_id === 'string'
+          ? body.selected_experience_id
+          : undefined
         if (outcome.profiles) {
-          for (const item of outcome.profiles) await fetchMatchingResults(item.profile, id, item.label, intro, outcome.followUpText ?? '')
+          const combinedProfile = selectedExperienceId
+            ? combineCraftProfiles(outcome.profiles.slice(0, 1))
+            : combineCraftProfiles(outcome.profiles)
+          if (!combinedProfile) {
+            addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
+            return
+          }
+          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId)
         } else {
-          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '')
+          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId)
         }
       } else if (outcome.kind === 'answer') {
-        addAssistant({ text: outcome.text })
+        const assistantId = addAssistant({ text: outcome.text })
+        await fetchSuggestionsOnly(id, assistantId)
       } else {
-        addAssistant({ text: outcome.text, retry: outcome.retry, retryText: typeof body.text === 'string' ? body.text : undefined })
+        addAssistant({
+          text: outcome.text,
+          retry: outcome.retry,
+          retryText: typeof body.text === 'string' ? body.text : undefined,
+          retryBody: body,
+        })
       }
     } finally {
       if (epoch === epochRef.current) setLoading(false)
     }
   }
 
-  const handleSendMessage = async (customPrompt?: string) => {
-    const textToSend = customPrompt || inputText
+  const handleSendMessage = async (customPrompt?: ReturnType<typeof additionalSuggestionPrompt>) => {
+    const textToSend = customPrompt?.displayText || inputText
     if (!textToSend.trim() || loading) return
 
-    setMessages(prev => [...prev, { id: `msg-${Date.now()}`, sender: 'Agency', text: textToSend, sent_at: new Date().toLocaleTimeString() }])
+    const messageId = `msg-${Date.now()}`
+    setPendingScrollMessageId(messageId)
+    if (customPrompt?.selectedExperienceId) {
+      setMessages(prev => prev.map(message => ({
+        ...message,
+        additionalSuggestions: message.additionalSuggestions?.filter(
+          suggestion => suggestion.experience_id !== customPrompt.selectedExperienceId,
+        ),
+      })))
+    }
+    setMessages(prev => [...prev, { id: messageId, sender: 'Agency', text: textToSend, sent_at: new Date().toLocaleTimeString() }])
     if (!customPrompt) setInputText('')
-    await analyze({ sender: 'Agency', text: textToSend })
+    await analyze({
+      sender: 'Agency',
+      text: textToSend,
+      ...(customPrompt ? {
+        selected_experience_id: customPrompt.selectedExperienceId,
+        additional_context: customPrompt.hiddenInstruction,
+      } : {}),
+    })
     loadHistory()
   }
 
@@ -286,35 +351,103 @@ export default function AiMatchingScreen() {
     craftLabel?: string,
     intro?: string,
     followUpText = '',
+    selectedExperienceId?: string,
   ) => {
     const epoch = epochRef.current
-    const result = await postJson('/api/ait/matching', { session_id: id, tour_preference_profile: profile })
+    const result = await postJsonWithTimeout('/api/ait/matching', {
+      session_id: id,
+      tour_preference_profile: profile,
+      exclude_experience_ids: [...shownExperienceIdsRef.current],
+      ...(selectedExperienceId ? { selected_experience_id: selectedExperienceId } : {}),
+    })
     if (epoch !== epochRef.current) return
     if ('networkError' in result || !result.ok) {
       addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
       return
     }
-    const { top: topMatches, additional } = matchResultsView(result.body)
+    const { top: rawTopMatches, additional } = matchResultsView(result.body)
+    const topMatches = groupRecommendationsByCraft(rawTopMatches)
+    for (const item of [...topMatches, ...additional]) {
+      if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
+    }
+    const notices = [
+      ...(Array.isArray(result.body.missing_crafts) && result.body.missing_crafts.length > 0
+        ? [`Chưa có hoạt động phù hợp cho nghề ${result.body.missing_crafts.join(', ')}; không thay bằng hoạt động khác.`]
+        : []),
+      ...(Array.isArray(result.body.craft_shortfalls) && result.body.craft_shortfalls.length > 0
+        ? [`Chưa đủ thẻ cho nghề ${result.body.craft_shortfalls.join(', ')}; không thêm hoạt động nghề khác để lấp quota.`]
+        : []),
+      ...(result.body.expanded_by_nearest
+        ? ['Đang ưu tiên khoảng cách gần nhất nên có thêm lựa chọn ở nghề khác; khoảng cách được nêu trong lý do từng thẻ.']
+        : []),
+      ...(result.body.same_day_combination === 'conflict'
+        ? ['Lịch đã xác nhận cho ngày yêu cầu không cho phép kết hợp các nghề trong cùng ngày.']
+        : result.body.same_day_combination === 'unconfirmed'
+          ? ['Chưa đủ dữ liệu để xác nhận các nghề có thể kết hợp trong cùng ngày.']
+          : []),
+    ]
     if (topMatches.length > 0) {
       addAssistant({
-        text: intro || (craftLabel
+        text: [
+          intro || (craftLabel
           ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
           : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:'),
+          ...notices,
+        ].filter(Boolean).join(' '),
         recommendations: topMatches,
+        recommendationGroups: [...new Set(topMatches
+          .map(item => item.craft_label)
+          .filter((label): label is string => typeof label === 'string' && label.length > 0))],
         additionalSuggestions: additional,
+        suggestionsLoaded: true,
+        suggestionsExhausted: additional.length === 0,
         followUpText,
       })
     } else {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
-      addAssistant({ text: noMatchText(result.body, intro), relaxationLines: view.lines })
+      addAssistant({
+        text: [noMatchText(result.body, intro), ...notices].filter(Boolean).join(' '),
+        relaxationLines: view.lines,
+        additionalSuggestions: [],
+        suggestionsLoaded: true,
+        suggestionsExhausted: true,
+      })
     }
+  }
+
+  const fetchSuggestionsOnly = async (id: string, assistantId: string) => {
+    const epoch = epochRef.current
+    const result = await postJsonWithTimeout('/api/ait/matching', {
+      session_id: id,
+      suggestions_only: true,
+      exclude_experience_ids: [...shownExperienceIdsRef.current],
+    })
+    if (epoch !== epochRef.current) return
+    if ('networkError' in result || !result.ok) {
+      setMessages(prev => prev.map(message => message.id === assistantId
+        ? { ...message, suggestionsLoaded: true, suggestionsUnavailable: true }
+        : message))
+      return
+    }
+    const { additional } = matchResultsView(result.body)
+    for (const item of additional) {
+      if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
+    }
+    setMessages(prev => prev.map(message => message.id === assistantId
+      ? {
+          ...message,
+          additionalSuggestions: additional,
+          suggestionsLoaded: true,
+          suggestionsExhausted: additional.length === 0,
+        }
+      : message))
   }
 
   const runHandoff = async (kind: 'quote' | 'chat', experienceId: string, statusKey: string) => {
     if (!sessionId) return
     setChatStatus(prev => ({ ...prev, [statusKey]: kind === 'quote' ? 'Đang gửi yêu cầu báo giá…' : 'Đang mở cuộc trò chuyện…' }))
-    const outcome = handoffOutcome(await postJson(`/api/ait/sessions/${sessionId}/${kind}`, { experience_id: experienceId }))
+    const outcome = handoffOutcome(await postJsonWithTimeout(`/api/ait/sessions/${sessionId}/${kind}`, { experience_id: experienceId }))
     if (outcome.kind === 'success') router.push(outcome.navigateTo)
     else setChatStatus(prev => ({ ...prev, [statusKey]: outcome.text }))
   }
@@ -324,6 +457,18 @@ export default function AiMatchingScreen() {
 
   const cardOf = recommendationCardView
   const isNew = messages.length === 0 && !loading
+  const latestRecommendationId = [...messages].reverse().find(message => message.recommendations?.length)?.id
+  const jumpToResults = () => {
+    const stream = chatStreamRef.current
+    const results = resultsAnchorRef.current
+    if (!stream || !results) return
+    const streamRect = stream.getBoundingClientRect()
+    const resultsRect = results.getBoundingClientRect()
+    stream.scrollTo({
+      top: Math.max(0, stream.scrollTop + resultsRect.top - streamRect.top - 16),
+      behavior: 'smooth',
+    })
+  }
   const spark = <span className="aim__av" aria-hidden="true"><Sparkles /></span>
 
   return (
@@ -359,16 +504,26 @@ export default function AiMatchingScreen() {
               <div className="aim__col aim__topin">
                 <h1 className="aim__h1">Ghép tour AI</h1>
                 {chips.length > 0 && <><span className="aim__sub">AI đã hiểu:</span>{chips.map(chip => <span key={chip} className="aim__chip">{chip}</span>)}</>}
+                {resultsOutsideViewport && (
+                  <button type="button" className="aim__btn aim__btn--p aim__result-jump" onClick={jumpToResults}>
+                    Xem kết quả
+                  </button>
+                )}
               </div>
             </div>
 
             <section ref={chatStreamRef} className="aim__col aim__stream" aria-label="Cuộc trò chuyện với AI">
               {messages.map(msg => msg.sender === 'Agency' ? (
-                <div key={msg.id} className="aim__me">{msg.text}</div>
+                <div
+                  key={msg.id}
+                  ref={msg.id === pendingScrollMessageId ? pendingUserRef : undefined}
+                  className="aim__me"
+                >
+                  {msg.text}
+                </div>
               ) : (
                 <div
                   key={msg.id}
-                  ref={msg.id === messages[messages.length - 1]?.id ? latestAssistantRef : undefined}
                   className="aim__ai"
                   style={msg.recommendations?.length ? { width: '100%' } : undefined}
                 >
@@ -382,7 +537,11 @@ export default function AiMatchingScreen() {
                       <button
                         id="retry-analysis-btn"
                         className="aim__btn aim__btn--p aim__retry"
-                        onClick={() => analyze(msg.retry === 'resend' && msg.retryText ? { sender: 'Agency', text: msg.retryText } : { retry: true })}
+                        onClick={() => analyze(
+                          msg.retry === 'resend'
+                            ? (msg.retryBody ?? { sender: 'Agency', text: msg.retryText ?? '' })
+                            : { ...(msg.retryBody ?? {}), retry: true },
+                        )}
                         disabled={loading}
                       >
                         Thử lại
@@ -396,16 +555,27 @@ export default function AiMatchingScreen() {
                     )}
 
                     {msg.recommendations && msg.recommendations.length > 0 && (
-                      <div id="recommendations-container" className="aim__cards">
-                        {msg.recommendations.map(rec => {
+                      <div
+                        id="recommendations-container"
+                        ref={msg.id === latestRecommendationId ? resultsAnchorRef : undefined}
+                        className="aim__cards"
+                      >
+                        {msg.recommendations.map((rec, index) => {
                           const view = cardOf(rec)
                           const price = view.price
-                          const priceSummary = recommendationPriceSummary(price, view.pricePerPerson)
+                          const priceSummary = recommendationPriceSummary(price, view.pricePerPerson, rec.group_size)
                           const metadata = [view.duration, view.capacity, view.booking, ...view.extraTags, view.distance].filter(Boolean)
                           const quoteStatus = chatStatus[rec.experience_id]
                           const chatStatusForProvider = chatStatus[rec.provider_id]
+                          const previous = msg.recommendations?.[index - 1]
+                          const startsCraftGroup = Boolean(rec.craft_label)
+                            && (index === 0 || previous?.craft_label !== rec.craft_label)
 
                           return (
+                            <React.Fragment key={rec.experience_id}>
+                            {startsCraftGroup && msg.recommendationGroups?.includes(rec.craft_label) && (
+                              <h3 className="aim__craft-group">{rec.craft_label}</h3>
+                            )}
                             <article key={rec.experience_id} className="aim__card">
                               <div className="aim__card-row">
                                 <Link href={view.href} className="aim__card-image" aria-label={`Xem ${view.name}`}>
@@ -435,16 +605,10 @@ export default function AiMatchingScreen() {
                                   {priceSummary && (
                                     <>
                                       <span className="aim__price-label">{priceSummary.label}</span>
-                                      <strong className="aim__price-current">{vnd(priceSummary.primary)}</strong>
-                                      {priceSummary.perGuest !== null && (
+                                      <strong className="aim__price-current">{vnd(priceSummary.primary)}/người</strong>
+                                      {priceSummary.estimate !== null && priceSummary.guests !== null && (
                                         <span className="aim__price-perguest">
-                                          {vnd(priceSummary.perGuest)}/khách · {priceSummary.guests} khách
-                                        </span>
-                                      )}
-                                      {priceSummary.old !== null && priceSummary.discountPercent !== null && (
-                                        <span className="aim__price-discount">
-                                          <del>{vnd(priceSummary.old)}</del>
-                                          <span>Giảm {priceSummary.discountPercent}%</span>
+                                          Ước tính ~{vnd(priceSummary.estimate)} cho {priceSummary.guests} người
                                         </span>
                                       )}
                                     </>
@@ -503,29 +667,38 @@ export default function AiMatchingScreen() {
                                 </div>
                               )}
                             </article>
+                            </React.Fragment>
                           )
                         })}
                       </div>
                     )}
 
-                    {msg.additionalSuggestions && msg.additionalSuggestions.length > 0 && (
+                    {msg.suggestionsLoaded && (
                       <section className="aim__suggestions" aria-label="Gợi ý thêm">
                         <h4>Gợi ý thêm</h4>
-                        <ul>
-                          {msg.additionalSuggestions.map(rec => (
-                            <li key={rec.experience_id}>
-                              <button
-                                type="button"
-                                className="aim__suggestion"
-                                onClick={() => handleSendMessage(additionalSuggestionPrompt(rec))}
-                                disabled={loading}
-                              >
-                                <span>{rec.experience_name || 'Trải nghiệm được gợi ý'}{rec.village_name ? ` · ${rec.village_name}` : ''}</span>
-                                <ChevronRight aria-hidden="true" />
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
+                        {msg.additionalSuggestions && msg.additionalSuggestions.length > 0 ? (
+                          <ul>
+                            {msg.additionalSuggestions.map(rec => (
+                              <li key={rec.experience_id}>
+                                <button
+                                  type="button"
+                                  className="aim__suggestion"
+                                  onClick={() => handleSendMessage(additionalSuggestionPrompt(rec))}
+                                  disabled={loading}
+                                >
+                                  <span>{rec.experience_name || 'Trải nghiệm được gợi ý'} · {rec.provider_name || 'Xưởng đã xác minh'}</span>
+                                  <ChevronRight aria-hidden="true" />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p>{msg.suggestionsUnavailable
+                            ? 'Chưa tải được gợi ý thêm.'
+                            : msg.suggestionsExhausted
+                              ? 'Đã hết gợi ý phù hợp với tiêu chí hiện tại.'
+                              : 'Chưa có gợi ý thêm.'}</p>
+                        )}
                       </section>
                     )}
                     {msg.followUpText && <p className="aim__followup-text">{msg.followUpText}</p>}
@@ -533,7 +706,8 @@ export default function AiMatchingScreen() {
                 </div>
               ))}
 
-              {loading && <div className="aim__loading"><span className="aim__dot" />{reloading ? 'Đang tải lại gợi ý…' : 'AI đang phân tích yêu cầu và đối chiếu các trải nghiệm đã xác minh…'}</div>}
+              {loading && <div ref={pendingLoadingRef} className="aim__loading"><span className="aim__dot" />{reloading ? 'Đang tải lại gợi ý…' : 'AI đang phân tích yêu cầu và đối chiếu các trải nghiệm đã xác minh…'}</div>}
+              <div className="aim__scroll-spacer" aria-hidden="true" />
             </section>
           </>
         )}

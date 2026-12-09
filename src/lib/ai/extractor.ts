@@ -1,7 +1,33 @@
 import type { TourContext, TourPreferenceProfile } from '@/lib/matching/types'
-import { detectCraftPreference, detectExperienceTypes } from '@/lib/matching/craft-taxonomy'
+import { CATALOG_CRAFTS } from '@/lib/matching/craft-taxonomy'
 import { systemClock } from '@/lib/booking/clock'
 import { extractTourDate } from './tour-date'
+
+const OFFLINE_CRAFT_TERMS: Array<{ preference: string; terms: string[] }> = [
+  ...CATALOG_CRAFTS.map(c => ({ preference: c.preference, terms: [c.preference, c.label, c.labelVi] })),
+  { preference: 'pottery', terms: ['gốm', 'ceramic'] },
+  { preference: 'silk', terms: ['lụa'] },
+  { preference: 'embroidery', terms: ['thêu'] },
+  { preference: 'bamboo', terms: ['mây tre', 'mây', 'tre'] },
+  { preference: 'conical hat', terms: ['nón lá', 'nón'] },
+  { preference: 'water puppetry', terms: ['rối nước'] },
+]
+
+function offlineCraftPreference(text: string): string | undefined {
+  const lower = text.toLowerCase()
+  return OFFLINE_CRAFT_TERMS.find(entry => entry.terms.some(term => lower.includes(term)))?.preference
+}
+
+function offlineExperienceTypes(text: string): string[] {
+  const lower = text.toLowerCase()
+  const types: string[] = []
+  if (/\b(?:workshop|hands-on)\b/i.test(lower)) types.push('Workshop/Hands-on')
+  if (/\b(?:show|performance|puppet)\b/i.test(lower)) types.push('Cultural Show')
+  if (/\bsightseeing\b/i.test(lower)) types.push('Sightseeing')
+  if (/\b(?:tasting|culinary)\b/i.test(lower)) types.push('Culinary/Tasting')
+  if (/\bcombo\b/i.test(lower)) types.push('Combo')
+  return types
+}
 
 const HANOI_PLACES = [
   'Hoàn Kiếm', 'Hoan Kiem', 'Old Quarter', 'Ba Đình', 'Tây Hồ', 'Long Biên', 'Cầu Giấy', 'Đống Đa',
@@ -88,9 +114,9 @@ export async function extractTourContext(
     }
 
     // 4. Craft & Experience preferences (#32, #34): only what the Agency states
-    const craft = detectCraftPreference(text)
+    const craft = offlineCraftPreference(text)
     if (craft) craftPref = craft
-    const types = detectExperienceTypes(text)
+    const types = offlineExperienceTypes(text)
     if (types.length > 0) tourContext.experience_types = types
 
     // 5. Origin (#35): "from X", "near X" or a named Hanoi district/city. A craft village named
@@ -131,7 +157,7 @@ export async function extractTourContext(
 export async function buildTourPreferenceProfile(
   tourContext: TourContext,
   exclusions?: { villages?: string[]; crafts?: string[] },
-  ranking?: { cheapest?: boolean }
+  ranking?: { cheapest?: boolean; nearest?: boolean }
 ): Promise<TourPreferenceProfile> {
   const hardConstraints: TourPreferenceProfile['hard_constraints'] = {
     group_size: tourContext.group_size,
@@ -158,7 +184,14 @@ export async function buildTourPreferenceProfile(
     hard_constraints: hardConstraints,
     matching_attributes: matchingAttributes,
     inferred_preferences: ['Authentic Craft', 'Cultural Immersion'],
-    ...(ranking?.cheapest ? { ranking_preferences: { cheapest: true } } : {}),
+    ...(ranking?.cheapest || ranking?.nearest
+      ? {
+          ranking_preferences: {
+            ...(ranking.cheapest ? { cheapest: true } : {}),
+            ...(ranking.nearest ? { nearest: true } : {}),
+          },
+        }
+      : {}),
     preference_weights: {
       experience_fit: 0.4,
       route_convenience: 0.25,

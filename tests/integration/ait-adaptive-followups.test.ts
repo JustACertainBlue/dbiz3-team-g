@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { demoRepository } from '@/lib/demo/json-repository'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
-import { restoreRealClients, installFakeModel } from '../helpers/ait-fake-clients'
+import { EMPTY_STATE_UPDATE, restoreRealClients, installFakeModel } from '../helpers/ait-fake-clients'
 
 type Handler = (request: never, context?: never) => Promise<Response>
 const POST_SESSIONS = (sessionsRoute as unknown as { POST: Handler }).POST
@@ -37,12 +37,16 @@ describe('AIT follow-up text (deterministic templates, no extra LLM call)', () =
 
   it('omits follow-up text when group size, date, budget and craft are known', async () => {
     const id = await openSession()
-    const model = installFakeModel({ extracted_context: {
-      group_size: 12,
-      craft_preference: 'pottery',
-      target_date: future,
-      budget: { max_per_person: 500000 },
-    } })
+    const model = installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+        group_size: { action: 'set', value: 12 },
+        date: { action: 'set', expr: { kind: 'absolute', day: 10, month: 12, year: 2030 } },
+        budget: { action: 'set', amount_vnd: 500000, scope: 'per_person' },
+      },
+    })
 
     const result = await send(id, `Đoàn 12 khách làm gốm ngày ${future} ngân sách 500k`)
 
@@ -54,7 +58,14 @@ describe('AIT follow-up text (deterministic templates, no extra LLM call)', () =
 
   it('asks only for missing group size and date, never for a known budget or craft', async () => {
     const id = await openSession()
-    const model = installFakeModel({ extracted_context: { craft_preference: 'bamboo', budget: { max_per_person: 300000 } } })
+    const model = installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['bamboo'], unsupported_craft: null },
+        budget: { action: 'set', amount_vnd: 300000, scope: 'per_person' },
+      },
+    })
 
     const result = await send(id, 'Tìm trải nghiệm mây tre, ngân sách 300.000 đồng mỗi khách')
 
@@ -66,7 +77,14 @@ describe('AIT follow-up text (deterministic templates, no extra LLM call)', () =
 
   it('uses built-in templates without workshop suggestions or known fields', async () => {
     const id = await openSession()
-    const model = installFakeModel({ extracted_context: { craft_preference: 'pottery', budget: { max_per_person: 300000 } } })
+    const model = installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+        budget: { action: 'set', amount_vnd: 300000, scope: 'per_person' },
+      },
+    })
 
     const result = await send(id, 'Tìm tour gốm, ngân sách 300.000 đồng mỗi khách')
     const text = result.json.extraction.follow_up_text as string
@@ -79,7 +97,13 @@ describe('AIT follow-up text (deterministic templates, no extra LLM call)', () =
 
   it('builds server follow-up from missing fields without making a second LLM call', async () => {
     const id = await openSession()
-    const model = installFakeModel({ extracted_context: { craft_preference: 'bamboo' } })
+    const model = installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['bamboo'], unsupported_craft: null },
+      },
+    })
 
     const result = await send(id, 'Tìm trải nghiệm mây tre')
 
@@ -92,7 +116,12 @@ describe('AIT follow-up text (deterministic templates, no extra LLM call)', () =
     let call = 0
     installFakeModel(() => {
       call += 1
-      return { extracted_context: call === 1 ? {} : { group_size: 15 } }
+      return {
+        intent: 'tour_matching',
+        state_update: call === 1
+          ? EMPTY_STATE_UPDATE
+          : { ...EMPTY_STATE_UPDATE, group_size: { action: 'set', value: 15 } },
+      }
     })
 
     const first = await send(id, 'Tìm tour làng nghề')

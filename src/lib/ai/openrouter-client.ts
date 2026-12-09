@@ -87,7 +87,7 @@ export class OpenRouterClient {
 
   async runChat(
     messages: OpenRouterChatMessage[],
-    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: { type: 'json_object' } }
+    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } }
   ): Promise<OpenRouterResponse> {
     if (!this.isConfigured()) {
       return {

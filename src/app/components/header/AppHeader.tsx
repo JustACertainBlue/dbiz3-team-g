@@ -14,6 +14,29 @@ import Modal from '../ui/Modal'
 
 export type HeaderAccount = { full_name?: string; title?: string; organization?: string }
 
+const AGENCY_NAV_PIN_TOP = 68
+const AGENCY_NAV_SCROLL_DELTA = 4
+
+export function nextAgencyNavScroll(
+  rawY: number,
+  lastY: number,
+  wasHidden: boolean,
+  menuOrAccountOpen: boolean,
+): { hidden: boolean; lastY: number } {
+  const y = Math.max(0, rawY)
+  if (menuOrAccountOpen || y <= AGENCY_NAV_PIN_TOP) {
+    return { hidden: false, lastY: y }
+  }
+  const delta = y - lastY
+  if (delta > AGENCY_NAV_SCROLL_DELTA) {
+    return { hidden: true, lastY: y }
+  }
+  if (delta < -AGENCY_NAV_SCROLL_DELTA) {
+    return { hidden: false, lastY: y }
+  }
+  return { hidden: wasHidden, lastY }
+}
+
 export default function AppHeader({ session, pathname, account = {}, unread = 0, accountMenuOpen = false }: {
   session: SessionContext | null; pathname: string; account?: HeaderAccount; unread?: number
   /** Initial state of the account menu (tests render it open). */
@@ -24,12 +47,47 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
+  const [navHidden, setNavHidden] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const chipButton = useRef<HTMLButtonElement>(null)
   const accountBox = useRef<HTMLDivElement>(null)
+  const lastScrollY = useRef(0)
+  const navHiddenRef = useRef(false)
+  const menuOpenRef = useRef(false)
+
+  const variant = headerVariant(session)
+  const isAgency = variant === 'agency'
+  const dropdownOpen = accountOpen || menuOpen
+  menuOpenRef.current = dropdownOpen
 
   const firstPath = useRef(pathname)
-  useEffect(() => { if (pathname === firstPath.current) return; firstPath.current = pathname; setMenuOpen(false); setAccountOpen(false) }, [pathname])
+  useEffect(() => {
+    if (pathname === firstPath.current) return
+    firstPath.current = pathname
+    setMenuOpen(false)
+    setAccountOpen(false)
+    navHiddenRef.current = false
+    setNavHidden(false)
+    lastScrollY.current = typeof window === 'undefined' ? 0 : Math.max(0, window.scrollY)
+  }, [pathname])
+  useEffect(() => {
+    if (!isAgency) {
+      navHiddenRef.current = false
+      setNavHidden(false)
+      return
+    }
+    lastScrollY.current = Math.max(0, window.scrollY)
+    const onScroll = () => {
+      const next = nextAgencyNavScroll(window.scrollY, lastScrollY.current, navHiddenRef.current, menuOpenRef.current)
+      lastScrollY.current = next.lastY
+      if (next.hidden !== navHiddenRef.current) {
+        navHiddenRef.current = next.hidden
+        setNavHidden(next.hidden)
+      }
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [isAgency])
   useEffect(() => {
     if (!accountOpen) return
     const outside = (event: MouseEvent) => { if (!accountBox.current?.contains(event.target as Node)) setAccountOpen(false) }
@@ -40,7 +98,6 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
   }, [accountOpen])
   const closeMenu = useCallback(() => { setMenuOpen(false); menuButton.current?.focus() }, [])
 
-  const variant = headerVariant(session)
   const items = navItems(session)
   const current = activeHref(items, pathname)
   const links = accountLinks(session)
@@ -76,7 +133,7 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
   })
 
   return <>
-    <header className={`hab-nav ${variant === 'admin' ? 'hab-nav--admin' : 'hab-nav--green'}`}>
+    <header className={`hab-nav ${variant === 'admin' ? 'hab-nav--admin' : 'hab-nav--green'}${isAgency ? ' hab-nav--agency' : ''}${isAgency && navHidden && !dropdownOpen ? ' hab-nav--hidden' : ''}`}>
       {variant === 'admin'
         ? <span className="hab-nav__brand hab-nav__brand--admin">HAB · Quản trị</span>
         : <Link href={homeHref(session)} className={`hab-nav__brand${variant === 'guest' ? ' hab-nav__brand--guest' : ''}`}>Hanoi Artisan Bridge</Link>}

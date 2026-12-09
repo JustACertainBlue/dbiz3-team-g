@@ -177,3 +177,110 @@ export function isValidRelativeDateForSpan(isoDate: string, rawSpan: string, now
   }
   return false
 }
+
+export type WeekdayCode = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
+
+export interface StructuredDateExpr {
+  kind: 'absolute' | 'weekday' | 'relative_week' | 'relative_month'
+  day?: number | null
+  month?: number | null
+  year?: number | null
+  weekday?: WeekdayCode | null
+  which?: 'this' | 'next' | null
+}
+
+const WEEKDAY_CODE_TO_INDEX: Record<WeekdayCode, number> = {
+  sun: 0,
+  mon: 1,
+  tue: 2,
+  wed: 3,
+  thu: 4,
+  fri: 5,
+  sat: 6,
+}
+
+export type ResolvedStructuredDate =
+  | { iso: string; error?: undefined }
+  | { iso?: undefined; error: 'invalid_date' | 'past_date'; display: string }
+
+/**
+ * Pure date resolution from an LLM-supplied structured date expression.
+ * - Missing year uses the current year in Asia/Ho_Chi_Minh; if already passed, uses next year.
+ * - Explicit past year or non-existent calendar date (e.g. 31/02) returns a validation error.
+ */
+export function resolveStructuredDate(expr: StructuredDateExpr, now: Date): ResolvedStructuredDate {
+  const todayInfo = hanoiTodayInfo(now)
+  const today = todayInfo.isoDate
+  const todayMonIdx = (todayInfo.weekdayIndex + 6) % 7
+
+  switch (expr.kind) {
+    case 'absolute': {
+      const day = expr.day ?? 0
+      const month = expr.month ?? 0
+      const explicitYear = typeof expr.year === 'number' && Number.isInteger(expr.year) ? expr.year : undefined
+      const display = explicitYear !== undefined
+        ? `${pad(day)}/${pad(month)}/${explicitYear}`
+        : `${pad(day)}/${pad(month)}`
+      if (!Number.isInteger(day) || !Number.isInteger(month) || month < 1 || month > 12 || day < 1 || day > 31) {
+        return { error: 'invalid_date', display }
+      }
+      if (explicitYear !== undefined) {
+        const iso = `${explicitYear}-${pad(month)}-${pad(day)}`
+        if (!isQueryDate(iso)) return { error: 'invalid_date', display }
+        if (iso < today) return { error: 'past_date', display }
+        return { iso }
+      }
+      const thisYear = Number(today.slice(0, 4))
+      if (month === 2 && day === 29) {
+        for (let y = thisYear; y <= thisYear + 8; y++) {
+          const iso = `${y}-02-29`
+          if (isQueryDate(iso) && iso >= today) return { iso }
+        }
+        return { error: 'invalid_date', display }
+      }
+      const thisYearIso = `${thisYear}-${pad(month)}-${pad(day)}`
+      if (!isQueryDate(thisYearIso)) return { error: 'invalid_date', display }
+      if (thisYearIso >= today) return { iso: thisYearIso }
+      return { iso: `${thisYear + 1}-${pad(month)}-${pad(day)}` }
+    }
+    case 'weekday': {
+      const code = expr.weekday
+      if (!code || !(code in WEEKDAY_CODE_TO_INDEX)) {
+        return { error: 'invalid_date', display: String(code ?? '') }
+      }
+      const targetWeekday = WEEKDAY_CODE_TO_INDEX[code]
+      const delta = (targetWeekday - todayInfo.weekdayIndex + 7) % 7
+      if (expr.which === 'next') {
+        const targetMonIdx = (targetWeekday + 6) % 7
+        const offset = (7 - todayMonIdx) + targetMonIdx
+        return { iso: addDays(today, offset) }
+      }
+      return { iso: addDays(today, delta) }
+    }
+    case 'relative_week': {
+      if (expr.which === 'next') {
+        return { iso: addDays(today, 7 - todayMonIdx) }
+      }
+      return { iso: today }
+    }
+    case 'relative_month': {
+      const [yStr, mStr] = today.split('-')
+      let year = Number(yStr)
+      let month = Number(mStr)
+      if (expr.which === 'next') {
+        month += 1
+        if (month > 12) {
+          month = 1
+          year += 1
+        }
+      }
+      const day = typeof expr.day === 'number' && Number.isInteger(expr.day) && expr.day >= 1 && expr.day <= 31
+        ? expr.day
+        : 1
+      const iso = `${year}-${pad(month)}-${pad(day)}`
+      if (!isQueryDate(iso)) return { error: 'invalid_date', display: `${pad(day)}/${pad(month)}/${year}` }
+      if (iso < today) return { error: 'past_date', display: `${pad(day)}/${pad(month)}/${year}` }
+      return { iso }
+    }
+  }
+}

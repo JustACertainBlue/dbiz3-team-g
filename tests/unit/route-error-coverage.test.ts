@@ -23,10 +23,18 @@ function routes(dir: string): string[] {
     return statSync(full).isDirectory() ? routes(full) : name === 'route.ts' ? [full] : []
   })
 }
-const is500 = (line: string) => /\b500\b/.test(line) && !/\.max\(500\)/.test(line) && !/^\s*(\/\/|\*)/.test(line)
+const isHttp500 = (line: string) =>
+  /\bstatus(?:Code)?\s*:\s*500\b|\bstatus\s*=\s*500\b|[?:]\s*500\b/.test(line)
+  && !/^\s*(\/\/|\*)/.test(line)
 
 describe('route error logging | every 500 branch is logged', () => {
   it('finds the route files it is supposed to scan', () => { expect(routes(API).length).toBeGreaterThan(30) })
+  it('distinguishes HTTP 500 statuses from ordinary numeric limits', () => {
+    expect(isHttp500('return NextResponse.json(body, { status: 500 })')).toBe(true)
+    expect(isHttp500('const status = error.statusCode ?? 500')).toBe(true)
+    expect(isHttp500('excludedIdsValue.length > 500')).toBe(false)
+    expect(isHttp500('shownIds.slice(-500)')).toBe(false)
+  })
   it('no 500 branch in src/app/api escapes the shared logger', () => {
     const missing: string[] = []
     for (const file of routes(API)) {
@@ -34,7 +42,7 @@ describe('route error logging | every 500 branch is logged', () => {
       if (EXCEPTIONS[rel]) continue
       const lines = readFileSync(file, 'utf8').split('\n')
       lines.forEach((line, index) => {
-        if (!is500(line)) return
+        if (!isHttp500(line)) return
         const window = lines.slice(Math.max(0, index - 8), index + 5).join('\n')
         if (!GUARD.test(window)) missing.push(`${rel}:${index + 1}  ${line.trim().slice(0, 90)}`)
       })

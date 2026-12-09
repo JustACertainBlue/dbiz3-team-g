@@ -3,6 +3,9 @@
 import type { ResultView } from '@/lib/explore/v3-search'
 import { craftLabel as craftTypeLabel } from '@/lib/explore/vocabulary'
 import { craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
+import { TourPreferenceProfileSchema, type TourPreferenceProfile } from '@/lib/matching/types'
+
+export { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 
 export const AI_FAILURE_TEXT = 'AI đang gặp sự cố tạm thời nên chưa xử lý được yêu cầu. Cuộc trò chuyện của bạn đã được lưu.'
 export const HANDOFF_FAILURE_TEXT = 'Chưa hoàn tất được yêu cầu. Chưa có gì được tạo.'
@@ -10,6 +13,26 @@ export const HANDOFF_FAILURE_TEXT = 'Chưa hoàn tất được yêu cầu. Chư
 export type ApiResult = { networkError: true } | { ok: boolean; status: number; body: any }
 
 export interface CraftProfileView { craft: string; label: string; profile: unknown }
+
+export function combineCraftProfiles(profiles: CraftProfileView[]): TourPreferenceProfile | undefined {
+  const first = profiles[0]?.profile
+  if (!first || typeof first !== 'object' || Array.isArray(first)) return undefined
+  const parsed = TourPreferenceProfileSchema.safeParse(first)
+  if (!parsed.success) return undefined
+  const base = parsed.data
+  const attributes = base.matching_attributes
+  const sharedAttributes = attributes.filter(attribute =>
+    !attribute || typeof attribute !== 'object' || attribute.type !== 'craft_preference',
+  )
+  const crafts = [...new Set(profiles.map(item => item.craft).filter(Boolean))]
+  return {
+    ...base,
+    matching_attributes: [
+      ...sharedAttributes,
+      ...crafts.map(value => ({ type: 'craft_preference', value })),
+    ],
+  }
+}
 
 export type MessageOutcome =
   | { kind: 'clarify'; followUpText?: string; reply?: string }
@@ -80,6 +103,7 @@ export function handoffOutcome(result: ApiResult): HandoffOutcome {
 export interface RecommendationView {
   experience_id: string; provider_id: string; experience_name: string; provider_name: string; village_name: string
   rank: number; match_score: number; price_per_person: number; max_participants: number; explanation: string
+  craft_label?: string; craft_preference?: string; group_size?: number
   card?: ResultView | null // screen 22: card data of screen 02 added by /api/ait/matching
 }
 
@@ -87,8 +111,20 @@ const recommendationView = (m: any): RecommendationView => ({
   experience_id: m.experience_id, provider_id: m.provider_id, experience_name: m.experience_name || m.name,
   provider_name: m.provider_name, village_name: m.village_name, rank: m.rank, match_score: m.match_score,
   price_per_person: m.price_per_person, max_participants: m.max_participants, explanation: m.explanation,
+  ...(typeof m.craft_label === 'string' ? { craft_label: m.craft_label } : {}),
+  ...(typeof m.craft_preference === 'string' ? { craft_preference: m.craft_preference } : {}),
+  ...(typeof m.group_size === 'number' ? { group_size: m.group_size } : {}),
   ...(m.card ? { card: m.card as ResultView } : {}),
 })
+
+export function groupRecommendationsByCraft(items: RecommendationView[]): RecommendationView[] {
+  const groups = new Map<string, RecommendationView[]>()
+  for (const item of items) {
+    const craft = item.craft_label?.trim() || 'Trải nghiệm'
+    groups.set(craft, [...(groups.get(craft) ?? []), { ...item, craft_label: craft }])
+  }
+  return [...groups.values()].flat()
+}
 
 /** FR-008 (#188): the Top 5 and up to 5 additional suggestions, both shown with the same card. */
 export function matchResultsView(body: any): { top: RecommendationView[]; additional: RecommendationView[] } {
@@ -133,7 +169,7 @@ function isoParts(date: unknown): { weekday: string; d: string; m: string; y: nu
 export function understoodDateLine(body: any): string | null {
   const parts = isoParts(body?.extraction?.tour_context?.target_date_or_range?.start_date)
   if (!parts) return null
-  return `AI hiểu ngày đi là ${parts.weekday} ${parts.d}/${parts.m}/${parts.y}. Nếu chưa đúng, hãy gửi lại ngày kèm năm.`
+  return `AI hiểu ngày đi là ${parts.weekday} ${parts.d}/${parts.m}/${parts.y}. Nếu chưa đúng, bạn có thể gửi lại ngày mong muốn.`
 }
 
 /** Vietnamese craft label as on the card ("Gốm sứ"); an unknown preference is shown as written. */

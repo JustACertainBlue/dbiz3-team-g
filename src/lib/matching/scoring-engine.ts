@@ -1,4 +1,5 @@
 import { craftLabel, craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
+import { activityTypesOf } from '@/lib/matching/activity-types'
 
 export interface MatchFactors {
   craft?: { preference: string; label: string; craft_type?: string; matched: boolean }
@@ -46,10 +47,10 @@ export async function scoreCandidate(
     .filter((a: any) => a.type === 'experience_type')
     .map((a: any) => a.value)
 
-  const candidateType = candidate.experience_type || candidate.category || ''
+  const candidateTypes = activityTypesOf(candidate) // H4: every type of the experience; any one of them may be the wanted one
   let experienceFitScore = 70
   if (requestedTypes.length > 0) {
-    if (requestedTypes.includes(candidateType)) {
+    if (candidateTypes.some(type => requestedTypes.includes(type))) {
       experienceFitScore = 88
     } else {
       experienceFitScore = 45
@@ -96,7 +97,7 @@ export async function scoreCandidate(
   const hard = profile?.hard_constraints || {}
   const matchFactors: MatchFactors = {
     craft: craftAttr ? { preference: craftAttr, label: craftLabel(craftAttr), craft_type: wantedCraftType, matched: craftMatched } : undefined,
-    experience_types: requestedTypes.length > 0 ? { requested: requestedTypes, matched: requestedTypes.includes(candidateType) } : undefined,
+    experience_types: requestedTypes.length > 0 ? { requested: requestedTypes, matched: candidateTypes.some(type => requestedTypes.includes(type)) } : undefined,
     group_size: hard.group_size,
     max_participants: candidate.max_participants ?? candidate.max_capacity,
     budget_per_person: hard.max_budget_per_person,

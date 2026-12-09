@@ -25,10 +25,10 @@ describe('Provider Experience screens | no internal codes in user-facing text', 
 })
 
 describe('Provider Experience forms | Vietnamese-only buttons', () => {
-  it('EXP070 uses "Huỷ thay đổi" / "Lưu thay đổi"; no English in parentheses on EXP069 / EXP070', () => {
+  it('EXP070 uses "Huỷ" / "Lưu thay đổi" (design 07/12); no English in parentheses on EXP069 / EXP070', () => {
     const edit = readFileSync(`${base}/[experienceId]/edit/page.tsx`, 'utf8')
     const create = readFileSync(`${base}/new/page.tsx`, 'utf8')
-    expect(edit).toContain('Huỷ thay đổi')
+    expect(edit).toContain('>Huỷ<')
     expect(edit).toContain("'Lưu thay đổi'")
     for (const source of [edit, create]) expect(source).not.toMatch(/\((?:Discard|Save|Cancel|Create)\)/)
   })

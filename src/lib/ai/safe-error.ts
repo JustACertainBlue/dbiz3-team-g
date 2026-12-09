@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { internalErrorBody } from '../log/route-error'
 
 export const GENERIC_ERROR_TEXT = 'Đã xảy ra lỗi kỹ thuật. Vui lòng thử lại sau.'
 export const GENERIC_ERROR_TEXT_EN = 'A technical error occurred. Please try again later.'
@@ -18,9 +19,13 @@ export function errorResponse(
   if (known) {
     return NextResponse.json({ error: err instanceof Error ? err.message : GENERIC_ERROR_TEXT }, { status: known.status })
   }
-  console.error(`[AIT] ${label} failed: ${err instanceof Error ? err.name : 'UnknownError'}`)
-  return NextResponse.json({
-    error: language === 'English' ? GENERIC_ERROR_TEXT_EN : GENERIC_ERROR_TEXT,
-    error_code: 'INTERNAL_ERROR',
-  }, { status: 500 })
+  const body = internalErrorBody(
+    err,
+    { route: '/api/ait', op: label },
+    {
+      error: language === 'English' ? GENERIC_ERROR_TEXT_EN : GENERIC_ERROR_TEXT,
+      error_code: 'INTERNAL_ERROR',
+    },
+  )
+  return NextResponse.json(body, { status: 500 })
 }

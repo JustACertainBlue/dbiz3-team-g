@@ -9,7 +9,7 @@ import { changeBookingStatus } from '@/lib/booking/change-status'
 import { expireDueHolds } from '@/lib/booking/expire-holds'
 import { assertTransition } from '@/lib/booking/transitions'
 
-// UI v3 booking, part A (decisions 20/11): one transition guard, chat-gated creation,
+// UI v3 booking, part A (decisions 20/11): one transition guard, creation (chat no longer required since H8),
 // slot capacity inside the create transaction, expiry reason, instrumentation scanner, additive migration.
 const provider = DEMO_IDENTITIES.provider
 const agency = DEMO_IDENTITIES.agency
@@ -72,13 +72,13 @@ describe('assertTransition (one guard for every status change)', () => {
 describe('changeBookingStatus with the guard', () => {
   beforeEach(() => demoRepository().reset())
 
-  it('agency cancels its own On hold booking: reason in history, system message in the chat', async () => {
+  it('agency cancels its own On hold booking: reason in history, no chat message (H6b)', async () => {
     const id = await onHold()
     const before = updates(id).length
     await changeBookingStatus(agency, id, { target_status: 'Cancelled', cancellation_reason: 'Đổi lịch' }, options)
     expect(row(id).status).toBe('Cancelled')
     expect(history(id).at(-1)).toMatchObject({ from_status: 'On hold', to_status: 'Cancelled', changed_by: agency.userId, reason: 'Đổi lịch' })
-    expect(updates(id)).toHaveLength(before + 1)
+    expect(updates(id)).toHaveLength(before)
   })
   it('agency cannot cancel a Booked booking, nor confirm payment', async () => {
     expect(await code(changeBookingStatus(agency, BOOKED, { target_status: 'Cancelled', cancellation_reason: 'x' }, options))).toBe('FORBIDDEN')
@@ -92,23 +92,21 @@ describe('changeBookingStatus with the guard', () => {
     const other = { ...agency, agencyId: 'ebf4fcfa-1013-5ecd-b7c6-e0d8e9fa0277', userId: 'someone-else' }
     expect(await code(changeBookingStatus(other, id, { target_status: 'Cancelled', cancellation_reason: 'x' }, options))).toBe('FORBIDDEN')
   })
-  it('each status change adds exactly one system message', async () => {
+  it('a status change adds no system message (H6b)', async () => {
     const id = await onHold()
     const created = updates(id).length
     await changeBookingStatus(provider, id, { target_status: 'Booked' }, options)
-    expect(updates(id)).toHaveLength(created + 1)
+    expect(updates(id)).toHaveLength(created)
   })
 })
 
 describe('createBooking rules', () => {
   beforeEach(() => demoRepository().reset())
 
-  it('the provider can only book for an agency that already chatted with it', async () => {
+  it('the provider can book for an agency that never chatted with it (Xưởng H8, 08/12; was FORBIDDEN)', async () => {
     demoRepository().remove('chat_sessions', r => r.chat_session_id === PAIR_CHAT_ID) // fixture shim: the pair never chatted
-    expect(await code(createBooking(provider, body('2026-10-12T09:00:00+07:00'), options))).toBe('FORBIDDEN')
-    expect(demoRepository().all('bookings').filter(r => r.agency_id === AGENCY_ID && r.start_at.startsWith('2026-10-12'))).toHaveLength(0)
-    await openChat()
     expect(await code(createBooking(provider, body('2026-10-12T09:00:00+07:00'), options))).toBe('OK')
+    expect(demoRepository().all('bookings').filter(r => r.agency_id === AGENCY_ID && r.start_at.startsWith('2026-10-12'))).toHaveLength(1)
   })
   it('an agency cannot create a booking', async () => {
     await openChat()
@@ -132,13 +130,13 @@ describe('createBooking rules', () => {
 describe('hold expiry', () => {
   beforeEach(() => demoRepository().reset())
 
-  it('cancels with the reason "Hết hạn giữ chỗ" and posts a system message', async () => {
+  it('cancels with the reason "Hết hạn giữ chỗ" and posts no message (H6b)', async () => {
     const id = await onHold()
     const before = updates(id).length
     await expireDueHolds(new Date(Date.parse(row(id).hold_expires_at) + 1000))
     expect(row(id).status).toBe('Cancelled')
     expect(history(id).at(-1)).toMatchObject({ to_status: 'Cancelled', changed_by: '', reason: 'Hết hạn giữ chỗ' })
-    expect(updates(id)).toHaveLength(before + 1)
+    expect(updates(id)).toHaveLength(before)
   })
 })
 

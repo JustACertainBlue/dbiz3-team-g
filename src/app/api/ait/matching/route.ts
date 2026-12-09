@@ -159,6 +159,12 @@ export async function POST(request: Request) {
           duration_minutes: c.duration_minutes,
           schedule: card?.availability?.text,
           highlights: card?.highlights?.map(text => text.trim()).filter(Boolean) ?? [],
+          // H11 "Thông tin thêm": quoted "tên: nội dung" lines (already read with the experience rows), never joined into a sentence.
+          ...(exp?.experience_extra_info?.length ? { experience_extra_info: exp.experience_extra_info } : {}),
+          ...(exp?.workshop_extra_info?.length ? { workshop_extra_info: exp.workshop_extra_info } : {}),
+          // H15 "Câu hỏi thường gặp": the owner's stored questions only, as quoted lines.
+          ...(exp?.experience_faq?.length ? { experience_faq: exp.experience_faq } : {}),
+          ...(exp?.workshop_faq?.length ? { workshop_faq: exp.workshop_faq } : {}),
         },
       }
     })

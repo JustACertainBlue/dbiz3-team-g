@@ -60,20 +60,23 @@ describe('price display on the booking screens', () => {
   it('lower than the rule price: "−X ₫" line on every screen, list price struck out', async () => {
     const { booking_id } = await book(-25000)
     const result = await pages(booking_id)
-    for (const markup of Object.values(result)) expect(markup).toContain('Điều chỉnh theo thoả thuận: −25.000 ₫')
+    for (const markup of [result.agency, result.list]) expect(markup).toContain('Điều chỉnh theo thoả thuận: −25.000 ₫')
+    expect(result.prov).toContain('Điều chỉnh theo thoả thuận</span><span>− 25.000 ₫</span>') // H9: label and value on one design row
     expect(result.agency).toContain('v3a-old'); expect(result.list).toContain('v3g-old')
   })
   it('higher than the rule price: "+X ₫" line; struck out only while the final price is below the list price', async () => {
     const { booking_id, list, agreed } = await book(10000)
     const below = await pages(booking_id)
-    for (const markup of Object.values(below)) expect(markup).toContain('Điều chỉnh theo thoả thuận: +10.000 ₫')
+    for (const markup of [below.agency, below.list]) expect(markup).toContain('Điều chỉnh theo thoả thuận: +10.000 ₫')
+    expect(below.prov).toContain('Điều chỉnh theo thoả thuận</span><span>+ 10.000 ₫</span>')
     expect(agreed < list).toBe(true)
     expect(below.agency).toContain('v3a-old')
     // price above the list price: no strike
     demoRepository().update('bookings', r => r.booking_id === booking_id, { agreed_price_total: String(list + 50000) })
     const above = await pages(booking_id)
     expect(above.agency).not.toContain('v3a-old'); expect(above.list).not.toContain('v3g-old')
-    for (const markup of Object.values(above)) expect(markup).toMatch(/Điều chỉnh theo thoả thuận: \+\d/)
+    for (const markup of [above.agency, above.list]) expect(markup).toMatch(/Điều chỉnh theo thoả thuận: \+\d/)
+    expect(above.prov).toMatch(/Điều chỉnh theo thoả thuận<\/span><span>\+ \d/)
   })
 })
 
@@ -105,8 +108,8 @@ describe('final price block layout (06, 07)', () => {
   it('05 and 10c/10 use the same nowrap rule for their money (cards and kv rows)', () => {
     const cards = css('src/app/agency/[agencyId]/bookings/card-v3.css')
     for (const selector of ['.v3g-total', '.v3g-old', '.v3g-disc', '.v3g-tag']) expect(cards).toMatch(new RegExp(`${selector.replace('.', '\\.')}[^{]*\\{[^}]*white-space:nowrap`))
-    // the provider detail uses .v3a-sp / .v3a-old / .v3a-cap from the agency stylesheet
-    expect(css('src/app/provider/[providerId]/bookings/[bookingId]/page.tsx')).toContain('v3a-sp')
+    // H9: the provider detail has its own stylesheet; its big total never wraps
+    expect(css('src/app/provider/[providerId]/bookings/[bookingId]/provider-booking-h9.css')).toMatch(/\.h9-total[^{]*\{[^}]*white-space:\s*nowrap/)
   })
 })
 

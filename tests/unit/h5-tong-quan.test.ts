@@ -66,10 +66,12 @@ describe('H5 | page header and yellow strip', () => {
     demoRepository().insert('bookings', { ...template, booking_id: id, status, group_size: String(guests), start_at: `${day}T${time}:00+07:00`, end_at: `${day}T${time.slice(0, 2)}:59:00+07:00`, duration_minutes: '90',
       hold_expires_at: new Date(Date.now() + holdHoursLeft * HOUR).toISOString(), arrival_at: '' })
   }
-  it('greets, has the eye icon with tooltip to the profile, the primary "Tạo đặt chỗ" button, and no "Xem trải nghiệm" button', async () => {
+  it('greets, has the outlined text button "Xem hồ sơ xưởng" (no eye icon) before the primary "Tạo đặt chỗ" button, and no "Xem trải nghiệm" button', async () => {
     const html = await render()
     expect(html).toMatch(/<h1[^>]*>Chào /)
-    expect(html).toMatch(new RegExp(`<a [^>]*href="/provider/${BAT_TRANG}"[^>]*aria-label="Xem hồ sơ xưởng"[^>]*title="Xem hồ sơ xưởng"|<a [^>]*aria-label="Xem hồ sơ xưởng"[^>]*href="/provider/${BAT_TRANG}"`))
+    expect(html).toMatch(new RegExp(`<a [^>]*class="pv3-h5-ghost"[^>]*href="/provider/${BAT_TRANG}"[^>]*>Xem hồ sơ xưởng</a>|<a [^>]*href="/provider/${BAT_TRANG}"[^>]*class="pv3-h5-ghost"[^>]*>Xem hồ sơ xưởng</a>`))
+    expect(html).not.toContain('aria-label="Xem hồ sơ xưởng"')
+    expect(html.indexOf('Xem hồ sơ xưởng')).toBeLessThan(html.indexOf('Tạo đặt chỗ'))
     expect(html).toMatch(new RegExp(`<a [^>]*href="/provider/${BAT_TRANG}/bookings/new"[^>]*>(?:<svg.*?</svg>)?Tạo đặt chỗ</a>`))
     expect(html).not.toContain('Xem trải nghiệm')
     expect(html).not.toContain('Lịch xưởng')

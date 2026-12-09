@@ -11,21 +11,18 @@ import { aboutParagraphs } from './v3-detail'
 import { craftLabel, parseDistance, parseHighlights, parseStringList, SUITABLE_FOR, rowCraft } from './vocabulary'
 import { initials } from '../../app/components/nav/nav-model'
 import { landscapeFirst, uniqueImages, type ImageRef } from '../prf/media-urls'
+import { WEEKDAY, computeWorkshopHighlights, workshopHours } from '@/lib/prf/workshop-highlights'
+import { experienceExtraInfo, extraInfoValue, providerExtraInfo } from '@/lib/prf/extra-info'
+import { effectiveFaq } from '@/lib/prf/faq'
+import { workshopAutoFaq } from '@/lib/prf/faq-auto'
 
-const WEEKDAY = ['', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']
 const STATUS: Record<string, string> = { 'On hold': 'đang chờ thanh toán', Booked: 'đã đặt', Completed: 'hoàn tất', Cancelled: 'đã huỷ' }
 const HANOI_OFFSET = 7 * 3_600_000
 const hanoiDate = (date: Date) => new Date(date.getTime() + HANOI_OFFSET).toISOString().slice(0, 10)
 const dayMonth = (iso: string) => { const local = hanoiDate(new Date(iso)); return `${local.slice(8, 10)}/${local.slice(5, 7)}` }
 
 function hoursOf(seed: ExploreSeed, providerId: string) {
-  const rows = (seed.provider_operating_hours ?? []).filter(row => row.provider_id === providerId)
-  const days = [...new Set(rows.map(row => Number(row.weekday)))].sort((a, b) => a - b)
-  if (!rows.length) return null
-  const contiguous = days.every((day, index) => index === 0 || day === days[index - 1] + 1)
-  const range = contiguous && days.length > 1 ? `${WEEKDAY[days[0]]} – ${WEEKDAY[days[days.length - 1]]}` : days.map(day => WEEKDAY[day]).join(', ')
-  const closed = [1, 2, 3, 4, 5, 6, 7].filter(day => !days.includes(day)).map(day => WEEKDAY[day])
-  return { range, time: `${rows[0].local_start.slice(0, 5)} – ${rows[0].local_end.slice(0, 5)}`, closed }
+  return workshopHours((seed.provider_operating_hours ?? []).filter(row => row.provider_id === providerId))
 }
 
 /**
@@ -78,8 +75,10 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
   const hours = hoursOf(seed, providerId)
   const founded = Number(provider.founded_year)
   const km = parseDistance(village.distance_km)
-  const child = own.map(row => row.experience.child_policy).find(Boolean) ?? ''
-  const languageText = languages.map((item, index) => index === 0 ? item.charAt(0).toLowerCase() + item.slice(1) : item.charAt(0).toLowerCase() + item.slice(1)).join(', ')
+  // H11: "Thông tin thêm" (provider_profiles.extra_info; only while it is NULL the old parking_note) and the first "Trẻ em" item of the experiences.
+  const extra = providerExtraInfo(provider)
+  const parking = extraInfoValue(extra, 'Đỗ xe')
+  const child = own.map(row => extraInfoValue(experienceExtraInfo(row.experience), 'Trẻ em')).find(Boolean) ?? ''
 
   let together: ProviderView['together'] = null
   if (viewer.kind === 'agency') {
@@ -92,12 +91,7 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
   }
 
   // provider_profiles.highlights (Xưởng D2): the owner's own 1–4 items; empty keeps the computed ones below.
-  const computedHighlights = [
-    ...(founded > 0 ? [{ title: `Xưởng mở từ năm ${founded}`, sub: `${new Date(now).getUTCFullYear() - founded} năm làm nghề` }] : []),
-    ...(max > 0 ? [{ title: `Nhận đoàn tới ${max} khách/ca`, sub: 'Đoàn đông hơn chia thành nhiều ca' }] : []),
-    ...(languages.length ? [{ title: `Hướng dẫn ${languageText}`, sub: 'Ngôn ngữ hướng dẫn' }] : []),
-    ...(hours ? [{ title: `Nhận đoàn ${hours.range}`, sub: hours.time }] : []),
-  ]
+  const computedHighlights = computeWorkshopHighlights({ founded, maxParticipants: max, languages, hours, year: new Date(now).getUTCFullYear() })
 
   const own4 = parseHighlights(provider.highlights).slice(0, 4)
   const highlights = own4.length ? own4 : computedHighlights
@@ -107,20 +101,14 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
     { label: 'Giờ nhận đoàn', value: openingHoursText((seed.provider_operating_hours ?? []).filter(row => row.provider_id === providerId)) },
     { label: 'Sức chứa', value: max > 0 ? `Tối đa ${max} khách mỗi ca, nhiều ca liên tiếp trong ngày` : '' },
     { label: 'Ngôn ngữ hướng dẫn', value: languages.join(', ') },
-    { label: 'Đỗ xe', value: provider.parking_note ?? '' },
+    ...extra,
     { label: 'Thanh toán', value: payments ? 'Mã QR, tiền vào thẳng tài khoản của xưởng' : '' },
     { label: 'Điện thoại', value: isAgency ? contact.phone_number ?? '' : '' },
     { label: 'Email', value: isAgency ? contact.business_email ?? '' : '' },
   ].filter(row => row.value)
 
-  const faq = [
-    ...(max > 0 ? [{ q: 'Xưởng nhận đoàn bao nhiêu khách?', a: `Mỗi ca tối đa ${max} khách. Đoàn đông hơn có thể chia thành nhiều ca liên tiếp, bạn nhắn xưởng để sắp xếp.` }] : []),
-    ...(provider.parking_note ? [{ q: 'Xe đoàn đỗ ở đâu?', a: provider.parking_note }] : []),
-    ...(child ? [{ q: 'Trẻ nhỏ tham gia được không?', a: child }] : []),
-    { q: 'Làm sao liên hệ với xưởng?', a: 'Công ty lữ hành đã đăng nhập nhắn tin trực tiếp với xưởng ở mục Tin nhắn. Số điện thoại và email hiện trên trang này sau khi đăng nhập.' },
-    ...(hours ? [{ q: 'Xưởng có nhận đoàn cuối tuần?', a: `${hours.closed.length ? `Hiện xưởng nghỉ ${hours.closed.join(' và ')}.` : 'Xưởng nhận đoàn cả tuần.'} Lịch trống luôn cập nhật theo lịch của xưởng.` }] : []),
-    ...(payments ? [{ q: 'Thanh toán cho xưởng thế nào?', a: 'Sau khi xưởng giữ chỗ, bạn thanh toán bằng mã QR trong trang chi tiết đặt chỗ. Tiền vào thẳng tài khoản của xưởng.' }] : []),
-  ]
+  // H15: NULL = the generated questions (faq-auto.ts, also what the form opens with); a list = only the owner's; [] = none (section and tab hidden).
+  const faq = effectiveFaq(provider.faq, workshopAutoFaq({ max, parking, child, hours, payments }))
 
   // Gallery (human request 2026-11-21): the workshop's own images (provider_version_media) plus its experiences' images; a workshop
   // without any shows the first image of each of its live experiences instead, landscape first, at most 5; none at all hides the block.
@@ -129,7 +117,7 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
     ? uniqueImages([...workshopImages, ...own.flatMap(row => experienceImages(seed, row.experience.experience_id))])
     : landscapeFirst(uniqueImages(own.flatMap(row => experienceImage(seed, row.experience.experience_id) ?? []))).slice(0, 5)
 
-  const craft = rowCraft(version.craft_type, village)
+  const craft = rowCraft(version.craft_type, village, version.craft_name)
   const otherVillages = all.filter(row => row.village.village_id !== village.village_id && row.version.craft_type === version.craft_type)
   return {
     id: providerId, initials: initials(version.business_name), eyebrow: [craft, formatVillageName(village.name)].filter(Boolean).join(' · ').toUpperCase(),

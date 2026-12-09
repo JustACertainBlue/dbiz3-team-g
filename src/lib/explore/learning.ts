@@ -7,7 +7,9 @@ export interface ExploreEvent {
   filter_values?: Record<string, string>;
   duration_seconds?: number;
 }
-export interface RankableExperience { id: string; provider_id: string; type: string; price: number | null; name: string }
+// H4: `types` lists every activity type; `type` is the first one (items built before H4 only have `type`).
+export interface RankableExperience { id: string; provider_id: string; type: string; types?: string[]; price: number | null; name: string }
+const typesOf = (item: RankableExperience): string[] => item.types?.length ? item.types : [item.type];
 export type PreferenceSignal = { key: string; kind: 'explicit' | 'implicit' | 'strong' };
 
 export function analyzeSession(events: ExploreEvent[], catalog: RankableExperience[]) {
@@ -22,14 +24,18 @@ export function analyzeSession(events: ExploreEvent[], catalog: RankableExperien
     if (event.action_type !== 'view_detail' || (event.duration_seconds ?? 0) < 60 || !event.experience_id) continue;
     const experience = byId.get(event.experience_id);
     if (!experience) continue;
-    if (!longDetailExperiences.has(experience.type)) longDetailExperiences.set(experience.type, new Set());
-    longDetailExperiences.get(experience.type)!.add(experience.id);
+    for (const type of typesOf(experience)) {
+      if (!longDetailExperiences.has(type)) longDetailExperiences.set(type, new Set());
+      longDetailExperiences.get(type)!.add(experience.id);
+    }
   }
   for (const item of viewed) {
-    categoryCounts.set(item.type, (categoryCounts.get(item.type) ?? 0) + 1);
+    for (const type of typesOf(item)) {
+      categoryCounts.set(type, (categoryCounts.get(type) ?? 0) + 1);
+      if (!categoryExperiences.has(type)) categoryExperiences.set(type, new Set());
+      categoryExperiences.get(type)!.add(item.id);
+    }
     providerCounts.set(item.provider_id, (providerCounts.get(item.provider_id) ?? 0) + 1);
-    if (!categoryExperiences.has(item.type)) categoryExperiences.set(item.type, new Set());
-    categoryExperiences.get(item.type)!.add(item.id);
   }
   const signals: PreferenceSignal[] = [];
   for (const item of events) {
@@ -42,7 +48,7 @@ export function analyzeSession(events: ExploreEvent[], catalog: RankableExperien
     if (['request_quote', 'open_chat'].includes(item.action_type) && item.experience_id) {
       const experience = byId.get(item.experience_id);
       if (experience) {
-        signals.push({ key: `category:${experience.type}`, kind: 'strong' });
+        for (const type of typesOf(experience)) signals.push({ key: `category:${type}`, kind: 'strong' });
         signals.push({ key: `provider:${experience.provider_id}`, kind: 'strong' });
       }
     }
@@ -76,7 +82,7 @@ export function rankCatalog(catalog: RankableExperience[], preferences: Record<s
     throw new RangeError('Ranking parameter weights must be nonnegative and sum to 1');
   }
   return catalog.map(item => {
-    const personal = Math.max(preferences[`category:${item.type}`] ?? 0, preferences[`provider:${item.provider_id}`] ?? 0);
+    const personal = Math.max(...typesOf(item).map(type => preferences[`category:${type}`] ?? 0), preferences[`provider:${item.provider_id}`] ?? 0);
     const observedQuality = Math.max(0, Math.min(1, qualityByExperience[item.id] ?? 0));
     return { experience_id: item.id, relevance_score: personal, quality_score: observedQuality,
       score: Math.round(100 * (relevance * personal + quality * observedQuality) * 100) / 100,
@@ -127,8 +133,8 @@ export function aggregateExploreMetrics(sessions: TrackedSession[], catalog: Ran
   for (const event of events) {
     if (event.action_type === 'apply_filter') for (const key of Object.keys(event.filter_values ?? {})) filterUsage[key] = (filterUsage[key] ?? 0) + 1;
     if (!event.experience_id) continue;
-    const type = byId.get(event.experience_id)?.type;
-    if (type && ['view_detail', 'click_card'].includes(event.action_type)) typeDistribution[type] = (typeDistribution[type] ?? 0) + 1;
+    const experience = byId.get(event.experience_id);
+    if (experience && ['view_detail', 'click_card'].includes(event.action_type)) for (const type of typesOf(experience)) typeDistribution[type] = (typeDistribution[type] ?? 0) + 1;
     if (['view_detail', 'click_card', 'request_quote', 'open_chat'].includes(event.action_type)) popularity[event.experience_id] = (popularity[event.experience_id] ?? 0) + 1;
   }
   const kpi = summarizeKpis(sessions);

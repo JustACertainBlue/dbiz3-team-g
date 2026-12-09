@@ -27,10 +27,10 @@ describe('#208 | EXP070 §3 #14 Experience location address', () => {
     expect(html).not.toContain('Đang khóa')
   })
 
-  it('BR-014: with an On hold/Booked booking the input is disabled and marked "Đang khóa"', () => {
+  it('BR-014: with an On hold/Booked booking the input is disabled (the page banner says why; design 07/12 has no badge)', () => {
     const html = render(true)
     expect(input(html)).toMatch(/disabled=""/)
-    expect(html).toContain('Đang khóa')
+    expect(html).not.toContain('Đang khóa')
     expect(input(html)).toContain('value="Thôn 1, Bát Tràng, Gia Lâm"')
   })
 

@@ -13,12 +13,12 @@ export function guestsError(value: string, max: number | null): string {
   return ''
 }
 
-export default function GuestsInput({ id, name, value, max, onChange, required = true, className }: {
-  id: string; name?: string; value: string; max: number | null; onChange: (value: string) => void; required?: boolean; className?: string
+export default function GuestsInput({ id, name, value, max, onChange, required = true, className, disabled }: {
+  id: string; name?: string; value: string; max: number | null; onChange: (value: string) => void; required?: boolean; className?: string; disabled?: boolean
 }) {
   const error = guestsError(value, max)
   return <>
-    <input id={id} name={name} className={className} type="number" inputMode="numeric" min={1} max={max ?? undefined} step={1} required={required}
+    <input id={id} name={name} className={className} type="number" inputMode="numeric" min={1} max={max ?? undefined} step={1} required={required} disabled={disabled}
       value={value} onChange={event => onChange(event.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined} />
     {error && <span id={`${id}-err`} role="alert" className="v3-gerr">{error}</span>}
   </>

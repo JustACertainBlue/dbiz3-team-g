@@ -1,11 +1,11 @@
 import Link from 'next/link'
 import React from 'react'
-import { Download, Eye, Paperclip, Pencil, Send, Upload } from 'lucide-react'
+import { Check, Download, Eye, Paperclip, Pencil, Send, Upload } from 'lucide-react'
 import './xuong-controls.css'
 
-// 40×40 framed icon button (design 07/12, 05-nut-icon): edit, upload, download, view page, attach, send.
+// 40×40 framed icon button (design 07/12, 05-nut-icon): edit, upload, download, view page, attach, send, done (tick of an editor).
 // The label is required: it becomes aria-label and tooltip. With href it renders a link. Primary tone is the filled "Gửi".
-const ICONS = { edit: Pencil, upload: Upload, download: Download, view: Eye, attach: Paperclip, send: Send }
+const ICONS = { edit: Pencil, upload: Upload, download: Download, view: Eye, attach: Paperclip, send: Send, done: Check }
 export type IconName = keyof typeof ICONS
 type Common = { label: string; icon: IconName; tone?: 'default' | 'primary'; className?: string }
 type AsLink = Common & { href: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'className' | 'aria-label' | 'title' | 'children'>

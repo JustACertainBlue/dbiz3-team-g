@@ -10,6 +10,10 @@ import { demoRuntime } from '@/lib/explore/demo-runtime'
 import { AGENCY, PROVIDER_CHAT, PROVIDER, DEMO_AGENCY } from './iac-fixtures'
 import { countingStore } from '../helpers/counting-store'
 
+// H9: the workshop booking detail is a Server Component; it reads the demo-session cookie of the test user.
+vi.mock('next/headers', () => ({ cookies: () => ({ get: () => ({ value: 'provider' }) }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), redirect: () => { throw new Error('redirect') }, notFound: () => { throw new Error('notFound') } }))
+
 // Egress audit (docs/build/drafts/egress-audit.md): Supabase "Shared Pooler Egress" is the bytes the app pulls
 // from PostgreSQL. AsyncPostgresStore.all / find / update read whole tables, so the budget is counted in rows.
 const ON_HOLD = '54d7a276-90a2-5c70-be22-cb59ea95ea14' // hold until 2026-10-01 08:00 +07:00
@@ -291,5 +295,126 @@ describe('egress | write paths (no whole-table SELECT ... FOR UPDATE)', () => {
       await demoRepository().atomic(['bookings'], async () => undefined)
     })
     expect(meter.legacy).toBe(1)
+  })
+})
+
+describe('egress | workshop booking detail (/provider/[id]/bookings/[id], refreshed every 15 s)', () => {
+  beforeEach(() => json().reset())
+  const BOOKED = '4bf17b30-9819-5c47-b745-06be7171087b' // Booked, Provider 50f2c8fc…, Agency Tràng An
+
+  it('reads the booking, its history, its agency and the people named in the history by key: no whole table', async () => {
+    const React = (await import('react')).default
+    ;(globalThis as { React?: typeof React }).React = React
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const Page = (await import('@/app/provider/[providerId]/bookings/[bookingId]/page')).default
+    const { store, meter } = countingStore()
+    const markup = await withApplicationStore(store, async () => renderToStaticMarkup(await Page({ params: { providerId: PROVIDER.providerId!, bookingId: BOOKED } })))
+    report('workshop booking detail', meter)
+    expect(markup).toContain('Công ty') // rendered, not the "only the owner" fallback
+    expect(markup).not.toContain('Chỉ xưởng sở hữu')
+    for (const table of ['bookings', 'experiences', 'agency_profiles', 'user_accounts', 'experience_discount_rules', 'booking_status_history']) expect(meter.scans[table] ?? 0, table).toBe(0)
+    expect(meter.legacy).toBe(0)
+    expect(meter.byTable.booking_status_history ?? 0).toBe(json().all('booking_status_history').filter(row => row.booking_id === BOOKED).length)
+    expect(meter.byTable.user_accounts ?? 0).toBeLessThanOrEqual(4) // the people in the history and the agency contact, not the table
+    expect(meter.byTable.experience_discount_rules ?? 0).toBeLessThanOrEqual(json().all('experience_discount_rules').filter(row => row.experience_id === 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69').length)
+  })
+})
+
+describe('egress | H11 "Thông tin thêm" and "Tên nghề" (no new query, no new scan)', () => {
+  beforeEach(() => json().reset())
+  const OWNER_PROVIDER = '50f2c8fc-3f94-5c6e-b3e3-a1bfb13c5374'
+  const EXPERIENCE = 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69'
+  const measure = async <T>(work: () => Promise<T>) => {
+    json().reset()
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, work)
+    return { rows: meter.rows, queries: meter.queries, scans: { ...meter.scans }, atomic: meter.atomic, lockKeys: [...meter.lockKeys], legacy: meter.legacy, keyedWrites: meter.keyedWrites }
+  }
+
+  it('saving the workshop list costs the same queries, rows, locks and keyed writes as saving the old Đỗ xe text', async () => {
+    const { updateProviderProfile } = await import('@/lib/prf/provider-service')
+    const { providerSession, SEED_IDS } = await import('../prf/helpers/mockSession')
+    const owner = providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId)
+    const old = await measure(() => updateProviderProfile(OWNER_PROVIDER, owner, { parking_note: 'Bãi xe' }))
+    const next = await measure(() => updateProviderProfile(OWNER_PROVIDER, owner, { extra_info: [{ label: 'Đỗ xe', value: 'Bãi xe' }, { label: 'Wifi', value: 'Có' }] }))
+    report('save workshop extra_info', { ...next, bytes: 0 })
+    expect(next).toEqual(old)
+    expect(next.lockKeys.every(key => key.includes(':')), `bare table-name lock in ${next.lockKeys}`).toBe(true)
+    expect(next.lockKeys).toContain(`provider:${OWNER_PROVIDER}`)
+  })
+
+  it('saving the experience list costs the same as saving the old Trẻ em text', async () => {
+    const { updateExperience } = await import('@/lib/prf/experience-service')
+    const { providerSession, SEED_IDS } = await import('../prf/helpers/mockSession')
+    const owner = providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId)
+    const old = await measure(() => updateExperience(EXPERIENCE, owner, { child_policy: 'Từ 6 tuổi' } as never))
+    const next = await measure(() => updateExperience(EXPERIENCE, owner, { extra_info: [{ label: 'Trẻ em', value: 'Từ 6 tuổi' }] } as never))
+    report('save experience extra_info', { ...next, bytes: 0 })
+    expect(next).toEqual(old)
+  })
+
+  it('the AI candidate list carries both lists from rows it already reads: three tables, one scan each, nothing else', async () => {
+    const { loadExperiences } = await import('@/lib/db/seed-loader')
+    const { store, meter } = countingStore()
+    const list = await withApplicationStore(store, () => loadExperiences())
+    report('loadExperiences', meter)
+    expect(Object.keys(meter.byTable).sort()).toEqual(['experiences', 'provider_profile_versions', 'provider_profiles'])
+    for (const table of Object.keys(meter.byTable)) expect(meter.scans[table], table).toBe(1)
+    expect(list.length).toBeGreaterThan(0)
+  })
+})
+
+describe('egress | H15 "Câu hỏi thường gặp" (no new scan, no new lock)', () => {
+  beforeEach(() => json().reset())
+  const OWNER_PROVIDER = '50f2c8fc-3f94-5c6e-b3e3-a1bfb13c5374'
+  const EXPERIENCE = 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69'
+  const measure = async <T>(work: () => Promise<T>) => {
+    json().reset()
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, work)
+    return { rows: meter.rows, queries: meter.queries, scans: { ...meter.scans }, atomic: meter.atomic, lockKeys: [...meter.lockKeys], legacy: meter.legacy, keyedWrites: meter.keyedWrites }
+  }
+
+  it('saving the workshop FAQ costs the same queries, rows, locks and keyed writes as saving the Thông tin thêm list', async () => {
+    const { updateProviderProfile } = await import('@/lib/prf/provider-service')
+    const { providerSession, SEED_IDS } = await import('../prf/helpers/mockSession')
+    const owner = providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId)
+    const old = await measure(() => updateProviderProfile(OWNER_PROVIDER, owner, { extra_info: [{ label: 'Wifi', value: 'Có' }] }))
+    const next = await measure(() => updateProviderProfile(OWNER_PROVIDER, owner, { faq: [{ q: 'Có wifi không?', a: 'Có' }] } as never))
+    report('save workshop faq', { ...next, bytes: 0 })
+    expect(next).toEqual(old)
+    expect(next.lockKeys).toContain(`provider:${OWNER_PROVIDER}`)
+  })
+
+  it('saving the experience FAQ costs the same as saving the Thông tin thêm list', async () => {
+    const { updateExperience } = await import('@/lib/prf/experience-service')
+    const { providerSession, SEED_IDS } = await import('../prf/helpers/mockSession')
+    const owner = providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId)
+    const old = await measure(() => updateExperience(EXPERIENCE, owner, { extra_info: [{ label: 'Trẻ em', value: 'Từ 6 tuổi' }] } as never))
+    const next = await measure(() => updateExperience(EXPERIENCE, owner, { faq: [{ q: 'Mưa thì sao?', a: 'Vẫn diễn ra' }] } as never))
+    report('save experience faq', { ...next, bytes: 0 })
+    expect(next).toEqual(old)
+  })
+
+  it('opening the experience form adds only keyed reads (its workshop and village), never a scan of provider_profiles or villages', async () => {
+    const { getExperienceById } = await import('@/lib/prf/experience-service')
+    const { store, meter } = countingStore()
+    await withApplicationStore(store, () => getExperienceById(EXPERIENCE))
+    report('getExperienceById', meter)
+    expect(meter.scans.provider_profiles ?? 0).toBe(0)
+    expect(meter.scans.villages ?? 0).toBe(0)
+  })
+
+  it('the public pages read no extra table: faq rides in the provider_profiles and experiences rows the page already loads', async () => {
+    const { loadExploreRuntime } = await import('@/lib/explore/seed-repository')
+    const base = countingStore()
+    await withApplicationStore(base.store, () => loadExploreRuntime())
+    const { updateProviderProfile } = await import('@/lib/prf/provider-service')
+    const { providerSession, SEED_IDS } = await import('../prf/helpers/mockSession')
+    await updateProviderProfile(OWNER_PROVIDER, providerSession(SEED_IDS.provider1Verified, SEED_IDS.provider1VerifiedUserId), { faq: [{ q: 'Có wifi không?', a: 'Có' }] } as never)
+    const after = countingStore()
+    await withApplicationStore(after.store, () => loadExploreRuntime())
+    expect(after.meter.queries).toBe(base.meter.queries)
+    expect(Object.keys(after.meter.byTable).sort()).toEqual(Object.keys(base.meter.byTable).sort())
   })
 })

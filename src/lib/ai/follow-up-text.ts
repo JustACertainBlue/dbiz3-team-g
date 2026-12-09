@@ -1,5 +1,6 @@
 import type { AitConversationState } from '@/lib/ait/conversation-state'
 import { splitSentences } from './sentences'
+import { logger } from '../log'
 
 export type FollowUpField = 'group_size' | 'date' | 'budget' | 'area' | 'craft'
 
@@ -181,7 +182,7 @@ export async function resolveFollowUpText(
       return generated
     }
   } catch {
-    console.warn('[AIT] Follow-up text generation failed; using a server-built sentence.')
+    logger.warn('[AIT] follow-up text generation failed; using a server-built sentence')
   }
   return fallbackFollowUpText(fields, previousTexts, language)
 }

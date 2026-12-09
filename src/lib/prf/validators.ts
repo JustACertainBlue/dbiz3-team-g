@@ -30,6 +30,11 @@ export const ProviderProfilePatchSchema = z.object({
   general_description: z.string().max(3000).optional(),
   // Public, non-versioned workshop facts on provider_profiles (migration 20261118120000): saved at once, no UBND review.
   parking_note: z.string().max(500).optional(),
+  // H11 "Thông tin thêm": the shape only; the rules (names, 10 rows, lengths, duplicates) are checked by extra-info.ts with the wording of the form.
+  extra_info: z.array(z.object({ label: z.string(), value: z.string() })).max(50).optional(),
+  craft_name: z.string().max(200).optional(),
+  // H15 "Câu hỏi thường gặp": the shape only; the rules (10 rows, lengths, duplicates) are checked by faq.ts with the wording of the form.
+  faq: z.array(z.object({ q: z.string(), a: z.string() })).max(50).optional(),
   founded_year: z.number().int().min(1000).max(2100).nullable().optional(),
   // provider_profiles.highlights (Xưởng D2): up to 4 {title, sub}; null or [] clears them and the page computes them again.
   highlights: z.array(z.object({ title: z.string().trim().min(1).max(80), sub: z.string().trim().max(160).optional() })).max(4).nullable().optional(),
@@ -72,16 +77,21 @@ export const ExperienceImageSchema = z.object({
 })
 
 /** On update an existing image is kept by its stored file id (BR-015). */
-export const KeptImageSchema = z.object({ file_id: z.string().min(1) })
+export const KeptImageSchema = z.object({ file_id: z.string().min(1), category: z.enum(['Activity', 'Space', 'Product']).optional() }) // category: the photo moves to that group (H3)
 
 // spec-PRF FR-006 §5.1 / §10 Q19 (#88): the only Experience categories; PostgreSQL experience_category_chk matches.
-export const EXPERIENCE_CATEGORIES = ['Workshop/Hands-on', 'Sightseeing', 'Culinary/Tasting', 'Cultural Show', 'Combo'] as const
-export const INVALID_CATEGORY_MESSAGE = `Invalid category: use one of ${EXPERIENCE_CATEGORIES.join(', ')}`
+// H4: one or more of them (`categories`) + an optional "Khác" text (`category_other`); the old single `category` is still accepted
+// and means `categories: [category]`. The rules (at least one, no duplicates, "Khác" not blank, at most 60) live in
+// experience-categories.ts checkCategoryInput, called by the service; the schema only fixes the shape.
+import { EXPERIENCE_CATEGORIES, INVALID_CATEGORY_MESSAGE } from './experience-categories'
+export { EXPERIENCE_CATEGORIES, INVALID_CATEGORY_MESSAGE }
 
 export const ExperienceCreateSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().min(10).max(3000),
-  category: z.enum(EXPERIENCE_CATEGORIES, { errorMap: () => ({ message: INVALID_CATEGORY_MESSAGE }) }),
+  category: z.enum(EXPERIENCE_CATEGORIES, { errorMap: () => ({ message: INVALID_CATEGORY_MESSAGE }) }).optional(),
+  categories: z.array(z.string()).optional(),
+  category_other: z.string().nullable().optional(),
   duration_minutes: z.number().int().positive(),
   price_per_person: z.number().positive(),
   max_participants: z.number().int().positive(),

@@ -27,6 +27,7 @@ import {
   validatePlatformGuidanceReply,
   validateSensitiveOrUnavailableReply,
 } from './postcheck'
+import { logger } from '../log'
 
 export type ConversationIntent =
   | 'tour_matching'
@@ -163,12 +164,13 @@ export class ConversationalAiService {
       try {
         response = await provider.client.runChat(messages, options)
       } catch {
+        logger.warn('AIT fallback provider failed', { provider: provider.name })
         continue
       }
       if (response.success && response.text && (!validate || validate(response.text))) {
         return { success: true, text: response.text, modelUsed: `${provider.name}:${response.modelUsed || 'default'}` }
       }
-      console.warn(`[AIT] ${provider.name} failed or returned unusable output, trying the next provider.`)
+      logger.warn('AIT fallback provider returned unusable output', { provider: provider.name })
     }
     return { success: false }
   }
@@ -344,17 +346,23 @@ export class ConversationalAiService {
     } = { success: false }
 
     if (canUseCloudflare) {
-      aiResponse = await this.generateReply(cfMessages, knowledge, [], schemaMode, currentNow, catalogCrafts)
-      if (!aiResponse.success) {
+      const previousAssistantReplies = messages
+        .filter(message => message.sender?.toLowerCase() === 'assistant')
+        .map(message => message.text)
+      aiResponse = await this.generateReply(cfMessages, knowledge, previousAssistantReplies, schemaMode, currentNow, catalogCrafts)
+
+      if (!aiResponse.success || !aiResponse.text) {
         if (aiResponse.isQuotaExhausted) {
-          quotaStatus = await QuotaManager.recordQuotaExhaustion()
+          logger.warn('Cloudflare daily free quota exhausted; 24-hour protective cooldown', { provider: 'cloudflare' })
+          quotaStatus = await QuotaManager.recordQuotaExhaustion(
+            aiResponse.error || 'Daily free 10,000 Neurons quota exhausted',
+            aiResponse.modelUsed,
+          )
         }
-        console.warn('[AIT] Cloudflare AI failed or returned invalid output, trying Groq, then OpenRouter.')
-        aiResponse = { success: false }
       }
     }
 
-    if (!aiResponse.success && canUseFallback) {
+    if ((!aiResponse.success || !aiResponse.text) && canUseFallback) {
       const fallback = await this.runFallbackChain(cfMessages, schemaMode)
       if (fallback.success) aiResponse = fallback
     }
@@ -489,6 +497,7 @@ export class ConversationalAiService {
     const firstReply = this.extractReplyText(first.text)
     if (!firstReply || !isRepeatedReply(firstReply, previousAssistantReplies)) return first
 
+    logger.warn('[AIT] the model repeated an earlier answer; retrying once with the fallback model')
     const retry = await this.client.runChat(
       [{ role: 'system', content: buildSystemPrompt(knowledge, { antiRepetition: true, now, catalogCrafts }) }, ...cfMessages.slice(1)],
       { model: this.client.fallbackModel, ...options },

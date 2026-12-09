@@ -97,7 +97,7 @@ export function cardView(seed: ExploreSeed, row: Row, preferenceKeys: string[]):
   const { experience, version, village } = row
   return {
     id: experience.experience_id, providerId: row.provider.provider_id, name: experience.name,
-    craft: rowCraft(version.craft_type, village), location: placeLine(village),
+    craft: rowCraft(version.craft_type, village, version.craft_name), location: placeLine(village),
     meta: `${durationLabel(Number(experience.duration_minutes))} · Tối đa ${Number(experience.max_participants)} khách/ca`,
     highlights: parseHighlights(experience.highlights).slice(0, 3).map(item => item.title),
     priceFrom: Number(experience.price_per_person), image: cardImage(seed, row), fallbackImage: cardFallbackImage(seed, row),

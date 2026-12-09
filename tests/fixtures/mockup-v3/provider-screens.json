@@ -81,51 +81,42 @@
   ]
  },
  "32-FormTraiNghiem": {
-  "source": "32-FormTraiNghiem.html",
+  "source": "02-sua-trai-nghiem.html (design 07/12/2026, replaces mockup v3 32-FormTraiNghiem.html)",
   "required": [
    "Thông tin chung",
    "Tên trải nghiệm",
-   "Nghề và làng nghề",
-   "Lấy theo hồ sơ xưởng, không đổi được ở đây.",
    "Loại hoạt động",
    "Địa điểm tổ chức",
-   "Ảnh trải nghiệm",
+   "Ảnh",
    "Điểm nổi bật của trải nghiệm",
-   "Ô 1 · Tiêu đề",
-   "Ô 2 · Tiêu đề",
-   "Ô 3 · Tiêu đề",
-   "Ô 4 · Tiêu đề",
-   "Về trải nghiệm này",
+   "Giới thiệu",
    "Mô tả",
-   "Rất hợp cho đoàn",
-   "Hộp “Hoàn hảo cho…” bên phải mô tả",
-   "Giá & ca trải nghiệm",
+   "Rất hợp cho",
+   "Phù hợp nhất với",
+   "Giá và ca",
    "Giá mỗi khách",
    "Thời lượng mỗi ca",
    "Tối đa mỗi ca",
+   "Giảm giá theo đoàn",
    "Các ca trong ngày",
-   "Bao gồm & tiện ích",
+   "Bao gồm",
    "Đã gồm trong giá",
+   "Mỗi khách có",
    "Trong buổi trải nghiệm",
-   "Sản phẩm mang về",
    "Ngôn ngữ hướng dẫn",
    "Chụp ảnh, quay phim",
    "Lưu ý cho đoàn",
    "An toàn",
-   "Chính sách của xưởng",
+   "Mỗi khách mang về một sản phẩm tự làm",
+   "Chính sách",
    "Đặt trước ít nhất",
+   "Huỷ và hoàn tiền",
+   "Trẻ em",
    "Giữ chỗ chờ thanh toán",
-   "Hệ thống áp dụng chung cho mọi xưởng.",
-   "Hình thức thanh toán"
+   "72 giờ",
+   "Thanh toán",
+   "Trực tiếp cho xưởng"
   ],
-  "optional": [],
-  "deviations": [
-   {
-    "label": "Hình thức thanh toán",
-    "mockupValue": "Thanh toán QR · tài khoản của xưởng",
-    "value": "Thanh toán trực tiếp cho xưởng",
-    "note": "Lệch mockup theo chốt của Khánh Linh 21/11 (30/11: bỏ nhắc tin nhắn, chưa có QR thật)."
-   }
-  ]
+  "optional": []
  }
 }

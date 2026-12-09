@@ -87,8 +87,9 @@ describe('BKG133 | day filter from the dashboard calendar (several groups on one
   beforeEach(() => demoRepository().reset())
   it('date_from = date_to limits the list to that Hanoi day', async () => {
     const run = async (searchParams: Record<string, string>) => renderToStaticMarkup(await BookingManagementPage({ params: { providerId: BAT_TRANG }, searchParams }))
-    expect(await run({ date_from: '2026-10-10', date_to: '2026-10-10' })).toContain('Tất cả (1)')
+    const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    expect(text(await run({ date_from: '2026-10-10', date_to: '2026-10-10' }))).toContain('Tất cả 1 ')
     expect(await run({ date_from: '2026-10-10', date_to: '2026-10-10' })).toContain('date_from=2026-10-10&amp;date_to=2026-10-10')
-    expect(await run({})).not.toContain('Tất cả (1)')
+    expect(text(await run({}))).not.toContain('Tất cả 1 ')
   })
 })

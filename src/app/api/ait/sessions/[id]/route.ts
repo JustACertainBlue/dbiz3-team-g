@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { getMatchingSession, getMessages } from '@/lib/matching/session-service'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 // Screen 22 history: load one matching session with its stored messages (read-only).
 export async function GET(request: Request, { params }: { params: { id: string } }) {
@@ -18,6 +19,6 @@ export async function GET(request: Request, { params }: { params: { id: string }
       messages: await getMessages(params.id),
     })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Internal error' }, { status: 500 })
+    return NextResponse.json(internalErrorBody(err, { route: '/api/ait/sessions/[id]', op: 'load session' }, { error: err.message || 'Internal error' }), { status: 500 })
   }
 }

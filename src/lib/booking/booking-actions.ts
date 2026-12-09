@@ -16,7 +16,7 @@ export function bookingActions(status: string, now: Date, startAt: string, actor
   if (status === 'On hold') return { confirm: true, update: true, cancel: true, mark_arrival: false }
   if (status === 'Booked') {
     // BR-017: Mark Group Arrival only from the scheduled start onwards.
-    return { confirm: false, update: true, cancel: true, mark_arrival: now.getTime() >= Date.parse(startAt) }
+    return { confirm: false, update: false, cancel: true, mark_arrival: now.getTime() >= Date.parse(startAt) }
   }
   return { ...NONE } // Completed, Cancelled: view only
 }

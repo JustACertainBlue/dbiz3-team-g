@@ -1,17 +1,19 @@
 'use client'
 
-// EXP069 / EXP070 image field (slice B). The Provider picks image files; the browser reads their
-// type, size and dimensions and checks BR-008 before sending. Uploads use the private media endpoint;
-// the API persists bytes privately and returns the durable media URL. Removing the last image of a category is disabled (BR-015).
+// EXP069 / EXP070 image field, design 07/12: ONE grid for all photos. Each tile has the group in a small select (bottom left), a white ✕
+// (top right) and "Ảnh chính" on the first one. The browser reads type, size and dimensions and checks BR-008 before sending; uploads use the
+// private media endpoint (the API persists the bytes privately and returns the durable media URL). Removing the last photo of a group is
+// refused (BR-015), and the check line turns a group red while it has no photo (BR-009; the pages stop the save). The order of the grid is
+// the order saved (display_order), so dragging a tile changes which photo is "Ảnh chính".
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
-import { TrashIcon, UploadIcon } from './ExperienceIcons'
-import {
-  EXPERIENCE_IMAGE_CATEGORIES,
-  canRemoveImage,
-  imageMetadataError,
-} from '@/lib/prf/experience-images'
+import AddButton from '@/app/ui-v3/AddButton'
+import RemoveButton from '@/app/ui-v3/RemoveButton'
+import SectionHeading from '@/app/ui-v3/SectionHeading'
+import Select from '@/app/ui-v3/Select'
+import { EXPERIENCE_IMAGE_CATEGORIES, canRemoveImage, imageMetadataError, missingCategories } from '@/lib/prf/experience-images'
+import './experience-form.css'
 
 export interface ExperienceImageItem {
   file_id?: string
@@ -28,7 +30,7 @@ export interface ExperienceImageItem {
 /** API payload: kept images by file_id, new uploads with their metadata. */
 export function toImagesPayload(images: ExperienceImageItem[]) {
   return images.map(image => image.file_id
-    ? { file_id: image.file_id }
+    ? { file_id: image.file_id, category: image.category }
     : {
         url: image.url, file_name: image.file_name, category: image.category, media_type: image.media_type,
         file_size_bytes: image.file_size_bytes, width_px: image.width_px, height_px: image.height_px,
@@ -42,91 +44,100 @@ async function readDimensions(file: File): Promise<{ width: number; height: numb
   return size
 }
 
-const mb = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
+// Names of the design (short); the stored values are the three of the data model.
+const GROUP_NAMES: Record<string, string> = { Activity: 'Hoạt động', Space: 'Không gian', Product: 'Sản phẩm' }
+const LAST_IMAGE = 'Không xoá được: mỗi nhóm ảnh cần ít nhất một ảnh.'
 
-export default function ExperienceImagesField({
-  images,
-  onChange,
-  onBusyChange,
-}: {
+export default function ExperienceImagesField({ images, onChange, onBusyChange }: {
   images: ExperienceImageItem[]
   onChange: (images: ExperienceImageItem[]) => void
-  onBusyChange?: (busy:boolean)=>void
+  onBusyChange?: (busy: boolean) => void
 }) {
-  const params=useParams<{providerId:string}>()
-  const [uploading,setUploading]=useState(false)
+  const params = useParams<{ providerId: string }>()
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [dragFrom, setDragFrom] = useState<number | null>(null)
+  const [dropFiles, setDropFiles] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const latest = useRef(images)
+  latest.current = images
 
-  const addFile = async (category: string, file: File | undefined) => {
-    if (!file) return
+  const addFiles = async (files: File[]) => {
+    if (files.length === 0) return
     setError(null)
-    let dimensions = { width: 0, height: 0 }
+    setUploading(true); onBusyChange?.(true)
     try {
-      dimensions = await readDimensions(file)
-    } catch {
-      setError(`${file.name}: không đọc được ảnh (JPG/JPEG/PNG/WEBP).`)
-      return
-    }
-    const item: ExperienceImageItem = {
-      url: `upload://${crypto.randomUUID()}/${encodeURIComponent(file.name)}`,
-      file_name: file.name,
-      category,
-      media_type: file.type,
-      file_size_bytes: file.size,
-      width_px: dimensions.width,
-      height_px: dimensions.height,
-    }
-    const reason = imageMetadataError(item)
-    if (reason) {
-      setError(`${file.name}: ${reason}`)
-      return
-    }
-    setUploading(true);onBusyChange?.(true)
-    try {
-      const form=new FormData(); form.set('file',file); form.set('provider_id',params.providerId)
-      const response=await fetch('/api/prf/media',{method:'POST',body:form}); const data=await response.json()
-      if(!response.ok)throw new Error(data.error)
-      onChange([...images,{...data,file_id:undefined,category,previewUrl:data.url}])
-    } catch(cause){setError(cause instanceof Error?cause.message:'Không thể tải ảnh.')} finally{setUploading(false);onBusyChange?.(false)}
+      for (const file of files) {
+        let dimensions = { width: 0, height: 0 }
+        try { dimensions = await readDimensions(file) } catch { setError(`${file.name}: không đọc được ảnh (JPG/JPEG/PNG/WEBP).`); continue }
+        const item: ExperienceImageItem = {
+          url: `upload://${crypto.randomUUID()}/${encodeURIComponent(file.name)}`, file_name: file.name,
+          category: '', media_type: file.type, file_size_bytes: file.size, width_px: dimensions.width, height_px: dimensions.height,
+        }
+        const reason = imageMetadataError(item)
+        if (reason) { setError(`${file.name}: ${reason}`); continue }
+        try {
+          const form = new FormData(); form.set('file', file); form.set('provider_id', params.providerId)
+          const response = await fetch('/api/prf/media', { method: 'POST', body: form }); const data = await response.json()
+          if (!response.ok) throw new Error(data.error)
+          // The new photo starts in the first group that has none yet, else in "Hoạt động"; the select on the tile changes it.
+          const category = missingCategories(latest.current)[0] ?? EXPERIENCE_IMAGE_CATEGORIES[0].value
+          onChange([...latest.current, { ...data, file_id: undefined, category, previewUrl: data.url }])
+        } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể tải ảnh.') }
+      }
+    } finally { setUploading(false); onBusyChange?.(false) }
   }
 
-  const LAST_IMAGE = 'Không xoá được: mỗi nhóm ảnh cần ít nhất một ảnh.'
   const remove = (index: number) => {
-    // aria-disabled (not disabled): the button can still be focused and pressed, so the reason is shown on hover, focus and press.
-    if (!canRemoveImage(images, index)) { setNotice(LAST_IMAGE); return }
-    setNotice(null)
+    // aria-disabled (not disabled): the button can still be focused and pressed, so the reason shows on hover, focus and press.
+    if (!canRemoveImage(images, index)) { setError(LAST_IMAGE); return }
+    setError(null)
     onChange(images.filter((_, i) => i !== index))
   }
+  const regroup = (index: number, category: string) => onChange(images.map((image, i) => i === index ? { ...image, category } : image))
+  const move = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0) return
+    const next = [...images]; const [item] = next.splice(from, 1); next.splice(to, 0, item)
+    onChange(next)
+  }
+  const hasFiles = (event: React.DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files')
 
-  return (
-    <div className="pv3-images">
-      <p className="prf-field-helper">JPG/JPEG/PNG/WEBP, tối đa 10 MB, tối thiểu 1280×720. Mỗi nhóm cần ít nhất một ảnh.</p>
-      {error && <div role="alert" className="pv3-images__error">{error}</div>}
-      {notice && <div role="status" className="pv3-images__notice">{notice}</div>}
-      {uploading && <p role="status" className="prf-field-helper">Đang tải ảnh…</p>}
+  const missing = missingCategories(images)
+  return <section className="v3h3-card" aria-labelledby="images-title">
+    <SectionHeading id="images-title" action={<AddButton disabled={uploading} onClick={() => fileInput.current?.click()}>Thêm ảnh</AddButton>}>Ảnh</SectionHeading>
+    <div className="v3h3-checks">
       {EXPERIENCE_IMAGE_CATEGORIES.map(category => {
-        const inputId = `image-${category.value}`
-        return <div key={category.value} className="prf-field-group">
-          <span className="prf-label" id={`${inputId}-label`}>{category.label} *</span>
-          <ul className="pv3-images__list">
-            {images.map((image, index) => image.category !== category.value ? null : (
-              <li key={image.file_id ?? image.url} className="pv3-images__item">
-                {(image.previewUrl || image.url?.startsWith('/api/prf/media/'))
-                  ? <img src={image.previewUrl || image.url} alt="" className="pv3-images__thumb" />
-                  : <span aria-hidden="true" className="pv3-images__thumb pv3-images__thumb--empty" />}
-                <span className="pv3-images__meta"><b>{image.file_name}</b><span>{image.width_px}×{image.height_px} · {mb(image.file_size_bytes)}</span></span>
-                <button type="button" className="pv3-iconbtn pv3-iconbtn--danger" aria-label={`Xoá ảnh ${image.file_name}`}
-                  aria-disabled={canRemoveImage(images, index) ? undefined : true} title={canRemoveImage(images, index) ? 'Xoá ảnh' : LAST_IMAGE} onClick={() => remove(index)}><TrashIcon /></button>
-              </li>
-            ))}
-          </ul>
-          <input id={inputId} type="file" className="pv3-upload__input" disabled={uploading} aria-labelledby={`${inputId}-label`} accept="image/jpeg,image/png,image/webp"
-            onChange={e => { void addFile(category.value, e.target.files?.[0]); e.target.value = '' }} />
-          <label className={`pv3-upload${uploading ? ' pv3-upload--busy' : ''}`} htmlFor={inputId}
-            onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (!uploading) void addFile(category.value, e.dataTransfer.files?.[0]) }}><UploadIcon />Tải ảnh lên<span className="pv3-upload__hint">Kéo thả ảnh vào đây hoặc bấm để chọn</span></label>
+        const count = images.filter(image => image.category === category.value).length
+        const name = GROUP_NAMES[category.value]
+        return <span key={category.value} className={`v3x-check${missing.includes(category.value) ? ' v3x-check--miss' : ''}`}>{count > 0 ? `✓ ${name} ${count}` : `${name} ${count}`}</span>
+      })}
+      <span className="v3h3-hint">(Mỗi nhóm cần ít nhất 1 ảnh)</span>
+    </div>
+    {error && <div role="alert" className="v3h3-photo-error">{error}</div>}
+    <input ref={fileInput} type="file" className="v3h3-photo-file" aria-label="Chọn ảnh" tabIndex={-1} multiple accept="image/jpeg,image/png,image/webp"
+      onChange={event => { void addFiles(Array.from(event.target.files ?? [])); event.target.value = '' }} />
+    <div className={`v3h3-grid-photos${dropFiles ? ' v3h3-grid-photos--drop' : ''}`}
+      onDragOver={event => { if (hasFiles(event)) { event.preventDefault(); setDropFiles(true) } }}
+      onDragLeave={() => setDropFiles(false)}
+      onDrop={event => { setDropFiles(false); if (hasFiles(event)) { event.preventDefault(); if (!uploading) void addFiles(Array.from(event.dataTransfer.files)) } }}>
+      {images.map((image, index) => {
+        const removable = canRemoveImage(images, index)
+        return <div key={image.file_id ?? image.url} className={`v3x-photo${dragFrom === index ? ' v3x-photo--drag' : ''}`} draggable
+          onDragStart={event => { setDragFrom(index); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', String(index)) }}
+          onDragOver={event => { if (dragFrom !== null && !hasFiles(event)) event.preventDefault() }}
+          onDrop={event => { if (dragFrom !== null && !hasFiles(event)) { event.preventDefault(); event.stopPropagation(); move(dragFrom, index) } setDragFrom(null) }}
+          onDragEnd={() => setDragFrom(null)}>
+          {(image.previewUrl || image.url?.startsWith('/api/prf/media/')) ? <img src={image.previewUrl || image.url} alt="" draggable={false} /> : null}
+          {index === 0 ? <span className="v3x-photo__main">Ảnh chính</span> : null}
+          <RemoveButton variant="onImage" label="Xoá ảnh" aria-disabled={removable ? undefined : true} tooltip={removable ? undefined : LAST_IMAGE} onClick={() => remove(index)} />
+          <span className="v3x-photo__group">
+            <Select size="sm" aria-label="Nhóm ảnh" value={image.category} onChange={event => regroup(index, event.target.value)}>
+              {EXPERIENCE_IMAGE_CATEGORIES.map(category => <option key={category.value} value={category.value}>{GROUP_NAMES[category.value]}</option>)}
+            </Select>
+          </span>
         </div>
       })}
     </div>
-  )
+    <p className="v3h3-hint">JPEG, PNG, WEBP; tối thiểu 1280×720, tối đa 10 MB. Bấm + hoặc kéo thả ảnh vào đây; kéo để đổi thứ tự.</p>
+  </section>
 }

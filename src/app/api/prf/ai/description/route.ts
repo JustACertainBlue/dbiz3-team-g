@@ -1,6 +1,7 @@
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { generateDescriptionDraft, AIError } from '@/lib/prf/ai-service'
 import { ZodError } from 'zod'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 export async function POST(req: Request): Promise<Response> {
   try {
@@ -36,7 +37,7 @@ export async function POST(req: Request): Promise<Response> {
       })
     }
 
-    return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
+    return new Response(JSON.stringify(internalErrorBody(error, { route: '/api/prf/ai/description', op: 'generate description' }, { error: 'Internal Server Error' })), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })

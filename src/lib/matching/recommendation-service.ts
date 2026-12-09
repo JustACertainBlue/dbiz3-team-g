@@ -1,8 +1,10 @@
 import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
+import { activityOther, activityTypesOf } from './activity-types'
 import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
 import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 import { CATALOG_CRAFTS, classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
 import { composeGroundedReason, unconfirmedSentence, validFactIds, type CriterionEntry } from './grounded-reasons'
+import { logger } from '../log'
 
 export interface RecommendationItem {
   experience_id: string
@@ -76,7 +78,7 @@ function experienceFormat(item: any): string {
   const name = foldName(item.experience_name || item.name || '')
   if (/^(xem|tham quan|nghe|quan sat|tim hieu|theo doi)\b/.test(name)) return 'observe'
   if (/\b(lam|dan|nan|ve|khau|tap|son|thuc hanh|tao)\b/.test(name)) return 'hands-on'
-  return foldName(item.experience_type || item.category || '')
+  return foldName(activityTypesOf(item)[0] ?? '')
 }
 
 function isNearDuplicate(candidate: any, existing: any[]): boolean {
@@ -239,7 +241,15 @@ function requirementsFor(profile: any, crafts: string[]): Record<string, unknown
   }
 }
 
-function factsFor(item: any): Record<string, unknown> {
+const stringLines = (value: unknown): string[] => Array.isArray(value) ? value.filter((line): line is string => typeof line === 'string' && line.trim() !== '') : []
+
+export function factsFor(item: any): Record<string, unknown> {
+  const other = activityOther(item)
+  const types = activityTypesOf(item)
+  // H11 "Thông tin thêm": quoted "tên: nội dung" lines of the experience and of the workshop (prepared by loadExperiences).
+  const experienceLines = stringLines(item.experience_extra_info), workshopLines = stringLines(item.workshop_extra_info)
+  // H15 "Câu hỏi thường gặp": quoted lines of the owner's stored list (NULL adds nothing).
+  const experienceFaqLines = stringLines(item.experience_faq), workshopFaqLines = stringLines(item.workshop_faq)
   return item.recommendation_facts ?? {
     experience_name: item.experience_name ?? item.name,
     craft: item.craft_display ?? item.craft_type,
@@ -249,6 +259,12 @@ function factsFor(item: any): Record<string, unknown> {
     duration_minutes: item.duration_minutes,
     schedule: item.availability?.text ?? item.schedule,
     highlights: item.highlights,
+    ...(types.length ? { activity_types: types } : {}),
+    ...(other ? { activity_other: other } : {}),
+    ...(experienceLines.length ? { experience_extra_info: experienceLines } : {}),
+    ...(workshopLines.length ? { workshop_extra_info: workshopLines } : {}),
+    ...(experienceFaqLines.length ? { experience_faq: experienceFaqLines } : {}),
+    ...(workshopFaqLines.length ? { workshop_faq: workshopFaqLines } : {}),
   }
 }
 
@@ -332,7 +348,7 @@ async function generateReasons(items: any[], profile: any): Promise<Map<string, 
     }
   } catch (error) {
     if (!(error instanceof AiServiceUnavailableError)) throw error
-    console.warn('[AIT] Could not generate grounded recommendation reasons; omitting them.')
+    logger.warn('[AIT] could not generate grounded recommendation reasons; omitting them')
   }
   return reasons
 }

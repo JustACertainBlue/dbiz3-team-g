@@ -120,37 +120,40 @@ describe('D25 | screens 05, 07, 10, 34 render role-specific past-date Booked lab
     expect(demoRepository().find('bookings', r => r.booking_id === bookingId)!.status).toBe('Booked')
   })
 
-  it('screen 34 (provider list): before/on day shows Tour sắp tới; after day shows Chờ xác nhận đoàn đã đến', async () => {
+  it('screen 34 (provider list, H14): one label "Đã thanh toán"; after the tour day an orange note "Chưa xác nhận đoàn đã đến"', async () => {
     cookie.account = 'provider'
-    const rowFor = (markup: string, id: string) => markup.match(new RegExp(`<tr>(?:(?!<tr>)[\\s\\S])*?${id}[\\s\\S]*?</tr>`))?.[0] ?? ''
+    const rowFor = (markup: string, id: string) => markup.match(new RegExp(`<a[^>]*href="[^"]*/${id}"[^>]*>[\\s\\S]*?</a>`))?.[0] ?? ''
 
     vi.setSystemTime(new Date('2026-11-23T15:00:00+07:00'))
     const sameDayHtml = await html(BookingManagementPage({ params: { providerId: PROVIDER_ID }, searchParams: { tab: 'booked', page: '1' } }))
     const sameDayRow = rowFor(sameDayHtml, bookingId)
-    expect(sameDayRow).toContain('Tour sắp tới')
-    expect(sameDayRow).not.toContain('Chờ xác nhận đoàn đã đến')
+    expect(sameDayRow).toContain('Đã thanh toán')
+    expect(sameDayRow).not.toContain('Chưa xác nhận đoàn đã đến')
 
     vi.setSystemTime(new Date('2026-11-24T09:00:00+07:00'))
     const pastHtml = await html(BookingManagementPage({ params: { providerId: PROVIDER_ID }, searchParams: { tab: 'booked', page: '1' } }))
     const pastRow = rowFor(pastHtml, bookingId)
-    expect(pastRow).toContain('Chờ xác nhận đoàn đã đến')
+    expect(pastRow).toContain('Đã thanh toán')
+    expect(pastRow).toContain('Chưa xác nhận đoàn đã đến')
     expect(pastRow).not.toContain('Tour sắp tới')
     expect(pastRow).not.toContain('Chờ xưởng xác nhận')
     expect(demoRepository().find('bookings', r => r.booking_id === bookingId)!.status).toBe('Booked')
   })
 
-  it('screen 10 (provider detail): shows Chờ xác nhận đoàn đã đến after tour date and Tour sắp tới on tour day', async () => {
+  it('screen 10 (provider detail): H9 (design 07/12) one label "Đã thanh toán" on the tour day and after it; the tour pills belong to the lists', async () => {
     cookie.account = 'provider'
 
     vi.setSystemTime(new Date('2026-11-23T15:00:00+07:00'))
     const sameDayHtml = await html(ProviderBookingDetailPage({ params: { providerId: PROVIDER_ID, bookingId } }))
-    expect(sameDayHtml).toContain('Tour sắp tới')
+    expect(sameDayHtml).toContain('Đã thanh toán')
+    expect(sameDayHtml).not.toContain('Tour sắp tới')
     expect(sameDayHtml).not.toContain('Chờ xác nhận đoàn đã đến')
 
     vi.setSystemTime(new Date('2026-11-24T09:00:00+07:00'))
     const pastHtml = await html(ProviderBookingDetailPage({ params: { providerId: PROVIDER_ID, bookingId } }))
-    expect(pastHtml).toContain('Chờ xác nhận đoàn đã đến')
+    expect(pastHtml).toContain('Đã thanh toán')
     expect(pastHtml).not.toContain('Tour sắp tới')
+    expect(pastHtml).not.toContain('Chờ xác nhận đoàn đã đến')
     expect(pastHtml).not.toContain('Chờ xưởng xác nhận')
   })
 
@@ -160,10 +163,16 @@ describe('D25 | screens 05, 07, 10, 34 render role-specific past-date Booked lab
     vi.setSystemTime(new Date('2026-11-23T15:00:00+07:00'))
     const sameDayHtml = await html(AgencyBookingDetailPage({ params: { agencyId: AGENCY_ID, bookingId } }))
     expect(sameDayHtml).not.toContain('Chờ xưởng xác nhận')
+    expect(sameDayHtml).toContain('Báo giờ xe đến cho xưởng')
 
     vi.setSystemTime(new Date('2026-11-24T09:00:00+07:00'))
     const pastHtml = await html(AgencyBookingDetailPage({ params: { agencyId: AGENCY_ID, bookingId } }))
     expect(pastHtml).toContain('Chờ xưởng xác nhận')
     expect(pastHtml).not.toContain('Chờ xác nhận đoàn đã đến')
+    expect(pastHtml).not.toContain('Báo giờ xe đến cho xưởng')
+    expect(pastHtml).not.toContain('Nhắc khách mặc trang phục phù hợp')
+    expect(pastHtml).not.toContain('Đến đúng giờ')
+    expect(pastHtml).toContain('nhắn xưởng để đối soát')
+    expect(demoRepository().find('bookings', r => r.booking_id === bookingId)!.status).toBe('Booked')
   })
 })

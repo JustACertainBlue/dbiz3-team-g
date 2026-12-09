@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { demoRepository } from '@/lib/db/application-store'
+import { logger } from '../log'
 
 export interface QuotaStatus {
   inCooldown: boolean
@@ -128,7 +129,7 @@ export class QuotaManager {
         created_at: new Date(now).toISOString(),
       }).catch(() => {})
     } catch (err) {
-      console.warn('Failed to persist quota cooldown to DB, using memory fallback:', err)
+      logger.warn('failed to persist quota cooldown to DB; using memory fallback', { error_name: err instanceof Error ? err.name : 'UnknownError' })
     }
 
     return {

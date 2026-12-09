@@ -28,20 +28,20 @@ describe('#190 (screen 34, mockup 19/11) | tabs with counts and Tạo đặt ch�
     const searchParams = { tab: 'booked', page: '1' }
     const expected = (await listProviderBookings((await currentServerSession()), {})).status_counts
     const html = renderToStaticMarkup(await BookingManagementPage({ params: { providerId: BAT_TRANG }, searchParams }))
-    const nav = html.match(/<nav[^>]*class="v3l-tabs"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? ''
+    const nav = html.match(/<nav[^>]*class="h14-tabs"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? ''
     const links = [...nav.matchAll(/<a([^>]*)>([\s\S]*?)<\/a>/g)].map(m => ({ attrs: decode(m[1]), text: m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }))
     const total = expected['On hold'] + expected.Booked + expected.Completed + expected.Cancelled
     expect(links.map(l => l.text)).toEqual([
-      `Tất cả (${total})`, `Cần xử lý (${expected['On hold']})`, `Đang giữ chỗ (${expected['On hold']})`, `Đã thanh toán (${expected.Booked})`, `Hoàn thành tour (${expected.Completed})`, `Đã huỷ (${expected.Cancelled})`,
+      `Tất cả ${total}`, `Cần xử lý ${expected['On hold']}`, `Chờ thanh toán ${expected['On hold']}`, `Đã thanh toán ${expected.Booked}`, `Hoàn thành ${expected.Completed}`, `Đã huỷ ${expected.Cancelled}`,
     ])
     expect(links[1].attrs).toContain('tab=todo')
-    expect(links.filter(l => l.attrs.includes('aria-current="page"')).map(l => l.text)).toEqual([`Đã thanh toán (${expected.Booked})`])
+    expect(links.filter(l => l.attrs.includes('aria-current="page"')).map(l => l.text)).toEqual([`Đã thanh toán ${expected.Booked}`])
   })
 
   it('Tạo đặt chỗ (to screen 35) is in the header, before the tabs', async () => {
     const html = renderToStaticMarkup(await BookingManagementPage({ params: { providerId: BAT_TRANG }, searchParams: {} }))
     const create = html.indexOf(`href="/provider/${BAT_TRANG}/bookings/new"`)
     expect(create).toBeGreaterThan(-1)
-    expect(create).toBeLessThan(html.indexOf('class="v3l-tabs"'))
+    expect(create).toBeLessThan(html.indexOf('class="h14-tabs"'))
   })
 })

@@ -123,7 +123,7 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
     </section>
 
     {view.includes.length > 0 && <section id="bao-gom" className="hab-band v3d-sec">
-      <div className="v3-head"><div><h2 className="v3-h2">Bao gồm &amp; tiện ích của {view.name}</h2><p className="v3-sub">Mọi thứ đoàn nhận được trong một ca {view.durationText}, đã tính trong giá.</p></div>{lock(<a className="hab-btn hab-btn--primary" href="#lich">Xem lịch trống</a>)}</div>
+      <div className="v3-head"><div><h2 className="v3-h2">Bao gồm &amp; tiện ích của {view.name}</h2><p className="v3-sub">Mọi thứ đoàn nhận được trong một ca {view.durationText}, đã tính trong giá.</p></div></div>
       <div className="v3d-fac">{view.includes.map(group => <div key={group.title} className="v3d-fg"><h3>{group.title}</h3>
         {group.items.length > 0 && <ul>{group.items.map(item => <li key={item}><Check aria-hidden="true" /><span>{item}</span></li>)}</ul>}
         {group.note && <p className="v3d-gnote">{group.note}</p>}</div>)}</div>

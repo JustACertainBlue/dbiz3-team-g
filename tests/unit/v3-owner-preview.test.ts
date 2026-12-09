@@ -148,14 +148,17 @@ describe('screen 33 as a preview of 04/23', () => {
     expect(text(html)).not.toContain('Muốn đổi ca hoặc giá?')
     expect(html).not.toMatch(/<a [^>]*href="\/provider\/[^"]*\/dashboard#lich"[^>]*>Xem lịch trống/)
   })
-  // H6a (design 07/12): one "Xem lịch trống" (under "Bao gồm"); the second one under "Chính sách" is gone in every mode.
-  it('"Chính sách của xưởng" has no "Xem lịch trống" button, "Bao gồm" keeps its own', async () => {
+  it('"Chính sách của xưởng" and "Bao gồm & tiện ích" have no "Xem lịch trống" button, while "Giá & lịch trống" stays intact', async () => {
     const html = await render()
     const policy = html.match(/<section id="chinh-sach"[\s\S]*?<\/section>/)?.[0] ?? ''
+    const includes = html.match(/<section id="bao-gom"[\s\S]*?<\/section>/)?.[0] ?? ''
+    const schedule = html.match(/<section id="lich"[\s\S]*?<\/section>/)?.[0] ?? ''
     expect(policy).toContain('Chính sách của xưởng')
     expect(policy).not.toContain('Xem lịch trống')
-    expect((html.match(/Xem lịch trống/g) ?? []).length).toBeGreaterThanOrEqual(1)
-    expect(html.match(/<section id="bao-gom"[\s\S]*?<\/section>/)?.[0] ?? '').toContain('Xem lịch trống')
+    expect(includes).toContain('Bao gồm &amp; tiện ích')
+    expect(includes).not.toContain('Xem lịch trống')
+    expect(schedule).toContain('Giá &amp; lịch trống')
+    expect(schedule).toContain('Thay đổi tìm kiếm')
   })
   it('the 04/23 page and the preview share one body component', () => {
     for (const file of ['src/app/explore/experiences/[id]/page.tsx', 'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx']) expect(readFileSync(file, 'utf8'), file).toContain('<ExperienceDetailBody ')

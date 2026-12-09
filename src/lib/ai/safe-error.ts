@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { logger } from '../log'
+import { internalErrorBody } from '../log/route-error'
 
 export const GENERIC_ERROR_TEXT = 'Đã xảy ra lỗi kỹ thuật. Vui lòng thử lại sau.'
 
@@ -17,6 +17,6 @@ export function errorResponse(
   if (known) {
     return NextResponse.json({ error: err instanceof Error ? err.message : GENERIC_ERROR_TEXT }, { status: known.status })
   }
-  logger.error('[AIT] request failed', { label, error_name: err instanceof Error ? err.name : 'UnknownError' })
-  return NextResponse.json({ error: GENERIC_ERROR_TEXT, error_code: 'INTERNAL_ERROR' }, { status: 500 })
+  // Stack is logged (redacted) with the request id; the browser gets the same generic text plus `reference`.
+  return NextResponse.json(internalErrorBody(err, { route: '/api/ait', op: label }, { error: GENERIC_ERROR_TEXT, error_code: 'INTERNAL_ERROR' }), { status: 500 })
 }

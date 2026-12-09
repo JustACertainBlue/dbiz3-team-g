@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { demoRuntime } from '../../../../lib/explore/demo-runtime';
 import type { ExploreAction } from '../../../../lib/explore/learning';
 import { sessionContextFromRequest } from '../../../../lib/auth/session';
+import { logRouteError } from '../../../../lib/log/route-error';
 
 export const runtime = 'nodejs';
 const publicActions = new Set<ExploreAction>(['click_card', 'expand_preview', 'view_detail', 'apply_filter', 'scroll']);
@@ -24,6 +25,8 @@ export async function POST(request: NextRequest) {
     const result = (await engine.recordEvent(sessionId, { ...input, event_id: input.event_id, action_type: input.action_type }));
     return NextResponse.json({ ...result, results: result.results_refreshed_indicator ? (await engine.resultsFor(sessionId)) : undefined });
   } catch (error) {
+    // Still 400 with the same message (the engine throws plain Errors for bad input too); the unexpected ones now leave a stack in the log.
+    logRouteError(error, { route: '/api/explore/events', op: 'record explore event' });
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Explore interaction failed' }, { status: 400 });
   }
 }

@@ -1,5 +1,6 @@
 // Screen 32: form state of the content columns and the payload sent to POST/PATCH /api/prf/experience (rules: experience-content.ts).
 import { parseHighlights, parseInclusions, parseStringList } from '@/lib/explore/vocabulary'
+import { cleanExtraInfo, effectiveExtraInfo, type ExtraInfoItem } from './extra-info'
 
 export interface ContentForm {
   highlights: Array<{ title: string; sub: string }>   // always 4 boxes
@@ -8,13 +9,14 @@ export interface ContentForm {
   per_guest: string; included: string; take_home: boolean   // one item per line
   trong_buoi: string; chup_anh: string; an_toan: string; luu_y: string
   guide_languages: string
-  child_policy: string
+  /** H11 "Thông tin thêm" (replaces the fixed "Trẻ em" box); rows may be blank in the form. */
+  extra_info: ExtraInfoItem[]
 }
 
 export const HIGHLIGHT_BOXES = 4
 export const emptyContentForm = (): ContentForm => ({
   highlights: Array.from({ length: HIGHLIGHT_BOXES }, () => ({ title: '', sub: '' })), suitable_for: [], group_note: '',
-  per_guest: '', included: '', take_home: false, trong_buoi: '', chup_anh: '', an_toan: '', luu_y: '', guide_languages: '', child_policy: '',
+  per_guest: '', included: '', take_home: false, trong_buoi: '', chup_anh: '', an_toan: '', luu_y: '', guide_languages: '', extra_info: [],
 })
 
 const lines = (value: string) => value.split('\n').map(item => item.trim()).filter(Boolean)
@@ -28,7 +30,7 @@ export function contentFormFromRow(row: Record<string, unknown>): ContentForm {
   const inclusions = parseInclusions(row.inclusions)
   if (inclusions) Object.assign(form, { per_guest: inclusions.per_guest.join('\n'), included: inclusions.included.join('\n'), take_home: inclusions.take_home, ...inclusions.notes })
   form.group_note = typeof row.group_note === 'string' ? row.group_note : ''
-  form.child_policy = typeof row.child_policy === 'string' ? row.child_policy : ''
+  form.extra_info = effectiveExtraInfo(row.extra_info, 'Trẻ em', row.child_policy)
   return form
 }
 
@@ -40,6 +42,6 @@ export function contentPayload(form: ContentForm) {
     inclusions: { per_guest: lines(form.per_guest), included: lines(form.included), take_home: form.take_home,
       notes: { trong_buoi: form.trong_buoi, chup_anh: form.chup_anh, an_toan: form.an_toan, luu_y: form.luu_y } },
     guide_languages: lines(form.guide_languages),
-    child_policy: form.child_policy,
+    extra_info: cleanExtraInfo(form.extra_info),
   }
 }

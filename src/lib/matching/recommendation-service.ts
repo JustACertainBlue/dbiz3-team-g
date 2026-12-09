@@ -170,9 +170,13 @@ function requirementsFor(profile: any, crafts: string[]): Record<string, unknown
   }
 }
 
+const stringLines = (value: unknown): string[] => Array.isArray(value) ? value.filter((line): line is string => typeof line === 'string' && line.trim() !== '') : []
+
 export function factsFor(item: any): Record<string, unknown> {
   const other = activityOther(item)
   const types = activityTypesOf(item)
+  // H11 "Thông tin thêm": quoted "tên: nội dung" lines of the experience and of the workshop (prepared by loadExperiences).
+  const experienceLines = stringLines(item.experience_extra_info), workshopLines = stringLines(item.workshop_extra_info)
   return item.recommendation_facts ?? {
     experience_name: item.experience_name ?? item.name,
     craft: item.craft_display ?? item.craft_type,
@@ -184,6 +188,8 @@ export function factsFor(item: any): Record<string, unknown> {
     highlights: item.highlights,
     ...(types.length ? { activity_types: types } : {}),
     ...(other ? { activity_other: other } : {}),
+    ...(experienceLines.length ? { experience_extra_info: experienceLines } : {}),
+    ...(workshopLines.length ? { workshop_extra_info: workshopLines } : {}),
   }
 }
 

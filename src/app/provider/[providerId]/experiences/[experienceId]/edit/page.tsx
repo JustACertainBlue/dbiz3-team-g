@@ -18,6 +18,7 @@ import { slotProblem } from '@/lib/prf/slot-times'
 import { getAuthHeaders } from '@/lib/prf/client-session'
 import { readSessionContext } from '@/lib/auth/client-session'
 import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
+import { extraInfoError } from '@/lib/prf/extra-info'
 import useExperienceChanges from '../../useExperienceChanges'
 
 export default function EditExperiencePage({
@@ -27,6 +28,7 @@ export default function EditExperiencePage({
 }) {
   const [initialPolicy, setInitialPolicy] = useState<CancellationPolicy>({ rules: [] })
   const [content, setContent] = useState(emptyContentForm())
+  const [showExtraErrors, setShowExtraErrors] = useState(false)
   const hydrated = useHydrated()
   const [craftLine, setCraftLine] = useState('')
   useEffect(() => { fetch(`/api/prf/provider/${params.providerId}/craft-line`).then(r => r.ok ? r.json() : null).then(d => setCraftLine(d?.craft_line ?? '')).catch(() => {}) }, [params.providerId])
@@ -101,6 +103,8 @@ export default function EditExperiencePage({
   const fail = (reason: string, retry = false) => { toast.error('Chưa lưu được thay đổi', { detail: reason, onRetry: retry ? () => { void save() } : undefined }); setSaving(false) }
 
   const save = async () => {
+    // "Thông tin thêm": a row with a name but no content (or the reverse), or a repeated name, stops the save and is marked on its row.
+    if (extraInfoError(content.extra_info)) { setShowExtraErrors(true); return }
     setSaving(true)
     if (!authorized) return fail('Chỉ tài khoản xưởng của trải nghiệm này mới được sửa.')
     const missing = missingCategories(images)
@@ -158,7 +162,7 @@ export default function EditExperiencePage({
         {!isLocalProvider && <div className="v3h3-note" role="status">Cần đăng nhập tài khoản của xưởng này để sửa. <Link href={`/login?next=/provider/${params.providerId}/experiences/${params.experienceId}/edit`}>Đăng nhập</Link></div>}
         {hasActiveBookings && <div className="v3h3-note" role="status">Đang có đặt chỗ giữ hoặc đã chốt: giá, thời lượng, số khách tối đa và địa điểm tạm khoá.</div>}
         <div className="v3h3-form">
-          <ExperienceFormBody craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={hasActiveBookings} images={images} setImages={setImages} setUploading={setUploading}
+          <ExperienceFormBody showExtraErrors={showExtraErrors} craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={hasActiveBookings} images={images} setImages={setImages} setUploading={setUploading}
             content={content} setContent={setContent} slots={slots} setSlots={setSlots} slotMode="edit" policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
         </div>
       </div>

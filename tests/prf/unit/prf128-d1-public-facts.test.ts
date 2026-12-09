@@ -17,16 +17,16 @@ const owner = providerSession(ID, SEED_IDS.provider1VerifiedUserId)
 const profileRow = () => demoRepository().all('provider_profiles').find(row => row.provider_id === ID)!
 const versions = () => demoRepository().all('provider_profile_versions').filter(row => row.provider_id === ID)
 
-describe('D1 | form helpers carry parking_note and founded_year', () => {
+describe('D1 | form helpers carry founded_year (parking_note moved to "Thông tin thêm" in H11)', () => {
   const blank = { provider_name: 'X', craft_type: 'Other' }
-  it('profileToForm fills both fields from the profile (empty when missing)', () => {
-    expect(profileToForm({ ...blank, parking_note: 'Xe 16 chỗ vào được', founded_year: 1965 }, {})).toMatchObject({ parking_note: 'Xe 16 chỗ vào được', founded_year: '1965' })
-    expect(profileToForm(blank, {})).toMatchObject({ parking_note: '', founded_year: '' })
+  it('profileToForm fills the year and the old Đỗ xe text as the first row (empty when missing)', () => {
+    expect(profileToForm({ ...blank, parking_note: 'Xe 16 chỗ vào được', founded_year: 1965 }, {})).toMatchObject({ extra_info: [{ label: 'Đỗ xe', value: 'Xe 16 chỗ vào được' }], founded_year: '1965' })
+    expect(profileToForm(blank, {})).toMatchObject({ extra_info: [], founded_year: '' })
   })
   it('buildProviderPatch sends only the changed one; an emptied year is null', () => {
     const initial = profileToForm({ ...blank, parking_note: 'a', founded_year: 1965 }, {})
     expect(buildProviderPatch(initial, { ...initial })).toEqual({})
-    expect(buildProviderPatch(initial, { ...initial, parking_note: 'b' })).toEqual({ parking_note: 'b' })
+    expect(buildProviderPatch(initial, { ...initial, extra_info: [{ label: 'Đỗ xe', value: 'b' }] })).toEqual({ extra_info: [{ label: 'Đỗ xe', value: 'b' }] })
     expect(buildProviderPatch(initial, { ...initial, founded_year: '1990' })).toEqual({ founded_year: 1990 })
     expect(buildProviderPatch(initial, { ...initial, founded_year: '' })).toEqual({ founded_year: null })
   })

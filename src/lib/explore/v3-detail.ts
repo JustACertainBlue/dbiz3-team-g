@@ -10,6 +10,7 @@ import { durationLabel, experienceImages, placeLine, providerImages } from './v3
 import { availabilityOn, priceFor, type PriceView } from './v3-search'
 import { craftLabel, parseDistance, parseHighlights, parseInclusions, parseSlots, parseStringList, type Highlight, rowCraft } from './vocabulary'
 import { initials } from '../../app/components/nav/nav-model'
+import { experienceExtraInfo, extraInfoValue, providerExtraInfo } from '../prf/extra-info'
 import { uniqueImages, type ImageRef } from '../prf/media-urls'
 
 import { HOLD_HOURS } from '../provider/hold-hours'
@@ -112,7 +113,7 @@ export function detailView(seed: ExploreSeed, id: string, viewer: Viewer, query:
     extras: [...(inclusions?.take_home ? ['Sản phẩm mang về cho từng khách'] : []), ...(inclusions?.included ?? [])].slice(0, 2),
   }
   const km = parseDistance(village.distance_km)
-  const craft = rowCraft(version.craft_type, village)
+  const craft = rowCraft(version.craft_type, village, version.craft_name)
   const dateText = query.date ? `${WEEKDAY_LONG[isoWeekday(query.date)]} ${query.date.slice(8, 10)}/${query.date.slice(5, 7)}` : ''
 
   const includes: InfoGroup[] = [
@@ -132,7 +133,8 @@ export function detailView(seed: ExploreSeed, id: string, viewer: Viewer, query:
     ...(cancel.length ? [{ title: 'Huỷ đặt chỗ', rows: [...cancel.map(row => ({ when: row.when, what: row.what })),
       ...(payments ? [{ when: 'Báo huỷ muộn hơn', what: 'Không được hoàn tiền.' }, { when: 'Xưởng huỷ', what: 'Hoàn đủ 100%, xưởng hoàn tiền lại cho bạn.' }] : [])] }] : []),
     { title: 'Số khách', rows: [{ what: `Tối đa ${max} khách mỗi ca. Đoàn đông hơn có thể chia thành nhiều ca liên tiếp.` }] },
-    ...(experience.child_policy ? [{ title: 'Trẻ em', rows: [{ what: experience.child_policy }] }] : []),
+    // H11 "Thông tin thêm": one block per item, named after it (only while extra_info is NULL the old child_policy is the "Trẻ em" block).
+    ...experienceExtraInfo(experience).map(item => ({ title: item.label, rows: [{ what: item.value }] })),
     ...(payments ? [{ title: 'Hình thức thanh toán', rows: [{ what: 'Tiền vào thẳng tài khoản của xưởng, xưởng xác nhận đặt chỗ sau khi nhận tiền.' }] }] : []),
   ]
 
@@ -142,7 +144,7 @@ export function detailView(seed: ExploreSeed, id: string, viewer: Viewer, query:
     { q: 'Tôi muốn đổi ngày hoặc số khách?', a: 'Nhắn xưởng qua mục Tin nhắn. Chỉ xưởng mới cập nhật được đặt chỗ.' },
     ...(payments ? [{ q: 'Khi nào tôi phải thanh toán?', a: `Sau khi xưởng giữ chỗ, bạn có ${HOLD_HOURS} giờ để thanh toán theo mã QR trong trang chi tiết đặt chỗ. Tiền vào thẳng tài khoản xưởng; xưởng bấm xác nhận là đặt chỗ hoàn tất. Quá hạn, chỗ giữ tự huỷ.` }] : []),
     { q: `Đoàn đông hơn ${max} khách thì sao?`, a: 'Nhắn xưởng để hỏi cách chia nhóm hoặc chọn thêm ngày.' },
-    ...(km !== null ? [{ q: 'Xưởng cách trung tâm Hà Nội bao xa?', a: [`Khoảng ${km.toLocaleString('vi-VN')} km.`, provider.parking_note ?? ''].filter(Boolean).join(' ') }] : []),
+    ...(km !== null ? [{ q: 'Xưởng cách trung tâm Hà Nội bao xa?', a: [`Khoảng ${km.toLocaleString('vi-VN')} km.`, extraInfoValue(providerExtraInfo(provider), 'Đỗ xe')].filter(Boolean).join(' ') }] : []),
   ]
 
   return {

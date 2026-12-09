@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { createChatHandoff, createQuoteHandoff, HandoffError, SOURCE_CONTEXTS, type SourceContext } from '@/lib/demo/commercial-handoff-service'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 export async function POST(request: NextRequest) {
   try {
@@ -27,6 +28,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ data: result }, { status: body.action === 'quote' ? 201 : 200 })
   } catch (error) {
     const status = error instanceof HandoffError ? error.statusCode : 500
-    return NextResponse.json({ error: { code: 'HANDOFF_FAILED', message: error instanceof Error ? error.message : 'Handoff failed' } }, { status })
+    return NextResponse.json(internalErrorBody(error, { route: '/api/demo/handoff', op: 'create handoff' }, { error: { code: 'HANDOFF_FAILED', message: error instanceof Error ? error.message : 'Handoff failed' } }), { status })
   }
 }

@@ -79,9 +79,10 @@ describe('D1 | sections: no numbers, public-page order', () => {
     expect(page.match(/<RequiredMark \/>/g)).toHaveLength(7)
     expect(page).not.toMatch(/\brequired\b[^=A-Za-z]/)
   })
-  it('shows read-only facts from the experiences, and edits parking and founding year', () => {
+  it('shows read-only facts from the experiences, and edits "Thông tin thêm" (H11, replaces the Đỗ xe box) and founding year', () => {
     // H2: the explanation "Lấy từ các trải nghiệm của xưởng" and the link "Quản lý trải nghiệm" are not in the design and are gone.
-    expect(page).toContain('id="prf128-parking_note"'.replace('id="prf128-parking_note"', "'parking_note'"))
+    expect(page).toContain('<ExtraInfoField')
+    expect(page).not.toContain('parking_note')
     expect(page).toContain("'founded_year'")
     expect(page).toContain('Sức chứa')
     expect(page).toContain('Ngôn ngữ hướng dẫn')

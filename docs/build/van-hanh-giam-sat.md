@@ -150,12 +150,27 @@ Mỗi sự kiện là một dòng JSON trên stdout/stderr, đọc trong Render 
 
 Dòng truy cập không chứa query, người dùng hay IP. Mật khẩu, token, cookie, nội dung chat, nội dung file, e-mail và số điện thoại đã được che (`src/lib/log/redact.ts`). Không có dòng truy cập cho `/api/metrics`, `/livez`, `/readyz` và file tĩnh; status 5xx ghi ở mức ERROR.
 
-**Ví dụ lọc.** Người dùng báo lỗi: lấy `X-Request-Id` từ phản hồi (hoặc từ dòng ERROR), rồi trong ô tìm của Render Logs gõ giá trị đó. Sẽ thấy dòng truy cập và mọi dòng log cùng request. Lọc theo `message`: gõ `legacy full-table write path` hoặc `hold-expiry scanner on`. Lọc lỗi: gõ `"level":"ERROR"`. Cách này đúng với tìm chuỗi trong Render; không cần cú pháp truy vấn.
+**Ví dụ lọc.** (Cách tìm theo mã tham chiếu: mục 5.1.) Người dùng báo lỗi: lấy `X-Request-Id` từ phản hồi (hoặc từ dòng ERROR), rồi trong ô tìm của Render Logs gõ giá trị đó. Sẽ thấy dòng truy cập và mọi dòng log cùng request. Lọc theo `message`: gõ `legacy full-table write path` hoặc `hold-expiry scanner on`. Lọc lỗi: gõ `"level":"ERROR"`. Cách này đúng với tìm chuỗi trong Render; không cần cú pháp truy vấn.
 
 **Hai chuỗi bắt buộc khi deploy.** Sau mỗi deploy kiểm hai chuỗi trong log khởi động và vận hành:
 
 1. `hold-expiry scanner on`: bộ quét đã bật (nếu thiếu: mục 4.3).
 2. `legacy full-table write path`: **không được thấy** trong lưu lượng bình thường; nếu có, một nơi trong code đang ghi theo đường cũ đọc cả bảng (tốn egress); dòng này nêu `kind`, `table`, `where` để tìm nơi gọi.
+
+### 5.1 Tìm lỗi theo mã tham chiếu
+
+Người dùng báo một mã (hoặc bạn thấy `reference` trong phản hồi 500). Có hai loại mã; **kết quả dưới đây đo ngày 09/12 bằng `next build && next start` trên PostgreSQL cục bộ** (xem `monitoring-evidence.md`, mục 9).
+
+| Người dùng báo | Là gì | Cách tìm trong Render Logs |
+|---|---|---|
+| `reference` trong body JSON của một API 500 (hoặc header `X-Request-Id`) | `request_id` | Gõ giá trị đó vào ô tìm. Thấy dòng `"message":"api route failed"` (có `route`, `op`, `error.type`, `error.message`, `error.stack` đã che) và dòng `"message":"http request"` của cùng request |
+| "Mã lỗi: 1234567890" trên trang "Không thể tải nội dung" | `digest` của Next | Gõ số đó vào ô tìm: Next in `digest: '1234567890'` kèm message và stack ra stderr, đúng một mã cho một lỗi (một lần tải có thể in nhiều lần). **Không có `request_id`** và dòng này **không phải JSON, không được che**: không dán nguyên dòng vào chat hay ticket |
+
+Ba giới hạn cần biết:
+
+1. Lỗi server component trả **HTTP 200** (trang truyền dần), nên dòng truy cập là INFO và **không vào số 5xx** của `HighErrorRate`. Chỉ tìm được bằng `digest`.
+2. 16 route không có try/catch (`explore`, `auth/*-password`, `adm/villages`, …) không đi qua helper: stack do Next in ra **không che, không `request_id`**. Tìm bằng thời gian của dòng truy cập ERROR (`request_id`, `status` 500) rồi xem dòng ` ⨯ Error:` ngay gần nó. Chưa bọc vì đổi nhiều file; ghi nhận là việc sau.
+3. Lỗi nghiệp vụ (409, 403, 503 "Email chưa được cấu hình", lỗi nhập liệu) **không** có dòng `api route failed`; chúng là câu trả lời bình thường, chỉ có dòng truy cập.
 
 ## 6. Thời hạn lưu
 

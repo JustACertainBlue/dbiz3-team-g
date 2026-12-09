@@ -19,6 +19,8 @@ import { randomUUID } from 'node:crypto'
 import { mediaUrl } from './media-urls'
 import { providerCompletion } from './provider-completion'
 import { imageMetadataError } from './experience-images'
+import { parseExtraInfo, validateExtraInfo } from './extra-info'
+import { craftNameFor } from './craft-name'
 
 export class ProviderNotFoundError extends Error {
   statusCode = 404
@@ -183,6 +185,8 @@ export async function getProviderProfile(
     contact,
     // Public, non-versioned facts of the workshop (provider_profiles); '' when not set.
     parking_note: String(provider.parking_note ?? ''),
+    extra_info: parseExtraInfo(provider.extra_info),
+    craft_name: String(version?.craft_name ?? ''),
     founded_year: String(provider.founded_year ?? ''),
     highlights: parseStoredHighlights(provider.highlights),
     // What the public page shows as the craft, and the facts it gathers from the experiences (read only in PRF128).
@@ -279,6 +283,10 @@ export async function updateProviderProfile(
     }
   }
 
+  // H11: "Thông tin thêm" and "Tên nghề" are checked before anything is written (400 with the wording of the form).
+  const extraInfo = data.extra_info === undefined ? undefined : validateExtraInfo(data.extra_info)
+  const craftName = craftNameFor(data.craft_type, data.craft_name, currentVersion.craft_type, String(currentVersion.craft_name ?? ''))
+
   // Experience switches: every id must be an experience of this Provider (keyed read), checked before anything is written.
   if (data.experience_visibility?.length) {
     const own = new Set((await repository.where('experiences', { provider_id: providerId })).map(row => row.experience_id))
@@ -294,6 +302,7 @@ export async function updateProviderProfile(
   const hasMajorChange =
     (data.business_name !== undefined && data.business_name !== currentVersion.business_name) ||
     (data.craft_type !== undefined && data.craft_type !== currentVersion.craft_type) ||
+    (craftName !== undefined && craftName !== String(currentVersion.craft_name ?? '')) ||
     (data.business_registration !== undefined && data.business_registration !== currentVersion.business_registration_number) || certificateChanged
 
   let verification_status = provider.verification_status
@@ -331,6 +340,7 @@ export async function updateProviderProfile(
     const changes: Record<string, string> = {}
     if (data.business_name !== undefined) changes.business_name = data.business_name
     if (data.craft_type !== undefined) changes.craft_type = data.craft_type
+    if (craftName !== undefined) changes.craft_name = craftName
     if (data.business_registration !== undefined) changes.business_registration_number = data.business_registration
     if (data.artisan_names !== undefined) changes.artisan_names = JSON.stringify(data.artisan_names)
     if (data.location_address !== undefined) changes.location_address = data.location_address
@@ -353,6 +363,7 @@ export async function updateProviderProfile(
       business_registration_number: versionChanges.business_registration_number ?? currentVersion.business_registration_number,
       business_name: versionChanges.business_name ?? currentVersion.business_name,
       craft_type: versionChanges.craft_type ?? currentVersion.craft_type,
+      craft_name: versionChanges.craft_name ?? currentVersion.craft_name ?? '',
       artisan_names: versionChanges.artisan_names ?? currentVersion.artisan_names,
       location_address: versionChanges.location_address ?? currentVersion.location_address,
       description: versionChanges.description ?? currentVersion.description,
@@ -386,6 +397,8 @@ export async function updateProviderProfile(
   // Public workshop facts: one keyed write on provider_profiles, inside the provider:<id> lock held by this function.
   const publicFacts: Record<string, string> = {}
   if (data.parking_note !== undefined) publicFacts.parking_note = data.parking_note.trim()
+  // H11: an emptied list is saved as '[]' (not NULL), so the old parking_note does not come back.
+  if (extraInfo !== undefined) publicFacts.extra_info = JSON.stringify(extraInfo)
   if (data.founded_year !== undefined) publicFacts.founded_year = data.founded_year === null ? '' : String(data.founded_year)
   if (data.highlights !== undefined) publicFacts.highlights = data.highlights?.length ? JSON.stringify(data.highlights.map(item => item.sub ? { title: item.title, sub: item.sub } : { title: item.title })) : ''
   if (Object.keys(publicFacts).length) (await repository.updateWhere('provider_profiles', { provider_id: providerId }, publicFacts))

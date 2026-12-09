@@ -9,7 +9,7 @@ import { ExperienceCancellationField, ExperienceDiscountsField } from './Experie
 import ExperienceChip from './ExperienceChip'
 import ExperienceLocationField from './ExperienceLocationField'
 import ExperienceImagesField, { type ExperienceImageItem } from './ExperienceImagesField'
-import { SuitableCard, InclusionsCard, ChildPolicyField } from './ExperienceContentFields'
+import { SuitableCard, InclusionsCard, ExtraInfoPolicyField } from './ExperienceContentFields'
 import ExperienceUnitInput from '@/app/ui-v3/ExperienceUnitInput'
 import HighlightsField from '@/app/ui-v3/HighlightsField'
 import { parseWholeNumber } from '@/lib/prf/number-format'
@@ -33,6 +33,8 @@ interface Props {
   onPolicy: (v: CancellationPolicy) => void; onGroup: (v: DiscountRule[]) => void; onSpecial: (v: DiscountRule[]) => void
   /** Kept in the props for the pages; the design has no "Nghề và làng nghề" box any more. */
   craftLine?: string
+  /** After a save attempt that was stopped by "Thông tin thêm": show the error of every row. */
+  showExtraErrors?: boolean
 }
 
 // The five stored values of the data model (decision 21/11), with the names of the design.
@@ -103,7 +105,7 @@ export default function ExperienceFormBody(p: Props) {
       <SectionHeading id="policy-title">Chính sách</SectionHeading>
       <div className="v3h3-row">Đặt trước ít nhất <input id="experience-field-6" className="v3h3-num" type="number" required min={0} aria-label="Số giờ đặt trước" value={formData.notice_period_hours} onChange={number('notice_period_hours')} /> giờ</div>
       <ExperienceCancellationField policy={p.policy} onPolicy={p.onPolicy} />
-      <ChildPolicyField value={p.content} onChange={p.setContent} />
+      <ExtraInfoPolicyField value={p.content} onChange={p.setContent} showErrors={p.showExtraErrors} />
       <div className="v3h3-grid2">
         <div className="v3x-fact"><span>Giữ chỗ chờ thanh toán</span><strong>{PROVIDER_HOLD_HOURS} giờ</strong></div>
         <div className="v3x-fact"><span>Thanh toán</span><strong>Trực tiếp cho xưởng</strong></div>

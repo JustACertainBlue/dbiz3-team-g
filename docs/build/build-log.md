@@ -2174,6 +2174,16 @@ The full text of the six drafts stays in git history (last draft commit `e65cfb7
 | Old → new asserts | `tests/fixtures/mockup-v3/provider-screens.json` screen 32: removed the required string "✦ Nhờ AI mô tả" (item A8). `v3-provider-mockup-blocks.test.ts`: the form props `aiRefining, aiDraft, onAiRefine, onApplyDraft, onDismissDraft` removed (the component no longer has them). No other assert changed |
 | Checks | `npm run lint` clean; `npm test` 404 files passed, 7 skipped (2924 passed, 37 skipped); `npm run build` OK; `HAB_LOCAL_PG_URL=…/hab_egress_e1 npm run test:postgres:local` (default 20 runs) 14 passed (1 skipped; the scratch database was created and migrated on the local Postgres.app only). **Not done:** no browser check at 1440 px (the app needs a seeded and provisioned database; not set up), so the legend fix and the footer rest on CSS and render tests, not on a screenshot. Nothing pushed |
 
+### Entry 160: 9/12 Claude Code + human — A1: remove the "Bạn là:" role picker from /login, screen 15 (`fix/auth-login-role`)
+
+| Field | Value |
+|---|---|
+| Path and agent | A (Claude Code, Claude Sonnet 5.5); requested by linhkhanh-vu. Rebased onto `origin/main` 9d3af8b. Not pushed. |
+| Change | `src/app/login/page.tsx`: removed the `who` state, the `<fieldset className="av3-roles">` and the "Xưởng nghề" foot sentence; the foot sentence of "Công ty lữ hành" stays word for word. `auth-v3.css`: removed `.av3-roles*`, `.av3-role*` and their mobile override. |
+| Why it is safe | `who` was never sent: `/api/auth/login` receives `email`, `password`, `remember` only; role and redirect come from the stored account (`identityForUser`, `workspacePath`). Locked, unapproved and temporary-password refusals are server side and unchanged. Nothing under `src/lib/auth/`, the API routes or `docs/spec/` was touched. |
+| Tests | Fixture `tests/fixtures/v3-account-mockup-texts.json` item 15: removed "Bạn là:" and the second "Công ty lữ hành" / "Xưởng nghề". `v3-account-mockup` stayed green after that edit alone (it only checks that mockup text is present, so it cannot see a block that is still there). Added one test to `login-demo-panel.test.ts` (no "Bạn là", no `av3-roles`, no radio, email and password fields present): red first on the old code, green after. |
+| Spec | Row 49 in `ui-v3-spec-deviations.md`: AUT009 has no role picker, mockup v3 has. |
+
 ## 3. Spec issues found while building
 
 Every gap the build uncovers goes back to `docs/spec/` as an open question or a spec change. It

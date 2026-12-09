@@ -21,8 +21,6 @@ function LoginForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  // png/15 "Bạn là": only changes the hint under the button. The sign-in itself needs email and password only.
-  const [who, setWho] = useState<'agency' | 'workshop'>('agency')
   const [busy, setBusy] = useState(false)
   const hydrated = useHydrated()
   const [remember, setRemember] = useState(false)
@@ -54,13 +52,6 @@ function LoginForm() {
     <form className="av3-login" method="post" onSubmit={submit} noValidate={false} aria-label="Đăng nhập">
       <Link href="/explore" className="av3-link av3-login__back">‹ Tiếp tục khám phá mà không đăng nhập</Link>
       <h1 className="av3-h1">Đăng nhập</h1>
-      <fieldset className="av3-roles">
-        <legend>Bạn là:</legend>
-        <div>
-          <label className={`av3-role${who === 'agency' ? ' av3-role--on' : ''}`}><input type="radio" name="who" checked={who === 'agency'} onChange={() => setWho('agency')} />Công ty lữ hành</label>
-          <label className={`av3-role${who === 'workshop' ? ' av3-role--on' : ''}`}><input type="radio" name="who" checked={who === 'workshop'} onChange={() => setWho('workshop')} />Xưởng nghề</label>
-        </div>
-      </fieldset>
       {error && (error.code === 'INVALID_CREDENTIALS'
         ? <div className="av3-alert av3-alert--danger" role="alert"><strong>Email hoặc mật khẩu chưa đúng.</strong><p>Kiểm tra lại hoặc đặt lại mật khẩu.</p></div>
         : <div className="av3-alert av3-alert--danger" role="alert"><strong>{error.message}</strong></div>)}
@@ -75,9 +66,7 @@ function LoginForm() {
       </div>
       <button className="av3-btn av3-btn--primary" type="submit" disabled={!hydrated || busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
       <hr className="av3-login__rule" />
-      {who === 'agency'
-        ? <p className="av3-login__foot">Công ty lữ hành chưa có tài khoản? <Link href="/register" className="av3-link">Đăng ký tài khoản công ty lữ hành</Link></p>
-        : <p className="av3-login__foot">Tài khoản xưởng nghề do UBND xã cấp. Hãy đăng nhập bằng email được cấp.</p>}
+      <p className="av3-login__foot">Công ty lữ hành chưa có tài khoản? <Link href="/register" className="av3-link">Đăng ký tài khoản công ty lữ hành</Link></p>
     </form>
     {registration && <>
       <SubmittedPopup open={registration.status === 'pending'} onClose={() => setRegistration(null)} info={{ email }} />

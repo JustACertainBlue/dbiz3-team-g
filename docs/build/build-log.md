@@ -18,6 +18,15 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 161: 09/12 Copilot SDK — grounded answers, natural input and open-gap fixes (`fix/ait-discovery-safety-net`)
+
+| Field | Value |
+|---|---|
+| Change | Applied the three supplied patch series as compatibility adaptations to the current structured-state pipeline: markup sanitization and guarded input; structured unknown/place/conflict/detail fields; grounded recommendation fact ids; natural written budget amounts and unsupported-craft fallback; sentence splitting for Vietnamese numbers; and language-aware system text helpers. |
+| Checks | `npm.cmd run lint`: passed. `npx.cmd vitest run tests/unit/ait-grounded-reasons.test.ts tests/unit/ait-place-names.test.ts tests/unit/ait-rob03-markup.test.ts tests/unit/ait-item8-robustness.test.ts tests/integration/ait-natural-input.test.ts tests/integration/ait-grounded-turns.test.ts`: passed, 6 files / 60 tests. All tests used fake/local fixtures; no replay or real LLM inference was run. |
+| Patch status | Patch hunks that did not match the newer branch were applied manually against the live structured `state_update` architecture. Rejection artifacts were removed; no shared spec, data, seed, `.env.local`, or database configuration was edited. |
+| Changed files | `src/lib/ai/guard.ts`, `src/lib/ai/place-names.ts`, `src/lib/ai/system-messages.ts`, `src/lib/ai/sentences.ts`, `src/lib/ai/prompt-templates.ts`, `src/lib/ai/llm-service.ts`, `src/lib/ai/llm-turn.ts`, `src/lib/ai/postcheck.ts`, `src/lib/ai/follow-up-text.ts`, `src/lib/ai/turn-guards.ts`, `src/lib/ai/turn-validators.ts`, `src/lib/ait/conversation-delta.ts`, `src/lib/ait/conversation-delta-schema.ts`, `src/lib/ait/conversation-state.ts`, `src/lib/matching/grounded-reasons.ts`, `src/lib/matching/recommendation-service.ts`, matching/message routes and the corresponding fake-client/integration/unit tests. `scripts/db/config.mjs` remained pre-existing and untouched. |
+
 ### Entry 161: 09/12 Claude Code — Groq as second LLM provider (`feat/groq-fallback`)
 
 | Field | Value |

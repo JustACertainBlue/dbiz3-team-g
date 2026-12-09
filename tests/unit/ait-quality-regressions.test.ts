@@ -50,10 +50,27 @@ function candidate(id: string, extra: Record<string, unknown> = {}) {
   }
 }
 
-function configureReasonModel(answer: Record<string, unknown>) {
-  const runChat = vi.fn(async (_messages: CloudflareChatMessage[]) => ({
+/**
+ * Fake reason model. Reasons are structured claims, and each claim cites a fact id of its own experience
+ * (`<experience_id>#<key>`). Every criterion of the request is covered by the same fact unless `cover` is false.
+ */
+function structuredReasons(
+  texts: Record<string, string>,
+  options: { key?: string; cover?: boolean } = {},
+) {
+  const key = options.key ?? 'craft'
+  return (payload: { criteria?: Array<{ id: string }> }) => ({
+    reasons: Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, {
+      claims: [{ text, fact_id: `${id}#${key}` }],
+      criteria: options.cover === false ? [] : (payload.criteria ?? []).map(criterion => ({ criterion_id: criterion.id, fact_id: `${id}#${key}` })),
+    }])),
+  })
+}
+
+function configureReasonModel(answer: Record<string, unknown> | ((payload: { criteria?: Array<{ id: string }> }) => Record<string, unknown>)) {
+  const runChat = vi.fn(async (messages: CloudflareChatMessage[]) => ({
     success: true,
-    text: JSON.stringify(answer),
+    text: JSON.stringify(typeof answer === 'function' ? answer(JSON.parse(messages[1].content)) : answer),
     modelUsed: 'fake-reason-model',
   }))
   ConversationalAiService.setClients(
@@ -205,13 +222,13 @@ describe('AIT result-quality regressions', () => {
   })
 
   it('uses one batched LLM call, accepts grounded distinct reasons, and drops false distance or craft claims', async () => {
-    const runChat = configureReasonModel({
+    const runChat = configureReasonModel(structuredReasons({
       'exp-1': 'Không gian đan mây tre phù hợp với đoàn 10 khách và lịch ngày 10/12.',
       'exp-2': 'Không gian đan mây tre phù hợp với đoàn 10 khách và lịch ngày 10/12.',
       'exp-3': 'Xưởng cách điểm xuất phát 12 km.',
       'exp-4': 'Trải nghiệm gốm phù hợp với nhu cầu của đoàn.',
       'exp-5': 'Trải nghiệm này có giá 175k/khách.',
-    })
+    }))
     const recommendations = await buildWithProfile([
       candidate('exp-1'),
       candidate('exp-2'),
@@ -239,7 +256,7 @@ describe('AIT result-quality regressions', () => {
     const capturedRawReason = JSON.parse(`{
       "exp-1":"Bạn sẽ được trải nghiệm dệt mẫu vải lụa trên khung cửi gỗ, nơi bạn có thể tập đưa thoi và dập lược."
     }`)
-    configureReasonModel(capturedRawReason)
+    configureReasonModel(structuredReasons(capturedRawReason, { key: 'highlights' }))
     const silkProfile = {
       ...PROFILE,
       matching_attributes: [{ type: 'craft_preference', value: 'silk' }],
@@ -264,7 +281,7 @@ describe('AIT result-quality regressions', () => {
         "exp-1": "Bạn có thể tự tay đan sản phẩm mây tre trong buổi trải nghiệm này."
       }
     }`)
-    configureReasonModel(rawResponse)
+    configureReasonModel(structuredReasons(rawResponse.reasons))
     const result = await buildWithProfile([candidate('exp-1')], PROFILE as typeof PROFILE)
 
     expect(result.top_matches[0].explanation).toBe(rawResponse.reasons['exp-1'])

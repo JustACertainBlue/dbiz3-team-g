@@ -12,7 +12,8 @@
 import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/ai/safe-error'
 import { sessionContextFromRequest } from '@/lib/auth/session'
-import { getMatchingSession } from '@/lib/matching/session-service'
+import { getMatchingSession, getMessages } from '@/lib/matching/session-service'
+import { isVietnameseText } from '@/lib/ai/llm-service'
 import { getVerifiedCandidates } from '@/lib/matching/candidate-repo'
 import { applyHardConstraints } from '@/lib/matching/constraint-engine'
 import { rankCandidates } from '@/lib/matching/scoring-engine'
@@ -26,7 +27,7 @@ import { loadExploreRuntime } from '@/lib/explore/seed-repository'
 import { listableRows } from '@/lib/explore/v3-home'
 import { craftDisplay, matchingCardView, profileGuests } from '@/lib/matching/card-data'
 import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
-import { craftLabelVi } from '@/lib/ai/turn-guards'
+import { craftLabelFor, craftLabelVi } from '@/lib/ai/turn-guards'
 import { classifyCandidateCraft, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
 import { loadConversationState, saveConversationState } from '@/lib/ai/conversation-store'
 import { buildTourPreferenceProfile } from '@/lib/ai/extractor'
@@ -40,6 +41,7 @@ import {
 } from '@/lib/ai/pickup-locations'
 
 export async function POST(request: Request) {
+  let language: 'English' | 'Vietnamese' = 'Vietnamese'
   try {
     // Authorize before reading the body (contract: authorize → validate → read/write).
     const actor = (await sessionContextFromRequest(request))
@@ -53,6 +55,13 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Matching session access denied' }, { status: 403 })
       }
     }
+    if (body.language === 'English' || body.language === 'Vietnamese') {
+      language = body.language
+    } else if (body.session_id) {
+      const latestAgency = (await getMessages(body.session_id)).filter(message => message.sender === 'Agency').at(-1)
+      if (latestAgency?.text) language = isVietnameseText(latestAgency.text) ? 'Vietnamese' : 'English'
+    }
+    const isVi = language === 'Vietnamese'
     const sessionState = typeof body.session_id === 'string'
       ? await loadConversationState(body.session_id)
       : undefined
@@ -207,9 +216,11 @@ export async function POST(request: Request) {
           .map(candidate => classifyCandidateCraft(candidate))
           .filter((craft): craft is string => Boolean(craft))
       )]
-      const availableCrafts = availableCraftKeys.map(craftLabelVi)
+      const availableCrafts = availableCraftKeys.map(craft => craftLabelFor(craft, isVi))
       const availableCraftsText = availableCrafts.length > 0
-        ? `Hiện hệ thống đang có các nghề: ${availableCrafts.join(', ')}.`
+        ? (isVi
+          ? `Hiện hệ thống đang có các nghề: ${availableCrafts.join(', ')}.`
+          : `The platform currently has these crafts: ${availableCrafts.join(', ')}.`)
         : ''
 
       if (suggestionsOnly) {
@@ -241,6 +252,7 @@ export async function POST(request: Request) {
       const largestGroup = relevantCandidates.reduce((max, c) => Math.max(max, Number(c.max_participants) || 0), 0)
       const relaxation = await buildRelaxationSuggestions(budgetFreeRanked, constraints, {
         largest_group_size: enrichedCandidates.length > 0 ? largestGroup : undefined,
+        language,
       })
       return NextResponse.json({
         top_matches: [],
@@ -373,6 +385,6 @@ export async function POST(request: Request) {
     })
   } catch (err: any) {
     // Database or host details stay on the server; the browser only gets a generic text.
-    return errorResponse(err, 'matching')
+    return errorResponse(err, 'matching', undefined, language)
   }
 }

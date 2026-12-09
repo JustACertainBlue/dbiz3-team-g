@@ -98,10 +98,14 @@ async function handlePost(
       if (!isRetry) {
         const cleaned = sanitizeInput(body.text)
         if (!cleaned.ok) {
+          const isVi = isVietnameseText(String(body.text ?? ''))
           return NextResponse.json({
             error_code: 'INVALID_MESSAGE',
             error: 'Invalid message',
-            user_message: 'Tin nhắn đang trống hoặc quá dài (tối đa 2000 ký tự). Bạn vui lòng gửi lại.',
+            // ROB-03: a message that was only markup has no request left, which is a different case from empty.
+            user_message: cleaned.reason === 'no_valid_content'
+              ? (isVi ? 'Yêu cầu không hợp lệ. Bạn vui lòng nhập lại yêu cầu của đoàn bằng văn bản thường.' : 'The request is invalid. Please enter it again as normal text.')
+              : (isVi ? 'Tin nhắn đang trống hoặc quá dài (tối đa 2000 ký tự). Bạn vui lòng gửi lại.' : 'Your message is empty or too long (2000 characters at most). Please send it again.'),
           }, { status: 400 })
         }
         text = cleaned.text
@@ -112,7 +116,9 @@ async function handlePost(
         return NextResponse.json({
           error_code: 'RATE_LIMITED',
           error: 'Too many requests',
-          user_message: `Bạn gửi quá nhanh, hãy thử lại sau ${seconds} giây.`,
+          user_message: isVietnameseText(text)
+            ? `Bạn gửi quá nhanh, hãy thử lại sau ${seconds} giây.`
+            : `You are sending messages too quickly; please try again in ${seconds} seconds.`,
           retry_after_seconds: seconds,
         }, { status: 429, headers: { 'Retry-After': String(seconds) } })
       }

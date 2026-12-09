@@ -5,6 +5,11 @@ import type { BudgetScope } from './budget'
 export type SlotAction = 'keep' | 'set' | 'remove' | 'flexible'
 export type RankingPreferenceValue = 'nearest' | 'cheapest' | 'none'
 
+export interface UnsupportedCraft {
+  phrase: string
+  closest?: string
+}
+
 export interface StructuredCraftUpdate {
   action: SlotAction
   crafts: string[]
@@ -72,6 +77,18 @@ export function buildTourTurnJsonSchema(allowedCraftEnums: readonly string[]): R
         enum: ['tour_matching', 'platform_guidance', 'out_of_scope', 'sensitive_or_unavailable'],
       },
       conversational_reply: { type: 'string' },
+      unknown_place: { type: 'string' },
+      requirement_conflict: { type: 'array', items: { type: 'string' }, maxItems: 4 },
+      place_detail_topic: { type: 'string' },
+      unsupported_craft: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['phrase'],
+        properties: {
+          phrase: { type: 'string' },
+          closest: { type: ['string', 'null'] },
+        },
+      },
       state_update: {
         type: 'object',
         additionalProperties: false,

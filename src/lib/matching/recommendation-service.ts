@@ -2,6 +2,7 @@ import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm
 import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
 import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 import { CATALOG_CRAFTS, classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
+import { composeGroundedReason, unconfirmedSentence, validFactIds, type CriterionEntry } from './grounded-reasons'
 
 export interface RecommendationItem {
   experience_id: string
@@ -310,14 +311,24 @@ async function generateReasons(items: any[], profile: any): Promise<Map<string, 
 
   try {
     const crafts = currentCrafts(profile)
+    const requirements = requirementsFor(profile, crafts)
+    const criteria: CriterionEntry[] = [
+      ...(typeof requirements.group_size === 'number' ? [{ id: 'group_size', label: `số khách ${requirements.group_size}` }] : []),
+      ...(typeof requirements.budget_per_person === 'number' ? [{ id: 'budget', label: `ngân sách tối đa ${requirements.budget_per_person.toLocaleString('vi-VN')}` }] : []),
+    ]
     const generated = await ConversationalAiService.generateRecommendationReasons({
-      customer_requirements: requirementsFor(profile, crafts),
+      customer_requirements: requirements,
+      criteria,
       experiences: items.map(item => ({ experience_id: item.experience_id, facts: factsFor(item) })),
     })
     const usedReasons = new Set<string>()
     for (const item of items) {
-      const reason = generated[item.experience_id]
-      if (reason) reasons.set(item.experience_id, acceptedReason(reason, item, crafts, usedReasons))
+      const raw = generated[item.experience_id]
+      if (!raw) continue
+      const composed = composeGroundedReason(raw, validFactIds(item.experience_id, factsFor(item)), criteria)
+      if (composed.claims.length === 0) continue
+      const sentence = [composed.claims.join(' '), unconfirmedSentence(composed.unconfirmed)].filter(Boolean).join(' ')
+      if (sentence) reasons.set(item.experience_id, acceptedReason(sentence, item, crafts, usedReasons))
     }
   } catch (error) {
     if (!(error instanceof AiServiceUnavailableError)) throw error
@@ -397,7 +408,7 @@ export async function buildRecommendations(
 export async function buildRelaxationSuggestions(
   candidates: any[],
   criteria: any,
-  options: { largest_group_size?: number } = {}
+  options: { largest_group_size?: number; language?: 'English' | 'Vietnamese' } = {}
 ): Promise<RelaxationOutput> {
   const suggestions: RelaxationSuggestion[] = []
   const budget = criteria?.max_budget_per_person
@@ -423,12 +434,18 @@ export async function buildRelaxationSuggestions(
 
   const groupSize = criteria?.group_size
   const largest = options.largest_group_size
-  let conversation_prompt =
-    'Chưa có trải nghiệm nào đạt đủ tiêu chí trên 60/100. Bạn có thể nới ngân sách hoặc khoảng cách di chuyển, hoặc đổi số khách để xem thêm lựa chọn.'
+  const en = options.language === 'English'
+  let conversation_prompt = en
+    ? 'No experience reaches the 60/100 match threshold. You can loosen the budget or travel distance, or change the group size to see more options.'
+    : 'Chưa có trải nghiệm nào đạt đủ tiêu chí trên 60/100. Bạn có thể nới ngân sách hoặc khoảng cách di chuyển, hoặc đổi số khách để xem thêm lựa chọn.'
   if (groupSize !== undefined && largest !== undefined && groupSize > largest) {
-    conversation_prompt = `Chưa có trải nghiệm nào nhận đoàn ${groupSize} khách: đoàn lớn nhất một trải nghiệm phù hợp nhận được là ${largest} khách. Bạn có thể chia đoàn hoặc giảm số khách.`
+    conversation_prompt = en
+      ? `No experience takes a group of ${groupSize}: the largest group a matching experience accepts is ${largest}. You can split the group or reduce the number of guests.`
+      : `Chưa có trải nghiệm nào nhận đoàn ${groupSize} khách: đoàn lớn nhất một trải nghiệm phù hợp nhận được là ${largest} khách. Bạn có thể chia đoàn hoặc giảm số khách.`
   } else if (suggestions[0]?.criterion === 'Budget' && cheapest !== undefined) {
-    conversation_prompt = `Chưa có trải nghiệm nào có giá trong ngân sách ${viNumber(budget)} ₫/khách. Giá thấp nhất đáp ứng các yêu cầu còn lại là ${viNumber(cheapest)} ₫/khách.`
+    conversation_prompt = en
+      ? `No experience is priced within the budget of ${budget.toLocaleString('en-US')} VND/guest. The lowest price that meets your other requirements is ${cheapest.toLocaleString('en-US')} VND/guest.`
+      : `Chưa có trải nghiệm nào có giá trong ngân sách ${viNumber(budget)} ₫/khách. Giá thấp nhất đáp ứng các yêu cầu còn lại là ${viNumber(cheapest)} ₫/khách.`
   }
 
   return {

@@ -15,8 +15,11 @@ import { loadConversationState, saveConversationState } from './conversation-sto
 import { ConversationalAiService, isVietnameseText } from './llm-service'
 import { postCheckReply, sanitizeTourMatchingIntro } from './postcheck'
 import { preCheckTurn } from './turn-validators'
-import { craftLabelVi, craftSuggestionTargets } from './turn-guards'
+import { craftLabelFor, craftLabelVi, craftSuggestionTargets } from './turn-guards'
 import { fallbackFollowUpText, followUpFieldsForProfile } from './follow-up-text'
+import { isKnownPlace } from './place-names'
+import { languageOf, placeDetailUnavailable, requirementConflictFallback, unknownPlaceNotice, unsupportedCraftFallback } from './system-messages'
+import { loadVillages } from '@/lib/db/seed-loader'
 
 export interface CraftProfile {
   craft: string
@@ -50,9 +53,9 @@ const rankingOf = (state: AitConversationState) => ({
   nearest: state.ranking_preferences?.nearest === true,
 })
 
-function finalReply(reply: string): string {
+function finalReply(reply: string, isVi = true): string {
   const cleaned = sanitizeUnsupportedFollowUpQuestions(reply).trim()
-  return postCheckReply(cleaned || 'Mình đã ghi nhận yêu cầu của đoàn.').message
+  return postCheckReply(cleaned || (isVi ? 'Mình đã ghi nhận yêu cầu của đoàn.' : 'I have noted your group request.')).message
 }
 
 export async function runLlmTurn(
@@ -63,9 +66,10 @@ export async function runLlmTurn(
   const now = systemClock
   const userTurns = messages.filter(message => message.sender?.toLowerCase() !== 'assistant')
   const latest = userTurns.at(-1)?.text ?? ''
+  const isVi = isVietnameseText(latest)
   const current = await loadConversationState(sessionId)
 
-  const pre = options.isRetry ? null : preCheckTurn(latest)
+  const pre = options.isRetry ? null : preCheckTurn(latest, isVi)
   if (pre) {
     if (pre.kind === 'reset') await saveConversationState(sessionId, emptyConversationState())
     const kept = pre.kind === 'reset' ? emptyConversationState() : current
@@ -92,8 +96,22 @@ export async function runLlmTurn(
     additionalContext: options.additionalContext,
   })
 
+  const messageLanguage = languageOf(isVi)
+  const villages = await loadVillages()
+  const unknownPlace = result.unknown_place && !isKnownPlace(result.unknown_place, villages)
+    ? result.unknown_place
+    : undefined
+  const detailNotice = result.place_detail_topic
+    ? placeDetailUnavailable(result.place_detail_topic, messageLanguage)
+    : ''
+  const conflict = result.requirement_conflict
+
   // Non-matching intents do not mutate search state, never run matching, and never emit follow-ups.
   if (result.intent !== 'tour_matching') {
+    const baseReply = detailNotice || finalReply(result.conversational_reply, isVi)
+    const reply = unknownPlace
+      ? `${unknownPlaceNotice(unknownPlace, messageLanguage)} ${baseReply}`.trim()
+      : baseReply
     return {
       extraction: {
         is_complete: false,
@@ -102,7 +120,7 @@ export async function runLlmTurn(
         follow_up_questions: [],
         follow_up_text: '',
         tour_context: applyConversationState({}, current),
-        conversational_reply: finalReply(result.conversational_reply),
+        conversational_reply: reply,
         intent: result.intent,
         missing_primary: [],
       },
@@ -122,9 +140,9 @@ export async function runLlmTurn(
   }
 
   const previousFollowUpTexts = state.previous_follow_up_texts ?? []
-  const isVi = isVietnameseText(latest)
   const language = isVi ? 'Vietnamese' : 'English'
   let followUpText = ''
+  const unsupportedCraft = result.unsupported_craft
 
   if (outcome.pickupAmbiguous && !state.origin && !state.relaxed_fields.includes('origin')) {
     if (!state.origin_clarification_asked) {
@@ -139,7 +157,7 @@ export async function runLlmTurn(
 
   if (!followUpText) {
     const followUpFields = followUpFieldsForProfile(null, state)
-    followUpText = state.craft_no_data
+    followUpText = state.craft_no_data || unsupportedCraft || conflict
       ? ''
       : fallbackFollowUpText(followUpFields, previousFollowUpTexts, language)
   }
@@ -148,18 +166,18 @@ export async function runLlmTurn(
   await saveConversationState(sessionId, state)
 
   const dateNotice = outcome.dateNotice
-  const isComplete = !dateNotice && isCompleteConversationState(state)
+  const isComplete = !dateNotice && !unsupportedCraft && !conflict && isCompleteConversationState(state)
   const tourContext = applyConversationState({}, state)
 
   const profiles: CraftProfile[] = []
-  const shouldMatch = !dateNotice
+  const shouldMatch = !dateNotice && !unsupportedCraft && !conflict
   if (shouldMatch) {
     for (const craft of craftSuggestionTargets(state)) {
       const context: TourContext = { ...tourContext, craft_preference: craft }
       delete context.craft_preferences
       profiles.push({
         craft,
-        label: craftLabelVi(craft),
+        label: craftLabelFor(craft, isVi),
         profile: await buildTourPreferenceProfile(context, exclusionsOf(state), rankingOf(state)),
       })
     }
@@ -172,8 +190,26 @@ export async function runLlmTurn(
     }
   }
 
+  const craftQuestion = unsupportedCraft
+    ? (result.conversational_reply.trim()
+      ? postCheckReply(result.conversational_reply.trim()).message
+      : unsupportedCraftFallback(
+          unsupportedCraft.phrase,
+          unsupportedCraft.closest ? craftLabelVi(unsupportedCraft.closest) : undefined,
+          messageLanguage,
+        ))
+    : ''
+  const baseReply = sanitizeTourMatchingIntro(finalReply(result.conversational_reply, isVi), state, isVi)
+  const withPlaceNotice = unknownPlace
+    ? `${unknownPlaceNotice(unknownPlace, messageLanguage)} ${[baseReply, detailNotice].filter(Boolean).join(' ')}`.trim()
+    : [baseReply, detailNotice].filter(Boolean).join(' ')
+  const conflictReply = result.conversational_reply.trim()
+    ? finalReply(result.conversational_reply, isVi)
+    : requirementConflictFallback(conflict ?? [], messageLanguage)
   const conversationalReply = dateNotice
-    ?? sanitizeTourMatchingIntro(finalReply(result.conversational_reply), state, isVi)
+    ?? (conflict
+      ? conflictReply
+      : (craftQuestion || withPlaceNotice))
 
   return {
     extraction: {

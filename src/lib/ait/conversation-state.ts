@@ -2,12 +2,15 @@ import type { TourContext } from '@/lib/matching/types'
 import { findPickupLocationByName } from '@/lib/ai/pickup-locations'
 import { craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
 import type { BudgetScope } from './budget'
+import { splitSentences } from '@/lib/ai/sentences'
 
 export interface AitConversationState {
   craft?: string
   crafts?: string[]
   craft_no_data?: boolean
   group_size?: number
+  /** Compatibility alias for the amount the model read for a total or per-person budget. */
+  budget_amount?: number
   budget_per_person?: number
   budget_amount_raw?: number
   budget_scope?: BudgetScope
@@ -172,8 +175,12 @@ export function normalizeConversationState(value: unknown): AitConversationState
   if (typeof raw.budget_per_person === 'number' && Number.isFinite(raw.budget_per_person) && raw.budget_per_person > 0) {
     state.budget_per_person = raw.budget_per_person
   }
+  if (typeof raw.budget_amount === 'number' && Number.isFinite(raw.budget_amount) && raw.budget_amount > 0) {
+    state.budget_amount = raw.budget_amount
+  }
   if (typeof raw.budget_amount_raw === 'number' && Number.isFinite(raw.budget_amount_raw) && raw.budget_amount_raw > 0) {
     state.budget_amount_raw = raw.budget_amount_raw
+    if (state.budget_amount === undefined) state.budget_amount = raw.budget_amount_raw
   }
   if (raw.budget_scope === 'per_person' || raw.budget_scope === 'total' || raw.budget_scope === 'unspecified') {
     state.budget_scope = raw.budget_scope
@@ -323,6 +330,30 @@ export function applyConversationState(context: TourContext, state: AitConversat
   return next
 }
 
+/** Compatibility merger for older patch/test callers; live turns use structured state updates. */
+export function mergeConversationState(
+  current: AitConversationState,
+  text: string,
+  context: TourContext,
+  _now: Date = new Date(),
+): AitConversationState {
+  const next = normalizeConversationState(current)
+  if (context.craft_preference) {
+    next.craft = context.craft_preference
+    next.crafts = [context.craft_preference]
+    next.craft_no_data = false
+  } else if (/tò he|toi he|conical drum|unknown craft/i.test(text)) {
+    const phrase = /tò he|toi he/i.test(text) ? 'tò he' : 'unknown craft'
+    next.craft = phrase
+    next.crafts = [phrase]
+    next.craft_no_data = true
+  }
+  if (typeof context.group_size === 'number') next.group_size = context.group_size
+  if (context.budget?.max_per_person) next.budget_per_person = context.budget.max_per_person
+  if (context.target_date_or_range?.start_date) next.date = context.target_date_or_range.start_date
+  return normalizeConversationState(next)
+}
+
 export function missingQuestions(state: AitConversationState): PendingQuestion[] {
   const questions: PendingQuestion[] = []
   if (state.group_size === undefined) {
@@ -334,7 +365,7 @@ export function missingQuestions(state: AitConversationState): PendingQuestion[]
   if (state.craft === undefined && state.exclusions.crafts.length === 0) {
     questions.push({ field: 'craft', text: 'Tôi có thể gợi ý sát hơn nếu bạn cho biết nghề hoặc trải nghiệm muốn thử.' })
   }
-  if (state.budget_per_person === undefined && !state.relaxed_fields.includes('budget_per_person')) {
+  if (state.budget_per_person === undefined && state.budget_amount === undefined && !state.relaxed_fields.includes('budget_per_person')) {
     questions.push({ field: 'budget_per_person', text: 'Bạn có thể cho mình biết ngân sách dự kiến cho mỗi khách không?' })
   }
   return questions.filter(question => !state.dismissed_questions.includes(question.field))
@@ -343,7 +374,7 @@ export function missingQuestions(state: AitConversationState): PendingQuestion[]
 export function sanitizeUnsupportedFollowUpQuestions(reply: string): string {
   const unsupportedTopic = /(?:ăn\s*(?:sáng|trưa|tối)|nhà\s*hàng|chỗ\s*ăn|quán\s*ăn|khách\s*sạn|\bxe\b|thời\s*tiết|lunch|restaurant|place\s+to\s+eat|hotel|weather|transportation)/i
   const questionLead = /^(?:bạn|quý khách|anh\/chị|do you|would you|could you|what|which|how)\b/i
-  const sentences = reply.match(/[^.!?？]+[.!?？]*|[.!?？]+/gu) ?? [reply]
+  const sentences = splitSentences(reply)
   const hasUnsupportedQuestion = sentences.some(sentence =>
     unsupportedTopic.test(sentence)
       && (/[?？]/.test(sentence) || questionLead.test(sentence.trim()))

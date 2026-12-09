@@ -254,9 +254,12 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
       }
       const reasons = Object.fromEntries(request.experiences.map(item => [
         item.experience_id,
-        `${item.facts.craft} phù hợp với đoàn và cách trung tâm Hà Nội ${item.facts.distance_km} km.`,
+        {
+          claims: [{ text: `${item.facts.craft} phù hợp với đoàn và cách trung tâm Hà Nội ${item.facts.distance_km} km.`, fact_id: `${item.experience_id}#distance_km` }],
+          criteria: [],
+        },
       ]))
-      return { success: true, text: JSON.stringify(reasons), modelUsed: 'fake-reason-model' }
+      return { success: true, text: JSON.stringify({ reasons }), modelUsed: 'fake-reason-model' }
     })
     ConversationalAiService.setClients(
       { isConfigured: () => true, runChat, fallbackModel: 'test' } as unknown as CloudflareAiClient,

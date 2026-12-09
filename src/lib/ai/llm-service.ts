@@ -14,10 +14,14 @@ import {
   ALL_CATALOG_CRAFT_ENUMS,
   CATALOG_CRAFTS,
   catalogCraftEnumsFromExperiences,
+  craftTypeForPreference,
 } from '@/lib/matching/craft-taxonomy'
 import { systemClock } from '@/lib/booking/clock'
 import type { AitConversationState } from '@/lib/ait/conversation-state'
-import { buildTourTurnJsonSchema, type StructuredStateUpdate } from '@/lib/ait/conversation-delta-schema'
+import { buildTourTurnJsonSchema, type StructuredStateUpdate, type UnsupportedCraft } from '@/lib/ait/conversation-delta-schema'
+import { stripMarkup } from './guard'
+import { splitClauses } from './sentences'
+import { parseRawGroundedReason, validFactIds, composeGroundedReason, unconfirmedSentence, type CriterionEntry, type RawGroundedReason } from '@/lib/matching/grounded-reasons'
 import {
   validateOutOfScopeReply,
   validatePlatformGuidanceReply,
@@ -29,6 +33,29 @@ export type ConversationIntent =
   | 'platform_guidance'
   | 'out_of_scope'
   | 'sensitive_or_unavailable'
+
+export function shortLabel(value: unknown, max = 80): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const cleaned = stripMarkup(value).replace(/\s+/g, ' ').trim()
+  return cleaned ? Array.from(cleaned).slice(0, max).join('') : undefined
+}
+
+export function conflictCriteria(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const names = value.map(item => shortLabel(item, 40)).filter((name): name is string => Boolean(name))
+  return names.length >= 2 ? names.slice(0, 4) : undefined
+}
+
+function readUnsupportedCraft(raw: unknown, userText: string): UnsupportedCraft | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const record = raw as Record<string, unknown>
+  const phrase = typeof record.phrase === 'string' ? record.phrase.trim() : ''
+  if (!phrase || !userText.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(
+    phrase.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
+  )) return undefined
+  const closest = typeof record.closest === 'string' && craftTypeForPreference(record.closest) ? record.closest : undefined
+  return { phrase: phrase.slice(0, 80), ...(closest ? { closest } : {}) }
+}
 
 export interface ConversationalAiResult {
   intent: ConversationIntent
@@ -42,6 +69,10 @@ export interface ConversationalAiResult {
   modelUsed?: string
   state_update?: StructuredStateUpdate
   allowed_craft_enums?: string[]
+  unsupported_craft?: UnsupportedCraft
+  unknown_place?: string
+  requirement_conflict?: string[]
+  place_detail_topic?: string
 }
 
 export function sanitizeConversationalReply(text: string): string {
@@ -62,6 +93,27 @@ const VIETNAMESE_WORDS = /(?:^|\s)(?:khach|nguoi|ngay|khong|muon|doan|lang|trai|
 export function isVietnameseText(text: string): boolean {
   if (!text) return false
   return VIETNAMESE_CHARACTERS.test(text) || VIETNAMESE_WORDS.test(text)
+}
+
+export interface WaiverFlags {
+  origin: boolean
+  date: boolean
+  budget: boolean
+  craft: boolean
+  group_size: boolean
+  radius: boolean
+}
+
+export function detectWaivers(text: string): WaiverFlags {
+  const result: WaiverFlags = { origin: false, date: false, budget: false, craft: false, group_size: false, radius: false }
+  for (const clause of splitClauses(text)) {
+    const lower = clause.toLowerCase()
+    if (/không cần đón|không cần đón xe|no pickup/i.test(lower)) result.origin = true
+    if (/không cần ngày|linh hoạt ngày|không có ngày|no specific date|flexible date/i.test(lower)) result.date = true
+    if (/không cần ngân sách|linh hoạt ngân sách|no budget/i.test(lower)) result.budget = true
+    if (/nghề nào|không cố định nghề|any craft/i.test(lower)) result.craft = true
+  }
+  return result
 }
 
 export class AiServiceUnavailableError extends Error {
@@ -123,8 +175,9 @@ export class ConversationalAiService {
 
   static async generateRecommendationReasons(input: {
     customer_requirements: Record<string, unknown>
+    criteria: CriterionEntry[]
     experiences: Array<{ experience_id: string; facts: Record<string, unknown> }>
-  }): Promise<Record<string, string>> {
+  }): Promise<Record<string, RawGroundedReason>> {
     if (!this.client.isConfigured() && this.fallbackProviders().length === 0) throw new AiServiceUnavailableError()
 
     const { buildRecommendationReasonsPrompt } = await import('./prompt-templates')
@@ -159,9 +212,11 @@ export class ConversationalAiService {
       ? record.reasons as Record<string, unknown>
       : record
 
-    const reasons: Record<string, string> = {}
+    const reasons: Record<string, RawGroundedReason> = {}
     for (const [id, reason] of Object.entries(source)) {
-      if (typeof reason === 'string' && reason.trim()) reasons[id] = reason.trim()
+      if (!input.experiences.some(item => item.experience_id === id)) continue
+      const parsedReason = parseRawGroundedReason(reason)
+      if (parsedReason) reasons[id] = parsedReason
     }
     return reasons
   }
@@ -393,6 +448,9 @@ export class ConversationalAiService {
         quota_status: quotaStatus,
         usedLlm: true,
         modelUsed: aiResponse.modelUsed,
+        unknown_place: shortLabel(parsed.unknown_place),
+        place_detail_topic: shortLabel(parsed.place_detail_topic),
+        requirement_conflict: conflictCriteria(parsed.requirement_conflict),
       }
     }
 
@@ -406,8 +464,14 @@ export class ConversationalAiService {
       quota_status: quotaStatus,
       usedLlm: true,
       modelUsed: aiResponse.modelUsed,
-      state_update: parsed.state_update,
+      state_update: parsed.conversation_delta
+        ? this.legacyStateUpdate(parsed.conversation_delta)
+        : parsed.state_update,
       allowed_craft_enums: allowedCraftEnums,
+      unsupported_craft: readUnsupportedCraft(parsed.unsupported_craft, rawLatestUserMsg),
+      unknown_place: shortLabel(parsed.unknown_place),
+      requirement_conflict: conflictCriteria(parsed.requirement_conflict),
+      place_detail_topic: shortLabel(parsed.place_detail_topic),
     }
   }
 
@@ -440,12 +504,58 @@ export class ConversationalAiService {
       || Array.isArray(value)
       || !['tour_matching', 'platform_guidance', 'out_of_scope', 'sensitive_or_unavailable'].includes(value.intent)
       || typeof value.conversational_reply !== 'string'
-      || !value.state_update
-      || typeof value.state_update !== 'object'
-      || Array.isArray(value.state_update)
+      || (!value.state_update && !value.conversation_delta)
+      || (value.state_update && (typeof value.state_update !== 'object' || Array.isArray(value.state_update)))
     ) {
       throw new Error('Invalid structured AIT response')
     }
+  }
+
+  private static legacyStateUpdate(delta: unknown): StructuredStateUpdate {
+    const keep = {
+      action: 'keep' as const,
+      crafts: [] as string[],
+      unsupported_craft: null as string | null,
+    }
+    const state: StructuredStateUpdate = {
+      craft: { ...keep },
+      group_size: { action: 'keep', value: null },
+      date: { action: 'keep', expr: null },
+      budget: { action: 'keep', amount_vnd: null, scope: 'unspecified' },
+      pickup: { status: 'keep', area: null, other_text: null },
+      ranking_preference: { action: 'keep', value: 'none' },
+      radius_km: { action: 'keep', value: null },
+      excluded_crafts: [],
+    }
+    if (!delta || typeof delta !== 'object' || Array.isArray(delta)) return state
+    const record = delta as Record<string, unknown>
+    const craft = record.craft
+    if (craft && typeof craft === 'object' && !Array.isArray(craft)) {
+      const c = craft as Record<string, unknown>
+      if (c.action === 'set' && Array.isArray(c.value)) {
+        state.craft = { action: 'set', crafts: c.value.filter((item): item is string => typeof item === 'string'), unsupported_craft: null }
+      } else if (c.action === 'clear') state.craft = { action: 'remove', crafts: [], unsupported_craft: null }
+    }
+    const group = record.group_size
+    if (group && typeof group === 'object' && !Array.isArray(group)) {
+      const g = group as Record<string, unknown>
+      if (g.action === 'set' && typeof g.value === 'number') state.group_size = { action: 'set', value: g.value }
+    }
+    const budget = record.budget
+    if (budget && typeof budget === 'object' && !Array.isArray(budget)) {
+      const b = budget as Record<string, unknown>
+      if (b.action === 'set' && b.value && typeof b.value === 'object' && !Array.isArray(b.value)) {
+        const v = b.value as Record<string, unknown>
+        if (typeof v.amount === 'number' && (v.scope === 'per_person' || v.scope === 'group_total')) {
+          state.budget = {
+            action: 'set',
+            amount_vnd: v.amount,
+            scope: v.scope === 'group_total' ? 'total' : 'per_person',
+          }
+        }
+      }
+    }
+    return state
   }
 
   private static extractReplyText(raw: string): string | null {

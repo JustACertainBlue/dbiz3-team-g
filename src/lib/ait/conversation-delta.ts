@@ -23,6 +23,35 @@ function removeRelaxed(relaxed: string[], field: string): string[] {
   return relaxed.filter(item => item !== field)
 }
 
+/** Compatibility shape validator for structured budget delta integrations. */
+export function validateConversationDelta(
+  delta: unknown,
+  _rawText?: string,
+  _allowedCrafts?: readonly string[],
+  _state?: AitConversationState,
+): { accepted: Record<string, any>; unsupported: Record<string, any>; rejected: Array<{ slot: string; reason: string }> } {
+  const accepted: Record<string, any> = {}
+  const unsupported: Record<string, any> = {}
+  const rejected: Array<{ slot: string; reason: string }> = []
+  if (!isRecord(delta)) return { accepted, unsupported, rejected }
+  const budget = delta.budget
+  if (isRecord(budget) && budget.action === 'set') {
+    const value = budget.value
+    if (
+      isRecord(value)
+      && typeof value.amount === 'number'
+      && Number.isFinite(value.amount)
+      && value.amount > 0
+      && (value.scope === 'per_person' || value.scope === 'group_total')
+    ) {
+      accepted.budget = budget
+    } else {
+      rejected.push({ slot: 'budget', reason: 'invalid_budget_shape' })
+    }
+  }
+  return { accepted, unsupported, rejected }
+}
+
 /**
  * Applies an LLM-produced structured state update using ONLY:
  * 1) closed schema/enum and range validation (no raw_span or regex text matching),
@@ -158,6 +187,7 @@ export function applyStructuredStateUpdate(
         : 'unspecified'
       if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
         next.budget_amount_raw = Math.round(amount)
+        next.budget_amount = Math.round(amount)
         next.budget_scope = scope
         const normalized = normalizeBudgetVnd(amount, scope, next.group_size)
         next.budget_basis = normalized.basis
@@ -172,6 +202,7 @@ export function applyStructuredStateUpdate(
       }
     } else if (action === 'remove' || action === 'flexible') {
       delete next.budget_per_person
+      delete next.budget_amount
       delete next.budget_amount_raw
       delete next.budget_scope
       delete next.budget_basis

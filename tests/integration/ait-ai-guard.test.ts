@@ -68,6 +68,27 @@ describe('guard before the model is called', () => {
     expect(demoRepository().all('matching_messages').find(row => row.matching_session_id === id)?.text).toBe('Đoàn 10 khách')
   })
 
+  it('ROB-03: HTML is stripped before storing and before the model, and the real request is still answered', async () => {
+    const id = await newSession()
+    const model = installFakeModel({ extracted_context: { group_size: 12 } })
+    const response = await send(id, '<script>alert(1)</script>Đoàn 12 khách <img src=x onerror=alert(1)> muốn làm gốm')
+    expect(response.status).toBe(201)
+    expect(demoRepository().all('matching_messages').find(row => row.matching_session_id === id)?.text).toBe('Đoàn 12 khách muốn làm gốm')
+    const sent = JSON.stringify(model.mock.calls)
+    expect(sent).not.toMatch(/<script|onerror|<img/)
+  })
+
+  it('ROB-03: a message with only markup is "invalid request", not stored, and the model is not called', async () => {
+    const id = await newSession()
+    const model = installFakeModel({})
+    const response = await send(id, '<script>alert(document.cookie)</script>')
+    expect(response.status).toBe(400)
+    expect(response.json.error_code).toBe('INVALID_MESSAGE')
+    expect(response.json.user_message).toMatch(/không hợp lệ/)
+    expect(stored(id)).toBe(0)
+    expect(model).not.toHaveBeenCalled()
+  })
+
   it('no message content is logged: accepted, refused or rate-limited', async () => {
     const id = await newSession()
     installFakeModel({ extracted_context: { group_size: 5 } })

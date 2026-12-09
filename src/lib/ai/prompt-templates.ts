@@ -127,6 +127,9 @@ CLOSED HANOI PICKUP AREAS:
 ${pickupList}
 
 STATE_UPDATE RULES:
+- If a craft cannot be mapped to the closed catalog with confidence, set top-level "unsupported_craft" with phrase and closest; never store a guessed craft.
+- Structured budget input is {amount, "scope"}: amount is positive whole VND and "scope" is "per_person" or "group_total".
+- Top-level fields: "unknown_place", "requirement_conflict", "place_detail_topic", "unsupported_craft".
 - For any non-"tour_matching" turn, keep every slot unchanged and excluded_crafts=[].
 - Per-slot actions:
   * "keep": criterion not changed or not mentioned in the latest user turn.
@@ -143,7 +146,7 @@ STATE_UPDATE RULES:
     - relative_week: {kind:"relative_week", which:"this"|"next"}
     - relative_month: {kind:"relative_month", which:"this"|"next", day?}
 - budget:
-  * Return numeric VND in amount_vnd (for ranges, use upper bound) and scope: "per_person", "total" (only when explicitly for the whole group), or "unspecified".
+  * Return numeric VND in amount_vnd (for ranges, use upper bound) and scope: "per_person", "total" (only when explicitly for the whole group), or "unspecified". The model reads natural written amounts; never divide a group total by the group size.
 - pickup:
   * Use status="keep" with area=null and other_text=null when pickup was not changed in the latest user turn.
   * Use status="specified" with area from the closed Hanoi list and other_text=null only when the user explicitly names a pickup location; NEVER invent a default.
@@ -157,9 +160,9 @@ STATE_UPDATE RULES:
 }
 
 export function buildRecommendationReasonsPrompt(): string {
-  return `Write one short, natural Vietnamese reason for each supplied experience, using only the supplied customer requirements and experience facts.
+  return `Write short, natural Vietnamese reasons for supplied experiences using only supplied facts.
 
-Return only a JSON object mapping every supplied experience_id to a reason of 1–2 sentences. Every experience has at least a name and craft; use those facts to explain its fit when no more specific detail applies.
-Connect each reason to the customer's current requirements. Make reasons distinct from one another; do not start every reason with the same phrase.
-Do not invent or alter any fact. Do not mention a craft outside the customer's current craft list. A material mentioned in a fact (for example, wood in a loom) is not a different craft. Do not state a distance, price, capacity, date, duration, or schedule unless that exact fact is supplied for the experience. Never use facts from another experience.`
+Input: customer_requirements, criteria ({id,label}), experiences ({experience_id,facts}). The fact id is experience_id + "#" + key.
+Return {"reasons":{"<experience_id>":{"claims":[{"text":"...","fact_id":"<experience_id>#<key>"}],"criteria":[{"criterion_id":"<id>","fact_id":"<experience_id>#<key>" or null}]}}}. Use null when no supplied fact confirms a criterion.
+Claims cite only facts of the same experience. Criteria use only valid fact ids or null. Never invent facility, parking, meal or other details.`
 }

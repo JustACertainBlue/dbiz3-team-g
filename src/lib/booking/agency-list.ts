@@ -3,7 +3,8 @@ import { bookingTourPill } from './list-tabs'
 // Tabs and chips of screen 05 (agency booking history, mockup 19/11). Client-safe.
 export type AgencyTab = 'upcoming' | 'pending' | 'done' | 'cancel' | 'all'
 export const AGENCY_TABS: { id: AgencyTab; label: string; statuses?: string[] }[] = [
-  { id: 'upcoming', label: 'Sắp tới', statuses: ['On hold', 'Booked'] },
+  // Includes past tours awaiting the workshop's confirmation; do not mislabel or hide them.
+  { id: 'upcoming', label: 'Chưa hoàn tất', statuses: ['On hold', 'Booked'] },
   { id: 'pending', label: 'Chờ thanh toán', statuses: ['On hold'] },
   { id: 'done', label: 'Đã hoàn thành', statuses: ['Completed'] },
   { id: 'cancel', label: 'Đã huỷ', statuses: ['Cancelled'] }, // decision 5; not in the mockup

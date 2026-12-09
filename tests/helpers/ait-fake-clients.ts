@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import { ConversationalAiService } from '@/lib/ai/llm-service'
 import { CloudflareAiClient, type CloudflareChatMessage, type LlmResponseFormat } from '@/lib/ai/cloudflare-client'
 import { OpenRouterClient } from '@/lib/ai/openrouter-client'
+import { GroqClient } from '@/lib/ai/groq-client'
 
 // Fake AI providers for tests. No test ever calls a real model API.
 
@@ -65,5 +66,5 @@ export function installFailingModel() {
 }
 
 export function restoreRealClients() {
-  ConversationalAiService.setClients(new CloudflareAiClient(), new OpenRouterClient())
+  ConversationalAiService.setClients(new CloudflareAiClient(), new OpenRouterClient(), new GroqClient())
 }

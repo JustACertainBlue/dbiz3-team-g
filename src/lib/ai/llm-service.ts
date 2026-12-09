@@ -1,5 +1,6 @@
 import { CloudflareAiClient, type CloudflareChatMessage } from './cloudflare-client'
 import { OpenRouterClient } from './openrouter-client'
+import { GroqClient } from './groq-client'
 import { QuotaManager, type QuotaStatus } from './quota-manager'
 import {
   buildSystemPrompt,
@@ -73,33 +74,74 @@ export class AiServiceUnavailableError extends Error {
 export class ConversationalAiService {
   private static client: CloudflareAiClient = new CloudflareAiClient()
   private static openRouterClient: OpenRouterClient = new OpenRouterClient()
+  private static groqClient: GroqClient = new GroqClient()
 
   static isConfigured(): boolean {
-    return this.client.isConfigured() || this.openRouterClient.isConfigured()
+    return this.client.isConfigured() || this.groqClient.isConfigured() || this.openRouterClient.isConfigured()
   }
 
-  static setClients(cloudflare?: CloudflareAiClient, openRouter?: OpenRouterClient) {
+  /** Tests pass fakes. Unless a Groq client is passed too, Groq is switched off so a real key in the environment is never used. */
+  static setClients(cloudflare?: CloudflareAiClient, openRouter?: OpenRouterClient, groq?: GroqClient) {
     if (cloudflare) this.client = cloudflare
     if (openRouter) this.openRouterClient = openRouter
+    if (groq) this.groqClient = groq
+    else if (cloudflare || openRouter) this.groqClient = { isConfigured: () => false } as unknown as GroqClient
+  }
+
+  /**
+   * Providers tried after Cloudflare, in order: Groq, then OpenRouter. A provider that is not configured is skipped, so
+   * a failed or unusable answer moves on at once instead of retrying the same provider.
+   */
+  private static fallbackProviders(): Array<{ name: 'groq' | 'openrouter'; client: GroqClient | OpenRouterClient }> {
+    return [
+      { name: 'groq' as const, client: this.groqClient as GroqClient | OpenRouterClient },
+      { name: 'openrouter' as const, client: this.openRouterClient as GroqClient | OpenRouterClient },
+    ].filter(provider => provider.client.isConfigured())
+  }
+
+  private static async runFallbackChain(
+    messages: CloudflareChatMessage[],
+    options: { response_format: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } },
+    skip: ReadonlyArray<string> = [],
+    validate?: (text: string) => boolean,
+  ): Promise<{ success: boolean; text?: string; modelUsed?: string }> {
+    for (const provider of this.fallbackProviders()) {
+      if (skip.includes(provider.name)) continue
+      let response: Awaited<ReturnType<GroqClient['runChat']>>
+      try {
+        response = await provider.client.runChat(messages, options)
+      } catch {
+        continue
+      }
+      if (response.success && response.text && (!validate || validate(response.text))) {
+        return { success: true, text: response.text, modelUsed: `${provider.name}:${response.modelUsed || 'default'}` }
+      }
+      console.warn(`[AIT] ${provider.name} failed or returned unusable output, trying the next provider.`)
+    }
+    return { success: false }
   }
 
   static async generateRecommendationReasons(input: {
     customer_requirements: Record<string, unknown>
     experiences: Array<{ experience_id: string; facts: Record<string, unknown> }>
   }): Promise<Record<string, string>> {
-    const client = this.client.isConfigured() ? this.client : this.openRouterClient
-    if (!client.isConfigured()) throw new AiServiceUnavailableError()
+    if (!this.client.isConfigured() && this.fallbackProviders().length === 0) throw new AiServiceUnavailableError()
 
-    let response: Awaited<ReturnType<typeof client.runChat>>
-    try {
-      const { buildRecommendationReasonsPrompt } = await import('./prompt-templates')
-      response = await client.runChat([
-        { role: 'system', content: buildRecommendationReasonsPrompt() },
-        { role: 'user', content: JSON.stringify(input) },
-      ], { response_format: { type: 'json_object' } })
-    } catch {
-      throw new AiServiceUnavailableError()
+    const { buildRecommendationReasonsPrompt } = await import('./prompt-templates')
+    const reasonMessages: CloudflareChatMessage[] = [
+      { role: 'system', content: buildRecommendationReasonsPrompt() },
+      { role: 'user', content: JSON.stringify(input) },
+    ]
+    const jsonMode = { response_format: { type: 'json_object' as const } }
+    let response: { success: boolean; text?: string } = { success: false }
+    if (this.client.isConfigured()) {
+      try {
+        response = await this.client.runChat(reasonMessages, jsonMode)
+      } catch {
+        response = { success: false }
+      }
     }
+    if (!response.success || !response.text) response = await this.runFallbackChain(reasonMessages, jsonMode)
     if (!response.success || !response.text) throw new AiServiceUnavailableError()
 
     let parsed: unknown
@@ -172,8 +214,8 @@ export class ConversationalAiService {
 
     // 3. Check configured LLM providers
     const canUseCloudflare = !quotaStatus.inCooldown && this.client.isConfigured()
-    const canUseOpenRouter = this.openRouterClient.isConfigured()
-    if (!canUseCloudflare && !canUseOpenRouter) {
+    const canUseFallback = this.fallbackProviders().length > 0
+    if (!canUseCloudflare && !canUseFallback) {
       throw new AiServiceUnavailableError()
     }
 
@@ -252,20 +294,14 @@ export class ConversationalAiService {
         if (aiResponse.isQuotaExhausted) {
           quotaStatus = await QuotaManager.recordQuotaExhaustion()
         }
-        console.warn('[AIT] Cloudflare AI failed or returned invalid output, checking OpenRouter fallback.')
+        console.warn('[AIT] Cloudflare AI failed or returned invalid output, trying Groq, then OpenRouter.')
         aiResponse = { success: false }
       }
     }
 
-    if (!aiResponse.success && canUseOpenRouter) {
-      const orResp = await this.openRouterClient.runChat(cfMessages, schemaMode)
-      if (orResp.success && orResp.text) {
-        aiResponse = {
-          success: true,
-          text: orResp.text,
-          modelUsed: `openrouter:${orResp.modelUsed || 'default'}`,
-        }
-      }
+    if (!aiResponse.success && canUseFallback) {
+      const fallback = await this.runFallbackChain(cfMessages, schemaMode)
+      if (fallback.success) aiResponse = fallback
     }
 
     if (!aiResponse.success || !aiResponse.text) {
@@ -288,36 +324,30 @@ export class ConversationalAiService {
         { role: 'system', content: 'Your previous output did not match the JSON schema. Return ONLY valid JSON matching the schema.' },
       ]
       let retried: typeof aiResponse = { success: false }
-      if (aiResponse.modelUsed?.startsWith('openrouter:') && canUseOpenRouter) {
-        retried = await this.openRouterClient.runChat(retryMessages, schemaMode)
+      const usedProvider = aiResponse.modelUsed?.split(':')[0]
+      const usedFallback = this.fallbackProviders().find(provider => provider.name === usedProvider)
+      if (usedFallback) {
+        retried = await usedFallback.client.runChat(retryMessages, schemaMode)
       } else if (canUseCloudflare) {
         retried = await this.client.runChat(retryMessages, schemaMode)
       }
-      let retryValid = false
-      if (retried.success && retried.text) {
+      const isValid = (text: string): boolean => {
         try {
-          parsed = this.cleanAndParseJson(retried.text)
-          this.validateStructuredResponse(parsed)
-          retryValid = true
+          const candidate = this.cleanAndParseJson(text)
+          this.validateStructuredResponse(candidate)
+          parsed = candidate
+          return true
         } catch {
-          retryValid = false
+          return false
         }
       }
-      if (retryValid) {
+      if (retried.success && retried.text && isValid(retried.text)) {
         aiResponse = { ...aiResponse, text: retried.text, modelUsed: retried.modelUsed || aiResponse.modelUsed }
       } else {
-        if (aiResponse.modelUsed?.startsWith('openrouter:') || !canUseOpenRouter) {
-          throw new AiServiceUnavailableError()
-        }
-        const fallback = await this.openRouterClient.runChat(retryMessages, schemaMode)
-        if (!fallback.success || !fallback.text) throw new AiServiceUnavailableError()
-        try {
-          parsed = this.cleanAndParseJson(fallback.text)
-          this.validateStructuredResponse(parsed)
-        } catch {
-          throw new AiServiceUnavailableError()
-        }
-        aiResponse = { ...aiResponse, text: fallback.text, modelUsed: `openrouter:${fallback.modelUsed || 'default'}` }
+        // Same provider could not produce valid output twice: move on to the providers not tried yet.
+        const next = await this.runFallbackChain(retryMessages, schemaMode, usedFallback ? [usedFallback.name] : [], isValid)
+        if (!next.success || !next.text) throw new AiServiceUnavailableError()
+        aiResponse = { ...aiResponse, text: next.text, modelUsed: next.modelUsed }
       }
     }
 

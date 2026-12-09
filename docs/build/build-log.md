@@ -18,6 +18,15 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 161: 09/12 Claude Code — Groq as second LLM provider (`feat/groq-fallback`)
+
+| Field | Value |
+|---|---|
+| Change | Provider order is now Cloudflare Workers AI -> Groq -> OpenRouter. New `src/lib/ai/groq-client.ts` (OpenAI-compatible chat completions via `fetch`, no new dependency; 25 s timeout; 429 = quota; empty or truncated content = failure; gpt-oss models get `reasoning_effort: low`, a 4096-token completion budget and strict `json_schema`, other models get plain JSON mode). `llm-service.ts` uses one `runFallbackChain` for the turn, the invalid-JSON retry and the recommendation reasons; an unconfigured provider (no `GROQ_API_KEY`) is skipped. `setClients` switches Groq off unless a Groq client is passed, so a real key in the environment is never used by tests. Error text from Groq is never returned, so no response body reaches logs. |
+| Env | `GROQ_API_KEY` (empty = Groq skipped), `GROQ_MODEL` (default `llama-3.3-70b-versatile`; `openai/gpt-oss-20b` also works), optional `GROQ_FALLBACK_MODELS`. Added to `.env.example`; no key in any file. |
+| Checks | New `tests/unit/groq-fallback.test.ts` (fake clients and a stubbed `fetch` only): Cloudflare 429 -> Groq without calling OpenRouter; Cloudflare + Groq fail -> OpenRouter; no Groq key -> OpenRouter; Groq invalid JSON -> one retry then OpenRouter; all fail -> unavailable error; key tolerance; timeout. `npm test`: 436 files passed, 10 skipped; `npm run lint`: passed. No real inference or replay. |
+| Changed files | `src/lib/ai/groq-client.ts` (new), `src/lib/ai/llm-service.ts`, `tests/helpers/ait-fake-clients.ts`, `tests/unit/groq-fallback.test.ts` (new), `.env.example`, `docs/build/build-log.md`. |
+
 ### Entry 160: 09/12 Copilot SDK — AIT regression cleanup after M6/M3 (`working tree`)
 
 | Field | Value |

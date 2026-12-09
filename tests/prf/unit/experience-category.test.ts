@@ -40,7 +40,7 @@ describe('#88 spec-PRF FR-006 | Experience category is the 5-value enum', () => 
     const res = await postExperienceRoute(request('POST', 'http://localhost:3000/api/prf/experience', experience('Ceramics')))
     expect(res.status).toBe(400)
     const json = await res.json()
-    expect(json.error).toBe(`Invalid category: use one of ${CATEGORIES.join(', ')}`)
+    expect(json.error).toBe('Loại hoạt động không hợp lệ.')
   })
 
   it('FR-006 (error): PATCH with category "Ceramics" answers 400 and leaves the Experience unchanged', async () => {
@@ -50,7 +50,7 @@ describe('#88 spec-PRF FR-006 | Experience category is the 5-value enum', () => 
       { params: { experienceId: 'exp-test-001' } },
     )
     expect(res.status).toBe(400)
-    expect((await res.json()).error).toBe(`Invalid category: use one of ${CATEGORIES.join(', ')}`)
+    expect((await res.json()).error).toBe('Loại hoạt động không hợp lệ.')
     expect(demoRepository().find('experiences', row => row.experience_id === 'exp-test-001')?.category).toBe(before)
   })
 })

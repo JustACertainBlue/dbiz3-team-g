@@ -1,21 +1,27 @@
 'use client'
-// Screens 32 (EXP069 add, EXP070 edit): the sections of mockup 32 in its order (hab-mockup-v3/source/FormTraiNghiem.dc.html):
-// Thông tin chung · Ảnh trải nghiệm · Điểm nổi bật của trải nghiệm · Về trải nghiệm này · Giá & ca trải nghiệm ·
-// Bao gồm & tiện ích · Chính sách của xưởng. Shared by the add and the edit page; the page keeps state, save and rules.
-// Not shown (no column to store them): "Câu hỏi thường gặp", the "Rất được đoàn khách ưa thích" chips, "Người hướng dẫn",
-// child ages, and the editable "Các ca trong ngày" (read only here).
+// Screens 32 (EXP069 add, EXP070 edit) on the design of 07/12/2026 (02-sua-trai-nghiem.html): Thông tin chung · Ảnh · Điểm nổi bật ·
+// Giới thiệu · Giá và ca · Bao gồm · Chính sách. Shared by the add and the edit page; the page keeps state, save and rules.
+// Not shown (no column to store them): "Câu hỏi thường gặp", "Người hướng dẫn", child ages. "Loại hoạt động" (H4): chips of the five
+// stored values, one or more at once, plus a "Khác" chip that opens a text box (`category_other`; null = the chip is off).
 import React from 'react'
+import SectionHeading from '@/app/ui-v3/SectionHeading'
 import { ExperienceCancellationField, ExperienceDiscountsField } from './ExperienceTermsField'
+import ExperienceChip from './ExperienceChip'
 import ExperienceLocationField from './ExperienceLocationField'
 import ExperienceImagesField, { type ExperienceImageItem } from './ExperienceImagesField'
-import { HighlightsCard, SuitableCard, InclusionsCard, ChildPolicyField } from './ExperienceContentFields'
+import { SuitableCard, InclusionsCard, ExtraInfoPolicyField, FaqCard } from './ExperienceContentFields'
+import ExperienceUnitInput from '@/app/ui-v3/ExperienceUnitInput'
+import HighlightsField from '@/app/ui-v3/HighlightsField'
+import { parseWholeNumber } from '@/lib/prf/number-format'
+import { CATEGORY_OTHER_MAX } from '@/lib/prf/experience-categories'
 import ExperienceSlotsField, { type SlotLine } from './ExperienceSlotsField'
 import { PROVIDER_HOLD_HOURS } from '@/lib/provider/hold-hours'
 import type { ContentForm } from '@/lib/prf/experience-content-form'
 import type { CancellationPolicy, DiscountRule } from '@/lib/prf/experience-terms'
+import './experience-form.css'
 
 export interface ExperienceFormData {
-  name: string; category: string; duration_minutes: number; price_per_person: number; max_participants: number; notice_period_hours: number
+  name: string; categories: string[]; category_other: string | null; duration_minutes: number; price_per_person: number; max_participants: number; notice_period_hours: number
   experience_location_address: string; cancellation_rules_text: string; description: string
 }
 interface Props {
@@ -25,88 +31,87 @@ interface Props {
   slots: SlotLine[]; setSlots: (next: SlotLine[]) => void; slotMode: 'create' | 'edit'
   policy: CancellationPolicy; group: DiscountRule[]; special: DiscountRule[]
   onPolicy: (v: CancellationPolicy) => void; onGroup: (v: DiscountRule[]) => void; onSpecial: (v: DiscountRule[]) => void
-  /** Read only "Gốm sứ · Làng Bát Tràng" (GET /api/prf/provider/:id/craft-line). */
+  /** Kept in the props for the pages; the design has no "Nghề và làng nghề" box any more. */
   craftLine?: string
+  /** After a save attempt that was stopped by "Thông tin thêm": show the error of every row. */
+  showExtraErrors?: boolean
 }
 
-// Screen 32 (mockup): one card per Experience type; the stored values are the five of the data model (decision 21/11).
-const CATEGORY_CARDS = [
-  { value: 'Workshop/Hands-on', title: 'Tự tay làm', sub: 'Khách được hướng dẫn và làm sản phẩm' },
-  { value: 'Sightseeing', title: 'Tham quan làng nghề / Lò nung cổ', sub: 'Khách đi xem xưởng và lò nung' },
-  { value: 'Culinary/Tasting', title: 'Ẩm thực làng nghề & Trà đạo', sub: 'Khách thưởng thức món và trà của làng nghề' },
-  { value: 'Cultural Show', title: 'Xem biểu diễn', sub: 'Khách xem nghệ nhân trình diễn' },
-  { value: 'Combo', title: 'Combo Trọn gói Trải nghiệm', sub: 'Gộp nhiều hoạt động trong một chuyến' },
+// The five stored values of the data model (decision 21/11), with the names of the design.
+const CATEGORIES = [
+  { value: 'Workshop/Hands-on', label: 'Tự tay làm' },
+  { value: 'Sightseeing', label: 'Tham quan xưởng, lò nung' },
+  { value: 'Culinary/Tasting', label: 'Ẩm thực, trà' },
+  { value: 'Cultural Show', label: 'Xem biểu diễn' },
+  { value: 'Combo', label: 'Trọn gói' },
 ] as const
+export const DESCRIPTION_COUNTER = 1000 // shown as n/1000; counted, not enforced (spec-EXP has no limit on the Experience description)
 
-const Heading = ({ title, hint }: { title: string; hint?: string }) => <div className="prf-section-heading"><div><h2 className="pv3-sec-h">{title}</h2>{hint && <p className="prf-field-helper">{hint}</p>}</div></div>
-const Locked = ({ on }: { on: boolean }) => on ? <span className="prf-badge prf-badge-warning" style={{ marginLeft: '0.5rem' }}>Đang khóa</span> : null
+const Req = () => <span className="v3x-req">*</span>
 
 export default function ExperienceFormBody(p: Props) {
   const { formData, setFormData, hasActiveBookings: locked } = p
   const set = <K extends keyof ExperienceFormData>(key: K, value: ExperienceFormData[K]) => setFormData({ ...formData, [key]: value })
-  return <div className="pv3-stack">
-    <div className="prf-section-card">
-      <Heading title="Thông tin chung" />
-      <div className="pv3-grid2">
-        <div className="prf-field-group"><label className="prf-label" htmlFor="experience-field-1">Tên trải nghiệm *</label>
-          <input id="experience-field-1" type="text" required value={formData.name} onChange={e => set('name', e.target.value)} className="prf-input" />
-          <span className="prf-field-helper">Ngắn gọn, bắt đầu bằng việc khách sẽ làm.</span></div>
-        <div className="prf-field-group"><label className="prf-label" htmlFor="experience-craft">Nghề và làng nghề</label>
-          <input id="experience-craft" type="text" disabled readOnly value={p.craftLine ?? ''} className="prf-input prf-input-locked" />
-          <span className="prf-field-helper">Lấy theo hồ sơ xưởng, không đổi được ở đây.</span></div>
+  const number = (key: 'price_per_person' | 'duration_minutes' | 'max_participants' | 'notice_period_hours') => (event: React.ChangeEvent<HTMLInputElement>) => set(key, parseWholeNumber(event.target.value))
+  return <>
+    <section className="v3h3-card" aria-labelledby="general-title">
+      <SectionHeading id="general-title">Thông tin chung</SectionHeading>
+      <label className="v3h3-field"><span className="v3h3-lb">Tên trải nghiệm <Req /></span>
+        <input id="experience-field-1" className="v3h3-in" type="text" required placeholder="Bắt đầu bằng việc khách sẽ làm, VD Tự đan giỏ mây" value={formData.name} onChange={e => set('name', e.target.value)} />
+      </label>
+      <div className="v3h3-field" role="group" aria-labelledby="experience-category-label">
+        <span className="v3h3-lb" id="experience-category-label">Loại hoạt động <Req /><span className="v3h3-lb__aside">Chọn một hoặc nhiều</span></span>
+        <div className="v3h3-chips">
+          {CATEGORIES.map(item => <ExperienceChip key={item.value} check on={formData.categories.includes(item.value)}
+            onToggle={() => set('categories', formData.categories.includes(item.value) ? formData.categories.filter(value => value !== item.value) : [...formData.categories, item.value])}>{item.label}</ExperienceChip>)}
+          <ExperienceChip check on={formData.category_other !== null} onToggle={() => set('category_other', formData.category_other === null ? '' : null)}>Khác</ExperienceChip>
+        </div>
+        {formData.category_other !== null && <input className="v3h3-in v3h3-in--other" aria-label="Loại hoạt động khác" placeholder="Nhập loại hoạt động khác" maxLength={CATEGORY_OTHER_MAX} value={formData.category_other} onChange={e => set('category_other', e.target.value)} />}
       </div>
-      <div className="prf-field-group" role="radiogroup" aria-labelledby="experience-category-label"><span className="prf-label" id="experience-category-label">Loại hoạt động *</span>
-        <div className="pv3-cards">{CATEGORY_CARDS.map(card => <label key={card.value} className={`pv3-card${formData.category === card.value ? ' pv3-card--on' : ''}`}>
-          <input type="radio" name="category" value={card.value} checked={formData.category === card.value} onChange={() => set('category', card.value)} />
-          <span className="pv3-card__t">{card.title}</span><span className="pv3-card__s">{card.sub}</span></label>)}</div></div>
       <ExperienceLocationField value={formData.experience_location_address} locked={locked} onChange={value => set('experience_location_address', value)} />
-    </div>
+    </section>
 
-    <div className="prf-section-card">
-      <Heading title="Ảnh trải nghiệm" hint="Ảnh đầu tiên hiện lớn nhất trên trang chi tiết. Ảnh ngang, mỗi ảnh tối đa 10 MB." />
-      <ExperienceImagesField images={p.images} onChange={p.setImages} onBusyChange={p.setUploading} />
-    </div>
+    <ExperienceImagesField images={p.images} onChange={p.setImages} onBusyChange={p.setUploading} />
 
-    <HighlightsCard value={p.content} onChange={p.setContent} />
+    <section className="v3h3-card">
+      <HighlightsField title="Điểm nổi bật của trải nghiệm" items={p.content.highlights} onChange={highlights => p.setContent({ ...p.content, highlights })} />
+    </section>
 
-    <div className="prf-section-card">
-      <Heading title="Về trải nghiệm này" />
-      <div className="prf-field-group"><label className="prf-label" htmlFor="experience-description">Mô tả *</label>
-        <textarea id="experience-description" rows={5} required value={formData.description} onChange={e => set('description', e.target.value)} className="prf-textarea" />
+    <section className="v3h3-card" aria-labelledby="intro-title">
+      <SectionHeading id="intro-title">Giới thiệu</SectionHeading>
+      <label className="v3h3-field"><span className="v3h3-lb">Mô tả <Req /><span className="v3h3-lb__aside">{formData.description.length}/{DESCRIPTION_COUNTER}</span></span>
+        <textarea id="experience-description" className="v3h3-ta" rows={4} required placeholder="Đoàn sẽ làm gì, theo thứ tự nào, mang về gì" value={formData.description} onChange={e => set('description', e.target.value)} />
+      </label>
+      <SuitableCard value={p.content} onChange={p.setContent} />
+    </section>
+
+    <section className="v3h3-card" aria-labelledby="price-title">
+      <SectionHeading id="price-title">Giá và ca</SectionHeading>
+      <div className="v3h3-grid3">
+        <label className="v3h3-field"><span className="v3h3-lb">Giá mỗi khách <Req /></span>
+          <ExperienceUnitInput id="experience-field-4" unit="₫" disabled={locked} value={formData.price_per_person} onValue={value => set('price_per_person', value)} /></label>
+        <label className="v3h3-field"><span className="v3h3-lb">Thời lượng mỗi ca <Req /></span>
+          <ExperienceUnitInput id="experience-field-3" unit="phút" disabled={locked} value={formData.duration_minutes} onValue={value => set('duration_minutes', value)} /></label>
+        <label className="v3h3-field"><span className="v3h3-lb">Tối đa mỗi ca <Req /></span>
+          <ExperienceUnitInput id="experience-field-5" unit="khách" disabled={locked} value={formData.max_participants} onValue={value => set('max_participants', value)} /></label>
       </div>
-    </div>
-    <SuitableCard value={p.content} onChange={p.setContent} />
-
-    <div className="prf-section-card">
-      <Heading title="Giá & ca trải nghiệm" />
-      <div className="pv3-grid3">
-        <div className="prf-field-group"><label className="prf-label" htmlFor="experience-field-4">Giá mỗi khách (₫) *<Locked on={locked} /></label>
-          <input id="experience-field-4" type="number" required min={1} disabled={locked} value={formData.price_per_person} onChange={e => set('price_per_person', Number(e.target.value))} className="prf-input prf-input-locked" /></div>
-        <div className="prf-field-group"><label className="prf-label" htmlFor="experience-field-3">Thời lượng mỗi ca (phút) *<Locked on={locked} /></label>
-          <input id="experience-field-3" type="number" required min={1} disabled={locked} value={formData.duration_minutes} onChange={e => set('duration_minutes', Number(e.target.value))} className="prf-input prf-input-locked" /></div>
-        <div className="prf-field-group"><label className="prf-label" htmlFor="experience-field-5">Tối đa mỗi ca (khách) *<Locked on={locked} /></label>
-          <input id="experience-field-5" type="number" required min={1} disabled={locked} value={formData.max_participants} onChange={e => set('max_participants', Number(e.target.value))} className="prf-input prf-input-locked" /></div>
-      </div>
-      <ExperienceDiscountsField group={p.group} special={p.special} onGroup={p.onGroup} onSpecial={p.onSpecial} />
-      <ExperienceSlotsField slots={p.slots} onChange={p.setSlots} duration={Number(p.formData.duration_minutes)} mode={p.slotMode} />
-    </div>
+      <ExperienceDiscountsField group={p.group} special={p.special} onGroup={p.onGroup} onSpecial={p.onSpecial} disabled={locked} />
+      <ExperienceSlotsField slots={p.slots} onChange={p.setSlots} duration={Number(formData.duration_minutes)} mode={p.slotMode} />
+    </section>
 
     <InclusionsCard value={p.content} onChange={p.setContent} />
 
-    <div className="prf-section-card">
-      <Heading title="Chính sách của xưởng" />
-      <div className="pv3-grid2">
-        <div className="prf-field-group"><label className="prf-label" htmlFor="experience-field-6">Đặt trước ít nhất (giờ) *</label>
-          <input id="experience-field-6" type="number" required min={0} value={formData.notice_period_hours} onChange={e => set('notice_period_hours', Number(e.target.value))} className="prf-input" />
-          <span className="prf-field-helper">Thời gian tối thiểu công ty lữ hành phải chốt đoàn để xưởng chuẩn bị.</span></div>
-        <div className="prf-field-group"><label className="prf-label" htmlFor="experience-hold">Giữ chỗ chờ thanh toán (giờ)</label>
-          <input id="experience-hold" type="text" disabled readOnly value={String(PROVIDER_HOLD_HOURS)} className="prf-input prf-input-locked" />
-          <span className="prf-field-helper">Hệ thống áp dụng chung cho mọi xưởng.</span></div>
-      </div>
+    <section className="v3h3-card" aria-labelledby="policy-title">
+      <SectionHeading id="policy-title">Chính sách</SectionHeading>
+      <div className="v3h3-row">Đặt trước ít nhất <input id="experience-field-6" className="v3h3-num" type="number" required min={0} aria-label="Số giờ đặt trước" value={formData.notice_period_hours} onChange={number('notice_period_hours')} /> giờ</div>
       <ExperienceCancellationField policy={p.policy} onPolicy={p.onPolicy} />
-      <ChildPolicyField value={p.content} onChange={p.setContent} />
-      <div className="prf-field-group"><label className="prf-label" htmlFor="experience-payment">Hình thức thanh toán</label>
-        <input id="experience-payment" type="text" disabled readOnly value="Thanh toán trực tiếp cho xưởng" className="prf-input prf-input-locked" /></div>
-    </div>
-  </div>
+      <ExtraInfoPolicyField value={p.content} onChange={p.setContent} showErrors={p.showExtraErrors} />
+      <div className="v3h3-grid2">
+        <div className="v3x-fact"><span>Giữ chỗ chờ thanh toán</span><strong>{PROVIDER_HOLD_HOURS} giờ</strong></div>
+        <div className="v3x-fact"><span>Thanh toán</span><strong>Trực tiếp cho xưởng</strong></div>
+      </div>
+    </section>
+
+    <FaqCard value={p.content} onChange={p.setContent} showErrors={p.showExtraErrors} />
+  </>
 }

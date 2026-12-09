@@ -13,12 +13,12 @@ describe('T028 | bookingActions (FR-007 matrix)', () => {
     expect(bookingActions('On hold', before, START, 'provider')).toEqual({ confirm: true, update: true, cancel: true, mark_arrival: false })
   })
 
-  it('Booked and now < start_at → Update, Cancel enabled; Mark Group Arrival disabled (BR-017)', () => {
-    expect(bookingActions('Booked', before, START, 'provider')).toEqual({ confirm: false, update: true, cancel: true, mark_arrival: false })
+  it('Booked and now < start_at → Cancel enabled, no Update (H12); Mark Group Arrival disabled (BR-017)', () => {
+    expect(bookingActions('Booked', before, START, 'provider')).toEqual({ confirm: false, update: false, cancel: true, mark_arrival: false })
   })
 
-  it('Booked and now >= start_at (equal included) → Update, Cancel, Mark Group Arrival enabled', () => {
-    const enabled = { confirm: false, update: true, cancel: true, mark_arrival: true }
+  it('Booked and now >= start_at (equal included) → Cancel, Mark Group Arrival enabled, no Update (H12)', () => {
+    const enabled = { confirm: false, update: false, cancel: true, mark_arrival: true }
     expect(bookingActions('Booked', atStart, START, 'provider')).toEqual(enabled)
     expect(bookingActions('Booked', after, START, 'provider')).toEqual(enabled)
   })

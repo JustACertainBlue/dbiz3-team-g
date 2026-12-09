@@ -3,7 +3,7 @@ import { demoRepository } from '@/lib/demo/json-repository'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
-import { installFailingModel, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { EMPTY_STATE_UPDATE, installFailingModel, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 import { addVillageCovers } from '../helpers/village-covers'
 
 type Handler = (request: never, context?: never) => Promise<Response>
@@ -47,7 +47,15 @@ describe('messages route with the language model (fake providers only)', () => {
     expect(failed.json.tour_preference_profile ?? null).toBeNull()
     expect(count()).toBe(1)
 
-    installFakeModel({ extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: future.iso } })
+    installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+        group_size: { action: 'set', value: 10 },
+        date: { action: 'set', expr: { kind: 'absolute', day: Number(future.iso.slice(8, 10)), month: Number(future.iso.slice(5, 7)), year: Number(future.iso.slice(0, 4)) } },
+      },
+    })
     const retried = await post(POST_MESSAGES, `/api/ait/sessions/${id}/messages`, { retry: true }, { id })
     expect(retried.status).toBe(200)
     expect(retried.json.message).toBeNull()
@@ -56,7 +64,15 @@ describe('messages route with the language model (fake providers only)', () => {
 
   it('a date already behind us is reported as past, not as "no data"', async () => {
     const id = await newSession()
-    installFakeModel({ extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: '2026-10-10' } })
+    installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+        group_size: { action: 'set', value: 10 },
+        date: { action: 'set', expr: { kind: 'absolute', day: 10, month: 10, year: 2026 } },
+      },
+    })
     const result = await send(id, 'Đoàn 10 khách làm gốm ngày 10/10/2026 ngân sách 500k')
     expect(result.status).toBe(201)
     expect(result.json.extraction.conversational_reply).toContain('Ngày 10/10/2026 đã qua')
@@ -68,7 +84,16 @@ describe('messages route with the language model (fake providers only)', () => {
 
   it('two crafts → one suggestion target per craft, never one merged itinerary', async () => {
     const id = await newSession()
-    installFakeModel({ extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: future.iso } })
+    installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery', 'silk'], unsupported_craft: null },
+        group_size: { action: 'set', value: 10 },
+        date: { action: 'set', expr: { kind: 'absolute', day: Number(future.iso.slice(8, 10)), month: Number(future.iso.slice(5, 7)), year: Number(future.iso.slice(0, 4)) } },
+        budget: { action: 'set', amount_vnd: 500000, scope: 'per_person' },
+      },
+    })
     const result = await send(id, `Đoàn 10 khách muốn gốm và lụa ngày ${future.dmy} ngân sách 500k`)
     expect(result.status).toBe(201)
     expect(result.json.extraction.is_complete).toBe(true)
@@ -84,7 +109,17 @@ describe('messages route with the language model (fake providers only)', () => {
 
   it('"từ Ý" is a nationality: no origin, even when the model returns it', async () => {
     const id = await newSession()
-    installFakeModel({ extracted_context: { origin: 'Ý', group_size: 12, craft_preference: 'pottery', target_date: future.iso } })
+    installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+        group_size: { action: 'set', value: 12 },
+        date: { action: 'set', expr: { kind: 'absolute', day: Number(future.iso.slice(8, 10)), month: Number(future.iso.slice(5, 7)), year: Number(future.iso.slice(0, 4)) } },
+        budget: { action: 'set', amount_vnd: 500000, scope: 'per_person' },
+        pickup: { status: 'specified', area: 'Ý', other_text: null },
+      },
+    })
     const result = await send(id, `Đoàn 12 khách từ Ý muốn làm gốm ngày ${future.dmy} ngân sách 500k`)
     expect(result.status).toBe(201)
     expect(result.json.extraction.tour_context.origin_or_route).toBeUndefined()
@@ -94,8 +129,13 @@ describe('messages route with the language model (fake providers only)', () => {
   it('matches with the available constraints while asking for the missing budget', async () => {
     const id = await newSession()
     installFakeModel({
-      extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: future.iso },
-      follow_up_questions: ['Ngân sách dự kiến cho mỗi khách là bao nhiêu?'],
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+        group_size: { action: 'set', value: 10 },
+        date: { action: 'set', expr: { kind: 'absolute', day: Number(future.iso.slice(8, 10)), month: Number(future.iso.slice(5, 7)), year: Number(future.iso.slice(0, 4)) } },
+      },
     })
     const asked = await send(id, `Đoàn 10 khách làm gốm ngày ${future.dmy}`)
     expect(asked.json.extraction.is_complete).toBe(false)
@@ -103,6 +143,13 @@ describe('messages route with the language model (fake providers only)', () => {
     expect(asked.json.tour_preference_profile).not.toBeNull()
     expect(asked.json.tour_preference_profile.hard_constraints).not.toHaveProperty('max_budget_per_person')
 
+    installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        budget: { action: 'set', amount_vnd: 500000, scope: 'per_person' },
+      },
+    })
     const answered = await send(id, 'Ngân sách 500k một khách')
     expect(answered.json.extraction.is_complete).toBe(true)
     expect(answered.json.tour_preference_profile).not.toBeNull()
@@ -127,21 +174,13 @@ describe('messages route with the language model (fake providers only)', () => {
   it('uses the LLM craft list as current state: replace, preserve on group update, add explicitly, and clear', async () => {
     const id = await newSession()
     const answers = [
-      { conversation_delta: { craft: { action: 'set', value: ['bamboo'], raw_span: 'mây tre' } } },
-      { conversation_delta: {
-        craft: { action: 'set', value: ['bamboo'], raw_span: 'Đoàn 12 khách' },
-        group_size: { action: 'set', value: 12, raw_span: 'Đoàn 12 khách' },
-      } },
-      { conversation_delta: { craft: { action: 'set', value: ['silk'], raw_span: 'Đổi sang lụa' } } },
-      { conversation_delta: { craft: { action: 'set', value: ['silk', 'embroidery'], raw_span: 'Thêm thêu' } } },
-      { conversation_delta: { craft: { action: 'set', value: [], raw_span: 'Bỏ lọc nghề' } } },
+      { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'set', crafts: ['bamboo'], unsupported_craft: null } } },
+      { state_update: { ...EMPTY_STATE_UPDATE, group_size: { action: 'set', value: 12 } } },
+      { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'set', crafts: ['silk'], unsupported_craft: null } } },
+      { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'set', crafts: ['silk', 'embroidery'], unsupported_craft: null } } },
+      { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'remove', crafts: [], unsupported_craft: null } } },
     ]
-    installFakeModel(messages => {
-      if (messages.some(message => message.content.includes('missing_fields'))) {
-        return { follow_up_text: 'Nếu bạn cho mình biết ngày đi, mình sẽ lọc sát hơn.' }
-      }
-      return answers.shift() ?? {}
-    })
+    installFakeModel(() => answers.shift() ?? {})
 
     const bamboo = await send(id, 'Tìm trải nghiệm mây tre')
     expect(bamboo.json.tour_preference_profile.matching_attributes).toContainEqual({ type: 'craft_preference', value: 'bamboo' })

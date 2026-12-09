@@ -53,7 +53,10 @@ describe('D15: screen 07 (Booked) displays next steps and ask-more blocks', () =
     expect(markup).toContain('Đến đúng giờ')
     expect(markup).toContain('Cần hỏi gì thêm?')
     expect(markup).toContain('Nhắn trực tiếp cho')
-    expect(markup).toContain('href="/messages"')
+    // A bare inbox link selects the most recent partner, not this booking's workshop (SYS-01).
+    expect(markup).not.toContain('href="/messages"')
+    expect(markup).toContain('aria-label="Nhắn tin cho xưởng"')
+    expect(markup).toContain('aria-label="Nhắn xưởng để đổi ngày hoặc số khách"')
   })
 
   it('does not show D15 blocks on screen 06 (On hold)', async () => {

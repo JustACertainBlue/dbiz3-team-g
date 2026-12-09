@@ -11,8 +11,10 @@ const experience = { experience_id: 'e1', name: 'Nặn gốm', duration_minutes:
 const hours = [1, 2, 3, 4, 5, 6].map(weekday => ({ weekday, local_start: '08:00:00', local_end: '17:00:00' })) // Sunday closed
 const slots = [{ experience_id: 'e1', start: '09:00', end: '10:00', label: 'Ca sáng', weekdays: [1, 2, 3, 4, 5, 6] }, { experience_id: 'e1', start: '14:00', end: '15:00', label: 'Ca chiều', weekdays: [1, 2, 3, 4, 5, 6] }]
 const NOW = '2026-11-30T08:00:00+07:00' // Monday
+// H8: no experience is chosen for the Provider, so these screens render as if opened from a request card (experience e1 chosen) unless a test says otherwise.
 const render = (props: Record<string, unknown> = {}) => renderToStaticMarkup(React.createElement(CreateBookingForm, {
-  providerId: 'p1', agencies: [{ agency_id: 'a1', company_name: 'Công ty A' }], experiences: [experience], slots, availability: { hours, bookings: [], nowIso: NOW }, ...props,
+  providerId: 'p1', initialAgency: { agency_id: 'a1', company_name: 'Công ty A' }, experiences: [experience], slots, availability: { hours, bookings: [], nowIso: NOW }, ...props,
+  initial: { experienceId: 'e1', ...(props.initial as object | undefined) },
 } as never))
 
 describe('#1 company combobox', () => {
@@ -20,16 +22,16 @@ describe('#1 company combobox', () => {
     const markup = render()
     expect(markup).toMatch(/<input[^>]*id="ag"[^>]*role="combobox"/)
     expect(markup).not.toMatch(/<select[^>]*id="ag"/)
-    expect(markup).toContain('placeholder="Tìm công ty lữ hành đã trò chuyện với xưởng"')
+    expect(markup).toContain('placeholder="Tìm công ty lữ hành"') // was "Tìm công ty lữ hành đã trò chuyện với xưởng" (H8)
     expect(markup).not.toContain('Chỉ hiện công ty lữ hành')
   })
   it('opens with the company of the chat link already chosen', () => {
-    expect(render({ initialAgencyId: 'a1' })).toContain('value="Công ty A"')
+    expect(render()).toContain('value="Công ty A"') // was initialAgencyId matched in the list of chatted companies (H8)
   })
-  it('no company has chatted yet: the form shows the combobox disabled with the message', () => {
-    const markup = render({ agencies: [] })
-    expect(markup).toContain('Xưởng chưa trò chuyện với công ty lữ hành nào')
-    expect(markup).toMatch(/<input[^>]*id="ag"[^>]*disabled/)
+  it('no company known yet: the box stays enabled (it searches the server); the empty text is in the list, see xuong-h8-create-form', () => {
+    const markup = render({ initialAgency: undefined })
+    expect(markup).toMatch(/<input[^>]*id="ag"[^>]*role="combobox"/)
+    expect(markup).not.toMatch(/<input[^>]*id="ag"[^>]*disabled/)
   })
 })
 
@@ -121,14 +123,14 @@ describe('edit twin (BKG144): same price fields', () => {
   it('per guest, discount % and total replace the single total field', () => {
     const markup = edit()
     expect(markup).not.toContain('Tổng giá cho cả đoàn')
-    expect(markup.match(/<input[^>]*id="pp"[^>]*>/)?.[0]).toContain('value="150000"')
+    expect(markup.match(/<input[^>]*id="pp"[^>]*>/)?.[0]).toContain('value="150.000"') // was 150000 (H8: thousands dots)
     expect(markup.match(/<input[^>]*id="dc"[^>]*>/)?.[0]).toContain('value="5"')
     expect(markup).toContain('1.425.000')
   })
   it('a stored total that is not a whole percent of the list price keeps its total (per guest = total ÷ guests, 0 %)', () => {
     const markup = edit(1400000)
-    expect(markup.match(/<input[^>]*id="pp"[^>]*>/)?.[0]).toContain('value="140000"')
-    expect(markup.match(/<input[^>]*id="dc"[^>]*>/)?.[0]).toContain('value="0"')
+    expect(markup.match(/<input[^>]*id="pp"[^>]*>/)?.[0]).toContain('value="140.000"') // was 140000 (H8)
+    expect(markup.match(/<input[^>]*id="dc"[^>]*>/)?.[0]).not.toMatch(/value="[1-9]/) // 0 % shows as an empty box with the % unit (H12)
     expect(markup).toContain('1.400.000')
   })
   it('the start-time select is the shared Select', () => {

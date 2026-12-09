@@ -3,25 +3,11 @@ import { DEMO_IDENTITIES } from '@/lib/auth/demo-session'
 import { demoRepository } from '@/lib/demo/json-repository'
 import { createBookingRequest } from '@/lib/booking/booking-request'
 import { listChats } from '@/lib/iac/chat-service'
-import { eventView, filterChats } from '@/app/messages/chat-view'
+import { filterChats } from '@/app/messages/chat-view'
 import { toSessionContext } from '@/lib/auth/session'
 import { addSlots } from '../helpers/slots'
 
-// Screen 25 (UI v3): the request card, and one pill per status change (decision #6).
-describe('chat pills for Booking Update messages', () => {
-  const text = (label: string) => `Booking ${label}: Nặn gốm, 2026-11-24 08:30–09:30, 10 pax, 1,425,000 VND`
-  it('titles follow the status', () => {
-    expect(eventView(text('Tạm giữ')).title).toBe('Xưởng đã giữ chỗ')
-    expect(eventView(text('Đã đặt')).title).toBe('Xưởng đã nhận tiền')
-    expect(eventView(text('Hoàn tất')).title).toBe('Tour đã hoàn thành')
-    expect(eventView(text('Đã huỷ')).title).toBe('Đặt chỗ đã huỷ')
-  })
-  it('keeps the original sentence as the sub line; unknown text falls back to it', () => {
-    expect(eventView(text('Tạm giữ')).sub).toContain('Nặn gốm')
-    expect(eventView('Something else')).toEqual({ title: 'Cập nhật đặt chỗ', sub: 'Something else' })
-  })
-})
-
+// Screen 25 (UI v3): the request card. The status pills (decision #6) were removed in H6b (Entry 154).
 describe('chat list preview of a request', () => {
   beforeEach(() => { demoRepository().reset(); addSlots() })
   it('shows a sentence, not the stored JSON', async () => {

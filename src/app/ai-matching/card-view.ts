@@ -48,30 +48,21 @@ export function perGuest(price: PriceView): number | null {
   return price.kind === 'group' && price.guests > 0 ? Math.round(price.total / price.guests) : null
 }
 
-export function recommendationPriceSummary(price: PriceView | null, fallbackPerPerson: number | null) {
-  if (price?.kind === 'group') {
-    const unitPrice = perGuest(price)
-    const discounted = price.old !== null && price.old > price.total
-    return {
-      label: `Tổng cho ${price.guests} khách`,
-      primary: price.total,
-      perGuest: unitPrice !== price.total ? unitPrice : null,
-      guests: price.guests,
-      old: discounted ? price.old : null,
-      discountPercent: discounted && price.old
-        ? Math.round((price.old - price.total) / price.old * 100)
-        : null,
-    }
-  }
-
-  const amount = price?.perPerson ?? fallbackPerPerson
-  return amount === null ? null : {
+export function recommendationPriceSummary(
+  price: PriceView | null,
+  fallbackPerPerson: number | null,
+  groupSize?: number,
+) {
+  const amount = (price?.kind === 'group' ? perGuest(price) : price?.perPerson) ?? fallbackPerPerson
+  if (amount === null) return null
+  const guests = typeof groupSize === 'number' && Number.isInteger(groupSize) && groupSize > 0
+    ? groupSize
+    : null
+  return {
     label: 'Giá chỉ từ',
     primary: amount,
-    perGuest: null,
-    guests: null,
-    old: null,
-    discountPercent: null,
+    estimate: guests === null ? null : Math.round(amount * guests),
+    guests,
   }
 }
 

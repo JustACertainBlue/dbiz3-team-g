@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { confirmBookerInfo } from '@/lib/booking/booker-info'
 import { BookingError } from '@/lib/booking/create-booking'
+import { internalErrorBody } from '@/lib/log/route-error'
 
-// Screen 06 "Hoàn tất đặt chỗ": save the booker's contact and send "Công ty báo đã thanh toán" (status unchanged).
+// Screen 06 "Hoàn tất đặt chỗ": save the booker's contact and record the first report time in bookings.paid_reported_at (status unchanged).
 export async function POST(request: NextRequest, { params }: { params: { bookingId: string } }) {
   let body: unknown
   try { body = await request.json() } catch {
@@ -17,6 +18,6 @@ export async function POST(request: NextRequest, { params }: { params: { booking
     return NextResponse.json({ data: { saved: true } })
   } catch (error) {
     if (error instanceof BookingError) return NextResponse.json({ error: { code: error.code, message: error.message } }, { status: error.statusCode })
-    return NextResponse.json({ error: { code: 'BOOKING_FAILED', message: 'Thông tin chưa lưu được' } }, { status: 500 })
+    return NextResponse.json(internalErrorBody(error, { route: '/api/bkg/bookings/[bookingId]/booker-info', op: 'save booker info' }, { error: { code: 'BOOKING_FAILED', message: 'Thông tin chưa lưu được' } }), { status: 500 })
   }
 }

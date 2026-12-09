@@ -100,7 +100,7 @@ export function resultView(seed: ExploreSeed, row: Row, query: Pick<SearchQuery,
     id: experience.experience_id, name: experience.name, image: cardImage(seed, row), fallbackImage: cardFallbackImage(seed, row),
     villageId: village.village_id, villageLine: [village.name, village.district].filter(Boolean).join(', '), providerName: version.business_name,
     distance: km === null ? '' : `Cách trung tâm Hà Nội khoảng ${km.toLocaleString('vi-VN')} km`,
-    craft: rowCraft(version.craft_type, village),
+    craft: rowCraft(version.craft_type, village, version.craft_name),
     tags: [durationLabel(Number(experience.duration_minutes)), `Tối đa ${Number(experience.max_participants)} khách/ca`,
       ...(inclusions?.take_home ? ['Mang sản phẩm về'] : []), ...(Number.isFinite(notice) && experience.notice_period_hours !== '' ? [`Đặt trước ${notice} giờ`] : [])],
     highlights: parseHighlights(experience.highlights).slice(0, 3).map(item => item.title),
@@ -116,30 +116,8 @@ const splitTokens = (value: string): string[] =>
 /** Match query tokens (unaccented, case-insensitive) across row fields; any token match is kept and more matched tokens rank higher. */
 function matches(row: Row, folded: string): number {
   if (!folded) return 1
-  const tokens = splitTokens(folded)
-  if (!tokens.length) return 1
-  const name = foldText(row.experience.name)
-  const craft = foldText(`${rowCraft(row.version.craft_type, row.village)} ${craftLabel(row.version.craft_type ?? '')}`)
-  const village = foldText(row.village.name)
-  const provider = foldText(row.version.business_name ?? '')
-  const district = foldText(row.village.district ?? '')
-
-  let matched = 0
-  let fieldScore = 0
-  for (const token of tokens) {
-    const score = name.includes(token) ? 4
-      : craft.includes(token) ? 3
-        : village.includes(token) ? 2
-          : (provider.includes(token) || district.includes(token)) ? 1
-            : 0
-    if (score > 0) {
-      matched += 1
-      fieldScore += score
-    }
-  }
-  if (!matched) return 0
-  const phraseBonus = name.includes(folded) ? 10 : craft.includes(folded) ? 6 : village.includes(folded) ? 4 : 0
-  return matched * 1000 + phraseBonus + fieldScore
+  const name = foldText(row.experience.name), craft = foldText(`${rowCraft(row.version.craft_type, row.village, row.version.craft_name)} ${craftLabel(row.version.craft_type ?? '')}`), village = foldText(row.village.name)
+  return name.includes(folded) ? 3 : craft.includes(folded) ? 2 : village.includes(folded) ? 1 : 0
 }
 
 export interface Facet { value: string; label: string; n: number }
@@ -162,7 +140,7 @@ export function searchExperiences(seed: ExploreSeed, query: SearchQuery, viewer:
   const price = (row: Row) => Number(row.experience.price_per_person)
   const fits = (row: Row) => !query.guests || !query.fit || Number(row.experience.max_participants) >= query.guests
   const checks: Record<string, (row: Row) => boolean> = {
-    craft: row => !query.crafts.length || query.crafts.includes(rowCraft(row.version.craft_type, row.village)),
+    craft: row => !query.crafts.length || query.crafts.includes(rowCraft(row.version.craft_type, row.village, row.version.craft_name)),
     budget: row => (query.min === null || price(row) >= query.min) && (query.max === null || price(row) <= query.max),
     duration: row => !query.durations.length || DURATION_OPTIONS.some(option => query.durations.includes(option.value) && option.test(minutes(row))),
     fit: fits, cap15: row => !query.cap15 || Number(row.experience.max_participants) >= 15,
@@ -175,14 +153,14 @@ export function searchExperiences(seed: ExploreSeed, query: SearchQuery, viewer:
     : query.sort === 'thoi-luong' ? minutes(a.row) - minutes(b.row) || a.row.experience.name.localeCompare(b.row.experience.name, 'vi')
     : b.score - a.score)
   const count = (except: string, test: (row: Row) => boolean) => base.filter(item => passes(item.row, except) && test(item.row)).length
-  const crafts = [...new Set(base.map(item => rowCraft(item.row.version.craft_type, item.row.village)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
+  const crafts = [...new Set(base.map(item => rowCraft(item.row.version.craft_type, item.row.village, item.row.version.craft_name)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
   const villages = [...new Map(base.map(item => [item.row.village.village_id, item.row.village])).values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'))
   const page = Math.min(query.page, Math.max(1, Math.ceil(sorted.length / PAGE_SIZE)))
   return {
     total: sorted.length, page, pageSize: PAGE_SIZE,
     items: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(item => resultView(seed, item.row, query, isAgency)),
     facets: {
-      crafts: crafts.map(value => ({ value, label: value, n: count('craft', row => rowCraft(row.version.craft_type, row.village) === value) })),
+      crafts: crafts.map(value => ({ value, label: value, n: count('craft', row => rowCraft(row.version.craft_type, row.village, row.version.craft_name) === value) })),
       durations: DURATION_OPTIONS.map(option => ({ value: option.value, label: option.label, n: count('duration', row => option.test(minutes(row))) })),
       fit: query.guests ? count('fit', row => Number(row.experience.max_participants) >= query.guests!) : 0,
       cap15: count('cap15', row => Number(row.experience.max_participants) >= 15),

@@ -109,12 +109,6 @@
 .av3-login__row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .av3-login__rule { width: 100%; border: 0; border-top: 1px solid var(--color-border-default); margin: 4px 0 0; }
 .av3-login__foot { margin: 0; font: 400 16px/23px var(--font-body); }
-.av3-roles { border: 0; margin: 0; padding: 0; min-width: 0; }
-.av3-roles legend { font: 700 16px/23px var(--font-body); padding: 0; margin-bottom: 8px; }
-.av3-roles > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.av3-role { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1px solid var(--color-border-input); border-radius: 8px; font: 700 16px/24px var(--font-body); cursor: pointer; box-sizing: border-box; background: #fff; }
-.av3-role input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-brand-700); flex: none; }
-.av3-role--on { border: 2px solid var(--color-brand-700); padding: 0 13px; background: var(--color-brand-50); color: var(--color-brand-800); }
 .av3-demo { margin-top: 8px; padding: 16px; border-radius: 8px; background: var(--color-neutral-100); }
 .av3-demo strong { font: 700 15px/20px var(--font-body); }
 .av3-demo p { margin: 4px 0 12px; font: 400 13px/18px var(--font-body); color: var(--color-text-secondary); }
@@ -248,8 +242,6 @@
   .av3-rows:not(.av3-rows--wide) > div { flex-direction: column; gap: 2px; }
   .av3-rows:not(.av3-rows--wide) :is(dt, dd) { text-align: left; }
   .av3-banner--row { flex-direction: column; align-items: stretch; }
-  .av3-role { font-size: 15px; padding: 0 10px; gap: 8px; }
-  .av3-role--on { padding: 0 9px; }
   .av3-otp { gap: 8px; }
   .av3-otp input { width: 44px; height: 56px; font-size: 24px; }
   .av3-after, .av3-perks { padding: 16px; }

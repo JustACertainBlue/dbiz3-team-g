@@ -12,14 +12,16 @@ import RequestButton from './RequestButton'
 import HighlightGrid from './HighlightGrid'
 import Gallery from './Gallery'
 import { vnd } from './ExperienceCard'
+import { DateField, DateSearchForm } from './DateField'
 import { GuestsField } from './GuestsInput'
 import SlotTable from '../experiences/[id]/SlotTable'
 import PreviewLock from '@/app/provider/v3/PreviewLock'
 
 export type DetailMode = 'guest' | 'agency' | 'preview'
 
-export default function ExperienceDetailBody({ view, mode, query, slots, week, dateLong, controls }: {
+export default function ExperienceDetailBody({ view, mode, query, slots, week, dateLong, dateError = '', today, controls }: {
   view: DetailView; mode: DetailMode; query: { date: string; guests: number | null }; slots: SlotRow[]; week: string; dateLong: string
+  dateError?: string; today?: string
   /** preview: status chip, "Xem trước" chip and pencil, on the eyebrow row above the price */
   controls?: React.ReactNode
 }) {
@@ -113,17 +115,17 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
 
     <section id="lich" className="hab-band v3d-sec">
       <h2 className="v3-h2">Giá &amp; lịch trống</h2>
-      {lock(<form role="search" aria-label="Đổi ngày và số khách" className="v3-sbar v3d-change" action={`/explore/experiences/${view.id}#lich`} method="get">
-        <label className="v3-seg"><span className="v3-sv"><span className="v3-sl">Chọn ngày</span><input type="date" name="date" defaultValue={query.date} /></span></label>
+      {lock(<DateSearchForm role="search" aria-label="Đổi ngày và số khách" className="v3-sbar v3d-change" action={`/explore/experiences/${view.id}#lich`} method="get">
+        <DateField id="v3d-date" name="date" label="Chọn ngày" defaultValue={query.date} initialError={dateError} today={today} />
         <label className="v3-seg"><span className="v3-sv"><span className="v3-sl">Số khách trong đoàn</span><GuestsField id="v3d-guests" name="guests" defaultValue={query.guests ? String(query.guests) : ''} max={view.maxGuests} /></span></label>
         <button type="submit" className="v3-sbtn v3d-change__btn">Thay đổi tìm kiếm</button>
-      </form>, true)}
+      </DateSearchForm>, true)}
       <SlotTable experienceId={view.id} date={query.date} name={view.name} slots={slots} guests={query.guests} max={view.maxGuests} price={view.group.price} perGuest={view.group.perGuest} guide={view.group.guide}
         cancel={view.group.cancel} isAgency={isAgency} dateLong={dateLong} week={week} preview={preview} />
     </section>
 
     {view.includes.length > 0 && <section id="bao-gom" className="hab-band v3d-sec">
-      <div className="v3-head"><div><h2 className="v3-h2">Bao gồm &amp; tiện ích của {view.name}</h2><p className="v3-sub">Mọi thứ đoàn nhận được trong một ca {view.durationText}, đã tính trong giá.</p></div>{lock(<a className="hab-btn hab-btn--primary" href="#lich">Xem lịch trống</a>)}</div>
+      <div className="v3-head"><div><h2 className="v3-h2">Bao gồm &amp; tiện ích của {view.name}</h2><p className="v3-sub">Mọi thứ đoàn nhận được trong một ca {view.durationText}, đã tính trong giá.</p></div></div>
       <div className="v3d-fac">{view.includes.map(group => <div key={group.title} className="v3d-fg"><h3>{group.title}</h3>
         {group.items.length > 0 && <ul>{group.items.map(item => <li key={item}><Check aria-hidden="true" /><span>{item}</span></li>)}</ul>}
         {group.note && <p className="v3d-gnote">{group.note}</p>}</div>)}</div>
@@ -144,11 +146,11 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
         chips={[`Trải nghiệm khác ở ${view.villageName}`, 'Trải nghiệm cho 20 học sinh', 'Trải nghiệm tương tự ở làng nghề khác']} />, true)}
     </section>
 
-    <section id="hoi-dap" className="hab-band v3d-sec v3d-sec--last">
+    {view.faq.length > 0 && <section id="hoi-dap" className="hab-band v3d-sec v3d-sec--last">
       <h2 className="v3-h2">Câu hỏi thường gặp về {view.name}</h2>
       <div className="v3d-faqg">{[view.faq.slice(0, Math.ceil(view.faq.length / 2)), view.faq.slice(Math.ceil(view.faq.length / 2))].map((column, index) => <div key={index} className="v3d-faqc">
         {column.map(item => <details key={item.q} className="v3d-fq"><summary>{item.q}</summary><p>{item.a}</p></details>)}
       </div>)}</div>
-    </section>
+    </section>}
   </>
 }

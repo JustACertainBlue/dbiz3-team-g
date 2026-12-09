@@ -21,7 +21,7 @@ const base = 'src/app/provider/[providerId]/experiences'
 const css = readFileSync('src/app/provider/v3/provider-v3.css', 'utf8')
 const noop = () => {}
 const body = (extra: Record<string, unknown> = {}) => renderToStaticMarkup(React.createElement(ExperienceFormBody, {
-  formData: { name: 'Nặn gốm', category: 'Sightseeing', duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
+  formData: { name: 'Nặn gốm', categories: ['Sightseeing'], category_other: null, duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
   setFormData: noop, hasActiveBookings: false, images: [], setImages: noop, setUploading: noop, content: emptyContentForm(), setContent: noop, slots: [],
   policy: { rules: [{ threshold_hours: 24, fee_percentage: 10 }] }, group: [{ pax_threshold: 7, discount_percentage: 7 }], special: [], onPolicy: noop, onGroup: noop, onSpecial: noop,
   craftLine: 'Gốm sứ · Làng Bát Tràng', ...extra,
@@ -41,81 +41,77 @@ describe('A1 sticky footer', () => {
   })
 })
 
-describe('A2 / A4 term blocks', () => {
+describe('A2 / A4 term blocks (H3: sentences of design 07/12; the intent stays: no legend, named icon buttons)', () => {
   const markup = body()
   it('no <legend>/<fieldset> (the legend was squeezed into a narrow column on the edit screen)', () => {
-    // "Rất hợp cho đoàn" keeps its own fieldset (plain, no grid); only the term blocks are checked here.
-    const terms = markup.match(/<section class="pv3-terms">[\s\S]*?<\/section>/g) ?? []
-    expect(terms).toHaveLength(2)
-    for (const section of terms) expect(section).not.toMatch(/<legend|<fieldset/)
+    expect(markup).not.toMatch(/<legend|<fieldset/)
   })
-  it('the three titles are still there, as headings of groups', () => {
-    for (const title of ['Chiết khấu đoàn (tùy chọn)', 'Giá đặc biệt (tùy chọn)', 'Chính sách hủy']) expect(markup).toContain(title)
+  it('the titles are there, as headings of groups', () => {
+    for (const title of ['Giảm giá theo đoàn', 'Huỷ và hoàn tiền']) expect(markup).toContain(title)
     expect(markup).toMatch(/role="group"[^>]*aria-labelledby/)
   })
   it('remove buttons are icon buttons with an accessible name, not the word "Gỡ"', () => {
     expect(markup).not.toMatch(/>Gỡ</)
-    expect(markup).toMatch(/<button[^>]*aria-label="Xoá mức chiết khấu đoàn"[^>]*><svg/)
-    expect(markup).toMatch(/<button[^>]*aria-label="Xoá quy tắc hủy"[^>]*><svg/)
+    expect(markup).toMatch(/<button[^>]*aria-label="Xoá mức giảm"[^>]*><svg/)
+    expect(markup).toMatch(/<button[^>]*aria-label="Xoá quy tắc"[^>]*><svg/)
   })
   it('add buttons carry an icon in front of their text', () => {
-    expect(markup).toMatch(/<button[^>]*><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>Thêm mức giá<\/button>/)
-    expect(markup).toMatch(/<button[^>]*><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>Thêm quy tắc hủy<\/button>/)
+    expect(markup).toMatch(/<button[^>]*><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>Thêm mức giảm<\/button>/)
+    expect(markup).toMatch(/<button[^>]*><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>Thêm quy tắc<\/button>/)
   })
 })
 
-describe('A3 images', () => {
+describe('A3 images (H3: one grid, design 07/12)', () => {
   it('categories are in Vietnamese (display only; the stored values stay Activity / Space / Product)', () => {
     expect(EXPERIENCE_IMAGE_CATEGORIES.map(c => c.value)).toEqual(['Activity', 'Space', 'Product'])
     expect(EXPERIENCE_IMAGE_CATEGORIES.map(c => c.label)).toEqual(['Ảnh hoạt động', 'Không gian xưởng', 'Sản phẩm'])
-    const markup = images([])
+    const markup = images([image('Activity', 'a1.jpg')])
     for (const english of ['Activity/Experience', 'Space/Location', 'Product/Result']) expect(markup).not.toContain(english)
-    for (const label of ['Ảnh hoạt động', 'Không gian xưởng', 'Sản phẩm']) expect(markup).toContain(label)
+    for (const label of ['Hoạt động', 'Không gian', 'Sản phẩm']) expect(markup).toContain(`>${label}</option>`)
   })
-  it('the browser file box is replaced by an upload button with an icon; the input stays (visually hidden) for keyboard and forms', () => {
+  it('the browser file box is replaced by a "Thêm ảnh" button with an icon; the input stays (visually hidden)', () => {
     const markup = images([])
-    expect(markup).toMatch(/<label[^>]*class="[^"]*pv3-upload[^"]*"[^>]*><svg[\s\S]*?<\/svg>Tải ảnh lên/)
-    expect(markup).toMatch(/<input[^>]*type="file"[^>]*class="pv3-upload__input"/)
+    expect(markup).toMatch(/<button[^>]*><svg[\s\S]*?<\/svg>Thêm ảnh<\/button>/)
+    expect(markup).toMatch(/<input[^>]*type="file"[^>]*class="v3h3-photo-file"|<input[^>]*class="v3h3-photo-file"[^>]*type="file"/)
     expect(markup).not.toMatch(/<input[^>]*type="file"[^>]*class="prf-input"/)
-    expect(markup).toContain('Kéo thả ảnh vào đây')
+    expect(markup).toContain('kéo thả ảnh vào đây')
   })
-  it('each image shows thumbnail, name, size and a trash icon button named for that image', () => {
+  it('each image is a tile: thumbnail and a ✕ icon button named "Xoá ảnh" (name and size are not shown any more)', () => {
     const markup = images([image('Activity', 'a1.jpg'), image('Activity', 'a2.jpg'), image('Space', 's1.jpg')])
-    expect(markup).toContain('a1.jpg')
-    expect(markup).toContain('2.4 MB')
     expect(markup).toMatch(/<img[^>]*src="\/api\/prf\/media\/a1.jpg"/)
-    expect(markup).toMatch(/<button[^>]*aria-label="Xoá ảnh a1.jpg"[^>]*><svg/)
+    expect(markup).toMatch(/<button[^>]*aria-label="Xoá ảnh"[^>]*><svg/)
     expect(markup).not.toMatch(/>Xóa</)
   })
   it('the last image of a category: the button is aria-disabled (not disabled, so the reason can be shown) and says why', () => {
     const markup = images([image('Space', 's1.jpg')])
-    expect(markup).toMatch(/<button[^>]*aria-label="Xoá ảnh s1.jpg"[^>]*aria-disabled="true"/)
+    expect(markup).toMatch(/<button[^>]*aria-label="Xoá ảnh"[^>]*aria-disabled="true"/)
     expect(markup).toContain('title="Không xoá được: mỗi nhóm ảnh cần ít nhất một ảnh."')
-    expect(markup).not.toMatch(/<button[^>]*aria-label="Xoá ảnh s1.jpg"[^>]*\sdisabled=""/)
+    expect(markup).not.toMatch(/<button[^>]*aria-label="Xoá ảnh"[^>]*\sdisabled=""/)
   })
 })
 
-describe('A5 highlights', () => {
+describe('A5 highlights (H3 part 2: H2\'s HighlightsField of design 07/12 replaces the eight boxes)', () => {
   const markup = body()
-  it('title and description inputs have different placeholders; the label of a box stays "Ô n · Tiêu đề" (mockup 32)', () => {
-    expect(markup).toContain('placeholder="Tiêu đề ngắn, vd Tự đan mây tre"')
-    expect(markup).toContain('placeholder="Một dòng mô tả, vd Có người hướng dẫn từng bước"')
-    expect(markup).toContain('Ô 1 · Tiêu đề')
-    expect(markup).toContain('aria-label="Ô 1 · Mô tả"')
+  it('view mode with a pencil; the edit boxes are labelled "Tiêu đề" and "Mô tả ngắn" (80 / 160) by the shared component', () => {
+    expect(markup).toContain('aria-label="Sửa điểm nổi bật"')
+    expect(markup).not.toContain('Ô 1 · Tiêu đề')
+    const component = readFileSync('src/app/ui-v3/HighlightsField.tsx', 'utf8')
+    expect(component).toContain('aria-label="Tiêu đề"'); expect(component).toContain('aria-label="Mô tả ngắn"')
   })
 })
 
-describe('A6 category cards', () => {
+describe('A6 category chips (H4: chips of design 07/12, several choices + "Khác", five stored values)', () => {
   const markup = body()
-  const radios = markup.match(/<input[^>]*type="radio"[^>]*name="category"[^>]*>/g) ?? []
-  it('five radio cards with the five stored values; the current one is checked', () => {
-    expect(radios.map(r => r.match(/value="([^"]+)"/)![1])).toEqual(['Workshop/Hands-on', 'Sightseeing', 'Culinary/Tasting', 'Cultural Show', 'Combo'])
-    expect(radios.filter(r => /checked/.test(r))).toHaveLength(1)
-    expect(radios.find(r => /checked/.test(r))).toContain('value="Sightseeing"')
+  it('five type chips and the "Khác" chip; the chosen one is pressed', () => {
+    const area = markup.slice(markup.indexOf('Loại hoạt động'), markup.indexOf('Địa điểm tổ chức'))
+    expect(area.match(/<button[^>]*class="v3x-chip"/g)).toHaveLength(6)
+    expect(area.match(/aria-pressed="true"/g)).toHaveLength(1)
+    expect(area).toMatch(/aria-pressed="true"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Tham quan xưởng, lò nung/)
   })
-  it('Vietnamese names; no <select> for the category', () => {
-    for (const name of ['Tự tay làm', 'Xem biểu diễn', 'Combo Trọn gói Trải nghiệm']) expect(markup).toContain(name)
+  it('Vietnamese names; no <select> and no radio for the category', () => {
+    for (const name of ['Tự tay làm', 'Xem biểu diễn', 'Trọn gói']) expect(markup).toContain(name)
     expect(markup).not.toMatch(/<select[^>]*id="experience-field-2"/)
+    expect(markup).not.toContain('type="radio"')
   })
 })
 

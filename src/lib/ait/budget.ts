@@ -1,23 +1,28 @@
-const EXPLICIT_MONEY_AMOUNT =
-  /(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?|\d+)\s*(k\b(?!m)|nghìn|ngàn|triệu|đồng|đ|vnd)(?![\p{L}])/iu
+export type BudgetScope = 'per_person' | 'total' | 'unspecified'
 
-export function parseExplicitBudgetAmount(text: string): number | undefined {
-  const match = EXPLICIT_MONEY_AMOUNT.exec(text)
-  if (!match) return undefined
+export interface NormalizedBudget {
+  per_person?: number
+  basis: 'per_person' | 'group_total'
+}
 
-  const rawAmount = match[1]
-  const isThousandsGrouped = /^\d{1,3}(?:[.,]\d{3})+$/.test(rawAmount)
-  const amount = isThousandsGrouped
-    ? Number(rawAmount.replace(/[.,]/g, ''))
-    : Number(rawAmount.replace(',', '.'))
-  if (!Number.isFinite(amount) || amount <= 0) return undefined
-
-  const unit = match[2].toLowerCase()
-  const multiplier = unit === 'k' || unit === 'nghìn' || unit === 'ngàn'
-    ? 1000
-    : unit === 'triệu'
-      ? 1_000_000
-      : 1
-  const result = amount * multiplier
-  return Number.isFinite(result) ? result : undefined
+/**
+ * Pure arithmetic normalization after the LLM returns a numeric VND amount and scope.
+ * Defaults "unspecified" to per-person, and divides "total" by group_size when known.
+ */
+export function normalizeBudgetVnd(
+  amountVnd: number | null | undefined,
+  scope: BudgetScope = 'unspecified',
+  groupSize?: number,
+): NormalizedBudget {
+  if (typeof amountVnd !== 'number' || !Number.isFinite(amountVnd) || amountVnd <= 0) {
+    return { basis: scope === 'total' ? 'group_total' : 'per_person' }
+  }
+  const rounded = Math.round(amountVnd)
+  if (scope === 'total') {
+    if (typeof groupSize === 'number' && Number.isInteger(groupSize) && groupSize > 0) {
+      return { per_person: Math.max(1, Math.round(rounded / groupSize)), basis: 'group_total' }
+    }
+    return { basis: 'group_total' }
+  }
+  return { per_person: rounded, basis: 'per_person' }
 }

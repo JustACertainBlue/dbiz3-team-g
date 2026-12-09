@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createMatchingSession, listMatchingSessions } from '@/lib/matching/session-service'
 import { sessionContextFromRequest } from '@/lib/auth/session'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 export async function POST(request: Request) {
   try {
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
     const matchingSession = await createMatchingSession({ agencyId: session.agencyId })
     return NextResponse.json(matchingSession, { status: 201 })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Internal error' }, { status: 500 })
+    return NextResponse.json(internalErrorBody(err, { route: '/api/ait/sessions', op: 'create session' }, { error: err.message || 'Internal error' }), { status: 500 })
   }
 }
 
@@ -26,6 +27,6 @@ export async function GET(request: Request) {
     if (session.role !== 'Tour_Agency' || !session.agencyId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     return NextResponse.json({ sessions: await listMatchingSessions(session.agencyId, 20) })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Internal error' }, { status: 500 })
+    return NextResponse.json(internalErrorBody(err, { route: '/api/ait/sessions', op: 'list sessions' }, { error: err.message || 'Internal error' }), { status: 500 })
   }
 }

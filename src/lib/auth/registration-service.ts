@@ -1,12 +1,11 @@
 // Adapted from linh-daotruc's PR #11 registration/OTP business rules.
 import { randomInt, randomUUID } from 'node:crypto'
-import bcrypt from 'bcryptjs'
 import { demoRepository } from '../db/application-store'
 import { INSERT_ONLY } from '../db/scope'
 import { emailKey, registrationKey, taxKey } from '../db/lock-keys'
 import type { DemoRow } from '../demo/types'
 import { registrationSchema } from './registration-validation'
-import { hashPassword } from './password'
+import { hashPassword, verifyPassword } from './password'
 
 export type OtpDelivery = (message: { to: string; registration_request_id: string; otp: string; expires_at: string }) => void
 export class RegistrationError extends Error {
@@ -61,6 +60,15 @@ export async function verifyRegistration(id: string, code: string) {
   const repo = demoRepository()
   const known = (await repo.where('agency_registration_requests', { registration_request_id: id }))[0]
   if (!known) fail('Verification Failed')
+  // M2: the bcrypt check runs here, off the main thread and outside the transaction (it used to be a synchronous bcrypt call inside it:
+  // event loop blocked and the DB lock held ~250 ms). Expired, locked or missing challenges are refused inside the
+  // transaction without any hashing, so only a live challenge is checked. The transaction re-reads the challenge and uses
+  // this verdict only if it is still the same verifier; a challenge replaced meanwhile is refused and no attempt counted.
+  const pending = known.current_status === 'Awaiting OTP' && !known.agency_user_id
+    ? (await repo.where('registration_otp_challenges', { registration_request_id: id })).find(row => !row.used_at && !row.invalidated_at)
+    : undefined
+  const live = pending && Number(pending.attempt_count) < 5 && Date.parse(pending.expires_at) > Date.now() ? pending : undefined
+  const checked = live ? { verifier: live.otp_verifier, matches: await verifyPassword(code, live.otp_verifier) } : undefined
   const knownVersion = (await repo.where('registration_submission_versions', { registration_request_id: id, version_no: known.current_version_no }))[0]
   const result = (await repo.transaction({
     locks: [registrationKey(id), emailKey(known.email), ...(knownVersion ? [taxKey(knownVersion.tax_id)] : [])],
@@ -79,7 +87,8 @@ export async function verifyRegistration(id: string, code: string) {
     if (!challenge) return { error: 'Verification Failed' }
     if (Number(challenge.attempt_count) >= 5) return { error: 'Maximum Attempts Exceeded' }
     if (Date.parse(challenge.expires_at) <= Date.now()) return { error: 'Expired OTP' }
-    if (!bcrypt.compareSync(code, challenge.otp_verifier)) {
+    if (!checked || checked.verifier !== challenge.otp_verifier) return { error: 'Verification Failed' } // replaced while checking: no attempt counted
+    if (!checked.matches) {
       challenge.attempt_count = String(Number(challenge.attempt_count) + 1)
       return { error: Number(challenge.attempt_count) >= 5 ? 'Maximum Attempts Exceeded' : 'Invalid OTP' }
     }

@@ -3,6 +3,8 @@ import { saveRegistrationFiles,discardRegistrationFiles } from '@/lib/auth/regis
 import { registrationDelivery } from '@/lib/auth/registration-delivery'
 import { RegistrationError, submitRegistration } from '@/lib/auth/registration-service'
 import { registrationSchema } from '@/lib/auth/registration-validation'
+import { passwordBusyResponse } from '@/lib/auth/password-busy-response'
+import { internalErrorBody } from '@/lib/log/route-error'
 
 export const dynamic = 'force-dynamic'
 export async function POST(request: Request) {
@@ -19,6 +21,8 @@ export async function POST(request: Request) {
     try{return NextResponse.json(await submitRegistration(parsed.data, metadata, deliver), { status: 201 })}
     catch(error){await discardRegistrationFiles(metadata);throw error}
   } catch (error) {
-    return NextResponse.json({ is_valid: false, message: error instanceof RegistrationError ? error.message : 'Registration could not be completed.' }, { status: error instanceof RegistrationError ? error.status : 500 })
+    const busy = passwordBusyResponse(error, message => ({ is_valid: false, message }))
+    if (busy) return busy
+    return NextResponse.json(internalErrorBody(error, { route: '/api/register', op: 'register' }, { is_valid: false, message: error instanceof RegistrationError ? error.message : 'Registration could not be completed.' }), { status: error instanceof RegistrationError ? error.status : 500 })
   }
 }

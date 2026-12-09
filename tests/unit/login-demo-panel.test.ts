@@ -26,6 +26,15 @@ describe('/login has no demo block', () => {
     expect(html).not.toMatch(/prototype/i)
   })
 
+  it('A1 (screen 15): no "Bạn là:" role picker; every role signs in with email and password on one form', () => {
+    const html = render()
+    expect(html).not.toContain('Bạn là')
+    expect(html).not.toContain('av3-roles')
+    expect(html).not.toMatch(/type="radio"/)
+    expect(html).toContain('type="email"')
+    expect(html).toContain('type="password"')
+  })
+
   it('production still refuses the prototype login on the server', async () => {
     vi.stubEnv('NODE_ENV', 'production')
     expect(await authenticatePrototype('thanhvien13@example.invalid', 'demo')).toEqual({ ok: false, reason: 'INVALID_CREDENTIALS' })

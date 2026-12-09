@@ -162,7 +162,7 @@ export async function listChats(session: SessionContext): Promise<ChatListEntry[
   return (await Promise.all((await filterAsync((await repository.all('chat_sessions')),async chat => (await isParticipant(actor, chat))))
     .sort((a, b) => (activity(b) - activity(a)) || a.chat_session_id.localeCompare(b.chat_session_id))
     .map(async chat => {
-      const latest = (await orderedMessages(chat.chat_session_id)).at(-1)
+      const latest = (await visibleMessages(chat.chat_session_id)).at(-1)
       const own = (await repository.where('chat_participants', { chat_session_id: chat.chat_session_id, user_id: actor.userId }))[0]
       const entry: ChatListEntry = {
         chat_session_id: chat.chat_session_id,
@@ -185,6 +185,12 @@ async function previewOf(message: DemoRow): Promise<string | undefined> {
   if (message.text) return message.text
   const names = (await attachmentsOf(message.message_id)).map(a => a.file_name)
   return names.length ? `${ATTACHMENT_PREVIEW_PREFIX}${names.join(', ')}` : undefined
+}
+
+// H6b (decision 08/12): booking events no longer write chat messages; the ones written before stay in the table but are
+// never shown, neither in the thread nor as the list preview. Nothing is deleted.
+async function visibleMessages(chatSessionId: string): Promise<DemoRow[]> {
+  return (await orderedMessages(chatSessionId)).filter(message => message.message_kind !== 'Booking Update')
 }
 
 async function attachmentsOf(messageId: string) {
@@ -215,7 +221,7 @@ async function historyItem(message: DemoRow) {
 export async function getChatHistory(session: SessionContext, chatSessionId: string, query: { beforeCursor?: string } = {}): Promise<ChatHistory> {
   const chat = (await requireParticipant(session, chatSessionId))
   const userId = session.userId!
-  const messages = (await orderedMessages(chatSessionId))
+  const messages = (await visibleMessages(chatSessionId))
   let end = messages.length
   if (query.beforeCursor !== undefined) {
     end = messages.findIndex(row => row.message_id === query.beforeCursor)

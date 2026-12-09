@@ -39,7 +39,7 @@ describe('T029 | getBookingDetail (F-SCHED-07)', () => {
       cancellation_policy: { before_hours: 24, refund_percent: 80 },
       status: 'Booked',
       last_updated_at: '2026-09-24T08:00:00+07:00', // = updated_at
-      actions: { confirm: false, update: true, cancel: true, mark_arrival: false },
+      actions: { confirm: false, update: false, cancel: true, mark_arrival: false }, // H12: Booked is not editable
     })
     expect(detail.agency_contact).toMatchObject({ company_name: 'Công ty Du lịch Hồng Hà' })
     expect(JSON.stringify(detail.agency_contact)).toContain('+84932000000')

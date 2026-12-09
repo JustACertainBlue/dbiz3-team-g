@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readCategories } from '../prf/experience-categories';
 import type { DemoRow } from '../demo/types';
 import { resolveViewer, type ExploreSeed, type Viewer } from './catalog';
 import { listableRows } from './v3-home';
@@ -95,7 +96,7 @@ export class ExploreRuntime {
 
   private catalog() {
     return listableRows(this.seed).map(({ experience, provider }) => ({
-      id: experience.experience_id, provider_id: provider.provider_id, type: experience.category,
+      id: experience.experience_id, provider_id: provider.provider_id, type: readCategories(experience)[0] ?? experience.category, types: readCategories(experience),
       price: Number(experience.price_per_person), name: experience.name
     }));
   }

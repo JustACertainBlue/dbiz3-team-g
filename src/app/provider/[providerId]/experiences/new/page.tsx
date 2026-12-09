@@ -4,19 +4,22 @@ import { useHydrated } from '@/app/provider/v3/useHydrated'
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Breadcrumb } from '@/app/components/ui'
-import '../../../v3/provider-v3.css'
+import { ChevronLeft } from 'lucide-react'
+import { useToast } from '@/app/ui-v3/Toast'
+import '../experience-form.css'
 import ExperienceFormBody from '../ExperienceFormBody'
-import ExperienceTermsField from '../ExperienceTermsField'
 import { readCancellationPolicy, type CancellationPolicy, type DiscountRule } from '@/lib/prf/experience-terms'
-import ExperienceImagesField, { toImagesPayload, type ExperienceImageItem } from '../ExperienceImagesField'
-import { missingCategories } from '@/lib/prf/experience-images'
-import { HighlightsCard, SuitableCard, InclusionsCard, ChildPolicyField } from '../ExperienceContentFields'
+import { toImagesPayload, type ExperienceImageItem } from '../ExperienceImagesField'
+import { EXPERIENCE_IMAGE_CATEGORIES, missingCategories } from '@/lib/prf/experience-images'
 import { type SlotLine } from '../ExperienceSlotsField'
 import { contentFormFromRow, contentPayload, emptyContentForm } from '@/lib/prf/experience-content-form'
 import { slotProblem } from '@/lib/prf/slot-times'
 import { getAuthHeaders } from '@/lib/prf/client-session'
 import { readSessionContext } from '@/lib/auth/client-session'
+import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
+import { extraInfoError } from '@/lib/prf/extra-info'
+import { faqError } from '@/lib/prf/faq'
+import useExperienceChanges from '../useExperienceChanges'
 
 export default function AddExperiencePage({
   params,
@@ -24,6 +27,7 @@ export default function AddExperiencePage({
   params: { providerId: string }
 }) {
   const [content, setContent] = useState(emptyContentForm())
+  const [showExtraErrors, setShowExtraErrors] = useState(false)
   const hydrated = useHydrated()
   const [craftLine, setCraftLine] = useState('')
   useEffect(() => { fetch(`/api/prf/provider/${params.providerId}/craft-line`).then(r => r.ok ? r.json() : null).then(d => setCraftLine(d?.craft_line ?? '')).catch(() => {}) }, [params.providerId])
@@ -36,11 +40,12 @@ export default function AddExperiencePage({
   const [sessionReady, setSessionReady] = useState(false)
   const [saving, setSaving] = useState(false)
   const [uploading,setUploading]=useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const toast = useToast()
 
   const [formData, setFormData] = useState({
     name: '',
-    category: 'Workshop/Hands-on',
+    categories: ['Workshop/Hands-on'] as string[],
+    category_other: null as string | null,
     duration_minutes: 90,
     price_per_person: 150000,
     max_participants: 25,
@@ -51,6 +56,8 @@ export default function AddExperiencePage({
   })
 
   const [images, setImages] = useState<ExperienceImageItem[]>([])
+  const { changes } = useExperienceChanges({ form: formData, content, slots: slots.map(slot => slot.start), policy, group, special, images }, true)
+  const { leaveDialog, leaveAfterSave } = useLeaveGuard(changes > 0)
 
   useEffect(() => {
     const applySession = async () => {
@@ -65,40 +72,25 @@ export default function AddExperiencePage({
     return () => window.removeEventListener('hab_role_changed', onRoleChanged)
   }, [])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  // One failure path: the toast of design 07/12 says "Chưa lưu được thay đổi" + the reason (the server's own text when it refused) + "Thử lại".
+  const fail = (reason: string, retry = false) => { toast.error('Chưa lưu được thay đổi', { detail: reason, onRetry: retry ? () => { void save() } : undefined }); setSaving(false) }
+
+  const save = async () => {
+    // "Thông tin thêm": a row with a name but no content (or the reverse), or a repeated name, stops the save and is marked on its row.
+    if (extraInfoError(content.extra_info) || faqError(content.faq)) { setShowExtraErrors(true); return }
     setSaving(true)
-    setError(null)
-
-    if (!authorized) {
-      setError('Lỗi phân quyền: Chỉ tài khoản Local Provider mới có quyền tạo mới trải nghiệm.')
-      setSaving(false)
-      return
-    }
-
+    if (!authorized) return fail('Chỉ tài khoản xưởng này mới được thêm trải nghiệm.')
     const missing = missingCategories(images)
-    if (missing.length > 0) {
-      setError(`Required Image Category Missing: ${missing.join(', ')}`)
-      setSaving(false)
-      return
-    }
-
-    if (slots.length === 0) {
-      setError('Thêm ít nhất một ca trong ngày để lưu trải nghiệm.')
-      setSaving(false)
-      return
-    }
+    if (missing.length > 0) return fail(`Mỗi nhóm ảnh cần ít nhất 1 ảnh, còn thiếu: ${missing.map(value => EXPERIENCE_IMAGE_CATEGORIES.find(category => category.value === value)?.label ?? value).join(', ')}.`)
+    if (slots.length === 0) return fail('Thêm ít nhất một ca trong ngày để lưu trải nghiệm.')
     const slotIssue = slotProblem(slots.map(slot => slot.start), Number(formData.duration_minutes))
-    if (slotIssue) {
-      setError(slotIssue)
-      setSaving(false)
-      return
-    }
+    if (slotIssue) return fail(slotIssue)
 
     try {
       const payload = {
         name: formData.name,
-        category: formData.category,
+        categories: formData.categories,
+        category_other: formData.category_other,
         description: formData.description,
         duration_minutes: Number(formData.duration_minutes),
         price_per_person: Number(formData.price_per_person),
@@ -111,124 +103,41 @@ export default function AddExperiencePage({
         slots: slots.map(slot => ({ start: slot.start })),
         images: toImagesPayload(images),
       }
-
-      const res = await fetch('/api/prf/experience', {
-        method: 'POST',
-        headers: {
-          ...getAuthHeaders(params.providerId),
-        },
-        body: JSON.stringify(payload),
-      })
-
+      const res = await fetch('/api/prf/experience', { method: 'POST', headers: { ...getAuthHeaders(params.providerId) }, body: JSON.stringify(payload) })
       if (!res.ok) {
-        const data = await res.json()
+        const data = await res.json().catch(() => ({}))
         throw new Error(data.error || 'Lỗi khi tạo trải nghiệm')
       }
-
-      router.push(`/provider/${params.providerId}/experiences`)
+      toast.success('Đã lưu thay đổi', 'Công ty lữ hành thấy ngay.')
+      leaveAfterSave(`/provider/${params.providerId}/experiences`)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra')
-    } finally {
-      setSaving(false)
+      fail(err instanceof Error ? err.message : 'Đã có lỗi xảy ra', true)
     }
   }
+  const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); if (!saving) void save() }
 
   if (!sessionReady) return <div className="prf-container" style={{ padding: '3rem' }}>Đang tải phiên demo…</div>
   const isLocalProvider = authorized
 
   return (
-    <div className="prf-container pv3-form" style={{ paddingBottom: '2rem' }}>
-      {/* Header (screen 32, mockup 32) */}
-      <Breadcrumb items={[{ label: 'Tổng quan', href: `/provider/${params.providerId}/dashboard` }, { label: 'Trải nghiệm của xưởng', href: `/provider/${params.providerId}/experiences` }, { label: 'Thêm trải nghiệm' }]} />
-      <div className="prf-spec-header">
-        <div>
-          <h1 className="prf-spec-title">Thêm trải nghiệm</h1>
-          <p className="prf-spec-subtitle">
-            Các phần được đặt đúng thứ tự trên trang chi tiết trải nghiệm mà công ty lữ hành thấy.
-          </p>
+    <form className="v3h3-page" method="post" onSubmit={handleSubmit}>
+      <div className="v3h3">
+        <div className="v3h3-head">
+          <Link href={`/provider/${params.providerId}/experiences`} className="v3h3-back"><ChevronLeft aria-hidden="true" size={18} strokeWidth={1.8} />Trải nghiệm của xưởng</Link>
+          <h1 className="v3h3-title">Thêm trải nghiệm</h1>
+        </div>
+        {!isLocalProvider && <div className="v3h3-note" role="status">Cần đăng nhập tài khoản của xưởng này để thêm. <Link href={`/login?next=/provider/${params.providerId}/experiences/new`}>Đăng nhập</Link></div>}
+        <div className="v3h3-form">
+          <ExperienceFormBody showExtraErrors={showExtraErrors} craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={false} images={images} setImages={setImages} setUploading={setUploading}
+            content={content} setContent={setContent} slots={slots} setSlots={setSlots} slotMode="create" policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
         </div>
       </div>
-
-      {/* Role Notice */}
-      {!isLocalProvider && (
-        <div
-          style={{
-            background: '#fffbeb',
-            border: '2px solid #f59e0b',
-            borderRadius: '4px',
-            padding: '1.25rem 1.5rem',
-            marginBottom: '1.75rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '1rem',
-          }}
-        >
-          <div>
-            <strong style={{ color: '#92400e', fontSize: '0.95rem' }}>
-              ⚠️ YÊU CẦU TÀI KHOẢN LOCAL PROVIDER
-            </strong>
-            <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.82rem', color: '#78350f' }}>
-              Tài khoản hiện tại không sở hữu Provider này. Chỉ Local Provider đúng tổ chức mới có quyền thêm mới trải nghiệm cho xưởng.
-            </p>
-          </div>
-          <Link
-            href={`/login?next=/provider/${params.providerId}/experiences/new`}
-            className="prf-btn prf-btn-primary"
-            style={{ fontSize: '0.8rem' }}
-          >
-            Đăng nhập Local Provider
-          </Link>
-        </div>
-      )}
-
-      {error && (
-        <div
-          style={{
-            padding: '1rem',
-            marginBottom: '1.5rem',
-            background: '#fef2f2',
-            border: '1px solid #ef4444',
-            borderRadius: '4px',
-            color: '#991b1b',
-            fontSize: '0.85rem',
-            fontWeight: 600,
-          }}
-        >
-          {error}
-        </div>
-      )}
-
-      <form method="post" onSubmit={handleSubmit}>
-        <ExperienceFormBody craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={false} images={images} setImages={setImages} setUploading={setUploading}
-          content={content} setContent={setContent} slots={slots} setSlots={setSlots} slotMode="create" policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
-
-        {/* Sticky Actions Bar */}
-        <div className="prf-sticky-footer">
-          <div className="prf-sticky-footer-content">
-            <span style={{ fontSize: '0.8rem', color: '#6b7280' }}>
-              Trải nghiệm sẽ có hiệu lực tức thì sau khi được tạo thành công
-            </span>
-
-            <div className="prf-spec-actions">
-              <Link
-                href={`/provider/${params.providerId}/experiences`}
-                className="prf-btn prf-btn-outline"
-              >
-                Huỷ
-              </Link>
-              <button
-                type="submit"
-                disabled={saving || uploading || !hydrated}
-                className="prf-btn prf-btn-primary"
-              >
-                {saving ? 'Đang tạo...' : 'Tạo trải nghiệm'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </form>
-    </div>
+      <div className="v3h3-bar"><div className="v3h3-bar__in">
+        {changes > 0 && <span className="v3h3-bar__count">Có {changes} thay đổi chưa lưu</span>}
+        <Link href={`/provider/${params.providerId}/experiences`} className="v3h3-btn">Huỷ</Link>
+        <button type="submit" disabled={saving || uploading || !hydrated || changes === 0} className="v3h3-btn v3h3-btn--main">{saving ? 'Đang tạo...' : 'Tạo trải nghiệm'}</button>
+      </div></div>
+      {leaveDialog}
+    </form>
   )
 }

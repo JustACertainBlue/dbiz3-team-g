@@ -1,6 +1,9 @@
 
 
 import { demoRepository } from '@/lib/db/application-store'
+import { readCategories, readCategoryOther } from '../prf/experience-categories'
+import { experienceExtraInfo, extraInfoFacts, providerExtraInfo } from '../prf/extra-info'
+import { faqFacts, parseFaq } from '../prf/faq'
 
 export interface Village {
   village_id: string
@@ -22,6 +25,16 @@ export interface Experience {
   description: string
   category: string
   experience_type?: string
+  /** H4: every activity type (experience_type is the first one). */
+  experience_types?: string[]
+  /** H4: the workshop's own "Khác" text; reaches prompts only as a quoted value (activity-types.ts). */
+  activity_other?: string
+  /** H11: "Thông tin thêm" as quoted "tên: nội dung" lines (extraInfoFacts); never joined into a sentence. */
+  experience_extra_info?: string[]
+  workshop_extra_info?: string[]
+  /** H15: the owner's "Câu hỏi thường gặp" as quoted "Hỏi: … | Đáp: …" lines (faqFacts); only from a stored list, never the generated questions. */
+  experience_faq?: string[]
+  workshop_faq?: string[]
   craft_type?: string
   duration_minutes: number
   price_per_person: number
@@ -70,6 +83,10 @@ export async function loadExperiences(): Promise<Experience[]> {
     // For general AI matching seed catalog, return verified active experiences
     if (isVerified) {
       const publishedVersion = providerVersions.find(version => version.provider_id === row.provider_id && version.version_no === prov?.published_version_no)
+      const experienceLines = extraInfoFacts(experienceExtraInfo(row))
+      const workshopLines = extraInfoFacts(providerExtraInfo(prov ?? {}))
+      const experienceFaqLines = faqFacts(parseFaq(row.faq) ?? [])
+      const workshopFaqLines = faqFacts(parseFaq(prov?.faq) ?? [])
       experiences.push({
         experience_id: row.experience_id,
         provider_id: row.provider_id,
@@ -80,7 +97,13 @@ export async function loadExperiences(): Promise<Experience[]> {
         village_id: prov?.village_id,
         description: row.description,
         category: row.category,
-        experience_type: row.category,
+        experience_type: readCategories(row)[0] ?? row.category,
+        experience_types: readCategories(row),
+        ...(readCategoryOther(row) ? { activity_other: readCategoryOther(row) } : {}),
+        ...(experienceLines.length ? { experience_extra_info: experienceLines } : {}),
+        ...(workshopLines.length ? { workshop_extra_info: workshopLines } : {}),
+        ...(experienceFaqLines.length ? { experience_faq: experienceFaqLines } : {}),
+        ...(workshopFaqLines.length ? { workshop_faq: workshopFaqLines } : {}),
         duration_minutes: parseInt(row.duration_minutes || '60', 10),
         price_per_person: parseFloat(row.price_per_person || '0'),
         max_participants: parseInt(row.max_participants || '20', 10),

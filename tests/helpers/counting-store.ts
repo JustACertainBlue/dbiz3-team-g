@@ -73,5 +73,10 @@ export function countingStore(): { store: ApplicationStore; meter: Meter } {
       return rows
     }
   }
+  // One SQL query that returns only the matching rows (like where): charged by what comes back.
+  store.activeAgencies = async (text: string, limit: number) => { const rows = await inner.activeAgencies!(text, limit); charge('agency_profiles', rows, false); return rows }
+  // Workshop booking list (H14): one SQL query each; charged by the rows that come back (counts: one row per status).
+  store.providerBookingPage = async (query: any) => { const rows = await inner.providerBookingPage!(query); charge('bookings', rows, false); return rows }
+  store.providerBookingCounts = async (filter: any) => { const counts = await inner.providerBookingCounts!(filter); charge('bookings', Object.keys(counts).map(status => ({ status })) as unknown as DemoRow[], false); return counts }
   return { store: store as unknown as ApplicationStore, meter }
 }

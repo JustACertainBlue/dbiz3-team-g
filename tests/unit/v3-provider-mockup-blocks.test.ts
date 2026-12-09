@@ -78,7 +78,7 @@ describe('provider screens follow the mockup blocks, order and words', () => {
   const formMarkup = (extra: Record<string, unknown> = {}) => {
     const noop = () => {}
     return renderToStaticMarkup(React.createElement(ExperienceFormBody, {
-      formData: { name: 'Nặn gốm', category: 'Workshop/Hands-on', duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
+      formData: { name: 'Nặn gốm', categories: ['Workshop/Hands-on'], category_other: null, duration_minutes: 60, price_per_person: 150000, max_participants: 12, notice_period_hours: 24, experience_location_address: 'Bát Tràng', cancellation_rules_text: '', description: 'Mô tả đủ dài.' },
       setFormData: noop, hasActiveBookings: false, images: [], setImages: noop, setUploading: noop, content: emptyContentForm(), setContent: noop, slots: [],
       policy: { rules: [] }, group: [], special: [], onPolicy: noop, onGroup: noop, onSpecial: noop,
       craftLine: 'Gốm sứ · Làng Bát Tràng', ...extra,
@@ -89,23 +89,20 @@ describe('provider screens follow the mockup blocks, order and words', () => {
     expectBlocks(formMarkup(), '32-FormTraiNghiem')
   })
 
-  it('32 read-only facts: craft and village, 72 h hold (constant), payment method; all disabled, none is sent on save', () => {
+  it('32 information lines (design 07/12): 72 h hold (constant) and payment method are text, not locked inputs; no craft/village box', () => {
     const markup = formMarkup()
-    // The payment sentence differs from the mockup on purpose (Khánh Linh, 21/11); it comes from the fixture's "deviations" entry.
-    const payment = (spec['32-FormTraiNghiem'] as unknown as { deviations: Array<{ value: string; mockupValue: string }> }).deviations[0]
-    expect(markup).not.toContain(payment.mockupValue)
-    for (const value of ['Gốm sứ · Làng Bát Tràng', '72', payment.value]) {
-      const input = markup.match(new RegExp(`<input[^>]*value="${value}"[^>]*>`))?.[0]
-      expect(input, value).toBeTruthy()
-      expect(input).toMatch(/disabled=""/)
-      expect(input).not.toMatch(/\sname=/)
-    }
+    // The payment sentence differs from the old mockup on purpose (Khánh Linh, 21/11) and is the one of the design 07/12.
+    expect(markup).not.toContain('Thanh toán QR · tài khoản của xưởng')
+    expect(visible(markup)).toMatch(/Giữ chỗ chờ thanh toán\n72 giờ/)
+    expect(visible(markup)).toMatch(/Thanh toán\nTrực tiếp cho xưởng/)
+    expect(markup).not.toMatch(/<input[^>]*value="72"/)
+    expect(markup).not.toContain('Gốm sứ · Làng Bát Tràng')
   })
 
-  it('32 group and special discounts sit in "Giá & ca" (before the slots), the cancellation rules stay in "Chính sách của xưởng"', () => {
-    const text = visible(formMarkup())
+  it('32 group and special discounts sit in "Giá và ca" (before the slots), the cancellation rules stay in "Chính sách"', () => {
+    const text = visible(formMarkup({ special: [{ pax_threshold: 20, discount_percentage: 12 }] }))
     const at = (item: string, from = 0) => { const found = text.indexOf(item, from); expect(found, item).toBeGreaterThanOrEqual(0); return found }
-    let pos = at('Giá & ca trải nghiệm')
-    for (const item of ['Chiết khấu đoàn', 'Giá đặc biệt', 'Các ca trong ngày', 'Bao gồm & tiện ích', 'Chính sách của xưởng', 'Chính sách hủy']) pos = at(item, pos)
+    let pos = at('Giá và ca')
+    for (const item of ['Giảm giá theo đoàn', 'Giá đặc biệt', 'Các ca trong ngày', 'Bao gồm', 'Chính sách', 'Huỷ và hoàn tiền']) pos = at(item, pos)
   })
 })

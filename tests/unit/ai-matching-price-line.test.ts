@@ -27,29 +27,28 @@ describe('per-guest price line', () => {
     expect(perGuest({ kind: 'from', perPerson: 200000 })).toBeNull()
   })
 
-  it('hides a unit price that duplicates the main price and calculates an explicit discount', () => {
+  it('uses the same per-person price label and estimate when group size is known', () => {
     expect(recommendationPriceSummary({
       kind: 'group', guests: 1, total: 210000, old: 250000, note: 'Giảm 16% giá đoàn',
-    }, null)).toEqual({
-      label: 'Tổng cho 1 khách', primary: 210000, perGuest: null, guests: 1,
-      old: 250000, discountPercent: 16,
+    }, null, 10)).toEqual({
+      label: 'Giá chỉ từ', primary: 210000, estimate: 2100000, guests: 10,
     })
-    expect(recommendationPriceSummary({ kind: 'from', perPerson: 210000 }, 250000)).toEqual({
-      label: 'Giá chỉ từ', primary: 210000, perGuest: null, guests: null,
-      old: null, discountPercent: null,
+    expect(recommendationPriceSummary({ kind: 'from', perPerson: 210000 }, 250000, 10)).toEqual({
+      label: 'Giá chỉ từ', primary: 210000, estimate: 2100000, guests: 10,
     })
   })
 
-  it('hides an original price that duplicates the main price', () => {
+  it('shows no total estimate until the group size is known', () => {
     expect(recommendationPriceSummary({
       kind: 'group', guests: 4, total: 840000, old: 840000, note: '',
-    }, null)).toMatchObject({ primary: 840000, perGuest: 210000, old: null, discountPercent: null })
+    }, null)).toEqual({ label: 'Giá chỉ từ', primary: 210000, estimate: null, guests: null })
   })
   it('renders the restored price, metadata and included-cost note', () => {
     expect(page).toContain('aim__card-price')
     expect(page).toContain('aim__card-meta')
     expect(page).toContain('Đã gồm vật liệu và người hướng dẫn')
-    expect(page).toContain('priceSummary.old !== null')
-    expect(page).toContain('aim__price-discount')
+    expect(page).toContain('priceSummary.estimate !== null')
+    expect(page).toContain('Ước tính ~')
+    expect(page).toContain('/người')
   })
 })

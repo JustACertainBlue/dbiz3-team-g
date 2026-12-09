@@ -4,7 +4,7 @@ import { rankCandidates } from '@/lib/matching/scoring-engine'
 import { buildTourPreferenceProfile } from '@/lib/ai/extractor'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
-import { installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 
 const candidates = [
   { experience_id: 'fit', craft_type: 'Ceramics', price_per_person: 400000, distance_km: 15 },
@@ -53,7 +53,17 @@ describe('typed in the conversation', () => {
       return (await handler(request as never, (params ? { params } : undefined) as never)).json() as Promise<Record<string, any>>
     }
     const { session_id: id } = await call((sessionsRoute as unknown as { POST: Handler }).POST, '/api/ait/sessions', {})
-    installFakeModel({ extracted_context: { group_size: 10, craft_preference: 'pottery', target_date: '2030-12-10' } })
+    installFakeModel({
+      intent: 'tour_matching',
+      state_update: {
+        ...EMPTY_STATE_UPDATE,
+        craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
+        group_size: { action: 'set', value: 10 },
+        date: { action: 'set', expr: { kind: 'absolute', day: 10, month: 12, year: 2030 } },
+        budget: { action: 'set', amount_vnd: 500000, scope: 'per_person' },
+        ranking_preference: { action: 'set', value: 'cheapest' },
+      },
+    })
     const result = await call((messagesRoute as unknown as { POST: Handler }).POST, `/api/ait/sessions/${id}/messages`, { sender: 'Agency', text: 'Đoàn 10 khách làm gốm giá rẻ nhất ngày 10/12/2030 ngân sách 500k' }, { id })
     expect(result.extraction.is_complete).toBe(true)
     expect(result.tour_preference_profile.ranking_preferences).toEqual({ cheapest: true })

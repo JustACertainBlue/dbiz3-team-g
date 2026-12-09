@@ -4,8 +4,8 @@ import { formatVillageName } from '@/lib/village-name'// Screen 32, read-only "N
 import { demoRepository } from '@/lib/db/application-store'
 import { rowCraft } from '@/lib/explore/vocabulary'
 
-export function craftLine(craftType: string | undefined, village: { name?: string; editorial_craft?: string } | undefined): string {
-  const craft = craftType === undefined && !village?.editorial_craft?.trim() ? '' : rowCraft(craftType, village)
+export function craftLine(craftType: string | undefined, village: { name?: string; editorial_craft?: string } | undefined, craftName?: string): string {
+  const craft = craftType === undefined && !village?.editorial_craft?.trim() ? '' : rowCraft(craftType, village, craftName)
   return [craft, village?.name ? formatVillageName(village.name) : ''].filter(Boolean).join(' · ')
 }
 
@@ -18,5 +18,5 @@ export async function providerCraftLine(providerId: string): Promise<string> {
     repository.find('provider_profile_versions', row => row.provider_id === providerId && row.version_no === versionNo),
     repository.find('villages', row => row.village_id === profile.village_id),
   ])
-  return craftLine(version?.craft_type, village)
+  return craftLine(version?.craft_type, village, version?.craft_name)
 }

@@ -1,52 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { craftTypeForPreference, detectCraftPreference } from '@/lib/matching/craft-taxonomy'
+import { classifyCandidateCraft, craftTypeForPreference, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
 
-// T037 (Round 3, D5): every keyword of spec #32 maps to its Provider craft_type.
-const MAPPING: Record<string, string[]> = {
-  'Silk/Textile': ['silk', 'lụa', 'embroidery', 'thêu', 'textile'],
-  Ceramics: ['pottery', 'ceramic', 'gốm'],
-  Woodcarving: ['woodcarving', 'wood carving', 'carving', 'chạm gỗ', 'tạc'],
-  'Food/Culinary': ['food', 'cooking', 'culinary', 'ẩm thực'],
-  Metalwork: ['metal', 'bronze', 'đúc', 'đúc đồng', 'đồ đồng'],
-  'Paper/Painting': ['lacquer', 'painting', 'paper', 'sơn mài', 'tranh'],
-  Other: ['conical hat', 'nón', 'bamboo', 'rattan', 'mây', 'tre'],
-}
-
-describe('T037 | #32 craft preference → craft_type', () => {
-  for (const [craftType, keywords] of Object.entries(MAPPING)) {
-    it.each(keywords)(`"%s" → ${craftType}`, keyword => {
-      const preference = detectCraftPreference(`We would like ${keyword} for our group`)
-      expect(preference).toBeDefined()
-      expect(craftTypeForPreference(preference!)).toBe(craftType)
-    })
-  }
-
-  it('no craft keyword → no preference', () => {
-    expect(detectCraftPreference('10 pax on 2026-11-20 from Hoàn Kiếm')).toBeUndefined()
-  })
-})
-
-describe('#37 | "đồng" alone is the currency, not a craft', () => {
-  it.each(['budget 500.000 đồng per person', 'đồng'])('"%s" → no preference', text => {
-    expect(detectCraftPreference(text)).toBeUndefined()
+describe('craft enum mapping to provider craft_type and DB classification', () => {
+  it.each([
+    ['silk', 'Silk/Textile'],
+    ['embroidery', 'Silk/Textile'],
+    ['pottery', 'Ceramics'],
+    ['woodcarving', 'Woodcarving'],
+    ['food', 'Food/Culinary'],
+    ['metalwork', 'Metalwork'],
+    ['painting', 'Paper/Painting'],
+    ['conical hat', 'Other'],
+    ['bamboo', 'Other'],
+    ['water puppetry', 'Other'],
+  ])('enum "%s" maps to %s', (preference, craftType) => {
+    expect(normalizeCraftPreference(preference)).toBe(preference)
+    expect(craftTypeForPreference(preference)).toBe(craftType)
   })
 
-  describe('fine-craft aliases and grounded name classification', () => {
-    it.each([
-      ['mây tre đan', 'bamboo'],
-      ['đan lát', 'bamboo'],
-      ['giỏ mây', 'bamboo'],
-      ['nón lá', 'conical hat'],
-      ['rối nước', 'water puppetry'],
-      ['múa rối', 'water puppetry'],
-    ])('normalizes "%s" to %s', (phrase, preference) => {
-      expect(detectCraftPreference(phrase)).toBe(preference)
-      expect(craftTypeForPreference(preference)).toBe('Other')
-    })
+  it('does not interpret currency or free text as a catalog enum', () => {
+    expect(normalizeCraftPreference('500.000 đồng')).toBeUndefined()
+    expect(normalizeCraftPreference('khung cửi gỗ')).toBeUndefined()
+  })
 
-    it('does not interpret wood as a craft when it only describes a material', () => {
-      expect(detectCraftPreference('lụa dệt trên khung cửi gỗ')).toBe('silk')
-      expect(detectCraftPreference('khung cửi gỗ')).toBeUndefined()
-    })
+  it('classifies verified catalog records by provider/experience identifiers and craft_type', () => {
+    expect(classifyCandidateCraft({ provider_name: 'Xưởng thủ công Đào Thục', craft_type: 'Other' })).toBe('water puppetry')
+    expect(classifyCandidateCraft({ provider_name: 'Xưởng thủ công Sơn Đồng', craft_type: 'Woodcarving' })).toBe('woodcarving')
+    expect(classifyCandidateCraft({ experience_name: 'Vẽ sơn mài', craft_type: 'Paper/Painting' })).toBe('painting')
   })
 })

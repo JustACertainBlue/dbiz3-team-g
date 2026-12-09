@@ -4,10 +4,14 @@ import { demoRepository } from '../db/application-store'
 import { isUuid } from '../db/scope'
 import { providerKey } from '../db/lock-keys'
 import { ExperienceCreateSchema, ExperienceImageSchema, INVALID_CATEGORY_MESSAGE, KeptImageSchema } from './validators'
+import { categoriesLiteral, checkCategoryInput } from './experience-categories'
 import type { DiscountRule } from './experience-terms'
 import { mediaUrl } from './media-urls'
 import { missingCategories, type ExperienceImageCategory } from './experience-images'
-import { parseSlots } from '../explore/vocabulary'
+import { parseDistance, parseSlots } from '../explore/vocabulary'
+import { extraInfoValue, providerExtraInfo } from './extra-info'
+import { experienceAutoFaq } from './faq-auto'
+import { paymentsEnabled } from '../flags'
 import { lockedCount, parseSlotStarts, planSlotChanges, SlotRuleError, type SlotPlan } from './experience-slots'
 import { ZodError } from 'zod'
 import { ContentFieldError, parseExperienceContent, type ContentChanges } from './experience-content'
@@ -27,12 +31,17 @@ export interface ExperienceImageInput {
 /** On update, an existing image is kept by its stored file id (BR-015). */
 export interface KeptImageInput {
   file_id: string
+  /** Optional: moves the kept photo to another group (every group must still keep one photo, BR-015). */
+  category?: string
 }
 
 export interface ExperienceInput {
   name: string
   description: string
-  category: string
+  /** H4: `categories` (one or more) replaces the single `category`, which is still accepted and means [category]. */
+  category?: string
+  categories?: string[]
+  category_other?: string | null
   duration_minutes: number
   price_per_person: number
   max_participants: number
@@ -49,6 +58,10 @@ export interface ExperienceInput {
   inclusions?: unknown
   guide_languages?: unknown
   child_policy?: unknown
+  /** H11 "Thông tin thêm": [{ label, value }], at most 10 (extra-info.ts). */
+  extra_info?: unknown
+  /** H15 "Câu hỏi thường gặp": [{ q, a }], at most 10 (faq.ts). Absent = untouched; [] is stored as "[]". */
+  faq?: unknown
   /** Screen 32 "Các ca trong ngày": the whole list of slots as { start: 'HH:MM' }; end, name and weekdays are derived (experience-slots.ts). */
   slots?: unknown
 }
@@ -196,6 +209,10 @@ export async function createExperience(
     throw err
   }
 
+  // H4: at least one activity type, no duplicates, "Khác" not blank and at most 60 characters (before anything is written).
+  const types = checkCategoryInput(input as unknown as Record<string, unknown>, true)
+  if (!types.ok || !types.categories) throw new ExperienceError(types.ok ? INVALID_CATEGORY_MESSAGE : types.message, 400)
+
   // BR-009: one image of each required category (FR-006 error "Required Image Category Missing").
   const missing = missingCategories(parsed.images)
   if (missing.length > 0) {
@@ -218,7 +235,9 @@ export async function createExperience(
     provider_id: providerId,
     name: parsed.name,
     description: parsed.description,
-    category: parsed.category,
+    category: types.categories[0], // the old column always equals the first type (the PostgreSQL trigger does the same)
+    categories: categoriesLiteral(types.categories),
+    category_other: types.category_other ?? '',
     duration_minutes: String(parsed.duration_minutes),
     price_per_person: String(parsed.price_per_person),
     max_participants: String(parsed.max_participants),
@@ -280,7 +299,8 @@ export async function updateExperience(
     if (input[field] !== undefined && !ExperienceCreateSchema.shape[field].safeParse(input[field]).success) throw new ExperienceError('Invalid discount rules', 400)
     if (input[field] && new Set(input[field]!.map(rule=>rule.pax_threshold)).size !== input[field]!.length) throw new ExperienceError('Discount thresholds must be unique',400)
   }
-  if (input.category !== undefined && !ExperienceCreateSchema.shape.category.safeParse(input.category).success) throw new ExperienceError(INVALID_CATEGORY_MESSAGE, 400) // #88
+  const types = checkCategoryInput(input as unknown as Record<string, unknown>, false) // #88 + H4
+  if (!types.ok) throw new ExperienceError(types.message, 400)
   if (input.cancellation_policy!==undefined && !ExperienceCreateSchema.shape.cancellation_policy.safeParse(input.cancellation_policy).success)throw new ExperienceError('Invalid cancellation policy',400)
 
   const content = contentOf(input)
@@ -332,7 +352,8 @@ export async function updateExperience(
     const changes: Record<string, string> = { updated_at: new Date().toISOString() }
     if (input.name !== undefined) changes.name = input.name
     if (input.description !== undefined) changes.description = input.description
-    if (input.category !== undefined) changes.category = input.category
+    if (types.categories) { changes.category = types.categories[0]; changes.categories = categoriesLiteral(types.categories) }
+    if (types.category_other !== undefined) changes.category_other = types.category_other
     if (input.duration_minutes !== undefined) changes.duration_minutes = String(input.duration_minutes)
     if (input.price_per_person !== undefined) changes.price_per_person = String(input.price_per_person)
     if (input.max_participants !== undefined) changes.max_participants = String(input.max_participants)
@@ -372,13 +393,13 @@ async function saveDiscounts(experienceId: string, input: Partial<ExperienceInpu
  */
 async function planImageUpdate(experienceId: string, images: unknown[]) {
   const parsed = parseUpdateImages(images)
-  const media = (await demoRepository().all('profile_media')).filter(row => row.experience_id === experienceId)
+  const media = await demoRepository().where('profile_media', { experience_id: experienceId }) // keyed read: only this Experience's photos can be kept or regrouped
   const categoryOf = new Map(media.map(row => [row.file_id, row.category]))
   const resolved = parsed.map(image => {
     if ('file_id' in image) {
       const category = categoryOf.get(image.file_id)
       if (!category) throw new ExperienceError(`Image ${image.file_id} does not belong to this Experience`, 400)
-      return { kept: image.file_id, category }
+      return { kept: image.file_id, category: image.category ?? category }
     }
     return { upload: image, category: image.category }
   })
@@ -484,8 +505,15 @@ export async function getExperienceById(experienceId: string, options: ClockOpti
         width_px: Number(file.width_px), height_px: Number(file.height_px),
       }] : []
     }))).flat()
+  // H15: what the public page shows while faq is NULL, so the form can open with it (keyed reads of this workshop and its village).
+  const provider = (await repository.where('provider_profiles', { provider_id: row.provider_id }))[0]
+  const village = provider ? (await repository.where('villages', { village_id: provider.village_id }))[0] : undefined
+  const faqDefault = experienceAutoFaq({
+    max: Number(row.max_participants), km: parseDistance(village?.distance_km), parking: extraInfoValue(providerExtraInfo(provider ?? {}), 'Đỗ xe'), payments: paymentsEnabled(),
+  })
   return {
     ...row,
+    faq_default: faqDefault,
     duration_minutes: Number(row.duration_minutes),
     price_per_person: Number(row.price_per_person),
     max_participants: Number(row.max_participants),

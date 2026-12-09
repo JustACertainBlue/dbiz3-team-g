@@ -5,6 +5,7 @@ import type { BatchOperation, DemoRow } from '../demo/types'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { assertScope, matchesAny, matchesScope, scopeList, type RowScope, type TxScope } from './scope'
 import { orderLockKeys } from './lock-keys'
+import { fixtureProviderBookingCounts,fixtureProviderBookingPage,type ProviderBookingFilter,type ProviderBookingPageQuery } from './booking-list-query'
 
 export interface ApplicationStore {
   all(name:string):Promise<DemoRow[]>
@@ -18,6 +19,10 @@ export interface ApplicationStore {
   dueHolds?(at:Date,providerId?:string):Promise<DemoRow[]>
   /** Approved Tour Agencies (agency_id, company_name) whose name contains `text` (case-insensitive; '' = all), by name, at most `limit`; filter, order and limit run in SQL. */
   activeAgencies?(text:string,limit:number):Promise<DemoRow[]>
+  /** Workshop booking list: one count per status for a Provider (+ date range, + search); a GROUP BY in SQL. */
+  providerBookingCounts?(filter:ProviderBookingFilter):Promise<Record<string,number>>
+  /** Workshop booking list: one page, filtered, searched, ordered and limited in SQL. Rows carry experience_name and agency_name. */
+  providerBookingPage?(query:ProviderBookingPageQuery):Promise<DemoRow[]>
   snapshot(names:readonly string[]):Promise<Record<string,DemoRow[]>>
   insert(name:string,row:DemoRow):Promise<DemoRow>
   /** Keyed update (egress round 3): every row matching `where` changes in one UPDATE; returns the first. Prefer it to update(). */
@@ -92,6 +97,8 @@ export const fixtures:KeyedStore={
   project:async(name,columns)=>(await fixtureRepository().all(name)).map(row=>Object.fromEntries(columns.map(column=>[column,row[column]??'']))),
   dueHolds:async(at,providerId)=>(await fixtureRepository().all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId)),
   activeAgencies:async(text,limit)=>activeAgenciesIn(async name=>fixtureRepository().all(name),text,limit),
+  providerBookingCounts:async filter=>{const [b,e,a]=await Promise.all(['bookings','experiences','agency_profiles'].map(name=>fixtureRepository().all(name)));return fixtureProviderBookingCounts(b,e,a,filter)},
+  providerBookingPage:async query=>{const [b,e,a]=await Promise.all(['bookings','experiences','agency_profiles'].map(name=>fixtureRepository().all(name)));return fixtureProviderBookingPage(b,e,a,query)},
   snapshot:async names=>fixtureRepository().snapshot(names),
   insert:async(name,row)=>fixtureRepository().insert(name,row),
   update:async(name,predicate,changes)=>fixtureRepository().update(name,predicate,changes),
@@ -107,14 +114,16 @@ const override=new AsyncLocalStorage<ApplicationStore>()
 export function withApplicationStore<T>(store:ApplicationStore,work:()=>Promise<T>):Promise<T>{return override.run(store,work)}
 let postgres:KeyedStore|undefined
 /** Every store the app can run on offers keyed reads; a hand-made test store without them falls back to scanning all(). */
-export type KeyedStore=ApplicationStore&Required<Pick<ApplicationStore,'where'|'project'|'dueHolds'|'activeAgencies'|'updateWhere'|'removeWhere'>>
+export type KeyedStore=ApplicationStore&Required<Pick<ApplicationStore,'where'|'project'|'dueHolds'|'activeAgencies'|'updateWhere'|'removeWhere'|'providerBookingCounts'|'providerBookingPage'>>
 function keyed(store:ApplicationStore):KeyedStore {
-  if(store.where&&store.project&&store.dueHolds&&store.activeAgencies&&store.updateWhere&&store.removeWhere)return store as KeyedStore
+  if(store.where&&store.project&&store.dueHolds&&store.activeAgencies&&store.updateWhere&&store.removeWhere&&store.providerBookingCounts&&store.providerBookingPage)return store as KeyedStore
   return Object.assign(Object.create(store),{
     where:store.where??(async(name:string,criteria:Readonly<Record<string,string>>)=>(await store.all(name)).filter(matches(criteria))),
     project:store.project??(async(name:string,columns:readonly string[])=>(await store.all(name)).map(row=>Object.fromEntries(columns.map(column=>[column,row[column]??''])))),
     dueHolds:store.dueHolds??(async(at:Date,providerId?:string)=>(await store.all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId))),
     activeAgencies:store.activeAgencies??((text:string,limit:number)=>activeAgenciesIn(name=>store.all(name),text,limit)),
+    providerBookingCounts:store.providerBookingCounts??(async(filter:ProviderBookingFilter)=>{const [b,e,a]=await Promise.all(['bookings','experiences','agency_profiles'].map(name=>store.all(name)));return fixtureProviderBookingCounts(b,e,a,filter)}),
+    providerBookingPage:store.providerBookingPage??(async(query:ProviderBookingPageQuery)=>{const [b,e,a]=await Promise.all(['bookings','experiences','agency_profiles'].map(name=>store.all(name)));return fixtureProviderBookingPage(b,e,a,query)}),
     updateWhere:store.updateWhere??(async(name:string,where:RowScope,changes:Partial<DemoRow>)=>store.update(name,row=>matchesScope(row,where),changes)),
     removeWhere:store.removeWhere??(async(name:string,where:RowScope)=>store.remove(name,row=>matchesScope(row,where))),
   }) as KeyedStore

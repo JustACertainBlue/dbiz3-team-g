@@ -173,6 +173,13 @@ export class AsyncPostgresStore {
     const table=await this.table('bookings')
     return(await this.database.query(`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at<=$1${providerId?' AND provider_id=$2':''}`,providerId?[at.toISOString(),providerId]:[at.toISOString()])).rows.map(legacyRow)
   }
+ /** Approved Tour Agencies by name: ILIKE (% _ \\ in the text are plain characters), ORDER BY name, LIMIT; only two columns leave the database. */
+  async activeAgencies(text:string,limit:number):Promise<DemoRow[]> {
+    if(!Number.isInteger(limit)||limit<1||limit>100)throw new Error('Invalid limit')
+    const [agencies,accounts]=await Promise.all([this.table('agency_profiles'),this.table('user_accounts')])
+    const pattern=`%${text.replace(/[\\%_]/g,'\\$&')}%`
+    return(await this.database.query(`SELECT a.agency_id,a.company_name FROM ${qualified(agencies)} a JOIN ${qualified(accounts)} u ON u.user_id=a.user_id WHERE u.account_status='Approved' AND a.company_name ILIKE $1 ORDER BY a.company_name LIMIT $2`,[pattern,limit])).rows.map(legacyRow)
+  }
   async find(name:string,predicate:(row:DemoRow)=>boolean){return(await this.all(name)).find(predicate)}
   async snapshot(names:readonly string[]) {return Object.fromEntries(await Promise.all(names.map(async name=>[name,await this.all(name)])))}
   private values(table:Table,row:Partial<DemoRow>) {

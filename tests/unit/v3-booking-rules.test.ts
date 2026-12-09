@@ -9,7 +9,7 @@ import { changeBookingStatus } from '@/lib/booking/change-status'
 import { expireDueHolds } from '@/lib/booking/expire-holds'
 import { assertTransition } from '@/lib/booking/transitions'
 
-// UI v3 booking, part A (decisions 20/11): one transition guard, chat-gated creation,
+// UI v3 booking, part A (decisions 20/11): one transition guard, creation (chat no longer required since H8),
 // slot capacity inside the create transaction, expiry reason, instrumentation scanner, additive migration.
 const provider = DEMO_IDENTITIES.provider
 const agency = DEMO_IDENTITIES.agency
@@ -103,12 +103,10 @@ describe('changeBookingStatus with the guard', () => {
 describe('createBooking rules', () => {
   beforeEach(() => demoRepository().reset())
 
-  it('the provider can only book for an agency that already chatted with it', async () => {
+  it('the provider can book for an agency that never chatted with it (Xưởng H8, 08/12; was FORBIDDEN)', async () => {
     demoRepository().remove('chat_sessions', r => r.chat_session_id === PAIR_CHAT_ID) // fixture shim: the pair never chatted
-    expect(await code(createBooking(provider, body('2026-10-12T09:00:00+07:00'), options))).toBe('FORBIDDEN')
-    expect(demoRepository().all('bookings').filter(r => r.agency_id === AGENCY_ID && r.start_at.startsWith('2026-10-12'))).toHaveLength(0)
-    await openChat()
     expect(await code(createBooking(provider, body('2026-10-12T09:00:00+07:00'), options))).toBe('OK')
+    expect(demoRepository().all('bookings').filter(r => r.agency_id === AGENCY_ID && r.start_at.startsWith('2026-10-12'))).toHaveLength(1)
   })
   it('an agency cannot create a booking', async () => {
     await openChat()

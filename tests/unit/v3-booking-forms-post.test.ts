@@ -7,7 +7,7 @@ import CreateBookingForm from '@/app/provider/[providerId]/bookings/new/CreateBo
 import BookerForm from '@/app/agency/[agencyId]/bookings/[bookingId]/BookerForm'
 
 // Server-rendered forms are live before hydration: without method="post" a click on submit would send the fields in the URL (GET).
-const create = renderToStaticMarkup(React.createElement(CreateBookingForm, { providerId: 'p1', agencies: [{ agency_id: 'a1', company_name: 'A' }], experiences: [{ experience_id: 'e1', name: 'N', duration_minutes: 60, max_participants: 10, price_per_person: 1, conditions: { notice_period: 1, cancellation_policy: { a: 1 } } }] }))
+const create = renderToStaticMarkup(React.createElement(CreateBookingForm, { providerId: 'p1', experiences: [{ experience_id: 'e1', name: 'N', duration_minutes: 60, max_participants: 10, price_per_person: 1, conditions: { notice_period: 1, cancellation_policy: { a: 1 } } }] }))
 const booker = renderToStaticMarkup(React.createElement(BookerForm, { bookingId: 'b1', companyName: 'C', email: 'e@example.invalid', contactName: '', contactPhone: '', note: '', saved: false }))
 
 describe('forms never fall back to GET', () => {

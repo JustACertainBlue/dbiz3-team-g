@@ -8,7 +8,7 @@ import { hanoiInputValue } from '@/lib/time/hanoi-time'
 import '../../new/create-v3.css'
 import GuestsInput, { guestsError } from '@/app/explore/v3/GuestsInput'
 import Select from '@/app/ui-v3/Select'
-import PriceFields, { parseDiscount, previewTotal } from '../../new/PriceFields'
+import PriceFields, { parseDiscount, previewTotal, wholePerGuest } from '../../new/PriceFields'
 import { agreedTotal } from '@/lib/booking/agreed-price'
 import type { DiscountRule } from '@/lib/booking/group-price'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
@@ -42,7 +42,7 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
     duration: Math.round((Date.parse(detail.end_at) - Date.parse(detail.start_at)) / 60_000),
     groupSize: detail.group_size,
     price: detail.agreed_price,
-    ...(() => { const own = derivePrice(detail.agreed_price, detail.group_size, pricing?.listPrice); return { perGuest: String(own.perGuest), discount: String(own.pct) } })(),
+    ...(() => { const own = derivePrice(detail.agreed_price, detail.group_size, pricing?.listPrice); return { perGuest: wholePerGuest(own.perGuest), discount: String(own.pct) } })(),
   }
   const [date, setDate] = useState(initial.date)
   const [time, setTime] = useState(initial.time)
@@ -81,7 +81,8 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
     if (groupSize !== initial.groupSize) changes.group_size = groupSize
     // Same fields as the create form (Xưởng B #3): the server recomputes the total from per guest, the guests and the %.
     if (parseDiscount(discount) === null || total === null) { setError('Kiểm tra giá mỗi khách và giảm giá (0–100%).'); return }
-    if (total !== initial.price) { changes.price_per_guest = Number(perGuest); changes.discount_percent = parseDiscount(discount) }
+    // Untouched fields keep the stored total even when per guest was rounded down for display (H8).
+    if (perGuest !== initial.perGuest || discount !== initial.discount || groupSize !== initial.groupSize) { changes.price_per_guest = Number(perGuest); changes.discount_percent = parseDiscount(discount) }
     if (!Object.keys(changes).length && !target) {
       setError('Chưa có thay đổi nào để lưu.')
       return

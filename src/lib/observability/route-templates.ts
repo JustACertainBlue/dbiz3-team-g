@@ -40,6 +40,7 @@ export const ROUTE_TEMPLATES: readonly string[] = [
   '/api/auth/session',
   '/api/auth/users',
   '/api/auth/users/create',
+  '/api/bkg/agencies',
   '/api/bkg/agency/bookings',
   '/api/bkg/bookings',
   '/api/bkg/bookings/[bookingId]',

@@ -8,7 +8,6 @@
 import { useHydrated } from '@/app/provider/v3/useHydrated'
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { ChevronLeft, FileText } from 'lucide-react'
 import Select from '@/app/ui-v3/Select'
 import IconButton from '@/app/ui-v3/IconButton'
@@ -17,6 +16,7 @@ import RemoveButton from '@/app/ui-v3/RemoveButton'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
 import Switch from '@/app/ui-v3/Switch'
 import HighlightsField from '@/app/ui-v3/HighlightsField'
+import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
 import { useToast } from '@/app/ui-v3/Toast'
 import { readSessionContext } from '@/lib/auth/client-session'
 import {
@@ -62,7 +62,6 @@ export default function EditProviderProfilePage({
   params: { providerId: string }
 }) {
   const toast = useToast()
-  const router = useRouter()
   const [initial, setInitial] = useState<ProviderEditForm>(EMPTY_FORM)
   const [formData, setFormData] = useState<ProviderEditForm>(EMPTY_FORM)
   const [authorized, setAuthorized] = useState<boolean | null>(null)
@@ -128,6 +127,14 @@ export default function EditProviderProfilePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.providerId])
 
+  const visibilityPatch = buildVisibilityPatch(initialVisibility, visibility)
+  const changes = countChanges(initial, { ...formData, founded_year: formData.founded_year.trim() }, {
+    media: JSON.stringify(media) !== initialMedia,
+    certificate: Boolean(certificate && certificate.file_id !== initialCertificate),
+    visibility: Boolean(visibilityPatch),
+  })
+  const { leaveDialog, navigate } = useLeaveGuard(changes > 0)
+
   if (!loading && authorized === false) {
     return <main className="prf-container" style={{ padding: '3rem' }}><h1>403 · Không có quyền chỉnh sửa</h1><p>Chỉ chủ sở hữu Local Provider mới được sửa hồ sơ này.</p><Link href={`/provider/${params.providerId}`}>← Xem hồ sơ</Link></main>
   }
@@ -156,12 +163,6 @@ export default function EditProviderProfilePage({
     const next = [...current]; const [item] = next.splice(from, 1); next.splice(to, 0, item); return next
   })
 
-  const visibilityPatch = buildVisibilityPatch(initialVisibility, visibility)
-  const changes = countChanges(initial, { ...formData, founded_year: formData.founded_year.trim() }, {
-    media: JSON.stringify(media) !== initialMedia,
-    certificate: Boolean(certificate && certificate.file_id !== initialCertificate),
-    visibility: Boolean(visibilityPatch),
-  })
 
   async function save() {
     if (formData.founded_year.trim() !== '' && !/^\d{4}$/.test(formData.founded_year.trim())) {
@@ -227,7 +228,7 @@ export default function EditProviderProfilePage({
   const addPhoto = <AddButton onClick={() => photoInput.current?.click()} disabled={uploading}>Thêm ảnh</AddButton>
   // No experience yet: the block offers "+ Thêm trải nghiệm" (the new-experience form); with experiences the heading has no action.
   const addExperience = experiences.length === 0
-    ? <AddButton onClick={() => router.push(`/provider/${params.providerId}/experiences/new`)}>Thêm trải nghiệm</AddButton>
+    ? <AddButton onClick={() => navigate(`/provider/${params.providerId}/experiences/new`)}>Thêm trải nghiệm</AddButton>
     : undefined
   const hasFiles = (event: React.DragEvent) => Array.from(event.dataTransfer.types).includes('Files')
 
@@ -390,6 +391,7 @@ export default function EditProviderProfilePage({
           </div>
         </div>
       </form>
+      {leaveDialog}
     </div>
   )
 }

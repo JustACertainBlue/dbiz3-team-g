@@ -82,12 +82,12 @@ export function planSlotChanges(input: PlanInput): SlotPlan {
   }
   const plan: SlotPlan = { insert: [], update: [], remove: [] }
 
-  // Removing, moving or re-timing a slot that future bookings sit on is refused.
+  // Removing or moving a slot that future bookings sit on is refused. A new duration re-times it (H17, decision 09/12): those
+  // Bookings keep their own duration_minutes / end_at, and overlap / capacity checks read each Booking's stored end_at.
   for (const slot of stored.values()) {
     const count = lockedCount(slot, input.futureBookings)
     if (!count) continue
     if (!seen.has(slot.start)) throw new SlotRuleError(`Ca ${slot.start} đang có ${count} đoàn, không đổi được`, 409)
-    if (input.durationChanged) throw new SlotRuleError(`Ca ${slot.start} đang có ${count} đoàn, không đổi được thời lượng`, 409)
   }
 
   // The final list, used for the overlap check.

@@ -93,7 +93,9 @@ describe('T012 | createBooking lifecycle', () => {
     const row = demoRepository().find('bookings', r => r.booking_id === result.booking_id)!
     expect(Date.parse(row.end_at) - Date.parse(row.start_at)).toBe(60 * 60_000)
     expect(row.duration_minutes).toBe('60')
-    expect(JSON.parse(row.conditions_snapshot)).toEqual({ notice_period_hours: 24, cancellation_policy: { before_hours: 24, refund_percent: 80 } })
+    // H17 (deviation row 52): the snapshot also holds the Booking's own price, discounts and address (xuong-h17-bo-khoa.test.ts).
+    expect(JSON.parse(row.conditions_snapshot)).toMatchObject({ notice_period_hours: 24, cancellation_policy: { before_hours: 24, refund_percent: 80 } })
+    expect(Object.keys(JSON.parse(row.conditions_snapshot)).sort()).toEqual(['cancellation_policy', 'group_discounts', 'location_address', 'notice_period_hours', 'price_per_person'])
   })
 
   it('BR-020 / OQ #9: conditions are prefilled from the Experience', () => {

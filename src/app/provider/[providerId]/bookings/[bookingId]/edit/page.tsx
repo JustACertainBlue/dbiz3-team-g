@@ -4,7 +4,7 @@ import { loadProviderBooking } from '../load-provider-booking'
 import { demoRepository } from '@/lib/db/application-store'
 import EditBookingForm from './EditBookingForm'
 import { parseSlots } from '@/lib/explore/vocabulary'
-import { rulesOf } from '@/lib/booking/group-price'
+import { bookingTerms } from '@/lib/booking/booking-terms'
 import { editBlockedRedirect } from '@/lib/booking/edit-form-logic'
 import { statusText, statusTone } from '@/lib/booking/provider-detail-view'
 import '../provider-booking-h9.css'
@@ -29,7 +29,9 @@ export default async function EditBookingPage({ params }: { params: { providerId
   const experience = experienceId ? (await repository.where('experiences', { experience_id: experienceId }))[0] : undefined
   const maxGuests = Number(experience?.max_participants) || null
   const ruleRows = experienceId ? await repository.where('experience_discount_rules', { experience_id: experienceId }) : []
-  const pricing = experience ? { listPrice: Number(experience.price_per_person), rules: rulesOf(ruleRows, experienceId) } : undefined
+  // H17: the Booking's own list price and Group Discount rules (conditions_snapshot), the Experience only for a missing key.
+  const terms = booking && experience ? bookingTerms({ experience_id: experienceId, conditions_snapshot: booking.conditions_snapshot }, experience, ruleRows) : undefined
+  const pricing = terms ? { listPrice: terms.perGuest, rules: terms.rules } : undefined
   const slots = parseSlots(slotRows).map(slot => ({ start: slot.start, end: slot.end, label: slot.label }))
   const company = detail.agency_contact?.company_name ?? ''
   return <main className="h12">

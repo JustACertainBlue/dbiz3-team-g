@@ -193,8 +193,9 @@ describe('Giá và ca', () => {
     expect(locked).toContain('title="Ca 09:00 đang có 2 đoàn, không đổi được"')
     expect(locked).toContain('aria-disabled="true"')
   })
-  it('a locked experience (active bookings) disables the three fields', () => {
-    expect(body({ hasActiveBookings: true }).match(/disabled/g)!.length).toBeGreaterThanOrEqual(3)
+  it('H17: active bookings no longer disable price, duration and max guests', () => {
+    const html = body({ hasActiveBookings: true })
+    for (const id of ['experience-field-4', 'experience-field-3', 'experience-field-5']) expect(html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0], id).not.toMatch(/disabled/)
   })
 })
 
@@ -311,10 +312,10 @@ describe('the two pages', () => {
     expect(edit).toContain('Lưu thay đổi')
     expect(add).toContain('Tạo trải nghiệm')
   })
-  it('the lock banner and the role banner stay, in one line each', () => {
+  it('the role banner stays in one line; the lock banner is gone (H17)', () => {
     expect(edit).not.toContain('KHÓA TRƯỜNG DỮ LIỆU')
     expect(edit).not.toContain('YÊU CẦU TÀI KHOẢN LOCAL PROVIDER')
-    expect(edit).toContain('hasActiveBookings')
+    expect(edit).not.toContain('hasActiveBookings')
     expect(edit).toContain('/login?next=')
     expect(add).not.toContain('YÊU CẦU TÀI KHOẢN LOCAL PROVIDER')
     expect(add).toContain('/login?next=')

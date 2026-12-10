@@ -1,3 +1,4 @@
+import { revalidatePaths } from '@/lib/revalidate-paths'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import {
   getProviderProfile,
@@ -73,6 +74,8 @@ export async function PATCH(
     }
 
     const result = await updateProviderProfile(providerId, session, body)
+    // H18: the preview of the workshop and its public pages show the save at once (no global cache switch-off).
+    revalidatePaths([`/provider/${providerId}`, `/explore/providers/${providerId}`])
 
     return new Response(JSON.stringify(result), {
       status: 200,

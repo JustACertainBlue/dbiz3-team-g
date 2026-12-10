@@ -5,12 +5,12 @@ import { formatVillageName } from '@/lib/village-name'
 import type { CsvRow, ExploreSeed, Viewer } from './catalog'
 import { eligibleRows } from './catalog'
 import { calculateAvailability } from './availability'
-import { cardView, experienceImage, listableRows, experienceImages, providerImages, type CardView } from './v3-home'
+import { cardView, listableRows, providerImages, type CardView } from './v3-home'
 import { resultView, type ResultView } from './v3-search'
 import { aboutParagraphs } from './v3-detail'
 import { craftLabel, parseDistance, parseHighlights, parseStringList, SUITABLE_FOR, rowCraft } from './vocabulary'
 import { initials } from '../../app/components/nav/nav-model'
-import { landscapeFirst, uniqueImages, type ImageRef } from '../prf/media-urls'
+import { uniqueImages, type ImageRef } from '../prf/media-urls'
 import { WEEKDAY, computeWorkshopHighlights, workshopHours } from '@/lib/prf/workshop-highlights'
 import { experienceExtraInfo, extraInfoValue, providerExtraInfo } from '@/lib/prf/extra-info'
 import { effectiveFaq } from '@/lib/prf/faq'
@@ -110,12 +110,9 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
   // H15: NULL = the generated questions (faq-auto.ts, also what the form opens with); a list = only the owner's; [] = none (section and tab hidden).
   const faq = effectiveFaq(provider.faq, workshopAutoFaq({ max, parking, child, hours, payments }))
 
-  // Gallery (human request 2026-11-21): the workshop's own images (provider_version_media) plus its experiences' images; a workshop
-  // without any shows the first image of each of its live experiences instead, landscape first, at most 5; none at all hides the block.
-  const workshopImages = providerImages(seed, providerId, version.version_no)
-  const images = workshopImages.length
-    ? uniqueImages([...workshopImages, ...own.flatMap(row => experienceImages(seed, row.experience.experience_id))])
-    : landscapeFirst(uniqueImages(own.flatMap(row => experienceImage(seed, row.experience.experience_id) ?? []))).slice(0, 5)
+  // Gallery (H18, 10/12, replaces the request of 21/11): only the images of the published workshop version, in the order of the
+  // edit form; the experiences' images stay on their own cards and pages. No image at all hides the block.
+  const images = uniqueImages(providerImages(seed, providerId, version.version_no))
 
   const craft = rowCraft(version.craft_type, village, version.craft_name)
   const otherVillages = all.filter(row => row.village.village_id !== village.village_id && row.version.craft_type === version.craft_type)
@@ -183,3 +180,10 @@ export function defaultCalendarDay(seed: Pick<ExploreSeed, 'provider_operating_h
 }
 
 export type { CsvRow }
+
+/** H18 B2: a later version of the workshop profile is waiting for UBND (the public page keeps showing the published one). */
+export function pendingRevision(seed: ExploreSeed, providerId: string): boolean {
+  const provider = seed.provider_profiles.find(row => row.provider_id === providerId)
+  if (!provider) return false
+  return seed.provider_profile_versions.some(row => row.provider_id === providerId && row.version_no !== provider.published_version_no && row.version_status === 'Pending Verification')
+}

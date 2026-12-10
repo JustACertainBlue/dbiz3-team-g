@@ -144,6 +144,7 @@ export default function EditExperiencePage({
       setInitialSlots(startsOf(slots))
       markSaved()
       toast.success('Đã lưu thay đổi', 'Công ty lữ hành thấy ngay.')
+      router.refresh() // H18: the pages visited before (preview, list) are fetched again, not served from the client router cache
       setSaving(false)
     } catch (err: unknown) {
       fail(err instanceof Error ? err.message : 'Có lỗi xảy ra khi lưu.', true)

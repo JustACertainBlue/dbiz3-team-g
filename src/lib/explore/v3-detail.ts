@@ -6,7 +6,7 @@ import { formatVillageName } from '@/lib/village-name'
 import type { CsvRow, ExploreSeed, Viewer } from './catalog'
 import { eligibleRows } from './catalog'
 import { calculateAvailability } from './availability'
-import { durationLabel, experienceImages, placeLine, providerImages } from './v3-home'
+import { durationLabel, experienceImages, placeLine } from './v3-home'
 import { availabilityOn, priceFor, type PriceView } from './v3-search'
 import { craftLabel, parseDistance, parseHighlights, parseInclusions, parseSlots, parseStringList, type Highlight, rowCraft } from './vocabulary'
 import { initials } from '../../app/components/nav/nav-model'
@@ -147,7 +147,7 @@ export function detailView(seed: ExploreSeed, id: string, viewer: Viewer, query:
     id, providerId: provider.provider_id, villageId: village.village_id, villageName: village.name, name: experience.name,
     eyebrow: [craft, formatVillageName(village.name)].filter(Boolean).join(' · ').toUpperCase(),
     providerLine: `${version.business_name} · ${placeLine(village)}`, priceFrom: Number(experience.price_per_person),
-    images: uniqueImages([...experienceImages(seed, id), ...providerImages(seed, provider.provider_id, version.version_no)]),
+    images: uniqueImages(experienceImages(seed, id)), // H18: only this experience's images, exactly what its edit form shows
     owner: { initials: initials(owner || version.business_name), name: owner, title: `Chủ ${version.business_name}`, phone: isAgency ? contact.phone_number || null : null },
     highlights: parseHighlights(experience.highlights).slice(0, 4), maxGuests: max, durationText: durationLabel(minutes),
     group: { guests: query.guests, dateText, perGuest: inclusions?.per_guest ?? [], guide: Boolean(inclusions?.included.length), cancel: cancel[0]?.short ?? '',

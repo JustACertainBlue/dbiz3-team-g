@@ -1,7 +1,6 @@
 /**
- * Screen 24 (/explore/providers/[id]), gallery (human request 2026-11-21): a workshop without images in
- * provider_version_media shows one image per live experience of its own (the first one), landscape first, at most 5;
- * with no image at all the whole gallery block is hidden.
+ * Screen 24 (/explore/providers/[id]), gallery (H18, 2026-12-10, replaces the request of 2026-11-21): only the images of the
+ * published workshop version; with none the whole gallery block is hidden.
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -32,30 +31,19 @@ const urls = (view: { images: { url: string }[] }) => view.images.map(image => i
 const guest = { kind: 'guest' as const }
 
 describe('providerView images (screen 24 gallery)', () => {
-  it('without provider images: one image per live experience, the first of each, in the experiences\' order', () => {
-    const view = providerView(seed({ e1: [land('a1'), land('a2')], e2: [land('b1'), land('b2')], e3: [land('c1')] }), 'p1', guest, NOW, false)!
-    expect(urls(view)).toEqual(['a1', 'b1', 'c1'])
+  // H18 (10/12) replaces the request of 21/11: the gallery is only the images of the published workshop version (the edit form's
+  // images, same order). The experiences' images are never added, and a workshop without images has no gallery block.
+  it('without provider images the gallery is empty, whatever its experiences have', () => {
+    const view = providerView(seed({ e1: [land('a1'), land('a2')], e2: [land('b1')], e3: [land('c1')] }), 'p1', guest, NOW, false)!
+    expect(urls(view)).toEqual([])
   })
-  it('keeps landscape images first (stable) and at most 5, so portrait ones drop out when there are enough landscape ones', () => {
-    const view = providerView(seed({ e1: [port('p1x')], e2: [land('l2')], e3: [land('l3')], e4: [port('p4x')], e5: [land('l5')], e6: [land('l6')], e7: [land('l7')] }), 'p1', guest, NOW, false)!
-    expect(urls(view)).toEqual(['l2', 'l3', 'l5', 'l6', 'l7'])
-    expect(view.images).toHaveLength(5)
-  })
-  it('fills with portrait images after the landscape ones when there are fewer than 5 landscape ones', () => {
-    const view = providerView(seed({ e1: [port('p1x')], e2: [land('l2')], e3: [port('p3x')] }), 'p1', guest, NOW, false)!
-    expect(urls(view)).toEqual(['l2', 'p1x', 'p3x'])
-  })
-  it('does not count archived experiences, and an experience without images adds none', () => {
-    const view = providerView(seed({ e1: [land('a1')], e2: [land('b1')], e3: [] }, [], ['e2']), 'p1', guest, NOW, false)!
-    expect(urls(view)).toEqual(['a1'])
+  it('with provider_version_media images: only those, in display_order, none of the experiences\' images', () => {
+    const view = providerView(seed({ e1: [land('a1'), land('a2')] }, [land('w1'), land('w2')]), 'p1', guest, NOW, false)!
+    expect(urls(view)).toEqual(['w1', 'w2'])
   })
   it('shows each shared image once', () => {
-    const view = providerView(seed({ e1: [land('same')], e2: [land('same')], e3: [land('c1')] }), 'p1', guest, NOW, false)!
+    const view = providerView(seed({}, [land('same'), land('same'), land('c1')]), 'p1', guest, NOW, false)!
     expect(urls(view)).toEqual(['same', 'c1'])
-  })
-  it('with provider_version_media images the gallery is unchanged: workshop images first, then the experiences\' images', () => {
-    const view = providerView(seed({ e1: [land('a1'), land('a2')] }, [land('w1'), land('w2')]), 'p1', guest, NOW, false)!
-    expect(urls(view)).toEqual(['w1', 'w2', 'a1', 'a2'])
   })
   it('no image anywhere: images is empty', () => {
     expect(providerView(seed({ e1: [], e2: [] }), 'p1', guest, NOW, false)!.images).toEqual([])

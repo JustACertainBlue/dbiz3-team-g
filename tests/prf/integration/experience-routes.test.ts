@@ -94,7 +94,8 @@ describe('T025 | Experience Routes Integration Tests (US-5)', () => {
       expect(res.status).toBe(200)
     })
 
-    it('returns 409 when attempting to edit locked field with active booking', async () => {
+    // H17 (decision 09/12, deviation row 52 on BR-014): an active booking no longer locks any field.
+    it('accepts a price edit although the experience has an active booking (BR-014 lock removed by H17)', async () => {
       const req = makeRequest(
         'PATCH',
         'http://localhost:3000/api/prf/experience/exp-with-active-booking',
@@ -102,7 +103,7 @@ describe('T025 | Experience Routes Integration Tests (US-5)', () => {
         { price_per_person: 350000 },
       )
       const res = await patchExperienceRoute(req, { params: { experienceId: 'exp-with-active-booking' } })
-      expect([400, 409]).toContain(res.status)
+      expect(res.status).toBe(200)
     })
   })
 

@@ -4,7 +4,8 @@ import { demoRepository } from '../db/application-store'
 import type { DemoRow } from '../demo/types'
 import { hanoiTimestamp, systemClock, type Clock } from './clock'
 import { findConflict } from './conflicts'
-import { groupPrice } from './group-price'
+import { groupPrice, rulesOf } from './group-price'
+import { termsOfExperience } from './booking-terms'
 import { parsePriceFields } from './agreed-price'
 import { assertSlotAndCapacity } from './slot-rules'
 import { parseBookingRequest } from './request-card'
@@ -194,9 +195,8 @@ export async function createBooking(
     requestNote = card.note
   }
   // List price with the Group Discount when no price is given.
-  const rules = (await repository.where('experience_discount_rules', { experience_id: request.experience_id }))
-    .filter(row => row.rule_kind === 'Group Discount')
-    .map(row => ({ pax: Number(row.pax_threshold), pct: Number(row.discount_percentage) }))
+  const ruleRows = await repository.where('experience_discount_rules', { experience_id: request.experience_id })
+  const rules = rulesOf(ruleRows, request.experience_id)
   const computed = request.price_fields ? parsePriceFields(request.price_fields, request.group_size) : null
   const agreedPrice = computed && 'total' in computed ? computed.total : request.agreed_price ?? groupPrice(Number(experience.price_per_person), request.group_size, rules).total
 
@@ -241,9 +241,11 @@ export async function createBooking(
       duration_minutes: String(request.duration),
       group_size: String(request.group_size),
       agreed_price_total: agreedPrice.toFixed(2),
+      // H17: the Booking keeps its own price, Group Discount rules and address (booking-terms.ts), so a later Experience edit does not change it.
       conditions_snapshot: JSON.stringify({
         notice_period_hours: request.conditions.notice_period,
         cancellation_policy: request.conditions.cancellation_policy,
+        ...termsOfExperience(lockedExperience, ruleRows, request.experience_id),
       }),
       status: 'On hold', // BR-003
       created_at: createdAt,

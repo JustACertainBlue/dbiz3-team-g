@@ -128,7 +128,7 @@ export default function AddExperiencePage({
         </div>
         {!isLocalProvider && <div className="v3h3-note" role="status">Cần đăng nhập tài khoản của xưởng này để thêm. <Link href={`/login?next=/provider/${params.providerId}/experiences/new`}>Đăng nhập</Link></div>}
         <div className="v3h3-form">
-          <ExperienceFormBody showExtraErrors={showExtraErrors} craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={false} images={images} setImages={setImages} setUploading={setUploading}
+          <ExperienceFormBody showExtraErrors={showExtraErrors} craftLine={craftLine} formData={formData} setFormData={setFormData} images={images} setImages={setImages} setUploading={setUploading}
             content={content} setContent={setContent} slots={slots} setSlots={setSlots} slotMode="create" policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
         </div>
       </div>

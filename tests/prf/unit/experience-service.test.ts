@@ -119,19 +119,13 @@ describe('T024 | Experience Service Unit Tests (US-5)', () => {
     })
   })
 
-  // ── BR-014: Locked fields during active bookings ──────────────────────────
-  describe('BR-014: Active booking locked fields', () => {
-    it('rejects price or duration edit when experience has active bookings', async () => {
-      try {
-        // exp-active has active bookings
-        await updateExperience('exp-with-active-booking', ownerSession, {
-          price_per_person: 400000,
-        })
-        expect.fail('Should reject editing locked field with active booking')
-      } catch (err: unknown) {
-        const e = err as { statusCode?: number }
-        expect([400, 409]).toContain(e.statusCode)
-      }
+  // ── BR-014: no field lock since H17 (decision 09/12, deviation row 52) ─────
+  describe('BR-014 (H17): active bookings lock no field', () => {
+    it('accepts a price edit when experience has active bookings', async () => {
+      const res = await updateExperience('exp-with-active-booking', ownerSession, {
+        price_per_person: 400000,
+      })
+      expect(res.updated).toBe(true)
     })
 
     it('allows non-locked fields (description) edit even when active booking exists', async () => {

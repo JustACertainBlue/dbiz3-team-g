@@ -78,7 +78,10 @@ export async function updateBooking(
     const computed = parsePriceFields(input, groupSize)
     if (computed && 'error' in computed) invalid(computed.error)
     const price = computed ? computed.total : 'agreed_price' in input ? (input.agreed_price as number) : Number(booking.agreed_price_total)
-    const currentConditions = JSON.parse(booking.conditions_snapshot) as { notice_period_hours: number; cancellation_policy: Record<string, unknown> }
+    // H17: the snapshot also holds the Booking's own price, discounts and address (booking-terms.ts); only the two condition
+    // keys are compared and replaced here, every other key is written back unchanged.
+    const storedSnapshot = JSON.parse(booking.conditions_snapshot) as Record<string, unknown>
+    const currentConditions = { notice_period_hours: storedSnapshot.notice_period_hours, cancellation_policy: storedSnapshot.cancellation_policy } as { notice_period_hours: number; cancellation_policy: Record<string, unknown> }
     const conditions = 'booking_conditions' in input
       ? (() => {
           const value = validateConditions(input.booking_conditions)
@@ -87,7 +90,9 @@ export async function updateBooking(
       : currentConditions
 
     const experience = (await repository.where('experiences', { experience_id: booking.experience_id }))[0]
-    if (experience && groupSize > Number(experience.max_participants)) invalid('group_size exceeds max_participants') // #7
+    // #7, H17: only a changed group size is checked against max_participants; a Booking made before the workshop lowered the
+    // maximum keeps its group and stays editable.
+    if (experience && groupSize !== Number(booking.group_size) && groupSize > Number(experience.max_participants)) invalid('group_size exceeds max_participants')
 
     const changes: Changes = {}
     if (start !== Date.parse(booking.start_at)) changes.start_at = { before: booking.start_at, after: hanoiTimestamp(start) }
@@ -130,7 +135,7 @@ export async function updateBooking(
       end_at: endAt,
       group_size: String(groupSize),
       agreed_price_total: price.toFixed(2),
-      conditions_snapshot: JSON.stringify(conditions),
+      conditions_snapshot: JSON.stringify({ ...storedSnapshot, ...conditions }),
       ...('agreed_conditions' in changes ? { agreed_conditions: nextNote } : {}),
       updated_at: at, // hold_expires_at is never touched (#6)
     }

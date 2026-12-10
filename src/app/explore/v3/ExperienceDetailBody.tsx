@@ -48,7 +48,7 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
           {titleSide}
         </div>}
       <div className="v3d-hero">
-        <Gallery images={view.images} alt={view.name} maxWidth={804} />
+        <Gallery images={view.images} alt={view.name} maxWidth={804} keepOrder />
         <aside className="v3d-side">
           <div className="v3-card v3d-owner">
             <div className="v3d-owner__who"><span className="v3d-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title}</p></div></div>

@@ -50,7 +50,6 @@ export default function EditExperiencePage({
   const [loadError,setLoadError]=useState('')
   const toast = useToast()
 
-  const [hasActiveBookings, setHasActiveBookings] = useState(false)
 
   const [formData, setFormData] = useState({
     name: '',
@@ -89,7 +88,6 @@ export default function EditExperiencePage({
           })(),
           description: data.description || '',
         })
-        setHasActiveBookings(Boolean(data.has_active_bookings))
         setImages((data.images || []) as ExperienceImageItem[])
         const opened = contentFormFromRow(data)
         setContent(opened); setInitialFaq(opened.faq); setSlots(data.slots || []); setInitialSlots(startsOf(data.slots || []))
@@ -126,11 +124,10 @@ export default function EditExperiencePage({
         description: formData.description,
         notice_period_hours: Number(formData.notice_period_hours),
         experience_location_address: formData.experience_location_address,
-        ...(!hasActiveBookings ? {
-          duration_minutes: Number(formData.duration_minutes),
-          price_per_person: Number(formData.price_per_person),
-          max_participants: Number(formData.max_participants),
-        } : {}),
+        // H17 (decision 09/12, deviation row 52): never locked; each Booking keeps its own terms.
+        duration_minutes: Number(formData.duration_minutes),
+        price_per_person: Number(formData.price_per_person),
+        max_participants: Number(formData.max_participants),
         ...cancellationPatch(initialPolicy, policy),
         group_discounts: group, special_rates: special,
         ...contentPayload(content, initialFaq),
@@ -166,9 +163,8 @@ export default function EditExperiencePage({
           <h1 className="v3h3-title">{formData.name ? `Sửa “${formData.name}”` : 'Sửa trải nghiệm'}</h1>
         </div>
         {!isLocalProvider && <div className="v3h3-note" role="status">Cần đăng nhập tài khoản của xưởng này để sửa. <Link href={`/login?next=/provider/${params.providerId}/experiences/${params.experienceId}/edit`}>Đăng nhập</Link></div>}
-        {hasActiveBookings && <div className="v3h3-note" role="status">Đang có đặt chỗ giữ hoặc đã chốt: giá, thời lượng, số khách tối đa và địa điểm tạm khoá.</div>}
         <div className="v3h3-form">
-          <ExperienceFormBody showExtraErrors={showExtraErrors} craftLine={craftLine} formData={formData} setFormData={setFormData} hasActiveBookings={hasActiveBookings} images={images} setImages={setImages} setUploading={setUploading}
+          <ExperienceFormBody showExtraErrors={showExtraErrors} craftLine={craftLine} formData={formData} setFormData={setFormData} images={images} setImages={setImages} setUploading={setUploading}
             content={content} setContent={setContent} slots={slots} setSlots={setSlots} slotMode="edit" policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
         </div>
       </div>

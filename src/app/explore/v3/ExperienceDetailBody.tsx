@@ -29,6 +29,10 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
   const preview = mode === 'preview'
   const lock = (node: React.ReactNode, block = false) => preview ? <PreviewLock block={block}>{node}</PreviewLock> : node
   const aiHref = (text: string) => isAgency ? `/ai-matching?prompt=${encodeURIComponent(text)}` : '/login'
+  const [providerName, ...placeParts] = view.providerLine.split(' · ')
+  const providerHref = `/explore/providers/${view.providerId}`
+  const providerLink = <Link className="v3-wlink" href={providerHref}>{providerName}</Link>
+  const providerLineNode = <>{providerLink}{placeParts.length > 0 && ` · ${placeParts.join(' · ')}`}</>
   const groupTitle = view.group.guests ? `Gợi ý cho đoàn ${view.group.guests} khách của bạn` : 'Gợi ý cho đoàn của bạn'
   const titleSide = <div className="v3d-titleside">
     {lock(<ShareButton title={view.name} />)}
@@ -40,18 +44,18 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
       {preview
         ? <div className="v3d-titlebar v3d-titlebar--preview">
           <div className="v3d-eyebrowrow"><p className="v3d-eyebrow">{view.eyebrow}</p>{controls}</div>
-          <div className="v3d-tb__name"><h1 className="v3d-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" />{view.providerLine}</p></div>
+          <div className="v3d-tb__name"><h1 className="v3d-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" /><span>{providerLineNode}</span></p></div>
           {titleSide}
         </div>
         : <div className="v3d-titlebar">
-          <div><p className="v3d-eyebrow">{view.eyebrow}</p><h1 className="v3d-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" />{view.providerLine}</p></div>
+          <div><p className="v3d-eyebrow">{view.eyebrow}</p><h1 className="v3d-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" /><span>{providerLineNode}</span></p></div>
           {titleSide}
         </div>}
       <div className="v3d-hero">
         <Gallery images={view.images} alt={view.name} maxWidth={804} keepOrder />
         <aside className="v3d-side">
           <div className="v3-card v3d-owner">
-            <div className="v3d-owner__who"><span className="v3d-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title}</p></div></div>
+            <div className="v3d-owner__who"><span className="v3d-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title.startsWith(`Chủ ${providerName}`) ? <>Chủ {providerLink}{view.owner.title.slice(`Chủ ${providerName}`.length)}</> : view.owner.title}</p></div></div>
             {view.owner.phone && <p className="v3d-owner__phone">Điện thoại <span className="v3-tnum">{view.owner.phone}</span></p>}
             {isAgency ? lock(<ChatButton experienceId={view.id} />) : <Link className="hab-btn hab-btn--secondary hab-btn--sm" href={`/explore/providers/${view.providerId}`}>Xem hồ sơ xưởng</Link>}
           </div>
@@ -75,7 +79,7 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
           <div className="v3d-rec__b">
             <div>
               <p className="v3d-rec__name">{view.group.guests ? `${view.group.guests} × ` : ''}<a href="#lich">{view.name}</a></p>
-              <p className="v3d-rec__sub">{view.providerLine.split(' · ')[0]} · 1 ca {view.durationText}</p>
+              <p className="v3d-rec__sub">{providerLink} · 1 ca {view.durationText}</p>
               {view.group.perGuest.length > 0 && <><p className="v3d-rec__each">Mỗi khách có:</p><div>{view.group.perGuest.map(item => <span key={item} className="v3-mini">{item}</span>)}</div></>}
             </div>
             <div>
@@ -132,7 +136,7 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
     </section>}
 
     <section id="chinh-sach" className="hab-band v3d-sec">
-      <div className="v3-head"><div><h2 className="v3-h2">Chính sách của xưởng</h2><p className="v3-sub">{view.providerLine.split(' · ')[0]} nhận yêu cầu riêng của đoàn, bạn ghi chú khi gửi yêu cầu đặt chỗ.</p></div></div>
+      <div className="v3-head"><div><h2 className="v3-h2">Chính sách của xưởng</h2><p className="v3-sub">{providerLink} nhận yêu cầu riêng của đoàn, bạn ghi chú khi gửi yêu cầu đặt chỗ.</p></div></div>
       <div className="v3-card v3d-pols"><dl>{view.policies.map(policy => <div key={policy.title} className="v3d-pol"><dt>{policy.title}</dt><dd>
         {policy.title === 'Hình thức thanh toán' && <div><span className="v3d-pay v3d-pay--g">Thanh toán QR</span><span className="v3d-pay">Tài khoản của xưởng</span></div>}
         {policy.rows.map((row, index) => <React.Fragment key={index}>{row.when && <span className="v3d-pst">{row.when}</span>}<span className="v3d-pdesc">{row.what}</span></React.Fragment>)}

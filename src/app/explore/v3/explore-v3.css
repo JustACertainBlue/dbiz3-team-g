@@ -14,6 +14,8 @@
 .v3-craft { margin: 0; font: 700 14px/20px var(--font-body); color: var(--c-accent); text-transform: uppercase; letter-spacing: .06em; }
 .v3-link { font: 700 16px/24px var(--font-body); color: var(--c-primary); text-decoration: underline; text-underline-offset: 3px; }
 .v3-link:hover { color: var(--c-primary-dark); }
+.v3-wlink { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.v3-wlink:hover { color: var(--c-primary); }
 .v3-more { font: 700 16px/23px var(--font-body); color: var(--c-primary); text-decoration: none; }
 .v3-more:hover { text-decoration: underline; text-underline-offset: 3px; }
 .v3-more-row { display: flex; justify-content: flex-end; margin-top: 24px; }

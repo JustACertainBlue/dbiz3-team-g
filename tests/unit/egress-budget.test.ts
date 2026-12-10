@@ -317,7 +317,7 @@ describe('egress | workshop booking detail (/provider/[id]/bookings/[id], refres
     expect(meter.byTable.booking_status_history ?? 0).toBe(json().all('booking_status_history').filter(row => row.booking_id === BOOKED).length)
     expect(meter.byTable.user_accounts ?? 0).toBeLessThanOrEqual(4) // the people in the history and the agency contact, not the table
     expect(meter.byTable.experience_discount_rules ?? 0).toBeLessThanOrEqual(json().all('experience_discount_rules').filter(row => row.experience_id === 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69').length)
-  })
+  }, 30_000) // dynamic import + render of the whole page takes ~8 s on a cold run, over the 5 s default
 })
 
 describe('egress | H11 "Thông tin thêm" and "Tên nghề" (no new query, no new scan)', () => {

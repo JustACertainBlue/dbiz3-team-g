@@ -1,3 +1,4 @@
+import { revalidatePaths } from '@/lib/revalidate-paths'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import {
   getExperienceById,
@@ -35,6 +36,9 @@ export async function PATCH(
 
     const body = await req.json()
     const result = await updateExperience(resolved.experienceId, session, body)
+    // H18: the preview, the public detail and the workshop pages (their cards) show the save at once.
+    const providerId = (await demoRepository().find('experiences', row => row.experience_id === resolved.experienceId))?.provider_id
+    revalidatePaths([`/explore/experiences/${resolved.experienceId}`, ...(providerId ? [`/provider/${providerId}/experiences/${resolved.experienceId}`, `/provider/${providerId}/experiences`, `/provider/${providerId}`, `/explore/providers/${providerId}`] : [])])
     return new Response(JSON.stringify(result), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },

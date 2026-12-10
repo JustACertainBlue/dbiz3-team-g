@@ -18,6 +18,21 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 167: 10/12 Claude Code + human — Xưởng H18: preview in sync with the form (images not mixed, save shows at once, UBND banner) (`fix/xuong-h18-xem-truoc-dong-bo`, from `origin/main` `5725f95c`)
+
+| Field | Content |
+|---|---|
+| Path and agent | H18 (Claude Code), requested by linhkhanh-vu. Worktree `../dbiz3-h18`. Phase 1 read only, phase 2 approved 10/12. Committed, **not pushed, no PR**. Deviation row 53. No `.env*` read; nothing run on DEV or PROD. |
+| A. Images | `detailView` no longer appends the workshop's images (experience page = its own `profile_media`); `providerView` no longer appends the experiences' images (workshop page = published version images, form order). Empty gallery: the block is hidden on the experience pages and the workshop preview (as on the public workshop page). Old tests rewritten because the decision changed: `v3-provider-gallery.test.ts` (21/11 rule removed), two cases of `xuong-h17-anh-chinh.test.ts`. |
+| A1. Copy script | `supabase/manual/h18_images_{survey,backup,apply,restore,sets}` + `docs/build/prod-h18-chep-anh-xuong.md`: one-off, H13 style, every psql guarded by the PROD ref. **Not run on DEV/PROD**; run it before merging. |
+| B. Save then preview | Cause (inferred from code, not reproduced as stale): the edit forms did not refresh the Next 14.2 client router cache (30 s) after saving. Fix: `router.refresh()` after a successful save in both forms; `revalidatePaths` (`src/lib/revalidate-paths.ts`, swallows the no-request-context error in unit tests) in both PATCH routes for the preview and public pages of that id. No `staleTimes`, read cache untouched. |
+| B2. UBND | `pendingRevision()` + banner "Có thay đổi đang chờ UBND duyệt – trang công khai vẫn hiện bản cũ." on the workshop preview only while a later version is Pending Verification; save toast says the change is in the waiting revision. |
+| C. Calendar | `loadProviderCalendarSeed` (preview) and the full seed (public page) give the same month grid and default day (both filter by provider; test). Difference: the full seed reads operating hours through the 30 s read cache, the preview reads them fresh. Component split of the workshop pages is H18b (separate PR). |
+| Tests | `xuong-h18-xem-truoc-dong-bo.test.ts` (13, red for the right reason first), `tests/postgres-local/h18-images-copy.test.ts` (8, local PG). |
+| Checks | `tsc --noEmit`, `npm run lint`, `npm run build` clean. `npx vitest run`: only `ai-matching-mockup22` fails (reads a mockup file outside the repo, as before). |
+| Browser (1440 px) | App on throw-away `hab_tmp_h18` (local TLS proxy 5438, throw-away CA, role `hab_app.h18`, no `.env`). Seed workshop page: 1 image (own only). "Nặn gốm thủ công": preview 3 images, public page 3 images. Edited price 150.000 → 175.000, saved, clicked the back link: preview showed 175.000 at once. Not done: side-by-side screenshots of the workshop pair, banner in the browser (unit-tested), the stale case before the fix. |
+| Open for the human | Run the copy script before merging; decide H18b. |
+
 ### Entry 166: 09/12 Claude Code + human — Xưởng H17: edit an experience with bookings (A), main image first (B), placeholder addresses (C) (`fix/xuong-h17-sua-trai-nghiem-anh`, from `origin/main` `d8ab0a29`)
 
 | Field | Content |

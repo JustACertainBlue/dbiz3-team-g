@@ -193,3 +193,6 @@ div.pv3-cal__day { cursor: default; } .pv3-cal__day:disabled { cursor: default; 
 .pv3-h5-sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; } .pv3-h5-sw--open { background: #DCEBD6; } .pv3-h5-sw--closed { background: #fff; border: 1px solid #E2DED5; }
 .pv3-h5-hrow { display: flex; justify-content: space-between; font-size: 14px; } .pv3-h5-hrow strong { font-weight: 600; } .pv3-h5-hrow.is-off { color: #5F6B65; } .pv3-h5-hrow.is-off strong { font-weight: 400; }
 @media (max-width: 640px) { .pv3-h5-stats { grid-template-columns: 1fr; } .pv3-h5-trip { grid-template-columns: 56px minmax(0, 1fr); } .pv3-h5-pill { grid-column: 2; justify-self: start; } }
+
+/* H18 B2: a revision of the workshop profile waits for UBND; the page below is still the published version. */
+.pv3-pending { margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-warn-soft); color: var(--c-warn); font: 600 16px/24px var(--font-body); }

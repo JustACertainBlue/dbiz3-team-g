@@ -7,7 +7,7 @@ import { Bus, Check, Clock, Info, Languages, Mail, MapPin, PencilLine, Phone, Qr
 import { currentServerSession } from '@/lib/auth/server-session'
 import { paymentsEnabled } from '@/lib/flags'
 import { loadExploreRuntime, loadProviderCalendarSeed } from '@/lib/explore/seed-repository'
-import { providerView } from '@/lib/explore/v3-provider'
+import { pendingRevision, providerView } from '@/lib/explore/v3-provider'
 import { defaultCalendarDay, monthCalendar } from '@/lib/explore/v3-provider'
 import Gallery from '@/app/explore/v3/Gallery'
 import HighlightGrid from '@/app/explore/v3/HighlightGrid'
@@ -35,6 +35,7 @@ export default async function ProviderProfilePage({ params, searchParams = {} }:
   if (!view) return <LegacyProviderProfile params={params} />
 
   const id = params.providerId
+  const waiting = pendingRevision(seed!, id) // H18 B2: a later version waits for UBND while this page shows the published one
   // "Lịch trống" is the calendar of screen 24 in preview mode (decision A1): bookings and opening hours of this provider only.
   const calendarSeed = await loadProviderCalendarSeed(id)
   const now = new Date()
@@ -45,6 +46,7 @@ export default async function ProviderProfilePage({ params, searchParams = {} }:
 
   return <div className="v3p pv3-root">
     <div className="hab-band"><nav aria-label="Đường dẫn" className="v3-crumbs"><Link href={`/provider/${id}/dashboard`}>Trang chủ</Link><span aria-hidden="true">›</span><Link href={`/village/${view.villageId}`}>{view.villageTitle}</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav></div>
+    {waiting && <div className="hab-band"><p className="pv3-pending" role="status">Có thay đổi đang chờ UBND duyệt – trang công khai vẫn hiện bản cũ.</p></div>}
     <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#trai-nghiem', label: 'Trải nghiệm' }, { href: '#lich', label: 'Lịch trống' }, { href: '#thong-tin', label: 'Thông tin & liên hệ' }, ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
 
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
@@ -58,8 +60,8 @@ export default async function ProviderProfilePage({ params, searchParams = {} }:
           <Link href={`/provider/${id}/edit`} className="v3p-chat" aria-label="Sửa hồ sơ xưởng" title="Sửa hồ sơ xưởng"><PencilLine aria-hidden="true" /></Link>
         </div>
       </div>
-      <div className="v3d-hero">
-        <Gallery images={view.images} alt={view.name} maxWidth={804} keepOrder />
+      <div className={`v3d-hero${view.images.length ? '' : ' v3d-hero--nogal'}`}>
+        {view.images.length > 0 && <Gallery images={view.images} alt={view.name} maxWidth={804} keepOrder />}
         <aside className="v3d-side"><div className="v3-card v3d-owner">
           <div className="v3d-owner__who"><span className="v3d-avatar v3p-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title}</p></div></div>
           {view.owner.phone && <p className="v3d-owner__phone v3-tnum">{view.owner.phone}</p>}

@@ -47,8 +47,8 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
           <div><p className="v3d-eyebrow">{view.eyebrow}</p><h1 className="v3d-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" />{view.providerLine}</p></div>
           {titleSide}
         </div>}
-      <div className="v3d-hero">
-        <Gallery images={view.images} alt={view.name} maxWidth={804} keepOrder />
+      <div className={`v3d-hero${view.images.length ? '' : ' v3d-hero--nogal'}`}>
+        {view.images.length > 0 && <Gallery images={view.images} alt={view.name} maxWidth={804} keepOrder />}
         <aside className="v3d-side">
           <div className="v3-card v3d-owner">
             <div className="v3d-owner__who"><span className="v3d-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title}</p></div></div>

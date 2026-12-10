@@ -58,14 +58,14 @@ function seed(): ExploreSeed {
 const tiles = (html: string) => (html.match(/<img [^>]*>/g) ?? []).map(tag => idOf(tag.match(/src="([^"]+)"/)![1]))
 
 describe('H17 B | experience detail: the large tile is the main image', () => {
-  it('detailView puts the main image first (lowest display_order, portrait), then the other own images, then the workshop images', () => {
+  it('detailView puts the main image first (lowest display_order, portrait), then the other own images (H18: no workshop images)', () => {
     const view = detailView(seed(), 'e1', agency, { date: '', guests: null }, [], false)!
-    expect(view.images.map(image => idOf(image.url))).toEqual(['main-portrait', 'exp-land', 'exp-square', 'ws-portrait', 'ws-land-1', 'ws-land-2'])
+    expect(view.images.map(image => idOf(image.url))).toEqual(['main-portrait', 'exp-land', 'exp-square'])
   })
   it('the rendered gallery of the detail page keeps that order: tile 1 is the portrait main image', () => {
     const view = detailView(seed(), 'e1', agency, { date: '', guests: null }, [], false)!
     const html = renderToStaticMarkup(React.createElement(Gallery, { images: view.images, alt: view.name, maxWidth: 804, keepOrder: true } as never))
-    expect(tiles(html)).toEqual(['main-portrait', 'exp-land', 'exp-square', 'ws-portrait', 'ws-land-1'])
+    expect(tiles(html)).toEqual(['main-portrait', 'exp-land', 'exp-square'])
   })
   it('ExperienceDetailBody (explore page and the workshop preview) asks the gallery to keep the order', () => {
     const body = readFileSync('src/app/explore/v3/ExperienceDetailBody.tsx', 'utf8')
@@ -79,7 +79,7 @@ describe('H17 B | experience detail: the large tile is the main image', () => {
 describe('H17 B | workshop page: the large tile is the form cover (first image of the published version)', () => {
   it('providerView starts with the published version media in display_order', () => {
     const view = providerView(seed(), 'p1', agency, NOW, false)!
-    expect(view.images.slice(0, 3).map(image => idOf(image.url))).toEqual(['ws-portrait', 'ws-land-1', 'ws-land-2'])
+    expect(view.images.map(image => idOf(image.url))).toEqual(['ws-portrait', 'ws-land-1', 'ws-land-2'])
     expect(view.images.map(image => idOf(image.url))).not.toContain('old-version')
   })
   it('both workshop pages keep the order', () => {

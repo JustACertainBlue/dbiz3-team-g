@@ -26,7 +26,7 @@ export default function ResultCard({ item, query, variant = 'search', showDistan
       <div className="v3r__top">
         <div className="v3r__titles">
           <h2 className="v3r__name"><Link href={href}>{item.name}</Link></h2>
-          {!provider && <p className="v3r__where"><Link href={`/village/${item.villageId}`} className="v3r__village">{item.villageLine}</Link><span className="v3r__dot"> · </span><span>{item.providerName}</span></p>}
+          {!provider && <p className="v3r__where"><Link href={`/village/${item.villageId}`} className="v3r__village">{item.villageLine}</Link><span className="v3r__dot"> · </span>{item.providerId ? <Link href={`/explore/providers/${item.providerId}`} className="v3-wlink">{item.providerName}</Link> : <span>{item.providerName}</span>}</p>}
           {!provider && showDistance && item.distance && <p className="v3r__distance">{item.distance}</p>}
         </div>
         {item.craft && <span className="v3r__craft">{item.craft}</span>}

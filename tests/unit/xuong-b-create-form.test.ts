@@ -67,7 +67,8 @@ describe('#3 discount percent', () => {
 describe('#4 day note and default date', () => {
   it('defaults to the nearest day with a free slot: Monday 30/11 (09:00 still ahead) with the green note', () => {
     const markup = render()
-    expect(markup).toMatch(/<input[^>]*id="dt"[^>]*value="2026-11-30"/)
+    expect(markup).toMatch(/<input[^>]*id="dt"[^>]*value="30\/11\/2026"/)
+    expect(markup).toMatch(/<input[^>]*type="date"[^>]*value="2026-11-30"/)
     expect(markup).toContain('Ngày này xưởng còn trống')
   })
   it('a Sunday: red note, no bold, submit locked', () => {

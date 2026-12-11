@@ -2,6 +2,7 @@
 // Shared client date input and form submit guard for SearchBar and ExperienceDetailBody (Guest + Agency).
 import React, { useEffect, useRef, useState } from 'react'
 import { localTodayYmd, PAST_DATE_ERROR, validateFutureDate } from '@/lib/explore/date'
+import LocalizedDateInput, { DATE_INPUT_FORMAT_ERROR } from '@/app/components/ui/LocalizedDateInput'
 import './guests-v3.css'
 
 const INVALID_EVENT = 'hab:date-invalid'
@@ -10,12 +11,15 @@ const INVALID_EVENT = 'hab:date-invalid'
 export function DateSearchForm({ onSubmit, ...props }: React.FormHTMLAttributes<HTMLFormElement>) {
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     const form = event.currentTarget
-    const dateInput = form.querySelector<HTMLInputElement>('input[type="date"]')
+    const dateInput = form.querySelector<HTMLInputElement>('input[data-date-display]')
+    const dateValue = form.querySelector<HTMLInputElement>('input[data-date-value]')?.value || ''
     if (dateInput && dateInput.value) {
-      const { error } = validateFutureDate(dateInput.value, localTodayYmd())
+      const error = dateValue
+        ? validateFutureDate(dateValue, localTodayYmd()).error
+        : dateInput.dataset.dateError || DATE_INPUT_FORMAT_ERROR
       if (error) {
         event.preventDefault()
-        dateInput.dispatchEvent(new CustomEvent(INVALID_EVENT, { bubbles: false }))
+        dateInput.dispatchEvent(new CustomEvent(INVALID_EVENT, { bubbles: false, detail: { error } }))
         dateInput.focus()
         return
       }
@@ -51,7 +55,7 @@ export function DateField({
 }) {
   const initialRef = validateFutureDate(defaultValue, initialToday || localTodayYmd())
   const [today, setToday] = useState(() => initialToday || localTodayYmd())
-  const [, setValidDate] = useState(() => initialRef.validDate)
+  const [validDate, setValidDate] = useState(() => initialRef.validDate)
   const [error, setError] = useState(() => initialError || initialRef.error)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -83,21 +87,25 @@ export function DateField({
 
     setValidDate(nextValid)
     setError(nextError)
-    input.value = nextValid
 
-    const onInvalid = () => {
-      setValidDate('')
-      setError(PAST_DATE_ERROR)
+    const onInvalid = (event: Event) => {
+      const detail = (event as CustomEvent<{ error?: string }>).detail
+      setError(detail?.error || PAST_DATE_ERROR)
     }
     input.addEventListener(INVALID_EVENT, onInvalid)
     return () => input.removeEventListener(INVALID_EVENT, onInvalid)
   }, [name, defaultValue, initialError])
 
-  function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
+  function handleChange(isoDate: string, displayValue: string) {
     const currentToday = localTodayYmd()
     setToday(currentToday)
-    const result = validateFutureDate(event.target.value, currentToday)
-    setValidDate(result.validDate)
+    if (displayValue && !isoDate) {
+      setValidDate('')
+      setError(DATE_INPUT_FORMAT_ERROR)
+      return
+    }
+    const result = validateFutureDate(isoDate, currentToday)
+    setValidDate(isoDate)
     setError(result.error)
   }
 
@@ -105,13 +113,12 @@ export function DateField({
     {icon}
     <span className="v3-sv">
       <span className="v3-sl">{label}</span>
-      <input
+      <LocalizedDateInput
         ref={inputRef}
         id={id}
         name={name}
-        type="date"
+        value={validDate}
         min={today}
-        defaultValue={initialRef.validDate}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-err` : undefined}
         onChange={handleChange}

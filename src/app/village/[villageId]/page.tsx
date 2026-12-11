@@ -11,6 +11,7 @@ import { parseSearch } from '@/lib/explore/v3-search'
 import { villageView } from '@/lib/explore/v3-village'
 import { currentServerSession } from '@/lib/auth/server-session'
 import { GuestsField } from '@/app/explore/v3/GuestsInput'
+import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 import AiBox from '@/app/explore/v3/AiBox'
 import ChatButton from '@/app/explore/v3/ChatButton'
 import Gallery from '@/app/explore/v3/Gallery'
@@ -72,7 +73,7 @@ export default async function VillagePage({ params, searchParams }: { params: { 
             <select name="ex" defaultValue={ex}><option value="">Tất cả {view.experienceCount} trải nghiệm</option>{view.options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></span>
             <ChevronDown aria-hidden="true" className="v3-seg__chev" /></label>
           <label className="v3-seg"><CalendarDays aria-hidden="true" /><span className="v3-sv"><span className="v3-sl">Ngày đưa đoàn đi</span>
-            <input name="date" type="date" defaultValue={query.date} /></span></label>
+            <LocalizedDateInput name="date" defaultValue={query.date} /></span></label>
           <label className="v3-seg"><Users aria-hidden="true" /><span className="v3-sv"><span className="v3-sl">Số khách trong đoàn</span>
             <GuestsField id="v3v-guests" name="guests" defaultValue={query.guests ? String(query.guests) : ''} max={null} /></span></label>
           <button type="submit" className="v3-sbtn">Xem lịch trống</button>

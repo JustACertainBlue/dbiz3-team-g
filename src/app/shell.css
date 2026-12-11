@@ -49,6 +49,13 @@ body { background: var(--c-white); color: var(--c-text); }
 }
 .hab-nav :is(a, button):focus-visible { outline: 3px solid var(--color-brand-300); outline-offset: 2px; }
 
+.hab-date-input { position: relative; display: flex; width: 100%; min-width: 0; align-items: center; }
+.hab-date-input__display { width: 100%; min-width: 0; padding-right: 44px !important; }
+.hab-date-input__native { position: absolute; z-index: -1; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; }
+.hab-date-input__button { position: absolute; top: 50%; right: 4px; width: 36px; height: 36px; display: grid; place-items: center; transform: translateY(-50%); border: 0; border-radius: 6px; background: transparent; color: var(--c-text-2); cursor: pointer; }
+.hab-date-input__button:hover { background: var(--c-border-soft); }
+.hab-date-input__button:disabled { cursor: not-allowed; opacity: .5; }
+
 /* ---- Account chip and menu (png/20) ---- */
 .hab-nav--simple { justify-content: space-between; }
 .hab-nav__ask { color: var(--c-nav-text, #DCEFE2); font-size: 16px; }

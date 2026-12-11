@@ -19,6 +19,7 @@ import Combobox from '@/app/ui-v3/Combobox'
 import Select from '@/app/ui-v3/Select'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
 import PriceFields, { parseDiscount, previewTotal, wholePerGuest } from './PriceFields'
+import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 
 export interface ExperienceOption {
   experience_id: string; name: string; duration_minutes: number; max_participants: number; price_per_person: number
@@ -130,7 +131,7 @@ export default function CreateBookingForm({ providerId, experiences, slots = [],
       </div>
       <div className="v3b-row">
         <div className="v3b-f"><label htmlFor="dt">Ngày <span className="v3b-req">*</span></label>
-          <input id="dt" type="date" value={date} min={availability ? availability.nowIso.slice(0, 10) : undefined} onChange={event => { setDate(event.target.value); setDateTyped(true) }} required disabled={!chosen} />
+          <LocalizedDateInput id="dt" value={date} min={availability ? availability.nowIso.slice(0, 10) : undefined} onChange={nextDate => { setDate(nextDate); setDateTyped(true) }} required disabled={!chosen} />
           {DAY_NOTE[day.state] && <p className="v3b-note v3b-note--err" role="alert">{DAY_NOTE[day.state]}</p>}
           {noOpenDay && <p className="v3b-note v3b-note--err" role="alert">Không còn ngày trống trong 30 ngày tới, hãy chọn ngày khác</p>}
           {day.state === 'open' && <p className="v3b-note v3b-note--ok">✓ Ngày này xưởng còn trống</p>}</div>

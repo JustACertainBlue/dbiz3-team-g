@@ -14,28 +14,29 @@ import Modal from '../ui/Modal'
 
 export type HeaderAccount = { full_name?: string; title?: string; organization?: string }
 
-const AGENCY_NAV_PIN_TOP = 68
-const AGENCY_NAV_SCROLL_DELTA = 4
+const NAV_SCROLL_DELTA = 4
 
-export function nextAgencyNavScroll(
+export function nextNavScroll(
   rawY: number,
   lastY: number,
   wasHidden: boolean,
   menuOrAccountOpen: boolean,
 ): { hidden: boolean; lastY: number } {
   const y = Math.max(0, rawY)
-  if (menuOrAccountOpen || y <= AGENCY_NAV_PIN_TOP) {
+  if (menuOrAccountOpen || y <= 0) {
     return { hidden: false, lastY: y }
   }
   const delta = y - lastY
-  if (delta > AGENCY_NAV_SCROLL_DELTA) {
+  if (delta > NAV_SCROLL_DELTA) {
     return { hidden: true, lastY: y }
   }
-  if (delta < -AGENCY_NAV_SCROLL_DELTA) {
+  if (delta < 0) {
     return { hidden: false, lastY: y }
   }
   return { hidden: wasHidden, lastY }
 }
+
+export const nextAgencyNavScroll = nextNavScroll
 
 export default function AppHeader({ session, pathname, account = {}, unread = 0, accountMenuOpen = false }: {
   session: SessionContext | null; pathname: string; account?: HeaderAccount; unread?: number
@@ -71,23 +72,21 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
     lastScrollY.current = typeof window === 'undefined' ? 0 : Math.max(0, window.scrollY)
   }, [pathname])
   useEffect(() => {
-    if (!isAgency) {
-      navHiddenRef.current = false
-      setNavHidden(false)
-      return
-    }
-    lastScrollY.current = Math.max(0, window.scrollY)
+    const scrollElement = pathname === '/ai-matching' ? document.querySelector<HTMLElement>('.aim__stream') : null
+    const getScrollY = () => Math.max(0, scrollElement ? scrollElement.scrollTop : window.scrollY)
+    lastScrollY.current = getScrollY()
     const onScroll = () => {
-      const next = nextAgencyNavScroll(window.scrollY, lastScrollY.current, navHiddenRef.current, menuOpenRef.current)
+      const next = nextNavScroll(getScrollY(), lastScrollY.current, navHiddenRef.current, menuOpenRef.current)
       lastScrollY.current = next.lastY
       if (next.hidden !== navHiddenRef.current) {
         navHiddenRef.current = next.hidden
         setNavHidden(next.hidden)
       }
     }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [isAgency])
+    const target: Window | HTMLElement = scrollElement || window
+    target.addEventListener('scroll', onScroll, { passive: true })
+    return () => target.removeEventListener('scroll', onScroll)
+  }, [pathname])
   useEffect(() => {
     if (!accountOpen) return
     const outside = (event: MouseEvent) => { if (!accountBox.current?.contains(event.target as Node)) setAccountOpen(false) }
@@ -133,7 +132,7 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
   })
 
   return <>
-    <header className={`hab-nav ${variant === 'admin' ? 'hab-nav--admin' : 'hab-nav--green'}${isAgency ? ' hab-nav--agency' : ''}${isAgency && navHidden && !dropdownOpen ? ' hab-nav--hidden' : ''}`}>
+    <header className={`hab-nav hab-nav--sticky ${variant === 'admin' ? 'hab-nav--admin' : 'hab-nav--green'}${isAgency ? ' hab-nav--agency' : ''}${navHidden && !dropdownOpen ? ' hab-nav--hidden' : ''}`}>
       {variant === 'admin'
         ? <span className="hab-nav__brand hab-nav__brand--admin">HAB · Quản trị</span>
         : <Link href={homeHref(session)} className={`hab-nav__brand${variant === 'guest' ? ' hab-nav__brand--guest' : ''}`}>Hanoi Artisan Bridge</Link>}

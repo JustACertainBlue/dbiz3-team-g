@@ -101,7 +101,12 @@ export function DateField({
     const currentToday = localTodayYmd()
     setToday(currentToday)
     setValidDate(isoDate)
-    setError(isoDate ? validateFutureDate(isoDate, currentToday).error : '')
+    setError('')
+  }
+
+  function handleBlur(isoDate: string) {
+    if (!isoDate) return
+    setError(validateFutureDate(isoDate, localTodayYmd()).error)
   }
 
   return <label className={`v3-seg${error ? ' v3-seg--err' : ''}`}>
@@ -117,6 +122,7 @@ export function DateField({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-err` : undefined}
         onChange={handleChange}
+        onDateBlur={handleBlur}
       />
       {error && <span id={`${id}-err`} role="alert" className="v3-gerr">{error}</span>}
     </span>

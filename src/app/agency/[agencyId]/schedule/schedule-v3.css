@@ -17,6 +17,7 @@
 .v3s-cell.k-past{color:#C9C4B5}.v3s-blank{border:0}
 .v3s-eb{margin:0;font-size:14px;font-weight:700;letter-spacing:.06em;color:#5F6B64}
 .v3s-date{margin:0;font-size:24px;line-height:32px;font-weight:700;color:#0F3D2A}
+.v3s-side .v3l-btn:disabled{border:0;font-family:inherit;cursor:not-allowed;opacity:.6}
 .v3s-list{margin-top:32px}
 .v3s-ev{display:flex;gap:16px;align-items:center;background:#fff;border:1px solid #E2DED2;border-radius:8px;padding:16px 20px;margin-top:12px;border-left-width:6px}
 .v3s-ev.k-hold{border-left-color:#D9A441;background:#fff;color:inherit}.v3s-ev.k-booked{border-left-color:#4FA06E;background:#fff;color:inherit}.v3s-ev.k-done{border-left-color:#165235;background:#fff;color:inherit}

@@ -34,6 +34,15 @@ describe('screen 05 → screen 27', () => {
     expect(html).toMatch(/<h1[^>]*>Lịch Công ty<\/h1>/)
     expect(html).not.toContain('Agency Schedule</h1>')
   })
+  it('disables past dates and the search action on a selected past day', async () => {
+    const html = renderToStaticMarkup(await AgencySchedulePage({
+      params: { agencyId: TRANG_AN },
+      searchParams: { thang: '2000-01', ngay: '2000-01-01' },
+    }))
+    expect(html).toMatch(/<span[^>]*class="v3s-cell k-past k-sel"[^>]*aria-disabled="true"[^>]*>1<\/span>/)
+    expect(html).toMatch(/<button[^>]*class="v3l-btn"[^>]*disabled=""[^>]*>Tìm trải nghiệm cho ngày này<\/button>/)
+    expect(html).not.toContain('href="/explore"')
+  })
   it('ends with a centred "Xem thêm" link to the booking history (mockup 27), after the month list', async () => {
     const html = renderToStaticMarkup(await AgencySchedulePage({ params: { agencyId: TRANG_AN }, searchParams: {} }))
     const more = html.match(/<div class="v3s-more"><a[^>]*href="([^"]+)"[^>]*>Xem thêm<\/a><\/div>/)

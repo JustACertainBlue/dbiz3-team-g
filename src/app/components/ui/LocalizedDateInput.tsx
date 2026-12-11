@@ -31,26 +31,47 @@ type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
 
 type SegmentedProps = Omit<Props, 'onChange'> & {
   onChange?: (isoDate: string, displayValue: string) => void
+  onDateBlur?: (isoDate: string) => void
 }
 
-function dateParts(value: string): [string, string, string] {
+export type SegmentedDateParts = [string, string, string]
+
+export function dateParts(value: string): SegmentedDateParts {
   const iso = parseLocalizedDate(value)
   return iso ? [iso.slice(8, 10), iso.slice(5, 7), iso.slice(0, 4)] : ['', '', '']
 }
 
+export function editDatePart(parts: SegmentedDateParts, index: number, rawValue: string): { parts: SegmentedDateParts; shouldAdvance: boolean } {
+  const lengths = [2, 2, 4]
+  const nextParts = [...parts] as SegmentedDateParts
+  nextParts[index] = rawValue.replace(/\D/g, '').slice(0, lengths[index])
+  return { parts: nextParts, shouldAdvance: index < 2 && nextParts[index].length === lengths[index] }
+}
+
+export function blurDatePart(parts: SegmentedDateParts, index: number): SegmentedDateParts {
+  const nextParts = [...parts] as SegmentedDateParts
+  if (index < 2 && nextParts[index].length === 1) nextParts[index] = nextParts[index].padStart(2, '0')
+  return nextParts
+}
+
+export function isoDateFromParts(parts: SegmentedDateParts): string {
+  return parts.every(Boolean) ? parseLocalizedDate(`${parts[0]}/${parts[1]}/${parts[2]}`) : ''
+}
+
 export const SegmentedDateInput = forwardRef<HTMLSpanElement, SegmentedProps>(function SegmentedDateInput({
-  id, name, value, defaultValue = '', onChange, min, max, className, disabled, required, ...props
+  id, name, value, defaultValue = '', onChange, onDateBlur, min, max, className, disabled, required, ...props
 }, forwardedRef) {
   const initialValue = value ?? defaultValue
-  const [parts, setParts] = useState<[string, string, string]>(() => dateParts(initialValue))
+  const [parts, setParts] = useState<SegmentedDateParts>(() => dateParts(initialValue))
+  const partsRef = useRef(parts)
   const segmentRefs = useRef<Array<HTMLInputElement | null>>([])
   const pickerRef = useRef<HTMLInputElement>(null)
   const lastEmittedValue = useRef(initialValue)
-  const completeValue = parts.every(Boolean) ? parseLocalizedDate(`${parts[0]}/${parts[1]}/${parts[2]}`) : ''
+  const completeValue = isoDateFromParts(parts)
   const serializedValue = value === undefined ? completeValue : value
   const minDate = typeof min === 'string' ? min : ''
   const maxDate = typeof max === 'string' ? max : ''
-  const validationError = parts.some(Boolean) && !completeValue
+  const validationError = parts.every(Boolean) && !completeValue
     ? DATE_INPUT_INCOMPLETE_ERROR
     : completeValue && minDate && completeValue < minDate
       ? `Ngày phải từ ${formatLocalizedDate(minDate)} trở đi.`
@@ -60,7 +81,9 @@ export const SegmentedDateInput = forwardRef<HTMLSpanElement, SegmentedProps>(fu
 
   useEffect(() => {
     if (value === undefined || value === lastEmittedValue.current) return
-    setParts(dateParts(value))
+    const nextParts = dateParts(value)
+    partsRef.current = nextParts
+    setParts(nextParts)
     lastEmittedValue.current = value
   }, [value])
 
@@ -69,8 +92,9 @@ export const SegmentedDateInput = forwardRef<HTMLSpanElement, SegmentedProps>(fu
   }, [validationError])
 
   function emit(nextParts: [string, string, string]) {
+    partsRef.current = nextParts
     setParts(nextParts)
-    const iso = nextParts.every(Boolean) ? parseLocalizedDate(`${nextParts[0]}/${nextParts[1]}/${nextParts[2]}`) : ''
+    const iso = isoDateFromParts(nextParts)
     lastEmittedValue.current = iso
     onChange?.(iso, nextParts.join('/'))
   }
@@ -114,18 +138,14 @@ export const SegmentedDateInput = forwardRef<HTMLSpanElement, SegmentedProps>(fu
           required={required}
           data-date-part={labels[index].toLowerCase()}
           onChange={event => {
-            const digits = event.target.value.replace(/\D/g, '').slice(0, lengths[index])
-            const nextParts = [...parts] as [string, string, string]
-            nextParts[index] = digits
-            emit(nextParts)
-            if (digits.length === lengths[index] && index < 2) segmentRefs.current[index + 1]?.focus()
+            const result = editDatePart(partsRef.current, index, event.target.value)
+            emit(result.parts)
+            if (result.shouldAdvance) segmentRefs.current[index + 1]?.focus()
           }}
           onBlur={() => {
-            if (index < 2 && part.length === 1) {
-              const nextParts = [...parts] as [string, string, string]
-              nextParts[index] = part.padStart(2, '0')
-              emit(nextParts)
-            }
+            const nextParts = blurDatePart(partsRef.current, index)
+            if (nextParts.some((part, partIndex) => part !== partsRef.current[partIndex])) emit(nextParts)
+            onDateBlur?.(isoDateFromParts(partsRef.current))
           }}
           onKeyDown={event => {
             if (event.key === 'ArrowLeft' && event.currentTarget.selectionStart === 0 && index > 0) segmentRefs.current[index - 1]?.focus()

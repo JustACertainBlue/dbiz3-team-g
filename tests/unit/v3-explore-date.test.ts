@@ -68,8 +68,12 @@ describe('SearchBar and detail page date validation', () => {
   it('SearchBar adds min=today (yyyy-mm-dd), keeps valid future date, and shows inline error without storing past date', () => {
     const today = '2026-12-09'
     const validHtml = renderToStaticMarkup(React.createElement(SearchBar, { date: '2099-01-15', today }))
-    expect(validHtml).toContain('placeholder="dd/mm/yyyy"')
-    expect(validHtml).toContain('value="15/01/2099"')
+    expect(validHtml).toContain('placeholder="dd"')
+    expect(validHtml).toContain('placeholder="mm"')
+    expect(validHtml).toContain('placeholder="yyyy"')
+    expect(validHtml).toContain('value="15"')
+    expect(validHtml).toContain('value="01"')
+    expect(validHtml).toContain('value="2099"')
     expect(validHtml).toMatch(/<input[^>]*type="hidden"[^>]*name="date"[^>]*value="2099-01-15"/)
     expect(validHtml).toContain('min="2026-12-09"')
     expect(validHtml).not.toContain('v3-seg--err')

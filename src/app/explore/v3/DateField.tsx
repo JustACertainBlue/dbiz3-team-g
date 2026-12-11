@@ -2,7 +2,7 @@
 // Shared client date input and form submit guard for SearchBar and ExperienceDetailBody (Guest + Agency).
 import React, { useEffect, useRef, useState } from 'react'
 import { localTodayYmd, PAST_DATE_ERROR, validateFutureDate } from '@/lib/explore/date'
-import LocalizedDateInput, { DATE_INPUT_FORMAT_ERROR } from '@/app/components/ui/LocalizedDateInput'
+import { DATE_INPUT_INCOMPLETE_ERROR, SegmentedDateInput } from '@/app/components/ui/LocalizedDateInput'
 import './guests-v3.css'
 
 const INVALID_EVENT = 'hab:date-invalid'
@@ -11,16 +11,17 @@ const INVALID_EVENT = 'hab:date-invalid'
 export function DateSearchForm({ onSubmit, ...props }: React.FormHTMLAttributes<HTMLFormElement>) {
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     const form = event.currentTarget
-    const dateInput = form.querySelector<HTMLInputElement>('input[data-date-display]')
+    const dateField = form.querySelector<HTMLElement>('[data-date-display]')
+    const dateInput = dateField?.querySelector<HTMLInputElement>('[data-date-part="day"]')
     const dateValue = form.querySelector<HTMLInputElement>('input[data-date-value]')?.value || ''
-    if (dateInput && dateInput.value) {
+    if (dateField && dateField.dataset.dateEmpty !== 'true') {
       const error = dateValue
         ? validateFutureDate(dateValue, localTodayYmd()).error
-        : dateInput.dataset.dateError || DATE_INPUT_FORMAT_ERROR
+        : dateField.dataset.dateError || DATE_INPUT_INCOMPLETE_ERROR
       if (error) {
         event.preventDefault()
-        dateInput.dispatchEvent(new CustomEvent(INVALID_EVENT, { bubbles: false, detail: { error } }))
-        dateInput.focus()
+        dateField.dispatchEvent(new CustomEvent(INVALID_EVENT, { bubbles: false, detail: { error } }))
+        dateInput?.focus()
         return
       }
     }
@@ -57,13 +58,13 @@ export function DateField({
   const [today, setToday] = useState(() => initialToday || localTodayYmd())
   const [validDate, setValidDate] = useState(() => initialRef.validDate)
   const [error, setError] = useState(() => initialError || initialRef.error)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     const localToday = localTodayYmd()
     setToday(localToday)
-    const input = inputRef.current
-    if (!input) return
+    const dateField = inputRef.current
+    if (!dateField) return
 
     const defaultCheck = validateFutureDate(defaultValue, localToday)
     let nextValid = defaultCheck.validDate
@@ -92,28 +93,22 @@ export function DateField({
       const detail = (event as CustomEvent<{ error?: string }>).detail
       setError(detail?.error || PAST_DATE_ERROR)
     }
-    input.addEventListener(INVALID_EVENT, onInvalid)
-    return () => input.removeEventListener(INVALID_EVENT, onInvalid)
+    dateField.addEventListener(INVALID_EVENT, onInvalid)
+    return () => dateField.removeEventListener(INVALID_EVENT, onInvalid)
   }, [name, defaultValue, initialError])
 
-  function handleChange(isoDate: string, displayValue: string) {
+  function handleChange(isoDate: string) {
     const currentToday = localTodayYmd()
     setToday(currentToday)
-    if (displayValue && !isoDate) {
-      setValidDate('')
-      setError(DATE_INPUT_FORMAT_ERROR)
-      return
-    }
-    const result = validateFutureDate(isoDate, currentToday)
     setValidDate(isoDate)
-    setError(result.error)
+    setError(isoDate ? validateFutureDate(isoDate, currentToday).error : '')
   }
 
   return <label className={`v3-seg${error ? ' v3-seg--err' : ''}`}>
     {icon}
     <span className="v3-sv">
       <span className="v3-sl">{label}</span>
-      <LocalizedDateInput
+      <SegmentedDateInput
         ref={inputRef}
         id={id}
         name={name}

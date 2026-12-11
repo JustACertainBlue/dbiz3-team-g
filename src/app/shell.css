@@ -11,10 +11,11 @@ body { background: var(--c-white); color: var(--c-text); }
   position: relative; z-index: 1000; min-height: var(--nav-h); padding: 10px var(--gx); display: flex; align-items: center; gap: 8px;
   color: var(--c-white); font-family: var(--font-body);
 }
+.hab-nav--sticky { position: sticky; top: 0; z-index: 1100; transition: transform 180ms ease; }
 .hab-nav--green { background: var(--c-primary-dark); }
 .hab-nav--admin { background: var(--c-admin-nav); }
 .hab-nav--agency { position: sticky; top: 0; transition: transform 180ms ease; }
-.hab-nav--agency:focus-within { transform: translateY(0); }
+.hab-nav--sticky:focus-within, .hab-nav--agency:focus-within { transform: translateY(0); }
 .hab-nav--hidden { transform: translateY(-100%); }
 .hab-nav__brand { margin-right: 12px; color: var(--c-white); text-decoration: none; font: 800 21px/1.2 var(--font-body); white-space: nowrap; }
 .hab-nav__brand--guest { font-size: 18px; font-weight: 700; }

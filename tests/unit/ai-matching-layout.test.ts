@@ -1,5 +1,5 @@
 /**
- * Screen 22 keeps its shared navigation in normal flow and fills the remaining viewport with the chat frame.
+ * Screen 22 keeps the shared sticky navigation above the chat frame.
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -19,8 +19,8 @@ describe('suggestions only in the new-conversation state', () => {
 })
 
 describe('Screen 22 scroll behavior', () => {
-  it('keeps the shared bar static for this screen only and fills the remaining viewport without a fixed subtraction', () => {
-    expect(css).toMatch(/body:has\(\.aim\)\s+\.hab-nav\s*\{[^}]*position:\s*static/)
+  it('keeps the shared bar sticky and fills the remaining viewport without a fixed subtraction', () => {
+    expect(css).toMatch(/body:has\(\.aim\)\s+\.hab-nav\s*\{[^}]*position:\s*sticky;\s*top:\s*0/)
     expect(shell).toMatch(/\.hab-nav\s*\{[^}]*position:\s*relative/)
     expect(css).toMatch(/body:has\(\.aim\)\s+#page-content\s*\{[^}]*display:\s*flex;[^}]*flex:\s*1/)
     expect(css).toMatch(/\.aim\s*\{[^}]*flex:\s*1/)

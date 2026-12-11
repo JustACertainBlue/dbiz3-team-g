@@ -59,9 +59,15 @@ export default async function AgencySchedulePage({ params, searchParams }: { par
         <div className="v3s-mgrid">
           {WD.map(name => <span key={name} className="v3s-wd">{name}</span>)}
           {Array.from({ length: model.leading }, (_, index) => <span key={`b${index}`} className="v3s-cell v3s-blank" aria-hidden="true" />)}
-          {model.days.map(day => <Link key={day.date} href={`${base}?thang=${month}&ngay=${day.date}`} scroll={false}
-            className={`v3s-cell k-${day.state}${day.date === selected?.date ? ' k-sel' : ''}`} aria-current={day.date === selected?.date ? 'date' : undefined}
-            aria-label={`${day.day}/${month.slice(5, 7)}${day.state === 'hold' || day.state === 'booked' || day.state === 'done' ? ` ${STATE_LABEL[day.state]}` : ''}`}>{day.day}</Link>)}
+          {model.days.map(day => {
+            const className = `v3s-cell k-${day.state}${day.date === selected?.date ? ' k-sel' : ''}`
+            const ariaCurrent = day.date === selected?.date ? 'date' as const : undefined
+            const ariaLabel = `${day.day}/${month.slice(5, 7)}${day.state === 'hold' || day.state === 'booked' || day.state === 'done' ? ` ${STATE_LABEL[day.state]}` : ''}`
+            return day.date < today
+              ? <span key={day.date} className={className} aria-disabled="true" aria-current={ariaCurrent} aria-label={ariaLabel}>{day.day}</span>
+              : <Link key={day.date} href={`${base}?thang=${month}&ngay=${day.date}`} scroll={false}
+                className={className} aria-current={ariaCurrent} aria-label={ariaLabel}>{day.day}</Link>
+          })}
         </div>
       </section>
       <aside className="v3s-side" aria-label="Ngày đã chọn">
@@ -74,7 +80,9 @@ export default async function AgencySchedulePage({ params, searchParams }: { par
           <Link className="v3l-link" href={detail(trip.bookingId)}>Xem chi tiết ›</Link>
         </> : selected && <>
           <p style={{ margin: 0 }}>Chưa có chuyến nào trong ngày này.</p>
-          <Link className="v3l-btn" href="/explore">Tìm trải nghiệm cho ngày này</Link>
+          {selected.date < today
+            ? <button className="v3l-btn" type="button" disabled>Tìm trải nghiệm cho ngày này</button>
+            : <Link className="v3l-btn" href="/explore">Tìm trải nghiệm cho ngày này</Link>}
         </>}
       </aside>
     </div>

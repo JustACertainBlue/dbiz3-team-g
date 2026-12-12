@@ -10,6 +10,10 @@ import { currentRequestId } from './context'
 // fixed strings written in the route file, never user input.
 export interface RouteErrorContext { route: string; op: string }
 
+/** What a user sees for an unexpected failure (HTTP 500): never the raw error message, which can hold a connection string, SQL
+ * or a path. The detail stays in the log, found through `reference`. */
+export const INTERNAL_ERROR_MESSAGE = 'Đã có lỗi hệ thống. Vui lòng thử lại.'
+
 /** True when the error is a planned answer (it declares an HTTP status other than 500) or a rejected input, not a bug or an outage. */
 export function isExpectedError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false

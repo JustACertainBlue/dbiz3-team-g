@@ -89,6 +89,8 @@ describe.skipIf(!localPgEnabled())('H21 real workshop contacts from the team CSV
       ['0912 345 678', '+84912345678|t'], ['+84 912.345-678', '+84912345678|t'], ['(091) 234-5678', '+84912345678|t'], ['84912345678', '+84912345678|t'],
       ['912345678', '+84912345678|t'], ['312345678', '+84312345678|t'], ['0243 826 1234', '+842438261234|t'], ['12345', '12345|f'], ['612345678', '612345678|f'],
       [' 0912 345 678 ', '+84912345678|t'], ['', '|f'],
+      // decision 13/12: no 0 right after +84 (the regex is ^\+84[1-9][0-9]{8,9}$)
+      ['+84 0912 345 678', '+840912345678|f'], ['+840912345678', '+840912345678|f'],
     ]
     const fakes: Array<[string, string]> = [['+84900000000', 't'], ['0900000000', 't'], ['+84 900 000 000', 't'], ['84900000000', 't'], ['+84900000001', 'f'], ['', 'f']]
     const emails: Array<[string, string]> = [[' Xuong@Example.Test ', 'xuong@example.test|t|f'], ['abc@', 'abc@|f|f'], ['demo84-provider-3@example.invalid', 'demo84-provider-3@example.invalid|t|t'],
@@ -127,6 +129,7 @@ describe.skipIf(!localPgEnabled())('H21 real workshop contacts from the team CSV
     ['invalid e-mail', [['@ID', 'X', '', '', '', '', 'abc@']], 'email_moi', 'abc@'],
     ['fake new e-mail', [['@ID', 'X', '', '', '', '', 'demo84-provider-9@example.invalid']], 'email_moi', 'demo84-provider-9'],
     ['fake new phone', [['@ID', 'X', '', '', '', '0900 000 000', '']], 'dien_thoai_moi', '0900 000 000'],
+    ['+84 followed by 0', [['@ID', 'X', '', '', '', '+84 0912 345 678', '']], 'dien_thoai_moi', '0912 345 678'],
     ['duplicate provider_id', [['@ID', 'X', '', '', '', '', ''], ['@ID', 'Y', '', '', '', '', '']], 'provider_id', ''],
     ['provider not on the database', [['00000000-0000-4000-8000-000000000000', 'X', '', '', '', '', '']], 'provider_id', ''],
     ['wrong header', [['@ID', 'X', '', '', '', '', '']], 'tiêu đề', '', 'provider_id,xuong,dien_thoai_moi,email_moi,du_lieu_gia,dien_thoai_hien_tai,email_hien_tai'],

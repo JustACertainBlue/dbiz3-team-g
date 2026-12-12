@@ -21,7 +21,7 @@ Only the keys `phone_number` and `business_email` change; every other key of `co
 
 Fake (one definition, `supabase/manual/h21_contacts_rules.sql`): phone `+84900000000` after normalisation (also `0900000000`, `84900000000`, `+84 900 000 000`);
 e-mail ending `@example.invalid` or starting `demo84-`. Phone normalisation: drop spaces, dots, dashes, brackets; 9 digits starting 3/5/7/8/9 → `+84…` (leading 0 lost by Excel);
-`0…` → `+84…`; `84…` → `+84…`; must then match `^\+84[0-9]{9,10}$`. E-mail: trim, lower case, `local@domain.tld`.
+`0…` → `+84…`; `84…` → `+84…`; must then match `^\+84[1-9][0-9]{8,9}$` (no 0 right after `+84`: `+84 0912 345 678` STOPs). E-mail: trim, lower case, `local@domain.tld`.
 
 Versions: the **published** one (Verified) and the **working** one (Draft / Pending Verification / Revision Required). The working version is changed only where it still holds the
 published value or a fake value; if the workshop typed its own value it is kept (`giu_xuong_tu_doi`, counted separately). Superseded versions are never touched.
@@ -63,8 +63,8 @@ Prints `restored` / `skipped` and the skipped `provider_id` + version: a version
 (a workshop that saved its profile since, or a revision approved since, is skipped and kept).
 
 ## 5. Verified locally / not verified
-Verified on `hab_tmp_h21` by `tests/postgres-local/h21-contacts.test.ts` (18 tests, synthetic CSV): normalisation and fake rules; survey changes nothing and prints no value;
-needs-refill count; STOP on 7 kinds of bad CSV (value never printed, nothing changed); Excel CSV (BOM, CRLF) = same plan; backup refuses a folder in the repo and a non-PROD
+Verified on `hab_tmp_h21` by `tests/postgres-local/h21-contacts.test.ts` (19 tests, synthetic CSV): normalisation and fake rules; survey changes nothing and prints no value;
+needs-refill count; STOP on 8 kinds of bad CSV (value never printed, nothing changed); Excel CSV (BOM, CRLF) = same plan; backup refuses a folder in the repo and a non-PROD
 `PGUSER`; dry run changes nothing; `apply=1` needs a matching `expect`; real run changes exactly the planned versions (published, working, own value kept, Superseded and
 workshops outside the CSV untouched, other keys kept, still JSON objects); second run changes nothing; restore puts back all but a version changed since.
 `tests/unit/h21-lien-he-trong.test.ts` pins that a missing key hides the line on the three places (behaviour already on main).

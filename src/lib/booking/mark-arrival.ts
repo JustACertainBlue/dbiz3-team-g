@@ -8,6 +8,7 @@ import type { StatusHistoryEntry } from './change-status'
 import { expireDueHoldsLocked } from './expire-holds'
 import { assertTransition } from './transitions'
 import { withBookingLocks } from './write-lock'
+import { bookingEventOperations } from './booking-events'
 
 // F-SCHED-06 Mark Group Arrival (spec-BKG US-5, FR-006, BR-010, #11).
 // A rejected arrival is reported through transition_applied = false, not as an error.
@@ -53,10 +54,11 @@ export async function markGroupArrival(
 
     const at = hanoiTimestamp(now)
     const entry: StatusHistoryEntry = { from_status: 'Booked', to_status: 'Completed', changed_by: session.userId ?? '', changed_at: at, reason: '' }
-    // BR-016: the whole Booking completes; BR-019, #44: one persist. No chat message (H6b, build-log Entry 154).
+    // BR-016: the whole Booking completes; BR-019, #44: one persist, with the "đoàn đã đến" chat message (H19 B).
     ;(await repository.applyBatch([
       { table: 'bookings', where: { booking_id: booking.booking_id, status: 'Booked' }, changes: { status: 'Completed', arrival_at: at, updated_at: at } },
       { table: 'booking_status_history', row: { history_id: randomUUID(), booking_id: booking.booking_id, ...entry } },
+      ...(await bookingEventOperations({ booking: { ...booking, status: 'Completed', arrival_at: at, updated_at: at }, event: 'completed', actorUserId: session.userId ?? '', at })),
     ]))
     return {
       transition_applied: true, booking_status: 'Completed', arrived_at: at, status_history_entry: entry,

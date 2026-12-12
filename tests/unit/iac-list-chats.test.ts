@@ -15,6 +15,7 @@ describe('T015 | listChats', () => {
       organization: 'Công ty Du lịch Sông Hồng', last_message_preview: 'Tệp thông tin đoàn khách.',
       last_message_at: '2026-09-23T10:00:00+07:00', unread_count: 5,
       experience_name: expect.any(String), // added for screen 25 (second line of the list item)
+      experience_id: expect.any(String), last_message_mine: expect.any(Boolean), last_message_kind: expect.any(String), // added in H19 (design 10)
     })
   })
 

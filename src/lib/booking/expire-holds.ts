@@ -6,6 +6,7 @@ import { hanoiTimestamp } from './clock'
 import { logger } from '../log'
 import { recordExpiryRun, setDbUp } from '../observability/metrics'
 import { withBookingLocks } from './write-lock'
+import { bookingEventOperations } from './booking-events'
 
 // Automatic expiry after HOLD_HOURS (72 h, one constant in lib/provider/hold-hours.ts) (BR-004, #40, #45, #46, #50, AC-BKG-EXPIRY).
 export const EXPIRY_REASON = 'Hết hạn giữ chỗ'
@@ -15,7 +16,8 @@ const TIMER_MS = 60_000
 // callers already inside withBookingLocks({ providerId, dueAt }) use this one; that plan locked exactly these
 // Bookings and their pairs (analyze H1). Callers expire only their own Provider's holds, so they never need another
 // Provider's key.
-// Each Booking is one event: Booking and history in one persist (#44); no chat message (H6b).
+// Each Booking is one event: Booking, history and the system chat message "Đặt chỗ đã tự huỷ…" in one persist (#44, H19 B).
+// The message is built from the due row the SQL query already returned: no extra scan, no new job.
 export async function expireDueHoldsLocked(now: Date, providerId?: string): Promise<string[]> {
   const repository = demoRepository()
   const at = hanoiTimestamp(now.getTime())
@@ -28,6 +30,7 @@ export async function expireDueHoldsLocked(now: Date, providerId?: string): Prom
         table: 'booking_status_history',
         row: { history_id: randomUUID(), booking_id: booking.booking_id, from_status: 'On hold', to_status: 'Cancelled', changed_by: '', changed_at: at, reason: EXPIRY_REASON },
       },
+      ...(await bookingEventOperations({ booking: { ...booking, status: 'Cancelled', updated_at: at }, event: 'expired', actorUserId: '', at })),
     ]))
   }
   return due.map(row => row.booking_id)

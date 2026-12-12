@@ -30,17 +30,18 @@ describe('screen 25 list and header markup (mockup TinNhan)', () => {
     expect(page).toContain('filterChats(chats, query)')
     expect(page).toContain('className="ch9-search"')
   })
-  it('a list item has two lines: organization, then "<trải nghiệm> · <thời gian>" (H7, design 07/12)', () => {
+  it('a list item: organization + date, the experience, then the last message preview (H19, design 10, was H7 two lines)', () => {
     expect(page).toContain('className="ch9-item__exp"')
-    expect(page).toContain('listLine(chat, now)')
+    expect(page).toContain('listTime(chat.last_message_at, now)')
+    expect(page).toContain('listPreview(chat)')
   })
   it('the thread header shows the experience name only (H7, design 07/12)', () => {
     expect(page).not.toContain('Trải nghiệm: ')
     expect(page).toContain('selected.experience_name')
   })
-  it('the old "N hội thoại" counter is gone and the title is kept for screen readers only', () => {
+  it('the old "N hội thoại" counter is gone; the "Tin nhắn" title is visible again above the search (H19, design 10)', () => {
     expect(page).not.toContain('className="ch9-count"')
-    expect(page).toContain('className="ch9-sr"')
+    expect(page).toContain('<h1 className="ch9-list__title">Tin nhắn</h1>')
   })
 })
 
@@ -59,9 +60,11 @@ describe('screen 25 header has no Đóng hội thoại / Đặt chỗ / Lịch b
 
 describe('request card rows (screen 25)', () => {
   const page = readFileSync('src/app/messages/page.tsx', 'utf8')
-  it('shows "Khung giờ HH:mm–HH:mm" and the note row only when there is a note', () => {
-    expect(page).toContain('<dt>Khung giờ</dt><dd>{card.slot_start}–{card.slot_end}</dd>')
-    expect(page).toMatch(/\{card\.note && <div><dt>Ghi chú<\/dt>/)
+  // H19 (design 11, decision Q5): the rows come from requestCardView ("Ngày mong muốn" = date · HH:mm–HH:mm; "Ghi chú" only
+  // when there is a note, tested in h19-booking-event-card.test.ts); the page renders them as <dt>/<dd> pairs.
+  it('renders the request card rows from requestCardView as <dt>/<dd> pairs', () => {
+    expect(page).toContain('requestCardView(card, message.sender_name, own)')
+    expect(page).toMatch(/view\.rows\.map\(row => <Fragment key=\{row\.label\}><dt>\{row\.label\}<\/dt>/)
   })
 })
 

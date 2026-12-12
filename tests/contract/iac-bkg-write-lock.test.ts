@@ -8,8 +8,8 @@ import { AGENCY, AGENCY_ID, EXPERIENCE, PROVIDER, PROVIDER_ID, activePairChats, 
 // Integration contract "IAC ↔ BKG shared write lock" (docs/test/integration-contract.md): Chat writes and Booking
 // writes meet on the pair key (withBookingLocks / withChatWriteLock) with an Active re-check inside it
 // (spec-IAC #38, #47; spec-BKG FR-008 / F-SCHED-08, #13, #56). Fixture store only: no database.
-// H6b (Entry 154): a Booking event no longer writes a chat message or opens a chat; these tests now prove the Booking
-// section still queues behind Chat writes and writes nothing into any chat.
+// H6b (Entry 154) stopped the Booking messages; H19 (Entry 168) writes them again: the Booking section queues behind Chat writes
+// on the pair key, then writes its one message after them, never into a Closed Chat (a new Active chat is opened instead, Q1).
 const pause = () => new Promise<void>(resolve => setTimeout(resolve, 30))
 const at = (iso: string) => ({ now: () => new Date(iso) })
 const booking = (startAt: string) => ({
@@ -22,14 +22,13 @@ const kinds = async (chatId: string) => (await getChatHistory(PROVIDER, chatId))
 describe('IAC ↔ BKG | shared write lock', () => {
   beforeEach(() => repo().reset())
 
-  it('spec-IAC #38 / spec-BKG FR-008 (normal): a Booking event waits for a Chat send that holds the lock and adds no message after it', async () => {
+  it('spec-IAC #38 / spec-BKG FR-008 (normal): a Booking event waits for a Chat send that holds the lock and lands after it', async () => {
     const { chat_session_id: chatId } = await createChatHandoff(AGENCY, EXPERIENCE)
     await Promise.all([
       sendMessage(AGENCY, chatId, 'Gửi trước', { afterStatusCheck: pause }),
       createBooking(PROVIDER, booking('2026-10-12T09:00:00+07:00'), at('2026-09-29T17:00:00.000Z')),
     ])
-    expect((await kinds(chatId)).at(-1)).toBe('text:Gửi trước')
-    expect(await kinds(chatId)).not.toContain('booking')
+    expect((await kinds(chatId)).slice(-2)).toEqual(['text:Gửi trước', 'booking'])
   })
 
   it('spec-IAC #38 (boundary): a Booking section that throws releases the lock, so the next Chat send still completes', async () => {
@@ -40,19 +39,19 @@ describe('IAC ↔ BKG | shared write lock', () => {
     expect(sent.message_id).toBeTruthy()
   })
 
-  it('spec-IAC #47 / BR-014 (boundary): a Chat send and a Booking event at the same instant leave the chat with the one User Text', async () => {
+  it('spec-IAC #47 / BR-014 (boundary): a Chat send and a Booking event at the same instant both land, with distinct increasing sent_at', async () => {
     const { chat_session_id: chatId } = await createChatHandoff(AGENCY, EXPERIENCE)
     const instant = '2026-09-29T17:00:00.500Z'
     await Promise.all([
       sendMessage(AGENCY, chatId, 'Cùng lúc', at(instant)),
       createBooking(PROVIDER, booking('2026-10-12T11:00:00+07:00'), at(instant)),
     ])
-    const history = (await getChatHistory(PROVIDER, chatId)).message_history
-    expect(history.at(-1)).toMatchObject({ message_kind: 'User Text', text: 'Cùng lúc' })
-    expect(repo().all('chat_messages').filter(m => m.chat_session_id === chatId && m.message_kind === 'Booking Update')).toHaveLength(0)
+    const lastTwo = (await getChatHistory(PROVIDER, chatId)).message_history.slice(-2)
+    expect(lastTwo.map(m => m.message_kind).sort()).toEqual(['Booking Update', 'User Text'])
+    expect(Date.parse(lastTwo[1].sent_at)).toBeGreaterThan(Date.parse(lastTwo[0].sent_at))
   })
 
-  it('spec-IAC #38 / spec-BKG #13, #56 (error): a Booking event queued behind a Close never writes into the Closed Chat and opens no new chat', async () => {
+  it('spec-IAC #38 / spec-BKG #13, #56 (error): a Booking event queued behind a Close never writes into the Closed Chat; it opens a new one', async () => {
     const { chat_session_id: chatId } = await createChatHandoff(AGENCY, EXPERIENCE)
     const closedBefore = (await getChatHistory(PROVIDER, chatId)).message_history.length
     const [, created] = await Promise.all([
@@ -60,7 +59,9 @@ describe('IAC ↔ BKG | shared write lock', () => {
       createBooking(PROVIDER, booking('2026-10-12T13:00:00+07:00'), at('2026-09-29T17:00:00.000Z')),
     ])
     expect((await getChatHistory(PROVIDER, chatId)).message_history).toHaveLength(closedBefore)
-    expect(await activePairChats(AGENCY_ID, PROVIDER_ID)).toHaveLength(0)
-    expect(repo().all('chat_messages').some(m => m.booking_id === created.booking_id)).toBe(false)
+    const [fresh] = await activePairChats(AGENCY_ID, PROVIDER_ID)
+    expect(fresh).toMatchObject({ source: 'Booking', status: 'Active' })
+    expect(fresh.chat_session_id).not.toBe(chatId)
+    expect(repo().all('chat_messages').filter(m => m.booking_id === created.booking_id).map(m => m.chat_session_id)).toEqual([fresh.chat_session_id])
   })
 })

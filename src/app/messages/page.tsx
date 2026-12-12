@@ -11,11 +11,12 @@ import { closedNotice } from './close-chat'
 import { ACCEPT_ATTRIBUTE, ATTACH_ERROR_TEXT, attachState } from './attach-state'
 import AttachmentCard from './AttachmentCard'
 import { avatarIds, isTextBubble, senderLabelIds } from './message-view'
-import { ChevronLeft, Plus, Search, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, Clock, CreditCard, MessageSquare, Pencil, Plus, Search, Star, Timer, X } from 'lucide-react'
 import IconButton from '@/app/ui-v3/IconButton'
 import { hanoiClock } from '@/lib/time/hanoi-time'
-import { chatActions, filterChats, groupByDay, initials, listLine, mergeLatestPage } from './chat-view'
+import { chatActions, filterChats, groupByDay, initials, listPreview, listTime, mergeLatestPage } from './chat-view'
 import { parseBookingRequest } from '@/lib/booking/request-card'
+import { eventCardActions, eventCardView, parseBookingEvent, requestCardActions, requestCardView, type BookingState, type CardAction, type CardTone } from '@/lib/booking/booking-event-card'
 import { usePolling } from '@/lib/client/use-polling'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
 import './chat-v9.css'
@@ -24,13 +25,24 @@ import './chat-v9.css'
 // the attach dialog is COM125 (Agency) / COM126 (Provider), spec-IAC #49.
 // Design wave 4 screen 4: Figma "Màn 4" layout; content per the screen specs (see chat-view.ts).
 type ChatEntry = {
-  chat_session_id: string; chat_status: 'Active' | 'Closed'; participant_name: string; organization: string; experience_name: string;
-  last_message_preview?: string; last_message_at?: string; unread_count: number
+  chat_session_id: string; chat_status: 'Active' | 'Closed'; participant_name: string; organization: string; experience_name: string; experience_id?: string
+  last_message_preview?: string; last_message_at?: string; last_message_mine?: boolean; last_message_kind?: string; unread_count: number
 }
 type Attachment = { attachment_id: string; file_name: string; file_type: string; file_size: number }
 type Message = {
   message_id: string; message_kind: string; text: string; sender_name: string; sender_user_id: string; sent_at: string;
   experience_id: string; booking_id: string; attachments: Attachment[]
+  /** H19: current state of the booking of an automatic card; booking made from a request card ('' when none). */
+  booking_state?: BookingState; request_booking_id?: string
+}
+
+// H19 B (design 11): icon of each card tone; the colours are in chat-v9.css (.ch9-card--<tone>).
+const TONE_ICON: Record<CardTone, typeof Check> = { hold: CalendarDays, edit: Pencil, pay: CreditCard, done: Check, star: Star, cancel: X, system: Timer }
+
+function CardFooter({ actions }: { actions: CardAction[] }) {
+  if (!actions.length) return null
+  return <div className="ch9-card__ft">{actions.map(action => <Link key={action.label} href={action.href} className={action.kind === 'primary' ? 'ch9-cbtn ch9-cbtn--pri' : 'ch9-cbtn'}>
+    {action.label === 'Tạo đặt chỗ từ yêu cầu này' && <Plus size={14} strokeWidth={2.2} aria-hidden="true" />}{action.label}</Link>)}</div>
 }
 type History = { chat_session_id: string; chat_status: 'Active' | 'Closed'; message_history: Message[]; has_more_messages: boolean; closed_at?: string; closed_by_name?: string }
 
@@ -179,25 +191,31 @@ function MessagesContent() {
   }
   const isAgency = session.role === 'Tour_Agency'
   const now = new Date()
-  const actions = history ? chatActions(session, history.chat_status) : []
+  const actions = history && selected ? chatActions(session, history.chat_status, { chatSessionId: selected.chat_session_id, experienceId: selected.experience_id ?? '' }) : []
+  const viewer = isAgency ? 'agency' as const : 'provider' as const
+  const ids = { providerId: session.providerId ?? '', agencyId: session.agencyId ?? '' }
   const openChat = (chatId: string) => {
     setSelectedId(chatId); setThreadOpen(true); resetAttach()
   }
 
-  return <main className={threadOpen ? 'ch9 is-thread' : 'ch9'}>
+  // H19 A (design 10): full screen under the full-width nav; below 900 px the list or the thread, one at a time (is-thread).
+  return <main className={threadOpen ? 'ch9 ch9--full is-thread' : 'ch9 ch9--full'}>
     <aside className="ch9-list" aria-label="Danh sách hội thoại">
-      <h1 className="ch9-sr">Tin nhắn</h1>
+      <div className="ch9-list__top"><h1 className="ch9-list__title">Tin nhắn</h1>
       <label className="ch9-search"><span className="ch9-sr">Tìm cuộc trò chuyện</span><Search size={18} aria-hidden="true" />
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Tìm công ty hoặc trải nghiệm" /></label>
+        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Tìm công ty hoặc trải nghiệm" /></label></div>
       {chats.length === 0 && <p className="ch9-empty">Chưa có hội thoại. {isAgency ? 'Agency có thể bắt đầu từ Explore hoặc AI Tour Matching.' : 'Mở Chat từ một Booking.'}</p>}
       {chats.length > 0 && visibleChats.length === 0 && <p className="ch9-empty">Không có hội thoại khớp.</p>}
       <ul>{visibleChats.map(chat => <li key={chat.chat_session_id}>
         <button type="button" className={chat.chat_session_id === selectedId ? 'ch9-item is-selected' : 'ch9-item'} aria-current={chat.chat_session_id === selectedId ? 'true' : undefined} onClick={() => openChat(chat.chat_session_id)}>
           <span className="ch9-avatar" aria-hidden="true">{initials(chat.organization)}</span>
           <span className="ch9-item__body">
-            <span className="ch9-item__top"><strong>{chat.organization}</strong>
-              {chat.unread_count > 0 && <em className="ch9-unread" aria-label={`${chat.unread_count} tin chưa đọc`}>{chat.unread_count}</em>}</span>
-            <span className="ch9-item__exp">{listLine(chat, now)}</span>
+            <span className="ch9-item__top"><strong>{chat.organization}</strong><span className="ch9-item__date">{listTime(chat.last_message_at, now)}</span></span>
+            <span className="ch9-item__exp">{chat.experience_name || chat.participant_name}{chat.chat_status !== 'Active' ? ' · Đã đóng' : ''}</span>
+            <span className="ch9-item__last">
+              <span className={chat.unread_count > 0 ? 'ch9-item__preview is-unread' : 'ch9-item__preview'}>{listPreview(chat)}</span>
+              {chat.unread_count > 0 && <em className="ch9-unread" aria-label={`${chat.unread_count} tin chưa đọc`}>{chat.unread_count}</em>}
+            </span>
           </span>
         </button>
       </li>)}</ul>
@@ -210,7 +228,9 @@ function MessagesContent() {
           <span className="ch9-avatar" aria-hidden="true">{initials(selected.organization)}</span>
           <div className="ch9-head__name"><h2>{selected.organization}</h2>
             <p>{selected.experience_name || selected.participant_name}</p></div>
-          <div className="ch9-actions">{actions.map(action => <Link key={action.key} href={action.href} className="ch9-btn ch9-btn--primary"><Plus size={16} strokeWidth={2} aria-hidden="true" />{action.label}</Link>)}</div>
+          <div className="ch9-actions">{actions.map(action => action.key === 'create_booking'
+            ? <Link key={action.key} href={action.href} className="ch9-hbtn ch9-hbtn--pri"><Plus size={16} strokeWidth={2} aria-hidden="true" />{action.label}</Link>
+            : <Link key={action.key} href={action.href} className="ch9-hbtn">{action.label}</Link>)}</div>
         </header>
         <div className="ch9-log" ref={logRef}>
           {history.has_more_messages && <button type="button" className="ch9-older" onClick={loadOlder}>Tải tin nhắn cũ hơn</button>}
@@ -222,28 +242,47 @@ function MessagesContent() {
             return <div key={group.date} className="ch9-day">
             <p className="ch9-day__label">{group.label}</p>
             {group.items.map(message => {
+              const time = hanoiClock(message.sent_at)
+              // H19 B: automatic booking card, wording of this reader's role; buttons follow the booking's CURRENT state.
+              const event = message.message_kind === 'Booking Update' ? parseBookingEvent(message.text) : null
+              if (event) {
+                const view = eventCardView(event, viewer)
+                const Icon = TONE_ICON[view.tone]
+                return <div key={message.message_id} className={`ch9-cardrow ch9-cardrow--${view.side}`}>
+                  <span className="ch9-card__tag"><Clock size={12} aria-hidden="true" />{view.label}</span>
+                  <article className={`ch9-card ch9-card--${view.tone}`} aria-label={view.title}>
+                    <div className="ch9-card__hd"><span className="ch9-card__ic" aria-hidden="true"><Icon size={16} strokeWidth={2} /></span><strong>{view.title}</strong></div>
+                    <div className="ch9-card__bd">
+                      {view.lead && <p>{view.lead}</p>}
+                      {view.changes.length > 0 && <div className="ch9-card__chg">{view.changes.map(change => <span key={change.label}>{change.label}:{' '}
+                        {'text' in change ? change.text : <><s>{change.before}</s> → <b>{change.after}</b></>}</span>)}</div>}
+                      {view.footnote && <small className="ch9-card__foot">{view.footnote}</small>}
+                      {view.rows.length > 0 && <dl className="ch9-card__kv">{view.rows.map(row => <Fragment key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></Fragment>)}</dl>}
+                      {view.hold && <p className="ch9-card__hold">{view.hold}</p>}
+                    </div>
+                    <CardFooter actions={eventCardActions(event, viewer, message.booking_state, ids, now)} />
+                  </article>
+                  {view.side !== 'center' && <time className="ch9-outtime">{time}</time>}
+                </div>
+              }
               const card = message.message_kind === 'Quote Request' && !isTextBubble(message) ? parseBookingRequest(message.text) : null
               if (card) {
                 const own = message.sender_user_id === session.userId
-                return <Fragment key={message.message_id}>
-                  <div className="ch9-evt" role="status"><span className="ch9-evt__body"><b>{own ? 'Đã gửi yêu cầu đặt chỗ' : 'Nhận được yêu cầu đặt chỗ'}</b></span></div>
-                  <article className={own ? 'ch9-msg ch9-msg--mine ch9-req' : 'ch9-msg ch9-req'}>
-                    <dl>
-                      <div><dt>Trải nghiệm</dt><dd><Link href={`/explore/experiences/${card.experience_id}`}>{card.experience_name}</Link></dd></div>
-                      <div><dt>Ngày</dt><dd>{card.date.slice(8, 10)}/{card.date.slice(5, 7)}/{card.date.slice(0, 4)}</dd></div>
-                      {card.slot_start && <div><dt>Khung giờ</dt><dd>{card.slot_start}–{card.slot_end}</dd></div>}
-                      <div><dt>Số khách</dt><dd>{card.group_size}</dd></div>
-                      {card.note && <div><dt>Ghi chú</dt><dd>{card.note}</dd></div>}
-                    </dl>
-                    {!isAgency && history.chat_status === 'Active' && <Link className="ch9-btn ch9-btn--primary" href={`/provider/${session.providerId}/bookings/new?request=${encodeURIComponent(message.message_id)}`}>Tạo đặt chỗ từ yêu cầu</Link>}
-                    <time>{hanoiClock(message.sent_at)}</time>
+                const view = requestCardView(card, message.sender_name, own)
+                return <div key={message.message_id} className={own ? 'ch9-cardrow ch9-cardrow--mine' : 'ch9-cardrow ch9-cardrow--theirs'}>
+                  <span className="ch9-card__tag">{view.heading}</span>
+                  <article className="ch9-card ch9-card--request" aria-label={view.title}>
+                    <div className="ch9-card__hd"><span className="ch9-card__ic" aria-hidden="true"><MessageSquare size={16} strokeWidth={2} /></span><strong>{view.title}</strong></div>
+                    <div className="ch9-card__bd"><dl className="ch9-card__kv">{view.rows.map(row => <Fragment key={row.label}><dt>{row.label}</dt><dd>{row.label === 'Trải nghiệm'
+                      ? <Link href={`/explore/experiences/${card.experience_id}`}>{row.value}</Link> : row.value}</dd></Fragment>)}</dl></div>
+                    <CardFooter actions={requestCardActions(message.message_id, viewer, { createdBookingId: message.request_booking_id ?? '', chatActive: history.chat_status === 'Active' }, ids)} />
                   </article>
-                </Fragment>
+                  <time className="ch9-outtime">{time}</time>
+                </div>
               }
               // A message is the reader's own when the viewer sent it (sender_user_id; the name is only for display).
               const mine = !message.sender_user_id || message.sender_user_id === session.userId // system messages (no sender) keep the own side, as before
               const hasFiles = message.attachments.length > 0
-              const time = hanoiClock(message.sent_at)
               // Design 07/12 screen 04: the time sits under the bubble or the files, outside it. A text sent with files is a small caption under the files.
               return <div key={message.message_id} className={mine ? 'ch9-row ch9-row--mine' : 'ch9-row'}>
                 {!mine && <span className="ch9-avatar ch9-avatar--sm" aria-hidden="true">{avatars.has(message.message_id) ? initials(selected.organization) : ''}</span>}

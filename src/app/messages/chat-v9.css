@@ -185,3 +185,78 @@
 .ch9-lightbox { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 32px; background: rgba(15, 25, 20, .82); }
 .ch9-lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; background: #fff; }
 .ch9-lightbox__x { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: #fff; cursor: pointer; }
+
+/* ---- H19 A (design 12/12, screen 10-tin-nhan-toan-man-xuong / -cong-ty): full-screen messages for both roles. ----
+ * Under the full-width nav (.hab-nav--full, shell.css): a 360 px list flush left and the thread, as tall as the screen under the nav.
+ * The list and the messages scroll on their own; the composer stays at the bottom. Phones (< 768 px) keep their rules above. */
+@media (min-width: 768px) {
+  .ch9.ch9--full { grid-template-columns: 360px minmax(0, 1fr); gap: 0; max-width: none; margin: 0; padding: 0; height: calc(100dvh - var(--nav-h)); min-height: 480px; background: #fff; }
+  .ch9--full .ch9-list { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 0; border: 0; border-right: 1px solid #E2DED5; border-radius: 0; background: #fff; }
+  .ch9--full .ch9-list > ul { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; }
+  .ch9--full .ch9-thread { border: 0; border-radius: 0; background: #F7F5F0; }
+  .ch9--full .ch9-head { flex: none; gap: 12px; padding: 12px 24px; border-bottom: 1px solid #E2DED5; background: #fff; }
+  .ch9--full .ch9-head h2 { font-size: 17px; line-height: 24px; }
+  .ch9--full .ch9-head p { font-size: 13px; line-height: 18px; color: #5F6B65; }
+  .ch9--full .ch9-log { min-height: 0; padding: 20px 32px; gap: 10px; }
+  .ch9--full .ch9-composer { flex: none; }
+}
+.ch9--full .ch9-list__top { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 12px; border-bottom: 1px solid #EFECE5; }
+.ch9--full .ch9-list__title { margin: 0; font: 700 20px/28px var(--font-body); color: #0F3D2A; }
+.ch9--full .ch9-search { margin: 0; }
+.ch9--full .ch9-search input { min-height: 40px; border-color: #CFCAC0; border-radius: 10px; font-size: 14px; }
+.ch9--full .ch9-item { width: 100%; display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border: 0; border-left: 3px solid transparent; border-radius: 0; background: transparent; text-align: left; cursor: pointer; }
+.ch9--full .ch9-item:hover { background: #F7F8F5; }
+.ch9--full .ch9-item.is-selected { background: #E6F0E4; border-left-color: #24513A; }
+.ch9--full .ch9-item__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ch9--full .ch9-item__top { display: flex; gap: 8px; align-items: baseline; }
+.ch9--full .ch9-item__top strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; line-height: 22px; font-weight: 600; }
+.ch9--full .ch9-item__date { flex: none; font-size: 12px; line-height: 16px; color: #7A847E; white-space: nowrap; }
+.ch9--full .ch9-item__exp { font-size: 13px; line-height: 18px; color: #5F6B65; }
+.ch9--full .ch9-item__last { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.ch9--full .ch9-item__preview { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; color: #5F6B65; }
+.ch9--full .ch9-item__preview.is-unread { color: #1E2F27; font-weight: 600; }
+.ch9--full .ch9-unread { min-width: 20px; width: auto; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #24513A; color: #fff; font-size: 12px; }
+.ch9--full .ch9-row { max-width: min(620px, 70%); }
+.ch9--full .ch9-hbtn { height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #24513A; border-radius: 10px; background: #fff; color: #24513A; font: 600 14px/20px var(--font-body); text-decoration: none; white-space: nowrap; }
+.ch9--full .ch9-hbtn--pri { background: #24513A; color: #fff; }
+.ch9--full .ch9-actions { margin-left: auto; display: flex; gap: 10px; width: auto; }
+
+/* Below 900 px (decision Q7): the list or the conversation, one at a time, with the back button (same is-thread logic as phones). */
+@media (max-width: 899px) {
+  .ch9--full.is-thread .ch9-list, .ch9--full:not(.is-thread) .ch9-thread { display: none; }
+  .ch9.ch9--full { grid-template-columns: minmax(0, 1fr); }
+  .ch9--full .ch9-back { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -8px; border: 0; background: transparent; color: var(--color-text-primary); cursor: pointer; }
+}
+
+/* ---- H19 B (design 12/12, screen 11-tin-tu-dong-*): automatic booking cards and the request card. ---- */
+.ch9-cardrow { display: flex; flex-direction: column; gap: 4px; max-width: 440px; align-self: flex-start; align-items: flex-start; }
+.ch9-cardrow--mine { align-self: flex-end; align-items: flex-end; }
+.ch9-cardrow--center { align-self: center; align-items: center; }
+.ch9-card__tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: #5F6B65; }
+.ch9-card { width: 420px; max-width: 100%; box-sizing: border-box; overflow: hidden; border: 1px solid #E2DED5; border-radius: 14px; background: #fff; color: #1E2F27; text-align: left; }
+.ch9-card__hd { display: flex; gap: 10px; align-items: center; padding: 12px 14px 8px; }
+.ch9-card__hd strong { font-size: 15px; line-height: 22px; font-weight: 600; }
+.ch9-card__ic { flex: none; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #EEF1EE; color: #3F4D46; }
+.ch9-card__bd { display: flex; flex-direction: column; gap: 8px; padding: 0 14px 12px; font-size: 14px; line-height: 1.5; color: #3F4D46; }
+.ch9-card__bd p { margin: 0; }
+.ch9-card__kv { margin: 0; display: grid; grid-template-columns: 96px 1fr; gap: 4px 10px; font-size: 14px; }
+.ch9-card__kv dt { color: #5F6B65; }
+.ch9-card__kv dd { margin: 0; color: #1E2F27; font-weight: 500; overflow-wrap: anywhere; }
+.ch9-card__kv a { color: inherit; }
+.ch9-card__chg { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 8px; background: #F7F5F0; font-size: 14px; }
+.ch9-card__chg s { color: #7A847E; }
+.ch9-card__chg b { font-weight: 600; color: #1E2F27; }
+.ch9-card__foot { font-size: 13px; line-height: 18px; color: #5F6B65; }
+.ch9-card__hold { padding: 6px 10px; border-radius: 8px; background: #FDF0D5; color: #8A5A00; font-size: 13px; }
+.ch9-card__ft { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-top: 1px solid #EFECE5; }
+.ch9-cbtn { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #9FB3A6; border-radius: 8px; background: #fff; color: #24513A; font: 600 14px/20px var(--font-body); text-decoration: none; cursor: pointer; }
+.ch9-cbtn--pri { border-color: #24513A; background: #24513A; color: #fff; }
+.ch9-card--hold { border-left: 4px solid #C98A1A; } .ch9-card--hold .ch9-card__ic { background: #FDF0D5; color: #8A5A00; }
+.ch9-card--edit { border-left: 4px solid #3B6EA8; } .ch9-card--edit .ch9-card__ic { background: #E5EEF8; color: #2F5C8F; }
+.ch9-card--pay { border-left: 4px solid #2E7D4F; } .ch9-card--pay .ch9-card__ic { background: #E3F1E4; color: #1F5E36; }
+.ch9-card--done { border-left: 4px solid #2E7D4F; } .ch9-card--done .ch9-card__ic { background: #E3F1E4; color: #1F5E36; }
+.ch9-card--star { border-left: 4px solid #5F6B65; } .ch9-card--star .ch9-card__ic { background: #EEF1EE; color: #3F4D46; }
+.ch9-card--cancel { border-left: 4px solid #A23B2E; } .ch9-card--cancel .ch9-card__ic { background: #F6E3E1; color: #A23B2E; }
+.ch9-card--system { border-left: 4px solid #7A847E; } .ch9-card--system .ch9-card__ic { background: #EEF1EE; color: #5F6B65; }
+.ch9-card--request .ch9-card__ic { background: #E6F0E4; color: #24513A; }
+@media (max-width: 767px) { .ch9-cardrow { max-width: 100%; } .ch9-card { width: 100%; } }

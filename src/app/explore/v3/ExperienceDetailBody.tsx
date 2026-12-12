@@ -52,13 +52,12 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
       {preview
         ? <div className="v3d-titlebar v3d-titlebar--preview">
-          <p className="v3d-eyebrow">{view.eyebrow}</p>
           <div className="v3d-tb__row"><h1 className="v3d-h1">{view.name}</h1><div className="v3d-tb__ctl">{controls}</div></div>
           <p className="v3d-provider"><MapPin aria-hidden="true" /><span>{providerLineNode}</span></p>
           {titleSide}
         </div>
         : <div className="v3d-titlebar">
-          <div><p className="v3d-eyebrow">{view.eyebrow}</p><h1 className="v3d-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" /><span>{providerLineNode}</span></p></div>
+          <div><h1 className="v3d-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" /><span>{providerLineNode}</span></p></div>
           {titleSide}
         </div>}
       <div className={`v3d-hero${view.images.length ? '' : ' v3d-hero--nogal'}`}>

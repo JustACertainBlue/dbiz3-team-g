@@ -48,7 +48,7 @@ export default async function ProviderPage({ params, searchParams }: { params: {
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
       <div className="v3p-head">
         <div className="v3p-head__who">
-          <div><h1 className="v3d-h1 v3p-h1">{view.name}</h1><p className="v3d-provider">{view.address}</p></div>
+          <div><h1 className="v3d-h1 v3p-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" /><span><Link className="v3-wlink v3-wlink--plain" href={`/village/${view.villageId}`}>{view.villageTitle}</Link>{` · ${view.address}`}</span></p></div>
         </div>
         {isAgency && view.firstExperienceId
           ? <ChatButton experienceId={view.firstExperienceId} className="v3p-chat" label="Nhắn tin cho xưởng"><MessageSquareText aria-hidden="true" /></ChatButton>

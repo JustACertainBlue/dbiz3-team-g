@@ -11,8 +11,9 @@ import { getChatHistory, listChats } from '@/lib/iac/chat-service'
 import { addSlots } from '../helpers/slots'
 import { AGENCY, PROVIDER, PROVIDER_CHAT, repo } from './iac-fixtures'
 
-// H6b (decision 08/12, option C): no booking event writes a chat message, opens a chat or raises unread_count.
-// The agreed conditions and the "paid" report live in bookings.agreed_conditions / bookings.paid_reported_at.
+// H6b (decision 08/12, option C) stopped every booking message. H19 (decision 12/12, Entry 168, deviation row 54) reverses the
+// message part: each booking event writes exactly ONE automatic card (JSON booking_event). The agreed conditions and the "paid"
+// report still live in bookings.agreed_conditions / bookings.paid_reported_at. Old plain-text Booking Update rows stay hidden.
 const provider = DEMO_IDENTITIES.provider
 const agency = DEMO_IDENTITIES.agency
 const EXPERIENCE = 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69'
@@ -22,30 +23,28 @@ const base = (extra: Record<string, unknown> = {}) => ({
   booking_conditions: { notice_period: 24, cancellation_policy: { before_hours: 24, refund_percent: 80 } }, ...extra,
 })
 const row = (id: string) => demoRepository().find('bookings', r => r.booking_id === id)!
-const chatState = () => JSON.stringify([demoRepository().all('chat_sessions'), demoRepository().all('chat_participants'), demoRepository().all('chat_messages')])
+const events = (id: string) => demoRepository().all('chat_messages').filter(m => m.booking_id === id && m.message_kind === 'Booking Update').map(m => JSON.parse(m.text).event)
 const info = { contact_name: 'Lý Gia Hân', contact_phone: '0932 000 002', note: '' }
 
-describe('H6b: booking events write no chat data', () => {
+describe('H19: each booking event writes exactly one automatic card', () => {
   beforeEach(() => { demoRepository().reset(); addSlots() })
 
-  it('create, edit, confirm, cancel, arrival and expiry leave chats, participants and messages untouched', async () => {
-    const before = chatState()
+  it('create, edit, confirm, arrival, expiry and cancel each add one card, in order', async () => {
     const { booking_id: id } = await createBooking(provider, base({ agreed_conditions: 'Đến trước 08:50.' }), { now })
-    expect(chatState()).toBe(before)
+    expect(events(id)).toEqual(['created'])
     await updateBooking(provider, id, { group_size: 8 }, { now })
-    expect(chatState()).toBe(before)
+    expect(events(id)).toEqual(['created', 'updated'])
     await changeBookingStatus(provider, id, { target_status: 'Booked' }, { now })
-    expect(chatState()).toBe(before)
     await markArrival(provider, id, { now: () => new Date('2026-11-23T10:30:00+07:00') })
-    expect(chatState()).toBe(before)
+    expect(events(id)).toEqual(['created', 'updated', 'booked', 'completed'])
     const { booking_id: held } = await createBooking(provider, base({ start_at: '2026-11-30T09:00:00+07:00' }), { now })
     await expireDueHolds(new Date('2026-11-30T09:00:00+07:00'))
     expect(row(held).status).toBe('Cancelled')
-    expect(chatState()).toBe(before)
+    expect(events(held)).toEqual(['created', 'expired'])
     const cancelled = await createBooking(provider, base({ start_at: '2026-12-07T09:00:00+07:00' }), { now })
     const result = await changeBookingStatus(provider, cancelled.booking_id, { target_status: 'Cancelled', cancellation_reason: 'Hủy thử' }, { now })
-    expect(chatState()).toBe(before)
-    expect(result.agency_notification_message_id).toBe('') // spec-BKG #55 deviation: field kept, no message exists
+    expect(events(cancelled.booking_id)).toEqual(['created', 'cancelled_provider'])
+    expect(result.agency_notification_message_id).toBeTruthy() // spec-BKG #55 holds again: the id of the message
   })
 
   it('agreed_conditions is stored on the booking; absent conditions stay empty', async () => {
@@ -56,7 +55,7 @@ describe('H6b: booking events write no chat data', () => {
   })
 })
 
-describe('H6b: paid_reported_at', () => {
+describe('H6b: paid_reported_at (H19: one "paid" card)', () => {
   beforeEach(() => { demoRepository().reset(); addSlots() })
   const hold = async () => (await createBooking(provider, base(), { now })).booking_id
 
@@ -72,11 +71,11 @@ describe('H6b: paid_reported_at', () => {
     expect(row(id).contact_phone).toBe('0911 111 111')
   })
 
-  it('two simultaneous reports leave exactly one timestamp and no message', async () => {
-    const id = await hold(); const before = chatState()
+  it('two simultaneous reports leave exactly one timestamp and one "paid" card', async () => {
+    const id = await hold()
     await Promise.all([confirmBookerInfo(agency, id, info, { now }), confirmBookerInfo(agency, id, info, { now: () => new Date('2026-11-21T09:00:05+07:00') })])
     expect(row(id).paid_reported_at).toBeTruthy()
-    expect(chatState()).toBe(before)
+    expect(events(id)).toEqual(['created', 'paid'])
   })
 })
 

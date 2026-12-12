@@ -29,7 +29,7 @@ export default function BookerForm({ bookingId, companyName, email, contactName,
       setDone(true); router.refresh()
     } catch { setError('Không kết nối được máy chủ. Thử lại.') } finally { setPending(false) }
   }
-  return <form method="post" onSubmit={submit} className="v3a-right" aria-label="Thông tin người đặt">
+  return <form method="post" id="hoan-tat-thanh-toan" onSubmit={submit} className="v3a-right" aria-label="Thông tin người đặt">
     {conditions && <section className="v3a-card" aria-labelledby="v3a-cond">
       <h2 id="v3a-cond" className="v3a-h2">Điều kiện đã thống nhất</h2>
       <p className="v3a-sm" style={{ whiteSpace: 'pre-line' }}>{conditions}</p>

@@ -1,5 +1,5 @@
-// T006 (H6b, Entry 154): end to end, a Booking after Close writes nothing to chat: the Closed Chat stays untouched and no new
-// chat opens; Explore then opens a fresh chat as usual (#36; spec-BKG FR-008 step 3, #13, #56 no longer apply to messages).
+// T006 (H6b, Entry 154; H19, Entry 168): end to end, a Booking after Close never touches the Closed Chat; its message opens a new
+// Active chat of the pair (source Booking, decision Q1), and a later Explore handoff reuses that one (FR-001: one Active per pair).
 import { beforeEach, describe, expect, it } from 'vitest'
 import { closeChat } from '@/lib/iac/chat-service'
 import { createChatHandoff } from '@/lib/demo/commercial-handoff-service'
@@ -16,7 +16,7 @@ const body = (sourceChat: string) => ({
 describe('T006 | Close then Booking (C8)', () => {
   beforeEach(() => repo().reset())
 
-  it('the Closed Chat is untouched and no chat opens; Explore later opens a new one', async () => {
+  it('the Closed Chat is untouched; the booking message opens a new Active chat, which Explore later reuses', async () => {
     const handoff = await createChatHandoff(AGENCY, EXPERIENCE)
     await closeChat(PROVIDER, handoff.chat_session_id, { closeReason: 'Chuyển sang đặt chỗ' })
     const closedRow = JSON.stringify(repo().find('chat_sessions', c => c.chat_session_id === handoff.chat_session_id))
@@ -24,15 +24,16 @@ describe('T006 | Close then Booking (C8)', () => {
 
     const updatesBefore = repo().all('chat_messages').filter(m => m.message_kind === 'Booking Update').length // seed has one
     const created = await createBooking(DEMO_PROVIDER, body(handoff.chat_session_id), { now: () => new Date(SEED_NOW) }) as { booking_id?: string; booking?: { booking_id: string } }
-    expect(repo().all('chat_messages').filter(m => m.message_kind === 'Booking Update')).toHaveLength(updatesBefore)
-    expect(activePairChats(AGENCY_ID, PROVIDER_ID)).toHaveLength(0)
+    expect(repo().all('chat_messages').filter(m => m.message_kind === 'Booking Update')).toHaveLength(updatesBefore + 1)
+    const [fresh] = activePairChats(AGENCY_ID, PROVIDER_ID)
+    expect(fresh).toMatchObject({ source: 'Booking', status: 'Active' })
     expect(created).toBeDefined()
 
     expect(JSON.stringify(repo().find('chat_sessions', c => c.chat_session_id === handoff.chat_session_id))).toBe(closedRow)
     expect(JSON.stringify(repo().all('chat_messages').filter(m => m.chat_session_id === handoff.chat_session_id))).toBe(closedMessages)
 
     const again = await createChatHandoff(AGENCY, EXPERIENCE)
-    expect(again).toMatchObject({ is_new_session: true })
+    expect(again).toMatchObject({ is_new_session: false, chat_session_id: fresh.chat_session_id })
     expect(again.chat_session_id).not.toBe(handoff.chat_session_id)
     expect(activePairChats(AGENCY_ID, PROVIDER_ID)).toHaveLength(1)
   })

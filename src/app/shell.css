@@ -17,6 +17,8 @@ body { background: var(--c-white); color: var(--c-text); }
 .hab-nav--agency { position: sticky; top: 0; transition: transform 180ms ease; }
 .hab-nav--sticky:focus-within, .hab-nav--agency:focus-within { transform: translateY(0); }
 .hab-nav--hidden { transform: translateY(-100%); }
+/* H19 (design 10): the messages screen of the Tour Agency and the Local Provider; every other screen keeps the framed bar. */
+.hab-nav--full { padding: 0 24px 0 16px; }
 .hab-nav__brand { margin-right: 12px; color: var(--c-white); text-decoration: none; font: 800 21px/1.2 var(--font-body); white-space: nowrap; }
 .hab-nav__brand--guest { font-size: 18px; font-weight: 700; }
 .hab-nav__items { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -140,3 +142,5 @@ body { background: var(--c-white); color: var(--c-text); }
 @media (prefers-reduced-motion: reduce) {
   .hab-nav, .hab-nav *, .hab-menu * { transition: none !important; }
 }
+/* H19: the chat cards lead to these two; keep them clear of the sticky bar. */
+#hoan-tat-thanh-toan, #da-nhan-tien { scroll-margin-top: calc(var(--nav-h) + 16px); }

@@ -36,6 +36,9 @@ import { applyConversationState } from '@/lib/ait/conversation-state'
 import { evaluateSameDayCombination } from '@/lib/matching/same-day-availability'
 import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 import { effectivePrice, groupDiscountRules } from '@/lib/matching/effective-price'
+import { completedToursByExperience, dateFitFor, isDateBlocked, type DateFit } from '@/lib/matching/date-availability'
+import { loadExperienceSlots } from '@/lib/explore/seed-repository'
+import { systemClock } from '@/lib/booking/clock'
 import {
   coordinatesForVillage,
   estimateDistanceKm,
@@ -152,7 +155,7 @@ export async function POST(request: Request) {
 
     const enrichmentStartedAt = performance.now()
     const guests = profileGuests(profile)
-    const enrichedCandidates = rawCandidates.map(c => {
+    const enrichedBase = rawCandidates.map(c => {
       const exp = expMap.get(c.experience_id)
       // The price the group really pays (group discount reached), used by the budget filter, "rẻ nhất" and the reasons.
       const price = effectivePrice(Number(c.price_per_person), guests, groupDiscountRules(c.experience_id, exploreSeed.experience_discount_rules ?? []))
@@ -199,14 +202,35 @@ export async function POST(request: Request) {
         },
       }
     })
+    // Calendar on the wanted date (fresh bookings: a released hold frees the day at once) and completed tours.
+    const wantedDate = profile?.hard_constraints?.target_date_or_range?.start_date
+    const hasWantedDate = typeof wantedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(wantedDate)
+    const calendar = hasWantedDate
+      ? { hours: (exploreSeed.provider_operating_hours ?? []) as any[], bookings: (exploreSeed.bookings ?? []) as any[], slots: (await loadExperienceSlots()) as any[] }
+      : undefined
+    const nowMs = systemClock().getTime()
+    const completedTours = completedToursByExperience((exploreSeed.bookings ?? []) as any[])
+    const enrichedCandidates = enrichedBase.map(c => {
+      const fit: DateFit = calendar ? dateFitFor(c as any, wantedDate, guests ?? 1, calendar, nowMs) : { state: 'unknown' }
+      return {
+        ...c,
+        completed_tours: completedTours.get(c.experience_id) ?? 0,
+        date_state: fit.state,
+        ...(fit.next_open ? { date_next_open: fit.next_open } : {}),
+      }
+    })
     logger.info('[AIT] stage completed', {
       stage: 'matching_candidate_enrichment',
       duration_ms: Math.round(performance.now() - enrichmentStartedAt),
       candidate_count: enrichedCandidates.length,
+      date_blocked_count: enrichedCandidates.filter(c => isDateBlocked(c.date_state)).length,
     })
-    const candidatesForSearch = enrichedCandidates.filter(candidate =>
+    const notExcluded = enrichedCandidates.filter(candidate =>
       !excludedIds.has(candidate.experience_id) || candidate.experience_id === selectedExperienceId,
     )
+    // A full or past day hides the experience (the one the Agency picked stays, with the note).
+    const dateBlocked = notExcluded.filter(candidate => isDateBlocked(candidate.date_state) && candidate.experience_id !== selectedExperienceId)
+    const candidatesForSearch = notExcluded.filter(candidate => !dateBlocked.includes(candidate))
 
     // 2. Apply hard constraints: capacity + budget (BR-005)
     const matchingAttributes: unknown[] = Array.isArray(profile.matching_attributes) ? profile.matching_attributes : []
@@ -471,6 +495,7 @@ export async function POST(request: Request) {
       ),
       ...(sameDayCombination ? { same_day_combination: sameDayCombination } : {}),
       ...(recs.reason_job && reasonJobId && visibleItems.length > 0 ? { reasons_pending: true, reason_job_id: reasonJobId } : {}),
+      ...(hasWantedDate ? dateNotes(wantedDate, dateBlocked.filter(c => matchesCraftPreferences(c, requestedCrafts)), visibleItems.map(item => lookup(item.experience_id) ?? item)) : {}),
     })
   } catch (err: any) {
     // Database or host details stay on the server; the browser only gets a generic text.
@@ -480,5 +505,24 @@ export async function POST(request: Request) {
       stage: 'matching_request_total',
       duration_ms: Math.round(performance.now() - requestStartedAt),
     })
+  }
+}
+
+/** What the page says about the wanted date: matching workshops it hid (with their next free day), and shown ones that
+ * are only held by another group's hold or have no opening hours that weekday. Names only, at most three each. */
+function dateNotes(date: string, blocked: any[], shown: any[]) {
+  const label = (item: any) => ({
+    experience_name: String(item.experience_name || item.name || ''),
+    village_name: String(item.village_name || ''),
+    ...(item.date_next_open ? { next_open: item.date_next_open } : {}),
+  })
+  const unavailable = blocked.slice(0, 3).map(label)
+  const held = shown.filter(item => item?.date_state === 'held').slice(0, 3).map(label)
+  const closed = shown.filter(item => item?.date_state === 'closed').slice(0, 3).map(label)
+  return {
+    wanted_date: date,
+    ...(unavailable.length ? { date_unavailable: unavailable, date_unavailable_count: blocked.length } : {}),
+    ...(held.length ? { date_held: held } : {}),
+    ...(closed.length ? { date_closed: closed } : {}),
   }
 }

@@ -22,6 +22,16 @@ export interface RecommendationItem {
 export interface RecommendationOutput {
   top_matches: RecommendationItem[]
   additional_suggestions: RecommendationItem[]
+  /** Present when reasons were deferred: everything the reason writer needs, so it can run in a second request. */
+  reason_job?: ReasonJob
+}
+
+/** Input of one reason-writing call (LLM #2). Facts only; no chat text. */
+export interface ReasonJob {
+  crafts: string[]
+  requirements: Record<string, unknown>
+  criteria: CriterionEntry[]
+  experiences: Array<{ experience_id: string; facts: Record<string, unknown> }>
 }
 
 export interface RelaxationSuggestion {
@@ -323,36 +333,52 @@ function acceptedReason(reason: string, item: any, crafts: string[], usedReasons
   return text
 }
 
-async function generateReasons(items: any[], profile: any): Promise<Map<string, string>> {
+export function prepareReasonJob(items: any[], profile: any): ReasonJob {
+  const crafts = currentCrafts(profile)
+  const requirements = requirementsFor(profile, crafts)
+  const criteria: CriterionEntry[] = [
+    ...(typeof requirements.group_size === 'number' ? [{ id: 'group_size', label: `số khách ${requirements.group_size}` }] : []),
+    ...(typeof requirements.budget_per_person === 'number' ? [{ id: 'budget', label: `ngân sách tối đa ${requirements.budget_per_person.toLocaleString('vi-VN')}` }] : []),
+  ]
+  return {
+    crafts,
+    requirements,
+    criteria,
+    experiences: items.map(item => ({ experience_id: item.experience_id, facts: factsFor(item) })),
+  }
+}
+
+/** Runs LLM #2 for a prepared job and keeps only grounded, checked sentences. An unavailable model gives no reasons. */
+export async function runReasonJob(job: ReasonJob): Promise<Map<string, string>> {
   const reasons = new Map<string, string>()
-  if (items.length === 0 || !ConversationalAiService.isConfigured()) return reasons
+  if (job.experiences.length === 0 || !ConversationalAiService.isConfigured()) return reasons
 
   try {
-    const crafts = currentCrafts(profile)
-    const requirements = requirementsFor(profile, crafts)
-    const criteria: CriterionEntry[] = [
-      ...(typeof requirements.group_size === 'number' ? [{ id: 'group_size', label: `số khách ${requirements.group_size}` }] : []),
-      ...(typeof requirements.budget_per_person === 'number' ? [{ id: 'budget', label: `ngân sách tối đa ${requirements.budget_per_person.toLocaleString('vi-VN')}` }] : []),
-    ]
     const generated = await ConversationalAiService.generateRecommendationReasons({
-      customer_requirements: requirements,
-      criteria,
-      experiences: items.map(item => ({ experience_id: item.experience_id, facts: factsFor(item) })),
+      customer_requirements: job.requirements,
+      criteria: job.criteria,
+      experiences: job.experiences,
     })
     const usedReasons = new Set<string>()
-    for (const item of items) {
-      const raw = generated[item.experience_id]
+    for (const experience of job.experiences) {
+      const raw = generated[experience.experience_id]
       if (!raw) continue
-      const composed = composeGroundedReason(raw, validFactIds(item.experience_id, factsFor(item)), criteria)
+      const item = { experience_id: experience.experience_id, recommendation_facts: experience.facts }
+      const composed = composeGroundedReason(raw, validFactIds(experience.experience_id, experience.facts), job.criteria)
       if (composed.claims.length === 0) continue
       const sentence = [composed.claims.join(' '), unconfirmedSentence(composed.unconfirmed)].filter(Boolean).join(' ')
-      if (sentence) reasons.set(item.experience_id, acceptedReason(sentence, item, crafts, usedReasons))
+      if (sentence) reasons.set(experience.experience_id, acceptedReason(sentence, item, job.crafts, usedReasons))
     }
   } catch (error) {
     if (!(error instanceof AiServiceUnavailableError)) throw error
     logger.warn('[AIT] could not generate grounded recommendation reasons; omitting them')
   }
   return reasons
+}
+
+async function generateReasons(items: any[], profile: any): Promise<Map<string, string>> {
+  if (items.length === 0 || !ConversationalAiService.isConfigured()) return new Map()
+  return runReasonJob(prepareReasonJob(items, profile))
 }
 
 export interface RecommendationOptions {
@@ -362,6 +388,8 @@ export interface RecommendationOptions {
   recentCrafts?: string[]
   /** Stable per-session-turn seed for choosing other-craft suggestions. */
   suggestionSeed?: string
+  /** Return the cards without reasons plus a reason_job, so the page can show cards first and fetch reasons after. */
+  deferReasons?: boolean
 }
 
 export async function buildRecommendations(
@@ -398,7 +426,9 @@ export async function buildRecommendations(
     additionalFinal = [...sameCraftAdditional, ...others]
   }
 
-  const reasons = await generateReasons([...topMatchesRaw, ...sameCraftAdditional], profile)
+  const reasonItems = [...topMatchesRaw, ...sameCraftAdditional]
+  const reasonJob = options.deferReasons ? prepareReasonJob(reasonItems, profile) : undefined
+  const reasons = options.deferReasons ? new Map<string, string>() : await generateReasons(reasonItems, profile)
   const formatItem = (item: any, index: number, offset: number): RecommendationItem => ({
     experience_id: item.experience_id,
     provider_id: item.provider_id,
@@ -416,6 +446,7 @@ export async function buildRecommendations(
   return {
     top_matches,
     additional_suggestions,
+    ...(reasonJob && reasonJob.experiences.length > 0 ? { reason_job: reasonJob } : {}),
   }
 }
 

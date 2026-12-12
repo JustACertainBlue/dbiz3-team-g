@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, matchingNotices, messageOutcome, noMatchText, noMatchView, understoodDateLine } from './matching-view'
+import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, matchingNotices, messageOutcome, noMatchText, noMatchView, pendingReasonJob, understoodDateLine, withArrivedReasons } from './matching-view'
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
@@ -321,6 +321,7 @@ export default function AiMatchingScreen() {
       tour_preference_profile: profile,
       exclude_experience_ids: [...shownExperienceIdsRef.current],
       ...(selectedExperienceId ? { selected_experience_id: selectedExperienceId } : {}),
+      defer_reasons: true,
     })
     if (epoch !== epochRef.current) return
     if ('networkError' in result || !result.ok) {
@@ -334,7 +335,7 @@ export default function AiMatchingScreen() {
     }
     const notices = matchingNotices(result.body, topMatches, { selectedExperience: Boolean(selectedExperienceId) })
     if (topMatches.length > 0) {
-      addAssistant({
+      const assistantId = addAssistant({
         text: [
           intro || (craftLabel
           ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
@@ -345,6 +346,8 @@ export default function AiMatchingScreen() {
         additionalSuggestions: additional,
         followUpText,
       })
+      const jobId = pendingReasonJob(result.body)
+      if (id && jobId) void fetchArrivedReasons(id, jobId, assistantId, epoch)
     } else {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
@@ -354,6 +357,21 @@ export default function AiMatchingScreen() {
         additionalSuggestions: [],
       })
     }
+  }
+
+  /** Cards are already on screen; the reasons arrive here and fill in the "why" lines. A failure leaves the cards as they are. */
+  const fetchArrivedReasons = async (id: string, jobId: string, assistantId: string, epoch: number) => {
+    const result = await postJsonWithTimeout('/api/ait/matching/reasons', { session_id: id, job_id: jobId })
+    if (epoch !== epochRef.current || 'networkError' in result || !result.ok) return
+    const reasons = result.body?.reasons
+    if (!reasons || typeof reasons !== 'object') return
+    setMessages(prev => prev.map(message => message.id === assistantId
+      ? {
+          ...message,
+          recommendations: withArrivedReasons(message.recommendations, reasons),
+          additionalSuggestions: withArrivedReasons(message.additionalSuggestions, reasons),
+        }
+      : message))
   }
 
   const fetchSuggestionsOnly = async (id: string, assistantId: string) => {

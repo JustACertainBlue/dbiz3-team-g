@@ -1,4 +1,5 @@
 import type { TourContext } from '@/lib/matching/types'
+import type { ReasonJob } from '@/lib/matching/recommendation-service'
 import { findPickupLocationByName } from '@/lib/ai/pickup-locations'
 import { craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
 import type { BudgetScope } from './budget'
@@ -45,6 +46,8 @@ export interface AitConversationState {
   purpose?: Purpose
   experience_types?: ExperienceKind[]
   experience_types_defaulted?: boolean
+  /** Reasons the page fetches after the cards are shown (one job at a time; a new matching run replaces it). */
+  pending_reason_job?: { id: string; job: ReasonJob }
   turn_count: number
   slots: Partial<Record<ConversationSlotName, ConversationSlot>>
   turn_history: Array<{ turn: number; slots: Partial<Record<ConversationSlotName, ConversationSlot>> }>
@@ -302,6 +305,11 @@ export function normalizeConversationState(value: unknown): AitConversationState
     if (ids.length > 0) state.last_shown_experience_ids = ids
   }
   if (typeof raw.referenced_experience_id === 'string' && raw.referenced_experience_id) state.referenced_experience_id = raw.referenced_experience_id
+  const pending = raw.pending_reason_job as { id?: unknown; job?: { experiences?: unknown; crafts?: unknown; criteria?: unknown; requirements?: unknown } } | undefined
+  if (pending && typeof pending.id === 'string' && pending.job && Array.isArray(pending.job.experiences) && Array.isArray(pending.job.crafts)
+    && Array.isArray(pending.job.criteria) && pending.job.requirements && typeof pending.job.requirements === 'object') {
+    state.pending_reason_job = { id: pending.id, job: pending.job as ReasonJob }
+  }
   if (typeof raw.audience === 'string' && (AUDIENCES as readonly string[]).includes(raw.audience)) state.audience = raw.audience as Audience
   if (typeof raw.purpose === 'string' && (PURPOSES as readonly string[]).includes(raw.purpose)) state.purpose = raw.purpose as Purpose
   if (Array.isArray(raw.experience_types)) {

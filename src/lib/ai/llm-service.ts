@@ -10,6 +10,7 @@ import {
 import { queryKnowledgeBase, type KnowledgeItem } from './knowledge-base'
 import type { TourContext } from '@/lib/matching/types'
 import { loadExperiences } from '@/lib/db/seed-loader'
+import { parseBudget, reasonsBudget, type CallBudget } from './call-budget'
 import {
   ALL_CATALOG_CRAFT_ENUMS,
   CATALOG_CRAFTS,
@@ -182,7 +183,7 @@ export class ConversationalAiService {
 
   private static async runFallbackChain(
     messages: CloudflareChatMessage[],
-    options: { response_format: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } },
+    options: { response_format: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } } & CallBudget & { max_tokens?: number },
     skip: ReadonlyArray<string> = [],
     validate?: (text: string) => boolean,
   ): Promise<{ success: boolean; text?: string; modelUsed?: string }> {
@@ -230,7 +231,7 @@ export class ConversationalAiService {
         { role: 'system', content: buildRecommendationReasonsPrompt() },
         { role: 'user', content: JSON.stringify(input) },
       ]
-      const jsonMode = { response_format: { type: 'json_object' as const } }
+      const jsonMode = { response_format: { type: 'json_object' as const }, ...reasonsBudget() }
       let response: { success: boolean; text?: string } = { success: false }
       if (this.client.isConfigured()) {
         try {
@@ -423,12 +424,13 @@ export class ConversationalAiService {
     } = { success: false }
 
     const inferenceStartedAt = performance.now()
+    const parseCall = { ...schemaMode, ...parseBudget() }
     try {
       if (canUseCloudflare) {
         const previousAssistantReplies = messages
           .filter(message => message.sender?.toLowerCase() === 'assistant')
           .map(message => message.text)
-        aiResponse = await this.generateReply(cfMessages, knowledge, previousAssistantReplies, schemaMode, currentNow, catalogCrafts)
+        aiResponse = await this.generateReply(cfMessages, knowledge, previousAssistantReplies, parseCall, currentNow, catalogCrafts)
 
         if (!aiResponse.success || !aiResponse.text) {
           if (aiResponse.isQuotaExhausted) {
@@ -442,7 +444,7 @@ export class ConversationalAiService {
       }
 
       if ((!aiResponse.success || !aiResponse.text) && canUseFallback) {
-        const fallback = await this.runFallbackChain(cfMessages, schemaMode)
+        const fallback = await this.runFallbackChain(cfMessages, parseCall)
         if (fallback.success) aiResponse = fallback
       }
 
@@ -477,12 +479,14 @@ export class ConversationalAiService {
         { role: 'system', content: 'Your previous output did not match the JSON schema. Return ONLY valid JSON matching the schema.' },
       ]
       let retried: typeof aiResponse = { success: false }
+      // The one schema retry gets its own short window (10 s) on top of the first chain.
+      const retryCall = { ...parseCall, deadline_at: Date.now() + 10_000 }
       const usedProvider = aiResponse.modelUsed?.split(':')[0]
       const usedFallback = this.fallbackProviders().find(provider => provider.name === usedProvider)
       if (usedFallback) {
-        retried = await usedFallback.client.runChat(retryMessages, schemaMode)
+        retried = await usedFallback.client.runChat(retryMessages, retryCall)
       } else if (canUseCloudflare) {
-        retried = await this.client.runChat(retryMessages, schemaMode)
+        retried = await this.client.runChat(retryMessages, retryCall)
       }
       const isValid = (text: string): boolean => {
         try {
@@ -498,7 +502,7 @@ export class ConversationalAiService {
         aiResponse = { ...aiResponse, text: retried.text, modelUsed: retried.modelUsed || aiResponse.modelUsed }
       } else {
         // Same provider could not produce valid output twice: move on to the providers not tried yet.
-        const next = await this.runFallbackChain(retryMessages, schemaMode, usedFallback ? [usedFallback.name] : [], isValid)
+        const next = await this.runFallbackChain(retryMessages, retryCall, usedFallback ? [usedFallback.name] : [], isValid)
         if (!next.success || !next.text) throw new AiServiceUnavailableError()
         aiResponse = { ...aiResponse, text: next.text, modelUsed: next.modelUsed }
       }
@@ -579,7 +583,7 @@ export class ConversationalAiService {
     cfMessages: CloudflareChatMessage[],
     knowledge: KnowledgeItem[] | undefined,
     previousAssistantReplies: string[],
-    options?: { response_format: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } },
+    options?: { response_format: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } } & CallBudget & { max_tokens?: number },
     now?: Date,
     catalogCrafts = CATALOG_CRAFTS,
   ): Promise<Awaited<ReturnType<CloudflareAiClient['runChat']>>> {

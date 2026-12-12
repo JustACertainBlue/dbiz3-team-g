@@ -10,6 +10,7 @@
  * - Quota exhaustion classification.
  * - Zero paid fallback.
  */
+import { attemptTimeoutMs, budgetExhausted, type CallBudget } from './call-budget'
 import { logger } from '../log'
 
 export interface CloudflareChatMessage {
@@ -99,7 +100,7 @@ export class CloudflareAiClient {
 
   async runChat(
     messages: CloudflareChatMessage[],
-    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat }
+    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat } & CallBudget
   ): Promise<CloudflareAiResponse> {
     if (!this.isConfigured()) {
       return {
@@ -115,6 +116,7 @@ export class CloudflareAiClient {
     let lastFailure: CloudflareAiResponse | undefined
 
     for (const model of [...new Set(candidates)]) {
+      if (lastFailure && budgetExhausted(this.timeoutMs, options)) break
       const startedAt = performance.now()
       const response = await this.executeRequest(model, messages, options)
       logger.info('[AIT] Cloudflare model attempt completed', {
@@ -149,11 +151,14 @@ export class CloudflareAiClient {
   private async executeRequest(
     model: string,
     messages: CloudflareChatMessage[],
-    options?: { temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat }
+    options?: { temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat } & CallBudget
   ): Promise<CloudflareAiResponse> {
+    if (budgetExhausted(this.timeoutMs, options)) {
+      return { success: false, isQuotaExhausted: false, isNetworkError: true, error: 'AIT call budget used up' }
+    }
     const url = `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/ai/run/${model}`
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs)
+    const timeoutId = setTimeout(() => controller.abort(), attemptTimeoutMs(this.timeoutMs, options))
 
     try {
       const response = await fetch(url, {

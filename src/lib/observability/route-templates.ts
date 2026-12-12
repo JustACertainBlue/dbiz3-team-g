@@ -22,6 +22,7 @@ export const ROUTE_TEMPLATES: readonly string[] = [
   '/api/adm/filter-options',
   '/api/adm/villages',
   '/api/ait/matching',
+  '/api/ait/matching/reasons',
   '/api/ait/preferences/[agencyId]',
   '/api/ait/sessions',
   '/api/ait/sessions/[id]',

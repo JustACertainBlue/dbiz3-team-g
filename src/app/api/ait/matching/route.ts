@@ -9,6 +9,7 @@
  *
  * Body: { session_id?: string, tour_preference_profile: TourPreferenceProfile }
  */
+import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/ai/safe-error'
 import { sessionContextFromRequest } from '@/lib/auth/session'
@@ -68,6 +69,8 @@ export async function POST(request: Request) {
       ? await loadConversationState(body.session_id)
       : undefined
     const suggestionsOnly = body.suggestions_only === true
+    // Cards first, reasons after: the page asks for this, and the reasons come from /api/ait/matching/reasons.
+    const deferReasons = body.defer_reasons === true && !suggestionsOnly && typeof body.session_id === 'string' && Boolean(sessionState)
     const excludedIdsValue = body.exclude_experience_ids
     if (
       excludedIdsValue !== undefined
@@ -371,7 +374,9 @@ export async function POST(request: Request) {
       otherCraftPool,
       recentCrafts,
       suggestionSeed: `${body.session_id ?? 'anonymous'}:${sessionState?.turn_history.length ?? 0}`,
+      deferReasons,
     })
+    const reasonJobId = recs.reason_job ? randomUUID() : undefined
     logger.info('[AIT] stage completed', {
       stage: 'matching_recommendation_build',
       duration_ms: Math.round(performance.now() - recommendationsStartedAt),
@@ -451,6 +456,7 @@ export async function POST(request: Request) {
           ...visibleItems.map(item => item.experience_id),
         ])].slice(-500),
         last_shown_experience_ids: visibleItems.map(item => item.experience_id).slice(0, 20),
+        ...(recs.reason_job && reasonJobId ? { pending_reason_job: { id: reasonJobId, job: recs.reason_job } } : {}),
       })
     }
     return NextResponse.json({
@@ -464,6 +470,7 @@ export async function POST(request: Request) {
         Boolean(item.craft_preference && !requestedCrafts.includes(item.craft_preference)),
       ),
       ...(sameDayCombination ? { same_day_combination: sameDayCombination } : {}),
+      ...(recs.reason_job && reasonJobId && visibleItems.length > 0 ? { reasons_pending: true, reason_job_id: reasonJobId } : {}),
     })
   } catch (err: any) {
     // Database or host details stay on the server; the browser only gets a generic text.

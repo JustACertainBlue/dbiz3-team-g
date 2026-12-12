@@ -3,6 +3,7 @@
  * Second provider in the chain Cloudflare Workers AI -> Groq -> OpenRouter. Used when Cloudflare is out of quota,
  * unavailable or returns unusable output. Without GROQ_API_KEY the client is simply not configured and is skipped.
  */
+import { attemptTimeoutMs, budgetExhausted, type CallBudget } from './call-budget'
 import type { OpenRouterChatMessage, OpenRouterResponse } from './openrouter-client'
 import { logger } from '../log'
 
@@ -61,9 +62,9 @@ export class GroqClient {
     return lower.includes('rate limit') || lower.includes('quota') || lower.includes('tokens per day')
   }
 
-  private async request(model: string, messages: GroqChatMessage[], options: { temperature?: number; max_tokens?: number; response_format?: ResponseFormat } | undefined, format: ResponseFormat | undefined) {
+  private async request(model: string, messages: GroqChatMessage[], options: ({ temperature?: number; max_tokens?: number; response_format?: ResponseFormat } & CallBudget) | undefined, format: ResponseFormat | undefined) {
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs)
+    const timeoutId = setTimeout(() => controller.abort(), attemptTimeoutMs(this.timeoutMs, options))
     try {
       const response = await fetch(GROQ_URL, {
         method: 'POST',
@@ -88,10 +89,13 @@ export class GroqClient {
 
   async runChat(
     messages: GroqChatMessage[],
-    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: ResponseFormat },
+    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: ResponseFormat } & CallBudget,
   ): Promise<GroqResponse> {
     if (!this.isConfigured()) {
       return { success: false, isQuotaExhausted: false, isNetworkError: false, error: 'Groq API key not configured (GROQ_API_KEY missing)' }
+    }
+    if (budgetExhausted(this.timeoutMs, options)) {
+      return { success: false, isQuotaExhausted: false, isNetworkError: true, error: 'AIT call budget used up' }
     }
     const model = options?.model || this.primaryModel
     // Only gpt-oss accepts json_schema; other models get plain JSON mode (the prompt already demands JSON).

@@ -212,3 +212,23 @@ export function understoodDateLine(body: any): string | null {
   if (!parts) return null
   return `AI hiểu ngày đi là ${parts.weekday} ${parts.d}/${parts.m}/${parts.y}. Nếu chưa đúng, bạn có thể gửi lại ngày mong muốn.`
 }
+
+/** The reason_job_id of a matching response whose reasons come in a second request, if any. */
+export function pendingReasonJob(body: any): string | undefined {
+  return body?.reasons_pending === true && typeof body.reason_job_id === 'string' ? body.reason_job_id : undefined
+}
+
+/**
+ * Puts the reasons that arrived after the cards onto those cards. A card already carrying the "closest" distance note
+ * keeps it after the reason, unless the reason already gives a distance. Cards without a reason stay as they are.
+ */
+export function withArrivedReasons<T extends { experience_id: string; explanation?: string }>(items: readonly T[] | undefined, reasons: Record<string, unknown>): T[] | undefined {
+  if (!items) return items
+  return items.map(item => {
+    const reason = reasons[item.experience_id]
+    if (typeof reason !== 'string' || !reason.trim()) return item
+    const current = item.explanation?.trim() ?? ''
+    const explanation = !current || /\bkm\b/i.test(reason) ? reason.trim() : `${reason.trim()} ${current}`
+    return { ...item, explanation }
+  })
+}

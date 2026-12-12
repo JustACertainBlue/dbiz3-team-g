@@ -6,6 +6,7 @@
  * Provides secondary LLM fallback when Cloudflare Workers AI daily free quota
  * (10,000 Neurons) is exhausted or unavailable.
  */
+import { attemptTimeoutMs, budgetExhausted, type CallBudget } from './call-budget'
 
 export interface OpenRouterChatMessage {
   role: 'system' | 'user' | 'assistant'
@@ -88,7 +89,7 @@ export class OpenRouterClient {
 
   async runChat(
     messages: OpenRouterChatMessage[],
-    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } }
+    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } } & CallBudget
   ): Promise<OpenRouterResponse> {
     if (!this.isConfigured()) {
       return {
@@ -99,9 +100,12 @@ export class OpenRouterClient {
       }
     }
 
+    if (budgetExhausted(this.timeoutMs, options)) {
+      return { success: false, isQuotaExhausted: false, isNetworkError: true, error: 'AIT call budget used up' }
+    }
     const url = 'https://openrouter.ai/api/v1/chat/completions'
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs)
+    const timeoutId = setTimeout(() => controller.abort(), attemptTimeoutMs(this.timeoutMs, options))
 
     const modelToUse = options?.model || this.primaryModel
     const modelsList = options?.model ? [options.model] : [this.primaryModel, ...this.fallbackModels]

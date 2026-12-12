@@ -1,14 +1,13 @@
 // Screen 30 (PRF127 + entry to PRF128): "Hồ sơ xưởng của tôi". Mockup hab-mockup-v3/png/30: the owner sees the same page as
-// screen 24 plus an edit button, links to their own experience pages and the workshop calendar (compact month grid).
+// screen 24 plus an edit button and links to their own experience pages (H20: no "Lịch trống", as on 24).
 // Anyone else (UBND review panel), and a profile that is not published yet, get the previous page unchanged.
 import React from 'react'
 import Link from 'next/link'
 import { Bus, Check, Clock, Info, Languages, Mail, MapPin, PencilLine, Phone, QrCode, Users, type LucideIcon } from 'lucide-react'
 import { currentServerSession } from '@/lib/auth/server-session'
 import { paymentsEnabled } from '@/lib/flags'
-import { loadExploreRuntime, loadProviderCalendarSeed } from '@/lib/explore/seed-repository'
+import { loadExploreRuntime } from '@/lib/explore/seed-repository'
 import { pendingRevision, providerView } from '@/lib/explore/v3-provider'
-import { defaultCalendarDay, monthCalendar } from '@/lib/explore/v3-provider'
 import Gallery from '@/app/explore/v3/Gallery'
 import HighlightGrid from '@/app/explore/v3/HighlightGrid'
 import PageTabs from '@/app/explore/v3/PageTabs'
@@ -18,7 +17,6 @@ import PreviewChip from '../v3/PreviewChip'
 import PreviewLock from '../v3/PreviewLock'
 import LegacyProviderProfile from './LegacyProviderProfile'
 import OwnerExperienceCard from '../v3/OwnerExperienceCard'
-import MonthCalendar from '@/app/explore/providers/[id]/MonthCalendar'
 import '@/app/explore/v3/explore-v3.css'
 import '../v3/provider-v3.css'
 
@@ -26,7 +24,7 @@ export const dynamic = 'force-dynamic'
 
 const INFO_ICONS: Record<string, LucideIcon> = { 'Địa chỉ': MapPin, 'Giờ nhận đoàn': Clock, 'Sức chứa': Users, 'Ngôn ngữ hướng dẫn': Languages, 'Đỗ xe': Bus, 'Thanh toán': QrCode, 'Điện thoại': Phone, 'Email': Mail }
 
-export default async function ProviderProfilePage({ params, searchParams = {} }: { params: { providerId: string }; searchParams?: Record<string, string | string[] | undefined> }) {
+export default async function ProviderProfilePage({ params }: { params: { providerId: string } }) {
   const session = await currentServerSession()
   const owner = session.authenticated && session.role === 'Local_Provider' && session.providerId === params.providerId
   const seed = owner ? await loadExploreRuntime() : null
@@ -36,18 +34,11 @@ export default async function ProviderProfilePage({ params, searchParams = {} }:
 
   const id = params.providerId
   const waiting = pendingRevision(seed!, id) // H18 B2: a later version waits for UBND while this page shows the published one
-  // "Lịch trống" is the calendar of screen 24 in preview mode (decision A1): bookings and opening hours of this provider only.
-  const calendarSeed = await loadProviderCalendarSeed(id)
-  const now = new Date()
-  const chosen = defaultCalendarDay(calendarSeed, id, '', now)
-  const thang = typeof searchParams.thang === 'string' && /^\d{4}-\d{2}$/.test(searchParams.thang) ? searchParams.thang
-    : (chosen || new Date(now.getTime() + 7 * 3_600_000).toISOString()).slice(0, 7)
-  const month = monthCalendar(calendarSeed, id, thang, now)
 
   return <div className="v3p pv3-root">
     <div className="hab-band"><nav aria-label="Đường dẫn" className="v3-crumbs"><Link href={`/provider/${id}/dashboard`}>Trang chủ</Link><span aria-hidden="true">›</span><Link href={`/village/${view.villageId}`}>{view.villageTitle}</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav></div>
     {waiting && <div className="hab-band"><p className="pv3-pending" role="status">Có thay đổi đang chờ UBND duyệt – trang công khai vẫn hiện bản cũ.</p></div>}
-    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#trai-nghiem', label: 'Trải nghiệm' }, { href: '#lich', label: 'Lịch trống' }, { href: '#thong-tin', label: 'Thông tin & liên hệ' }, ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
+    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#trai-nghiem', label: 'Trải nghiệm' }, { href: '#thong-tin', label: 'Thông tin & liên hệ' }, ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
 
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
       <div className="v3p-head">
@@ -84,11 +75,6 @@ export default async function ProviderProfilePage({ params, searchParams = {} }:
       <div className="v3-head"><div><h2 className="v3-h2">Trải nghiệm của xưởng ({view.experiences.length})</h2></div></div>
       <div className="v3p-exlist">{view.experiences.slice(0, 3).map(item => <OwnerExperienceCard key={item.id} item={item} href={`/provider/${id}/experiences/${item.id}`} />)}</div>
       {showAllExperiences(view.experiences.length) && <div className="v3-more-row"><Link href={`/provider/${id}/experiences`} className="v3-more">Xem tất cả trải nghiệm ›</Link></div>}
-    </section>
-
-    <section id="lich" className="hab-band v3d-sec">
-      <h2 className="v3-h2 v3d-mb">Lịch trống</h2>
-      <MonthCalendar month={month} basePath={`/provider/${id}`} isAgency preview initial={chosen} experiences={view.experiences.map(item => ({ id: item.id, name: item.name, max: Number(seed?.experiences.find(row => row.experience_id === item.id)?.max_participants) || undefined }))} />
     </section>
 
     {view.info.length > 0 && <section id="thong-tin" className="hab-band v3d-sec">

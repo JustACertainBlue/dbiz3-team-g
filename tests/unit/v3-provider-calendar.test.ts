@@ -1,18 +1,14 @@
 /**
  * Human review 2026-11-19, second round, screen 24:
  * - "Giờ nhận đoàn" lists open days only, consecutive days grouped ("Thứ 2 – Thứ 6, 08:00–17:00"); no closed days.
- * - "Lịch trống": each state (còn trống / có đoàn giữ chỗ / đã có đoàn / xưởng nghỉ) has its own label and sentence; a
+ * - "Lịch trống" (component removed by H20; lib kept): each state (còn trống / có đoàn giữ chỗ / đã có đoàn / xưởng nghỉ) has its own label and sentence; a
  *   closed day says "Xưởng nghỉ ngày này. Bạn có thể chọn ngày khác." and never "Đã có đoàn giữ chỗ".
  * - The preselected day is the search date when it is free, else the nearest free day from today.
  */
 import { describe, expect, it } from 'vitest'
-import React from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { DAY_STATUS, defaultCalendarDay, monthCalendar, openingHoursText } from '@/lib/explore/v3-provider'
-import MonthCalendar from '@/app/explore/providers/[id]/MonthCalendar'
 import { seed as baseSeed } from './v3-village-fixtures'
 
-;(globalThis as { React?: typeof React }).React = React
 const NOW = new Date('2026-11-18T03:00:00.000Z') // Wednesday 18/11 in Hanoi
 function seed() {
   const data = baseSeed()
@@ -44,25 +40,15 @@ describe('calendar day states', () => {
     expect(DAY_STATUS.off).toEqual({ label: 'Xưởng nghỉ', note: 'Xưởng nghỉ ngày này. Bạn có thể chọn ngày khác.' })
     expect(new Set(Object.values(DAY_STATUS).map(item => item.note)).size).toBe(Object.keys(DAY_STATUS).length)
   })
+  // H20: the month calendar component of screen 24 is deleted; the day states of the lib stay (human decision H20 Q2).
   const month = monthCalendar(seed(), 'p1', '2026-11', NOW)
-  const panel = (initial: string) => {
-    const html = renderToStaticMarkup(React.createElement(MonthCalendar, { month, basePath: '/explore/providers/p1', isAgency: false, initial }))
-    return (html.match(/<aside[\s\S]*<\/aside>/)?.[0] ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-  }
   it.each([
-    ['2026-11-24', 'free', 'Còn trống · 08:00 – 17:00 Xưởng còn nhận một đoàn trong ngày này.'],
-    ['2026-11-25', 'hold', 'Có đoàn giữ chỗ Một đoàn đang giữ chỗ ngày này. Bạn có thể chọn ngày khác.'],
-    ['2026-11-26', 'busy', 'Đã có đoàn Xưởng đã nhận đoàn ngày này. Bạn có thể chọn ngày khác.'],
-    ['2026-11-28', 'off', 'Xưởng nghỉ Xưởng nghỉ ngày này. Bạn có thể chọn ngày khác.'],
-  ])('panel for %s (%s)', (date, state, text) => {
+    ['2026-11-24', 'free'],
+    ['2026-11-25', 'hold'],
+    ['2026-11-26', 'busy'],
+    ['2026-11-28', 'off'],
+  ])('day %s is %s', (date, state) => {
     expect(month.days.find(day => day.date === date)!.state).toBe(state)
-    expect(panel(date)).toContain(text)
-  })
-  it('never says "Đã có đoàn giữ chỗ" for a closed day, and closed or booked days can be clicked', () => {
-    expect(panel('2026-11-28')).not.toContain('Đã có đoàn giữ chỗ')
-    const html = renderToStaticMarkup(React.createElement(MonthCalendar, { month, basePath: '/explore/providers/p1', isAgency: false, initial: '2026-11-24' }))
-    expect(html).toMatch(/<button type="button" class="v3p-mc m-off"(?![^>]*disabled)[^>]*aria-label="28\/11 Xưởng nghỉ"/)
-    expect(html).toMatch(/<button type="button" class="v3p-mc m-past" disabled=""/)
   })
 })
 

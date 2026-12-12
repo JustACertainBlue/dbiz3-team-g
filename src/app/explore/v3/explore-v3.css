@@ -16,6 +16,8 @@
 .v3-link:hover { color: var(--c-primary-dark); }
 .v3-wlink { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .v3-wlink:hover { color: var(--c-primary); }
+/* H20: workshop name at the top of the experience detail and in "Xưởng tổ chức": a link without underline (design 12/12). */
+.v3-wlink--plain { color: var(--c-primary); font-weight: 500; text-decoration: none; }
 .v3-more { font: 700 16px/23px var(--font-body); color: var(--c-primary); text-decoration: none; }
 .v3-more:hover { text-decoration: underline; text-underline-offset: 3px; }
 .v3-more-row { display: flex; justify-content: flex-end; margin-top: 24px; }

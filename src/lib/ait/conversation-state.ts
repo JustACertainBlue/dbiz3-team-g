@@ -2,6 +2,7 @@ import type { TourContext } from '@/lib/matching/types'
 import { findPickupLocationByName } from '@/lib/ai/pickup-locations'
 import { craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
 import type { BudgetScope } from './budget'
+import { AUDIENCES, EXPERIENCE_KINDS, PURPOSES, categoriesForKinds, type Audience, type ExperienceKind, type Purpose } from './intent-profile'
 import { splitSentences } from '@/lib/ai/sentences'
 
 export interface AitConversationState {
@@ -35,6 +36,15 @@ export interface AitConversationState {
   }
   radius_km?: number
   shown_experience_ids?: string[]
+  /** The cards of the latest matching response, in display order, so "the second one" can be resolved. */
+  last_shown_experience_ids?: string[]
+  /** The card the latest turn pointed at ("cái thứ hai", "xưởng đó"), if any. */
+  referenced_experience_id?: string
+  /** Who the trip is for, why, and which activity kinds (see intent-profile.ts). */
+  audience?: Audience
+  purpose?: Purpose
+  experience_types?: ExperienceKind[]
+  experience_types_defaulted?: boolean
   turn_count: number
   slots: Partial<Record<ConversationSlotName, ConversationSlot>>
   turn_history: Array<{ turn: number; slots: Partial<Record<ConversationSlotName, ConversationSlot>> }>
@@ -287,6 +297,20 @@ export function normalizeConversationState(value: unknown): AitConversationState
   state.shown_experience_ids = Array.isArray(raw.shown_experience_ids)
     ? [...new Set(raw.shown_experience_ids.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(-500)
     : []
+  if (Array.isArray(raw.last_shown_experience_ids)) {
+    const ids = [...new Set(raw.last_shown_experience_ids.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(0, 20)
+    if (ids.length > 0) state.last_shown_experience_ids = ids
+  }
+  if (typeof raw.referenced_experience_id === 'string' && raw.referenced_experience_id) state.referenced_experience_id = raw.referenced_experience_id
+  if (typeof raw.audience === 'string' && (AUDIENCES as readonly string[]).includes(raw.audience)) state.audience = raw.audience as Audience
+  if (typeof raw.purpose === 'string' && (PURPOSES as readonly string[]).includes(raw.purpose)) state.purpose = raw.purpose as Purpose
+  if (Array.isArray(raw.experience_types)) {
+    const kinds = [...new Set(raw.experience_types.filter((kind): kind is ExperienceKind => typeof kind === 'string' && (EXPERIENCE_KINDS as readonly string[]).includes(kind)))]
+    if (kinds.length > 0) {
+      state.experience_types = kinds
+      if (raw.experience_types_defaulted === true) state.experience_types_defaulted = true
+    }
+  }
   return state
 }
 
@@ -327,6 +351,8 @@ export function applyConversationState(context: TourContext, state: AitConversat
       ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
     }
   } else delete next.origin_or_route
+  const categories = categoriesForKinds(state.experience_types)
+  if (categories.length > 0) next.experience_types = categories
   return next
 }
 

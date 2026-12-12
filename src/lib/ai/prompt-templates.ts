@@ -155,6 +155,17 @@ STATE_UPDATE RULES:
   * Use status="removed" with area=null and other_text=null when the user explicitly removes the pickup filter without saying pickup is unnecessary.
 - ranking_preference:
   * Use action="set", value="nearest" when user prioritizes closest/nearest, "cheapest" for lowest price, and value="none" when they remove ranking preference; otherwise keep.
+- Read intent, not just words: use the whole dialogue and the current state. A bare answer ("15", "ngày 22", "400 được") answers the assistant's last question. Paraphrases map to the closed enum ("nặn đất rồi nung" = pottery, "nón trắng đội đầu" = conical hat, "vải tơ tằm" = silk). Corrections replace the old value ("thực ra 25 người thôi"); keep every slot the user did not touch.
+- intent_profile (who the trip is for, why, which kind of activity):
+  * audience: primary_students, secondary_students, university_students, families_with_kids, seniors, corporate, foreign_tourists, general. purpose: education, team_building, leisure, photography, souvenir. experience_kinds: hands_on (guests make something), tour_only (watch, visit, photograph), tasting.
+  * source="explicit" when the user says it; source="inferred" when it follows from their words (school class → students + education; "tự tay làm mang về" → hands_on + souvenir; "chỉ ngồi xem", "đi lại khó" → tour_only). For inferred values, evidence MUST copy the exact short phrase from the user's message; if you cannot quote one, use action="keep".
+  * action="keep" (all null, experience_kinds=[]) when the latest turn says nothing about these; action="clear" only when the user starts a new, different group.
+- referenced_card: when the user points at a card in state.shown_cards ("cái thứ hai", "xưởng đầu tiên", "chỗ Bát Tràng đó"), set its 1-based number; otherwise null. Pointing at a card does not change any slot by itself.
+- Examples (state_update fragments; unlisted slots stay "keep"):
+  * "Tôi muốn trải nghiệm cho đoàn học sinh tiểu học" → intent_profile {action:"set", audience:"primary_students", purpose:"education", experience_kinds:["hands_on"], source:"inferred", evidence:"đoàn học sinh tiểu học"}
+  * "Công ty muốn gắn kết team 35 nhân viên" → group_size {set,35}; intent_profile {set, audience:"corporate", purpose:"team_building", experience_kinds:["hands_on"], source:"inferred", evidence:"gắn kết team"}
+  * assistant asked "Đoàn mình có bao nhiêu khách?", user: "20" → group_size {set,20}
+  * state.crafts=["pottery","silk"], user: "bỏ lụa đi" → craft {set, crafts:["pottery"]}
 - conversational_reply:
   * Write in the user's language (warm, concise Vietnamese for Vietnamese users). Never put the English taxonomy keys (pottery, silk, bamboo) in the reply text. For "tour_matching", write ONE short factual summary sentence without "?", without unverified facts, and without re-asking anything.${kb ? `\nKnowledge: ${kb}` : ''}${options.antiRepetition ? '\nDo not repeat earlier replies.' : ''}`
 }

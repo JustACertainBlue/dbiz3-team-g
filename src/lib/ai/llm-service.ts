@@ -74,6 +74,8 @@ export interface ConversationalAiResult {
   unknown_place?: string
   requirement_conflict?: string[]
   place_detail_topic?: string
+  /** The shown card the customer pointed at ("cái thứ hai"), resolved from referenced_card. */
+  referenced_experience_id?: string
 }
 
 export function sanitizeConversationalReply(text: string): string {
@@ -131,6 +133,23 @@ export class AiServiceUnavailableError extends Error {
     super(message)
     this.name = 'AiServiceUnavailableError'
   }
+}
+
+/** "1. <experience> (<village>)" for the cards shown last, so the model can resolve "cái thứ hai". Names only, no prices. */
+function shownCardsSummary(ids: readonly string[] | undefined, experiences: ReadonlyArray<{ experience_id: string; name?: string; experience_name?: string; village_name?: string }>): string[] {
+  if (!ids?.length) return []
+  const byId = new Map(experiences.map(item => [item.experience_id, item]))
+  return ids.slice(0, 8).map((id, index) => {
+    const item = byId.get(id)
+    const name = (item?.experience_name || item?.name || id).replace(/\s+/g, ' ').slice(0, 80)
+    return item?.village_name ? `${index + 1}. ${name} (${item.village_name.slice(0, 40)})` : `${index + 1}. ${name}`
+  })
+}
+
+function referencedCard(value: unknown, ids: readonly string[] | undefined): { referenced_experience_id?: string } {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || !ids?.length) return {}
+  const id = ids[value - 1]
+  return id ? { referenced_experience_id: id } : {}
 }
 
 export class ConversationalAiService {
@@ -354,6 +373,10 @@ export class ConversationalAiService {
       radius_km: currentState.radius_km ?? null,
       relaxed_fields: currentState.relaxed_fields ?? [],
       excluded_crafts: currentState.exclusions?.crafts ?? [],
+      audience: currentState.audience ?? null,
+      purpose: currentState.purpose ?? null,
+      experience_kinds: currentState.experience_types ?? [],
+      shown_cards: shownCardsSummary(currentState.last_shown_experience_ids, dbExperiences),
     }
 
     const recentDialogue = messages.slice(-10)
@@ -526,6 +549,7 @@ export class ConversationalAiService {
         unknown_place: shortLabel(parsed.unknown_place),
         place_detail_topic: shortLabel(parsed.place_detail_topic),
         requirement_conflict: conflictCriteria(parsed.requirement_conflict),
+        ...referencedCard(parsed.referenced_card, currentState.last_shown_experience_ids),
       }
     }
 
@@ -547,6 +571,7 @@ export class ConversationalAiService {
       unknown_place: shortLabel(parsed.unknown_place),
       requirement_conflict: conflictCriteria(parsed.requirement_conflict),
       place_detail_topic: shortLabel(parsed.place_detail_topic),
+      ...referencedCard(parsed.referenced_card, currentState.last_shown_experience_ids),
     }
   }
 

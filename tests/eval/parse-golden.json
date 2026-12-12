@@ -1,6 +1,6 @@
 {
  "now": "2026-12-12T03:00:00Z",
- "note": "Golden set for the LLM parse step. Slots marked pending in the report (audience, purpose, experience_types) are not in the state schema yet.",
+ "note": "Golden set for the LLM parse step (fixed now). audience, purpose and experience_types are the intent profile slots.",
  "cases": [
   {
    "id": "explicit-01",
@@ -472,13 +472,15 @@
    "id": "infer-11",
    "tags": [
     "inferred",
-    "origin"
+    "no_over_inference"
    ],
    "turns": [
     {
      "user": "Đi buổi sáng rồi về kịp ăn trưa ở phố cổ",
      "expect": {
-      "origin": "Phố cổ"
+      "absent": [
+       "origin"
+      ]
      }
     }
    ]

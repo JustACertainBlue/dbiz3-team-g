@@ -39,7 +39,8 @@ describe.skipIf(!enabled)('AIT parse eval (live models)', () => {
         try {
           const result = await ConversationalAiService.processConversation(messages, { now: () => now, state })
           if (result.state_update) {
-            state = applyStructuredStateUpdate(state, result.state_update, now, result.allowed_craft_enums ?? ALL_CATALOG_CRAFT_ENUMS).state
+            const userText = messages.filter(message => message.sender !== 'Assistant').slice(-3).map(message => message.text).join('\n')
+            state = applyStructuredStateUpdate(state, result.state_update, now, result.allowed_craft_enums ?? ALL_CATALOG_CRAFT_ENUMS, { userText }).state
           }
           const outcome = scoreTurn({ intent: result.intent, unsupported_craft: result.unsupported_craft, state: state as any }, turn.expect)
           outcomes.push(outcome)

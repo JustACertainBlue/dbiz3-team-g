@@ -1,6 +1,7 @@
 import { HANOI_PICKUP_NAMES } from '@/lib/ai/pickup-locations'
 import type { StructuredDateExpr } from '@/lib/ai/tour-date'
 import type { BudgetScope } from './budget'
+import { AUDIENCES, EXPERIENCE_KINDS, PURPOSES, type IntentProfileUpdate } from './intent-profile'
 
 export type SlotAction = 'keep' | 'set' | 'remove' | 'flexible'
 export type RankingPreferenceValue = 'nearest' | 'cheapest' | 'none'
@@ -57,6 +58,8 @@ export interface StructuredStateUpdate {
   ranking_preference: StructuredRankingUpdate
   radius_km: StructuredRadiusUpdate
   excluded_crafts: string[]
+  /** Optional: who the trip is for, why, and which activity kinds (explicit or inferred with evidence). */
+  intent_profile?: IntentProfileUpdate
 }
 
 export interface StructuredTurnOutput {
@@ -80,6 +83,7 @@ export function buildTourTurnJsonSchema(allowedCraftEnums: readonly string[]): R
       unknown_place: { type: 'string' },
       requirement_conflict: { type: 'array', items: { type: 'string' }, maxItems: 4 },
       place_detail_topic: { type: 'string' },
+      referenced_card: { type: ['integer', 'null'] },
       unsupported_craft: {
         type: 'object',
         additionalProperties: false,
@@ -187,6 +191,19 @@ export function buildTourTurnJsonSchema(allowedCraftEnums: readonly string[]): R
           excluded_crafts: {
             type: 'array',
             items: { type: 'string', enum: craftEnum },
+          },
+          intent_profile: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['action', 'audience', 'purpose', 'experience_kinds', 'source', 'evidence'],
+            properties: {
+              action: { type: 'string', enum: ['keep', 'set', 'clear'] },
+              audience: { type: ['string', 'null'], enum: [...AUDIENCES, null] },
+              purpose: { type: ['string', 'null'], enum: [...PURPOSES, null] },
+              experience_kinds: { type: 'array', items: { type: 'string', enum: [...EXPERIENCE_KINDS] } },
+              source: { type: ['string', 'null'], enum: ['explicit', 'inferred', null] },
+              evidence: { type: ['string', 'null'] },
+            },
           },
         },
       },

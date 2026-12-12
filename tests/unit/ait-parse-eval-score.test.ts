@@ -7,12 +7,12 @@ import { ALL_CATALOG_CRAFT_ENUMS } from '@/lib/matching/craft-taxonomy'
 import { HANOI_PICKUP_NAMES } from '@/lib/ai/pickup-locations'
 
 describe('parse eval scoring', () => {
-  it('passes matching slots, fails wrong ones and marks future slots pending', () => {
+  it('passes matching slots and fails wrong or missing ones', () => {
     const state = { ...emptyConversationState(), crafts: ['pottery'], group_size: 20, ranking_preferences: { nearest: true } }
     const outcome = scoreTurn({ intent: 'tour_matching', state }, {
       intent: 'tour_matching', crafts: ['pottery'], group_size: 25, nearest: true, audience: 'primary_students',
     })
-    expect(outcome).toEqual({ intent: 'pass', crafts: 'pass', group_size: 'fail', nearest: 'pass', audience: 'pending' })
+    expect(outcome).toEqual({ intent: 'pass', crafts: 'pass', group_size: 'fail', nearest: 'pass', audience: 'fail' })
   })
 
   it('checks resets through absent slots and tallies them as reset', () => {

@@ -151,12 +151,16 @@ export async function runLlmTurn(
   const allowedCraftEnums = result.allowed_craft_enums?.length
     ? result.allowed_craft_enums
     : ALL_CATALOG_CRAFT_ENUMS
-  const outcome = applyStructuredStateUpdate(current, result.state_update, now(), allowedCraftEnums)
+  // Evidence for inferred intent must come from the customer's recent words (last three turns), not from our replies.
+  const recentUserText = userTurns.slice(-3).map(message => message.text).join('\n')
+  const outcome = applyStructuredStateUpdate(current, result.state_update, now(), allowedCraftEnums, { userText: recentUserText })
   const state: AitConversationState = {
     ...outcome.state,
     relaxed_fields: [...outcome.state.relaxed_fields],
     slots: { ...outcome.state.slots },
   }
+  if (result.referenced_experience_id) state.referenced_experience_id = result.referenced_experience_id
+  else delete state.referenced_experience_id
 
   const previousFollowUpTexts = state.previous_follow_up_texts ?? []
   const language = isVi ? 'Vietnamese' : 'English'

@@ -28,8 +28,9 @@ export interface ObservedTurn {
   state: Record<string, any>
 }
 
-/** Slots the state schema does not carry yet; scored as pending until the parse refactor adds them. */
-export const FUTURE_SLOTS = ['audience', 'purpose', 'experience_types'] as const
+/** Slots the state schema does not carry yet; scored as pending instead of failed. Empty since the intent profile
+ * (audience, purpose, experience_types) was added; keep the mechanism for the next new slot. */
+export const FUTURE_SLOTS: readonly string[] = []
 
 const norm = (value: unknown) => String(value ?? '').trim().toLowerCase().normalize('NFC')
 const sameSet = (a: unknown, b: string[]) => {
@@ -64,7 +65,7 @@ export function scoreTurn(observed: ObservedTurn, expect: TurnExpectation): Reco
       continue
     }
     const actual = stateValue(state, slot)
-    if ((FUTURE_SLOTS as readonly string[]).includes(slot) && actual === undefined) { result[slot] = 'pending'; continue }
+    if (FUTURE_SLOTS.includes(slot) && actual === undefined) { result[slot] = 'pending'; continue }
     if (Array.isArray(wanted)) result[slot] = sameSet(actual, wanted as string[]) ? 'pass' : 'fail'
     else if (typeof wanted === 'number') result[slot] = Number(actual) === wanted ? 'pass' : 'fail'
     else if (typeof wanted === 'boolean') result[slot] = Boolean(actual) === wanted ? 'pass' : 'fail'

@@ -450,6 +450,7 @@ export async function POST(request: Request) {
           ...(sessionState.shown_experience_ids ?? []),
           ...visibleItems.map(item => item.experience_id),
         ])].slice(-500),
+        last_shown_experience_ids: visibleItems.map(item => item.experience_id).slice(0, 20),
       })
     }
     return NextResponse.json({

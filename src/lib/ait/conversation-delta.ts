@@ -4,6 +4,7 @@ import { normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
 import { normalizeBudgetVnd } from './budget'
 import { type AitConversationState, normalizeConversationState } from './conversation-state'
 import type { StructuredStateUpdate } from './conversation-delta-schema'
+import { applyIntentProfileUpdate } from './intent-profile'
 
 export interface StructuredUpdateOutcome {
   state: AitConversationState
@@ -63,6 +64,7 @@ export function applyStructuredStateUpdate(
   rawUpdate: unknown,
   now: Date,
   allowedCraftEnums: readonly string[],
+  options: { userText?: string } = {},
 ): StructuredUpdateOutcome {
   const next = normalizeConversationState(current)
   const errors: string[] = []
@@ -292,6 +294,25 @@ export function applyStructuredStateUpdate(
     } else if (action === 'remove') {
       delete next.radius_km
     }
+  }
+
+  // 8. Intent profile (audience / purpose / activity kinds). Inferred values need the customer's own words as evidence.
+  if (update.intent_profile !== undefined) {
+    const intent = applyIntentProfileUpdate({
+      audience: next.audience,
+      purpose: next.purpose,
+      experience_types: next.experience_types,
+      experience_types_defaulted: next.experience_types_defaulted,
+    }, update.intent_profile, options.userText)
+    errors.push(...intent.errors)
+    delete next.audience
+    delete next.purpose
+    delete next.experience_types
+    delete next.experience_types_defaulted
+    if (intent.profile.audience) next.audience = intent.profile.audience
+    if (intent.profile.purpose) next.purpose = intent.profile.purpose
+    if (intent.profile.experience_types?.length) next.experience_types = intent.profile.experience_types
+    if (intent.profile.experience_types_defaulted) next.experience_types_defaulted = true
   }
 
   next.turn_count = turn

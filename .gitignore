@@ -32,3 +32,6 @@ CLAUDE.local.md
 
 # Local screenshots (scripts/local)
 .local-shots/
+
+# AIT parse eval reports
+tests/eval/out/

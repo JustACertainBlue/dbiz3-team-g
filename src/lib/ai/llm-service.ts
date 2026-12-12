@@ -202,6 +202,7 @@ export class ConversationalAiService {
   }): Promise<Record<string, RawGroundedReason>> {
     const startedAt = performance.now()
     let outcome = 'failed'
+    let provider = 'none'
     try {
       if (!this.client.isConfigured() && this.fallbackProviders().length === 0) throw new AiServiceUnavailableError()
 
@@ -218,8 +219,13 @@ export class ConversationalAiService {
         } catch {
           response = { success: false }
         }
+        if (response.success && response.text) provider = 'cloudflare'
       }
-      if (!response.success || !response.text) response = await this.runFallbackChain(reasonMessages, jsonMode)
+      if (!response.success || !response.text) {
+        const fallback = await this.runFallbackChain(reasonMessages, jsonMode)
+        response = fallback
+        if (fallback.success && fallback.modelUsed) provider = fallback.modelUsed.split(':')[0]
+      }
       if (!response.success || !response.text) throw new AiServiceUnavailableError()
 
       let parsed: unknown
@@ -250,6 +256,7 @@ export class ConversationalAiService {
         stage: 'grounded_reason_generation',
         duration_ms: Math.round(performance.now() - startedAt),
         experience_count: input.experiences.length,
+        provider,
         outcome,
       })
     }

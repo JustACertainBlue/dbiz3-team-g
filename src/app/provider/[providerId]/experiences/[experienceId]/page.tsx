@@ -1,5 +1,5 @@
 // Screen 33 (EXP068): "Chi tiết trải nghiệm của xưởng". Mockup hab-mockup-v3/png/33: the public detail (mockup 04) as the owner
-// sees it. An experience that is not on the public catalog (archived, provider not verified) keeps the previous page.
+// sees it (H20: no "Xem trước" chip; status and pencil on the title row). An experience that is not on the public catalog (archived, provider not verified) keeps the previous page.
 import React from 'react'
 import Link from 'next/link'
 import { PencilLine } from 'lucide-react'
@@ -11,7 +11,6 @@ import { loadExperienceSlots, loadExploreRuntime } from '@/lib/explore/seed-repo
 import { parseSearch } from '@/lib/explore/v3-search'
 import PageTabs from '@/app/explore/v3/PageTabs'
 import ExperienceDetailBody from '@/app/explore/v3/ExperienceDetailBody'
-import PreviewChip from '../../../v3/PreviewChip'
 import LegacyExperienceDetail from './LegacyExperienceDetail'
 import '@/app/explore/v3/explore-v3.css'
 import '../../../v3/provider-v3.css'
@@ -50,11 +49,10 @@ export default async function ProviderExperienceDetail({ params, searchParams }:
 
   return <div className="v3p pv3-root">
     <div className="hab-band"><nav aria-label="Đường dẫn" className="v3-crumbs"><Link href={`/provider/${id}/dashboard`}>Tổng quan</Link><span aria-hidden="true">›</span><Link href={base}>Trải nghiệm của xưởng</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav></div>
-    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
+    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, ...(view.info.length > 0 ? [{ href: '#thong-tin', label: 'Thông tin & liên hệ' }] : []), ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
 
     <ExperienceDetailBody view={view} mode="preview" query={{ date, guests }} slots={slots} week={week} dateLong={date ? longDate(date) : ''} controls={<>
       <span className="pv3-pill-on" role="status">Đang hiển thị công khai</span>
-      <PreviewChip />
       <Link className="pv3-iconbtn pv3-iconbtn--ring" href={`${base}/${view.id}/edit`} aria-label="Sửa trải nghiệm" title="Sửa trải nghiệm"><PencilLine aria-hidden="true" /></Link>
     </>} />
   </div>

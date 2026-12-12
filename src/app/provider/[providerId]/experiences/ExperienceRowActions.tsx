@@ -1,11 +1,12 @@
 'use client'
-// Screen 31: edit (pencil) and delete (trash) icons; delete opens the EXP132 popup and calls DELETE /api/prf/experience/:id.
+// Screen 31: preview (eye, H20 design 12/12 screen 15: opens screen 33 in the same tab), edit (pencil) and delete (trash) icons; delete opens the EXP132 popup and calls DELETE /api/prf/experience/:id.
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button, Modal } from '@/app/components/ui'
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+const EYE = 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z'
 const PENCIL = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'
 const TRASH = 'M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 11v6M14 11v6'
 
@@ -29,6 +30,7 @@ export default function ExperienceRowActions({ providerId, experienceId, name, d
     } catch (e) { setError(e instanceof Error ? e.message : 'Không thể xử lý.') } finally { setBusy(false) }
   }
   return <div className="pv3-xrow__actions">
+    <Link className="pv3-iconbtn" href={`/provider/${providerId}/experiences/${experienceId}`} aria-label={`Xem trước ${name}`} title="Xem trước"><Icon d={EYE} /></Link>
     <Link className="pv3-iconbtn" href={`/provider/${providerId}/experiences/${experienceId}/edit`} aria-label={`Sửa ${name}`}><Icon d={PENCIL} /></Link>
     <button type="button" className="pv3-iconbtn pv3-iconbtn--danger" aria-label={`Xoá ${name}`} onClick={() => { setError(''); setOpen(true) }}><Icon d={TRASH} /></button>
     <Modal open={open} onClose={() => setOpen(false)} title={copy.title} tone="danger" closeDisabled={busy}

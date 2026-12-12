@@ -106,8 +106,14 @@ div.pv3-cal__day { cursor: default; } .pv3-cal__day:disabled { cursor: default; 
 .pv3-lock__in > * { pointer-events: none; opacity: .5; }
 .pv3-lock--plain > .pv3-lock__in > * { opacity: 1; }
 .v3p-head__acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.v3d-titlebar--preview { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: end; }
-.v3d-titlebar--preview > .v3d-eyebrowrow { grid-column: 1 / -1; }
+.v3d-titlebar--preview { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.v3d-titlebar--preview > .v3d-titleside { align-self: flex-end; }
+/* H20 (design 12/12, screen 14): name left, status chip + pencil right on the same row; they wrap under the name on a narrow screen. */
+.v3d-tb__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.v3d-tb__row > .v3d-h1 { min-width: 0; margin: 0 auto 0 0; }
+.v3d-titlebar--preview > .v3d-provider { margin: 0; }
+.v3d-tb__ctl { display: flex; align-items: center; gap: 12px; flex: none; }
+.v3d-tb__ctl .pv3-iconbtn { flex: none; }
 .v3d-eyebrowrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .v3d-eyebrowrow > .v3d-eyebrow { margin-right: auto; }
 .v3d-eyebrowrow .pv3-iconbtn { flex: none; }

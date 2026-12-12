@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Bus, Check, CircleCheck, Clock, Info, Languages, Mail, MapPin, MessageSquareText, Phone, QrCode, Users, type LucideIcon } from 'lucide-react';
 import { resolveViewer } from '../../../../lib/explore/catalog';
 import { loadExploreRuntime } from '../../../../lib/explore/seed-repository';
-import { defaultCalendarDay, monthCalendar, providerView } from '../../../../lib/explore/v3-provider';
+import { providerView } from '../../../../lib/explore/v3-provider';
 import { parseSearch } from '../../../../lib/explore/v3-search';
 import { currentServerSession } from '../../../../lib/auth/server-session';
 import { paymentsEnabled } from '../../../../lib/flags';
@@ -17,7 +17,6 @@ import PageTabs from '../../v3/PageTabs';
 import { CARD_SIZES } from '../../v3/image-sizes';
 import ChatButton from '../../v3/ChatButton';
 import ResultCard from '../../v3/ResultCard';
-import MonthCalendar from './MonthCalendar';
 import '../../v3/explore-v3.css';
 
 export const dynamic = 'force-dynamic';
@@ -39,16 +38,12 @@ export default async function ProviderPage({ params, searchParams }: { params: {
   const now = new Date();
   const view = providerView(seed, params.id, viewer, now, paymentsEnabled(), { date: query.date, guests: query.guests });
   if (!view) notFound();
-  // Preselected day (human review 2026-11-19): the search date when free, else the nearest free day from today.
-  const chosen = defaultCalendarDay(seed, view.id, query.date, now);
-  const thang = typeof searchParams.thang === 'string' && /^\d{4}-\d{2}$/.test(searchParams.thang) ? searchParams.thang
-    : (chosen || query.date || new Date(now.getTime() + 7 * 3_600_000).toISOString()).slice(0, 7);
-  const month = monthCalendar(seed, view.id, thang, now);
+  // H20 (design 12/12, screen 13): no "Lịch trống" tab or month calendar any more; each experience page keeps "Giá & lịch trống".
 
   return <div className="v3p">
     <ExploreTracker demoAgencyId={isAgency ? viewer.agencyId : undefined} />
     <div className="hab-band"><nav aria-label="Đường dẫn" className="v3-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href={`/village/${view.villageId}`}>{view.villageTitle}</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav></div>
-    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#trai-nghiem', label: 'Trải nghiệm' }, { href: '#lich', label: 'Lịch trống' }, { href: '#thong-tin', label: 'Thông tin & liên hệ' }, ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
+    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#trai-nghiem', label: 'Trải nghiệm' }, { href: '#thong-tin', label: 'Thông tin & liên hệ' }, ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
 
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
       <div className="v3p-head">
@@ -93,11 +88,6 @@ export default async function ProviderPage({ params, searchParams }: { params: {
       <div className="v3-head"><div><h2 className="v3-h2">Trải nghiệm của xưởng ({view.experiences.length})</h2></div></div>
       <div className="v3p-exlist">{view.experiences.slice(0, 3).map(item => <ResultCard key={item.id} item={item} query={searchParams} variant="provider" />)}</div>
       {showAllExperiences(view.experiences.length) && <div className="v3-more-row"><Link href="/explore/search" className="v3-more">Xem tất cả trải nghiệm ›</Link></div>}
-    </section>
-
-    <section id="lich" className="hab-band v3d-sec">
-      <h2 className="v3-h2 v3d-mb">Lịch trống</h2>
-      <MonthCalendar month={month} basePath={`/explore/providers/${view.id}`} isAgency={isAgency} initial={chosen} experiences={view.experiences.map(item => ({ id: item.id, name: item.name, max: Number(seed.experiences.find(row => row.experience_id === item.id)?.max_participants) || undefined }))} />
     </section>
 
     {view.info.length > 0 && <section id="thong-tin" className="hab-band v3d-sec">

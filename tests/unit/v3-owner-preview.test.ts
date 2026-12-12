@@ -1,7 +1,7 @@
 /**
  * Human review 30/11 (workshop preview, round C2): screens 30 (/provider/[id]) and 33 (/provider/[id]/experiences/[id]) are a
  * PREVIEW of what a Tour Agency sees on 24 and 04/23. The agency's action buttons show as they are but cannot be used;
- * "Xem trước" chip (eye icon) sits left of the pencil; "Xem tất cả trải nghiệm ›" only with more than 3 experiences (as on 24);
+ * "Xem trước" chip (eye icon) sits left of the pencil on screen 30 (removed from screen 33 by H20); "Xem tất cả trải nghiệm ›" only with more than 3 experiences (as on 24);
  * no "Trải nghiệm tương tự ở làng khác" on 30 (a workshop has no Explore page); on 33 the price block and the right-hand block
  * of "Giá & lịch trống" are the agency's.
  */
@@ -124,14 +124,15 @@ describe('screen 33 as a preview of 04/23', () => {
     const experience = (await demoRepository().all('experiences')).find(row => row.provider_id === BAT_TRANG && !row.archived_at)!
     return renderToStaticMarkup(await ProviderExperienceDetail({ params: { providerId: BAT_TRANG, experienceId: experience.experience_id }, searchParams: {} }))
   }
-  it('status chip, "Xem trước" chip and pencil are on the eyebrow row, above the price', async () => {
+  // H20 (design 12/12, screen 14): no "Xem trước" chip; status chip and pencil sit on the title row, right of the name.
+  it('status chip and pencil are on the title row (no "Xem trước" chip), above the price', async () => {
     const html = await render()
-    const row = html.match(/<div class="v3d-eyebrowrow">([\s\S]*?)<\/div><div class="v3d-tb__name"><h1/)?.[1] ?? ''
-    expect(row).toMatch(/^<p class="v3d-eyebrow">/)
+    const row = html.match(/<div class="v3d-tb__row">([\s\S]*?)<\/div><p class="v3d-provider">/)?.[1] ?? ''
+    expect(row).toMatch(/^<h1 class="v3d-h1">/)
     const at = (needle: string) => row.indexOf(needle)
-    expect(at('Đang hiển thị công khai')).toBeGreaterThan(at('v3d-eyebrow'))
-    expect(at('Xem trước')).toBeGreaterThan(at('Đang hiển thị công khai'))
-    expect(row).toMatch(/Xem trước<\/span><a [^>]*aria-label="Sửa trải nghiệm"/)
+    expect(at('Đang hiển thị công khai')).toBeGreaterThan(at('v3d-h1'))
+    expect(row).not.toContain('Xem trước')
+    expect(row).toMatch(/Đang hiển thị công khai<\/span><a [^>]*aria-label="Sửa trải nghiệm"/)
     expect(html.indexOf('aria-label="Sửa trải nghiệm"')).toBeLessThan(html.indexOf('v3d-fromprice'))
     expect(html.indexOf('Đang hiển thị công khai')).toBeLessThan(html.indexOf('v3d-fromprice'))
   })

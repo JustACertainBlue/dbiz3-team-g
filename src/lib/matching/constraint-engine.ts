@@ -1,4 +1,5 @@
 import { classifyCandidateCraft, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
+import { candidatePrice } from '@/lib/matching/effective-price'
 export interface LocationCoord {
   lat: number
   lng: number
@@ -96,8 +97,8 @@ export async function applyHardConstraints(
       continue
     }
 
-    // 2. Budget constraint
-    if (maxBudget !== undefined && c.price_per_person > maxBudget) {
+    // 2. Budget constraint, on the price the group really pays (group discount included)
+    if (maxBudget !== undefined && candidatePrice(c) > maxBudget) {
       continue
     }
 

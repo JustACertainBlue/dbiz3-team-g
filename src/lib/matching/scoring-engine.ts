@@ -1,3 +1,4 @@
+import { candidatePrice } from '@/lib/matching/effective-price'
 import { craftLabel, craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
 import { activityTypesOf } from '@/lib/matching/activity-types'
 
@@ -125,7 +126,7 @@ export async function rankCandidates(
   // "rẻ nhất": the Agency asked for the lowest price, so price orders the list and the fit score
   // breaks ties. The scores themselves are not changed.
   if (profile?.ranking_preferences?.cheapest === true) {
-    const price = (c: ScoredCandidate) => (typeof c.price_per_person === 'number' ? c.price_per_person : Number.POSITIVE_INFINITY)
+    const price = (c: ScoredCandidate) => candidatePrice(c)
     scored.sort((a, b) => price(a) - price(b) || b.match_score - a.match_score)
   } else if (profile?.ranking_preferences?.nearest === true) {
     const distance = (c: ScoredCandidate & { distance_km?: number }) =>

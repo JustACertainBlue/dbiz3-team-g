@@ -5,6 +5,7 @@ import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 import { CATALOG_CRAFTS, classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
 import { composeGroundedReason, unconfirmedSentence, validFactIds, type CriterionEntry } from './grounded-reasons'
 import { logger } from '../log'
+import { candidatePrice } from '@/lib/matching/effective-price'
 
 export interface RecommendationItem {
   experience_id: string
@@ -254,7 +255,7 @@ export function factsFor(item: any): Record<string, unknown> {
     experience_name: item.experience_name ?? item.name,
     craft: item.craft_display ?? item.craft_type,
     capacity: item.max_participants ?? item.max_capacity,
-    price_per_person: item.price_per_person,
+    price_per_person: item.effective_price_per_person ?? item.price_per_person,
     distance_km: item.distance_km,
     duration_minutes: item.duration_minutes,
     schedule: item.availability?.text ?? item.schedule,
@@ -282,6 +283,7 @@ function hasUnsupportedNumbers(reason: string, item: any): boolean {
   const prices = new Set<number>()
   for (const value of [
     facts.price_per_person,
+    facts.base_price_per_person,
     (facts.group_price as Record<string, unknown> | undefined)?.total,
     (facts.group_price as Record<string, unknown> | undefined)?.old,
   ]) {
@@ -428,7 +430,7 @@ export async function buildRelaxationSuggestions(
 ): Promise<RelaxationOutput> {
   const suggestions: RelaxationSuggestion[] = []
   const budget = criteria?.max_budget_per_person
-  const prices = applyScoreThreshold(candidates || []).map(c => Number(c.price_per_person)).filter(price => Number.isFinite(price))
+  const prices = applyScoreThreshold(candidates || []).map(c => Math.ceil(candidatePrice(c))).filter(price => Number.isFinite(price))
   const cheapest = prices.length > 0 ? Math.min(...prices) : undefined
 
   if (budget !== undefined && cheapest !== undefined && cheapest > budget) {

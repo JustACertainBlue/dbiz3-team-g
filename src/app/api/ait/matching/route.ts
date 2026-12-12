@@ -34,6 +34,7 @@ import { buildTourPreferenceProfile } from '@/lib/ai/extractor'
 import { applyConversationState } from '@/lib/ait/conversation-state'
 import { evaluateSameDayCombination } from '@/lib/matching/same-day-availability'
 import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
+import { effectivePrice, groupDiscountRules } from '@/lib/matching/effective-price'
 import {
   coordinatesForVillage,
   estimateDistanceKm,
@@ -147,8 +148,11 @@ export async function POST(request: Request) {
     const pickupLabel = resolvedPickup?.address ?? originName
 
     const enrichmentStartedAt = performance.now()
+    const guests = profileGuests(profile)
     const enrichedCandidates = rawCandidates.map(c => {
       const exp = expMap.get(c.experience_id)
+      // The price the group really pays (group discount reached), used by the budget filter, "rẻ nhất" and the reasons.
+      const price = effectivePrice(Number(c.price_per_person), guests, groupDiscountRules(c.experience_id, exploreSeed.experience_discount_rules ?? []))
       // Derive village name from experience_location_address (last 2 segments before city)
       const village_name = exp?.experience_location_address?.split(',')[1]?.trim() ?? ''
       const card = matchingCardView(exploreSeed, c.experience_id, profileGuests(profile))
@@ -165,6 +169,7 @@ export async function POST(request: Request) {
       const distance_km = pickupDistanceKm ?? defaultDistanceKm
       return {
         ...c,
+        effective_price_per_person: price.per_person,
         village_name,
         provider_name: c.provider_name || '',
         distance_km,
@@ -173,7 +178,9 @@ export async function POST(request: Request) {
           experience_name: card?.name || c.name,
           craft: card?.craft || c.craft_type,
           capacity: c.max_participants,
-          price_per_person: c.price_per_person,
+          // Only the price the group pays; the base price is a fact only when a discount applies, labelled as such.
+          price_per_person: Math.round(price.per_person),
+          ...(price.discount_pct > 0 ? { base_price_per_person: price.base_per_person, group_discount_pct: price.discount_pct } : {}),
           group_price: card?.price,
           distance_km,
           ...(pickupLabel && pickupDistanceKm !== undefined ? { pickup_origin: pickupLabel } : {}),
@@ -217,7 +224,7 @@ export async function POST(request: Request) {
       : filtered
     const eligible = nearestPool.eligible_candidates
     const craftEligibility = await Promise.all(requestedCrafts.map(async craft => {
-      const byCraft = await applyHardConstraints(rawCandidates, { ...constraints, craft_preferences: [craft] })
+      const byCraft = await applyHardConstraints(enrichedCandidates, { ...constraints, craft_preferences: [craft] })
       return { craft, candidates: byCraft.eligible_candidates }
     }))
     const missingCrafts = requestedCrafts.filter(craft =>

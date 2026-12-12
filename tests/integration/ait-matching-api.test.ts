@@ -292,10 +292,11 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
     const tightId = await openSession()
     const tight = await turn(tightId, 'Silk weaving, 10 pax on 2027-11-20 from Hoàn Kiếm, budget 20,000 VND per person')
     expect(tight.matching!.top_matches).toEqual([])
-    expect(budgetSuggestion(tight.matching)?.suggested_value).toBe(175000)
+    // 175,000 ₫ base price with the 6% group discount the 10-guest group reaches: 164,500 ₫ is what each guest pays.
+    expect(budgetSuggestion(tight.matching)?.suggested_value).toBe(164500)
 
     const relaxedId = await openSession()
-    const relaxed = await turn(relaxedId, 'Silk weaving, 10 pax on 2027-11-20 from Hoàn Kiếm, budget 175,000 VND per person')
+    const relaxed = await turn(relaxedId, 'Silk weaving, 10 pax on 2027-11-20 from Hoàn Kiếm, budget 165,000 VND per person')
     expect(villages(relaxed.matching)).toContain('Vạn Phúc')
 
     const large = await turn(await openSession(), 'Silk weaving, 200 pax on 2027-11-20 from Hoàn Kiếm')

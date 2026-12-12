@@ -4,6 +4,10 @@ import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
 import { ADDITIONAL_SUGGESTION_INSTRUCTION } from '@/app/ai-matching/suggestion-prompt'
+import { loadExperiences } from '@/lib/db/seed-loader'
+import { loadExploreRuntime } from '@/lib/explore/seed-repository'
+import { listableRows } from '@/lib/explore/v3-home'
+import { classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
 import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 
 // Prod feedback 08/12: "ngân sách tầm 100-200k" was not recognized (the assistant asked again and two cards cost
@@ -71,6 +75,66 @@ describe('budget ranges reach the matching filter', () => {
     const result = await turn(sessionId, 'làm lụa cho 10 khách, tổng cả đoàn 2 triệu')
     expect(result.message.tour_preference_profile.hard_constraints.max_budget_per_person).toBe(200000)
     for (const item of (result.matching!.top_matches ?? []) as Json[]) expect(item.price_per_person).toBeLessThanOrEqual(200000)
+  })
+
+  it('does not report a craft missing when its verified experiences fail another hard constraint', async () => {
+    const sessionId = await openSession()
+    const result = await call(POST_MATCHING, '/api/ait/matching', {
+      session_id: sessionId,
+      tour_preference_profile: {
+        hard_constraints: { group_size: 500 },
+        matching_attributes: [{ type: 'craft_preference', value: 'pottery' }],
+        preference_weights: { experience_fit: 0.4, route_convenience: 0.25, agency_preferences: 0.2, provider_quality: 0.15 },
+      },
+    })
+    expect(result.status).toBe(200)
+    expect(result.json.top_matches).toEqual([])
+    expect(result.json.missing_crafts).toEqual([])
+    expect(result.json.relaxation_suggestions.conversation_prompt).toContain('500')
+  })
+
+  it('does not lower the stated capacity maximum because the largest card was already shown', async () => {
+    const sessionId = await openSession()
+    const listedIds = new Set(listableRows(await loadExploreRuntime()).map(row => row.experience.experience_id))
+    const experiences = (await loadExperiences()).filter(experience => listedIds.has(experience.experience_id))
+    const largestCapacity = Math.max(...experiences.map(experience => experience.max_participants))
+    const alreadyShown = experiences
+      .filter(experience => experience.max_participants === largestCapacity)
+      .map(experience => experience.experience_id)
+    const result = await call(POST_MATCHING, '/api/ait/matching', {
+      session_id: sessionId,
+      exclude_experience_ids: alreadyShown,
+      tour_preference_profile: {
+        hard_constraints: { group_size: 500 },
+        matching_attributes: [],
+        preference_weights: { experience_fit: 0.4, route_convenience: 0.25, agency_preferences: 0.2, provider_quality: 0.15 },
+      },
+    })
+    expect(result.status).toBe(200)
+    expect(result.json.relaxation_suggestions.conversation_prompt).toContain(`${largestCapacity}`)
+  })
+
+  it('does not claim a craft is absent after all of its cards were already shown', async () => {
+    const sessionId = await openSession()
+    const listedIds = new Set(listableRows(await loadExploreRuntime()).map(row => row.experience.experience_id))
+    const potteryIds = (await loadExperiences())
+      .filter(experience => listedIds.has(experience.experience_id))
+      .filter(experience => classifyCandidateCraft(experience) === 'pottery')
+      .map(experience => experience.experience_id)
+    expect(potteryIds.length).toBeGreaterThan(0)
+    const result = await call(POST_MATCHING, '/api/ait/matching', {
+      session_id: sessionId,
+      exclude_experience_ids: potteryIds,
+      tour_preference_profile: {
+        hard_constraints: { group_size: 500 },
+        matching_attributes: [{ type: 'craft_preference', value: 'pottery' }],
+        preference_weights: { experience_fit: 0.4, route_convenience: 0.25, agency_preferences: 0.2, provider_quality: 0.15 },
+      },
+    })
+    expect(result.status).toBe(200)
+    expect(result.json.missing_crafts).toEqual([])
+    expect(result.json.available_crafts).toContain('làm gốm')
+    expect(result.json.relaxation_suggestions.conversation_prompt).not.toContain('chưa có trải nghiệm nghề')
   })
 })
 

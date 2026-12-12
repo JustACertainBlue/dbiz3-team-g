@@ -24,7 +24,19 @@ const send = (id: string, text: string) => post(POST_MESSAGES, `/api/ait/session
 
 describe('route resilience', () => {
   beforeEach(async () => { demoRepository().reset(); await QuotaManager.resetCooldown() })
-  afterEach(async () => { vi.restoreAllMocks(); restoreRealClients(); await QuotaManager.resetCooldown() })
+  afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); restoreRealClients(); await QuotaManager.resetCooldown() })
+
+  it('a provider that never responds is bounded by the backend timeout and returns friendly 503', async () => {
+    vi.stubEnv('AIT_BACKEND_TIMEOUT_MS', '10')
+    const id = await newSession()
+    ConversationalAiService.setClients(
+      { isConfigured: () => true, runChat: () => new Promise(() => {}), fallbackModel: 'f' } as unknown as CloudflareAiClient,
+      { isConfigured: () => false } as unknown as OpenRouterClient,
+    )
+    const result = await send(id, 'Đoàn 10 khách làm gốm')
+    expect(result.status).toBe(503)
+    expect(result.json.error_code).toBe('AI_SERVICE_UNAVAILABLE')
+  })
 
   it('a model answering with prose instead of JSON, twice, → 503 and no result', async () => {
     const id = await newSession()

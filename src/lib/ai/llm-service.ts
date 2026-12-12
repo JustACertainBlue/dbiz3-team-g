@@ -96,6 +96,15 @@ export function isVietnameseText(text: string): boolean {
   return VIETNAMESE_CHARACTERS.test(text) || VIETNAMESE_WORDS.test(text)
 }
 
+export function languageForConversation(messages: Array<{ sender?: string; text: string }>): 'English' | 'Vietnamese' {
+  const userMessages = messages.filter(message => message.sender?.toLowerCase() !== 'assistant')
+  const latest = userMessages.at(-1)?.text ?? ''
+  if (/\p{L}/u.test(latest)) return isVietnameseText(latest) ? 'Vietnamese' : 'English'
+
+  const previousLanguageBearing = [...userMessages].reverse().find(message => /\p{L}/u.test(message.text))
+  return previousLanguageBearing && !isVietnameseText(previousLanguageBearing.text) ? 'English' : 'Vietnamese'
+}
+
 export interface WaiverFlags {
   origin: boolean
   date: boolean
@@ -160,13 +169,24 @@ export class ConversationalAiService {
   ): Promise<{ success: boolean; text?: string; modelUsed?: string }> {
     for (const provider of this.fallbackProviders()) {
       if (skip.includes(provider.name)) continue
+      const startedAt = performance.now()
       let response: Awaited<ReturnType<GroqClient['runChat']>>
       try {
         response = await provider.client.runChat(messages, options)
       } catch {
-        logger.warn('AIT fallback provider failed', { provider: provider.name })
+        logger.warn('AIT fallback provider failed', {
+          provider: provider.name,
+          duration_ms: Math.round(performance.now() - startedAt),
+        })
         continue
       }
+      logger.info('[AIT] fallback provider attempt completed', {
+        provider: provider.name,
+        model: response.modelUsed,
+        status: response.status,
+        duration_ms: Math.round(performance.now() - startedAt),
+        outcome: response.success && response.text ? 'response' : 'unusable',
+      })
       if (response.success && response.text && (!validate || validate(response.text))) {
         return { success: true, text: response.text, modelUsed: `${provider.name}:${response.modelUsed || 'default'}` }
       }
@@ -180,47 +200,59 @@ export class ConversationalAiService {
     criteria: CriterionEntry[]
     experiences: Array<{ experience_id: string; facts: Record<string, unknown> }>
   }): Promise<Record<string, RawGroundedReason>> {
-    if (!this.client.isConfigured() && this.fallbackProviders().length === 0) throw new AiServiceUnavailableError()
-
-    const { buildRecommendationReasonsPrompt } = await import('./prompt-templates')
-    const reasonMessages: CloudflareChatMessage[] = [
-      { role: 'system', content: buildRecommendationReasonsPrompt() },
-      { role: 'user', content: JSON.stringify(input) },
-    ]
-    const jsonMode = { response_format: { type: 'json_object' as const } }
-    let response: { success: boolean; text?: string } = { success: false }
-    if (this.client.isConfigured()) {
-      try {
-        response = await this.client.runChat(reasonMessages, jsonMode)
-      } catch {
-        response = { success: false }
-      }
-    }
-    if (!response.success || !response.text) response = await this.runFallbackChain(reasonMessages, jsonMode)
-    if (!response.success || !response.text) throw new AiServiceUnavailableError()
-
-    let parsed: unknown
+    const startedAt = performance.now()
+    let outcome = 'failed'
     try {
-      parsed = this.cleanAndParseJson(response.text)
-    } catch {
-      throw new AiServiceUnavailableError()
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new AiServiceUnavailableError()
-    }
+      if (!this.client.isConfigured() && this.fallbackProviders().length === 0) throw new AiServiceUnavailableError()
 
-    const record = parsed as Record<string, unknown>
-    const source = record.reasons && typeof record.reasons === 'object' && !Array.isArray(record.reasons)
-      ? record.reasons as Record<string, unknown>
-      : record
+      const { buildRecommendationReasonsPrompt } = await import('./prompt-templates')
+      const reasonMessages: CloudflareChatMessage[] = [
+        { role: 'system', content: buildRecommendationReasonsPrompt() },
+        { role: 'user', content: JSON.stringify(input) },
+      ]
+      const jsonMode = { response_format: { type: 'json_object' as const } }
+      let response: { success: boolean; text?: string } = { success: false }
+      if (this.client.isConfigured()) {
+        try {
+          response = await this.client.runChat(reasonMessages, jsonMode)
+        } catch {
+          response = { success: false }
+        }
+      }
+      if (!response.success || !response.text) response = await this.runFallbackChain(reasonMessages, jsonMode)
+      if (!response.success || !response.text) throw new AiServiceUnavailableError()
 
-    const reasons: Record<string, RawGroundedReason> = {}
-    for (const [id, reason] of Object.entries(source)) {
-      if (!input.experiences.some(item => item.experience_id === id)) continue
-      const parsedReason = parseRawGroundedReason(reason)
-      if (parsedReason) reasons[id] = parsedReason
+      let parsed: unknown
+      try {
+        parsed = this.cleanAndParseJson(response.text)
+      } catch {
+        throw new AiServiceUnavailableError()
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new AiServiceUnavailableError()
+      }
+
+      const record = parsed as Record<string, unknown>
+      const source = record.reasons && typeof record.reasons === 'object' && !Array.isArray(record.reasons)
+        ? record.reasons as Record<string, unknown>
+        : record
+
+      const reasons: Record<string, RawGroundedReason> = {}
+      for (const [id, reason] of Object.entries(source)) {
+        if (!input.experiences.some(item => item.experience_id === id)) continue
+        const parsedReason = parseRawGroundedReason(reason)
+        if (parsedReason) reasons[id] = parsedReason
+      }
+      outcome = 'success'
+      return reasons
+    } finally {
+      logger.info('[AIT] grounded recommendation reason generation completed', {
+        stage: 'grounded_reason_generation',
+        duration_ms: Math.round(performance.now() - startedAt),
+        experience_count: input.experiences.length,
+        outcome,
+      })
     }
-    return reasons
   }
 
   static async processConversation(
@@ -237,7 +269,7 @@ export class ConversationalAiService {
 
     // 1. Pre-filter HTML/script and pure prompt injection without discarding valid user requests (ROB-03)
     const security = sanitizePromptSecurity(rawLatestUserMsg)
-    const isVi = isVietnameseText(security.cleanText || rawLatestUserMsg)
+    const isVi = languageForConversation(messages) === 'Vietnamese'
     if (security.blocked) {
       return {
         intent: 'platform_guidance',
@@ -277,7 +309,22 @@ export class ConversationalAiService {
     }
 
     // 4. Load closed catalog craft enums dynamically from DB
-    const dbExperiences = await loadExperiences().catch(() => [])
+    const catalogStartedAt = performance.now()
+    let dbExperiences: Awaited<ReturnType<typeof loadExperiences>> = []
+    try {
+      dbExperiences = await loadExperiences()
+      logger.info('[AIT] conversation catalog loaded', {
+        stage: 'conversation_catalog_load',
+        duration_ms: Math.round(performance.now() - catalogStartedAt),
+        experience_count: dbExperiences.length,
+      })
+    } catch (error) {
+      logger.warn('[AIT] conversation catalog load failed', {
+        stage: 'conversation_catalog_load',
+        duration_ms: Math.round(performance.now() - catalogStartedAt),
+      }, error)
+      dbExperiences = []
+    }
     const dbCatalogCrafts = catalogCraftEnumsFromExperiences(dbExperiences)
     const catalogCrafts = dbCatalogCrafts.length > 0 ? dbCatalogCrafts : CATALOG_CRAFTS
     const allowedCraftEnums = catalogCrafts.map(c => c.preference)
@@ -345,30 +392,40 @@ export class ConversationalAiService {
       error?: string
     } = { success: false }
 
-    if (canUseCloudflare) {
-      const previousAssistantReplies = messages
-        .filter(message => message.sender?.toLowerCase() === 'assistant')
-        .map(message => message.text)
-      aiResponse = await this.generateReply(cfMessages, knowledge, previousAssistantReplies, schemaMode, currentNow, catalogCrafts)
+    const inferenceStartedAt = performance.now()
+    try {
+      if (canUseCloudflare) {
+        const previousAssistantReplies = messages
+          .filter(message => message.sender?.toLowerCase() === 'assistant')
+          .map(message => message.text)
+        aiResponse = await this.generateReply(cfMessages, knowledge, previousAssistantReplies, schemaMode, currentNow, catalogCrafts)
 
-      if (!aiResponse.success || !aiResponse.text) {
-        if (aiResponse.isQuotaExhausted) {
-          logger.warn('Cloudflare daily free quota exhausted; 24-hour protective cooldown', { provider: 'cloudflare' })
-          quotaStatus = await QuotaManager.recordQuotaExhaustion(
-            aiResponse.error || 'Daily free 10,000 Neurons quota exhausted',
-            aiResponse.modelUsed,
-          )
+        if (!aiResponse.success || !aiResponse.text) {
+          if (aiResponse.isQuotaExhausted) {
+            logger.warn('Cloudflare daily free quota exhausted; 24-hour protective cooldown', { provider: 'cloudflare' })
+            quotaStatus = await QuotaManager.recordQuotaExhaustion(
+              aiResponse.error || 'Daily free 10,000 Neurons quota exhausted',
+              aiResponse.modelUsed,
+            )
+          }
         }
       }
-    }
 
-    if ((!aiResponse.success || !aiResponse.text) && canUseFallback) {
-      const fallback = await this.runFallbackChain(cfMessages, schemaMode)
-      if (fallback.success) aiResponse = fallback
-    }
+      if ((!aiResponse.success || !aiResponse.text) && canUseFallback) {
+        const fallback = await this.runFallbackChain(cfMessages, schemaMode)
+        if (fallback.success) aiResponse = fallback
+      }
 
-    if (!aiResponse.success || !aiResponse.text) {
-      throw new AiServiceUnavailableError()
+      if (!aiResponse.success || !aiResponse.text) {
+        throw new AiServiceUnavailableError()
+      }
+    } finally {
+      logger.info('[AIT] state update provider chain completed', {
+        stage: 'state_update_provider_chain',
+        duration_ms: Math.round(performance.now() - inferenceStartedAt),
+        model: aiResponse.modelUsed,
+        outcome: aiResponse.success && aiResponse.text ? 'response' : 'unavailable',
+      })
     }
 
     let parsed: any
@@ -382,6 +439,9 @@ export class ConversationalAiService {
     }
 
     if (!parsedValid) {
+      logger.warn('[AIT] state update response did not match its schema; retrying once', {
+        provider: aiResponse.modelUsed?.split(':')[0] ?? 'cloudflare',
+      })
       const retryMessages: CloudflareChatMessage[] = [
         ...cfMessages,
         { role: 'system', content: 'Your previous output did not match the JSON schema. Return ONLY valid JSON matching the schema.' },

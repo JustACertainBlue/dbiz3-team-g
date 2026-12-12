@@ -4,6 +4,7 @@
  * unavailable or returns unusable output. Without GROQ_API_KEY the client is simply not configured and is skipped.
  */
 import type { OpenRouterChatMessage, OpenRouterResponse } from './openrouter-client'
+import { logger } from '../log'
 
 export type GroqChatMessage = OpenRouterChatMessage
 export type GroqResponse = OpenRouterResponse
@@ -45,7 +46,8 @@ export class GroqClient {
   }
 
   get timeoutMs(): number {
-    return this.options?.timeoutMs || 25000
+    const configured = Number(process.env.AIT_BACKEND_TIMEOUT_MS)
+    return this.options?.timeoutMs || (Number.isFinite(configured) && configured > 0 ? configured : 25000)
   }
 
   isConfigured(): boolean {
@@ -100,6 +102,7 @@ export class GroqClient {
       let result = await this.request(model, messages, options, format)
       // The model refused the response format: retry once in plain JSON mode before giving up on Groq.
       if (!result.ok && result.status === 400 && format?.type === 'json_schema') {
+        logger.warn('[AIT] Groq rejected JSON schema; retrying in JSON mode', { provider: 'groq', model })
         result = await this.request(model, messages, options, { type: 'json_object' })
       }
       if (!result.ok) {

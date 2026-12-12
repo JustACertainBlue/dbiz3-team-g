@@ -38,11 +38,13 @@ describe('#188 | AIT121 shows additional suggestions (FR-008)', () => {
     const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
     expect(page).toContain('const { top: rawTopMatches, additional } = matchResultsView(result.body)')
     expect(page).toContain('additionalSuggestions: additional,')
-    expect(page).toContain('msg.recommendations.map((rec, index) => {')
-    expect(page).toContain('msg.additionalSuggestions.map(rec => (')
-    expect(page).toMatch(/msg\.additionalSuggestions\.map\(rec => \([\s\S]*?<button[\s\S]*?className="aim__suggestion"/)
+    expect(page).toContain('msg.recommendations.map(rec => {')
+    expect(page).toContain('msg.additionalSuggestions?.map(rec => (')
+    expect(page).toMatch(/msg\.additionalSuggestions\?\.map\(rec => \([\s\S]*?<button[\s\S]*?className="aim__suggestion"/)
     expect(page).not.toContain('[...msg.recommendations, ...(msg.additionalSuggestions ?? [])]')
     expect(page).toContain('Gợi ý thêm')
+    expect(page).toMatch(/\(msg\.additionalSuggestions\?\.length \?\? 0\) > 0 && \(/)
+    expect(page).not.toContain('Đã hết gợi ý phù hợp với tiêu chí hiện tại.')
   })
 
   it('choosing one sends a short visible message and selected experience through the composer path', () => {
@@ -55,13 +57,14 @@ describe('#188 | AIT121 shows additional suggestions (FR-008)', () => {
     expect(page).toContain('additional_context: customPrompt.hiddenInstruction')
     expect(page).toContain('sender: \'Agency\',\n      text: textToSend')
     expect(page).toContain('if (!customPrompt) setInputText(\'\')')
-    expect(page).toContain('msg.suggestionsLoaded &&')
-    expect(page).toContain('Đã hết gợi ý phù hợp với tiêu chí hiện tại.')
+    expect(page).toContain('(msg.additionalSuggestions?.length ?? 0) > 0')
   })
 
   it('renders multi-craft results in one assistant message, grouped by craft', () => {
     const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
-    expect(page).toContain('recommendationGroups')
+    expect(page).not.toContain('recommendationGroups')
+    expect(page).not.toContain('aim__craft-group')
+    expect(page).not.toContain('rec.craft_label}</h3>')
     expect(page).toContain('combineCraftProfiles(outcome.profiles)')
     expect(page).toMatch(/if \(outcome\.profiles\)[\s\S]*?await fetchMatchingResults\(combinedProfile/)
     const grouped = groupRecommendationsByCraft([

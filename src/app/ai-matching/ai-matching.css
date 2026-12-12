@@ -26,7 +26,6 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__date { margin: 8px 0 0; font: 400 15px/22px var(--font-body); color: var(--c-warn); }
 .aim__list { margin: 10px 0 0; padding-left: 20px; font: 400 15px/22px var(--font-body); color: var(--c-text-2); }
 .aim__cards { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.aim__craft-group { margin: 12px 0 0; color: var(--c-primary-dark); font: 700 15px/22px var(--font-body); }
 .aim__score { flex: none; padding: 3px 8px; border-radius: 4px; background: var(--c-surface-green); color: var(--c-success); font: 700 14px/20px var(--font-body); white-space: nowrap; }
 .aim__rank { font: 700 14px/20px var(--font-body); color: var(--c-accent); }
 .aim__why { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 12px; background: var(--c-surface-green); border-radius: 6px; font: 400 15px/22px var(--font-body); color: var(--c-primary-dark); }
@@ -65,9 +64,6 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__guest h2 { margin: 0 0 12px; font: 700 24px/32px var(--font-body); color: var(--c-primary-dark); }
 .aim__guest p { margin: 0 auto 20px; max-width: 460px; font: 400 16px/24px var(--font-body); color: var(--c-text-3); }
 .aim__topin { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.aim__result-jump { min-height: 36px; margin-left: auto; padding: 0 12px; font-size: 13px; }
-.aim__sub { font: 700 14px/20px var(--font-body); color: var(--c-muted); }
-.aim__chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; background: var(--c-surface-green); border: 1px solid #B5DDC1; color: var(--c-primary); font: 600 14px/20px var(--font-body); }
 
 .aim__empty { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 28px; padding-top: 40px; padding-bottom: 24px; min-height: 0; overflow-y: auto; }
 .aim__hello { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; font: 700 34px/42px var(--font-body); color: var(--c-primary-dark); text-align: center; }

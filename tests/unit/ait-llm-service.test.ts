@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
+import { AiServiceUnavailableError, ConversationalAiService, languageForConversation } from '@/lib/ai/llm-service'
 import { buildSystemPrompt } from '@/lib/ai/prompt-templates'
 import { EMPTY_STATE_UPDATE, installFailingModel, installFakeModel, installUnavailableModel, restoreRealClients } from '../helpers/ait-fake-clients'
 
@@ -9,6 +9,24 @@ const turn = (text: string) => [{ sender: 'Agency', text }]
 
 describe('ConversationalAiService with fake providers', () => {
   afterEach(() => restoreRealClients())
+
+  it('keeps the conversation language for a date-only reply and lets a later natural sentence change it', () => {
+    const viConversation = [
+      { sender: 'Agency', text: 'Đoàn 15 khách muốn làm gốm' },
+      { sender: 'Assistant', text: 'Bạn dự định đi ngày nào?' },
+      { sender: 'Agency', text: '23/12' },
+    ]
+    expect(languageForConversation(viConversation)).toBe('Vietnamese')
+    expect(languageForConversation([
+      { sender: 'Agency', text: 'Group of 15 tourists interested in pottery' },
+      { sender: 'Assistant', text: 'What date works for you?' },
+      { sender: 'Agency', text: '23/12' },
+    ])).toBe('English')
+    expect(languageForConversation([
+      ...viConversation,
+      { sender: 'Agency', text: 'Actually, please answer in English' },
+    ])).toBe('English')
+  })
 
   it('passes real dialogue messages (role user/assistant) and closed craft enum schema to the model', async () => {
     const runChat = installFakeModel({

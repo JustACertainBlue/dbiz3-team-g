@@ -62,7 +62,8 @@ export class OpenRouterClient {
   }
 
   get timeoutMs(): number {
-    return this.options?.timeoutMs || 30000
+    const configured = Number(process.env.AIT_BACKEND_TIMEOUT_MS)
+    return this.options?.timeoutMs || (Number.isFinite(configured) && configured > 0 ? configured : 30000)
   }
 
   isConfigured(): boolean {

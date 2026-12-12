@@ -17,7 +17,6 @@ const EMPTY_STATE = [
   '25 học sinh, muốn tự làm sản phẩm', 'Khách Hàn Quốc 15 người', 'Team building 30 người', 'Tour nửa ngày, dưới 200.000 ₫/khách',
 ]
 const CHAT_STATE = [
-  'AI đã hiểu:',
   'Cuộc trò chuyện với AI',
   'aim__card-meta',
   'aim__price-label',
@@ -54,9 +53,11 @@ describe('screen 22 follows mockup GhepTourAI.dc.html', () => {
     expect(page).toMatch(/<h1 className="aim__hello">[\s\S]*Chào \{[^}]+\}, đoàn tiếp theo cần gì\?/)
   })
 
-  it('chat state: heading, "AI đã hiểu" chips bar, then conversation, then composer', () => {
+  it('chat state: heading, conversation, then composer without interpreted criteria chips', () => {
     expect(page).toMatch(/<h1 className="aim__h1">Ghép tour AI<\/h1>/)
-    inOrder(page, ['aim__top', 'AI đã hiểu:', 'aim__stream', 'aim__dock', 'aim__comp'])
+    expect(page).not.toContain('AI đã hiểu:')
+    expect(page).not.toContain('understoodChips')
+    inOrder(page, ['aim__top', 'aim__stream', 'aim__dock', 'aim__comp'])
   })
 
   it('renders each recommendation as its own card with all summary fields and three existing actions', () => {
@@ -76,6 +77,8 @@ describe('screen 22 follows mockup GhepTourAI.dc.html', () => {
     expect(card).toContain('handleChat(rec.experience_id, rec.provider_id)')
     expect(card).toContain('handleRequestQuote(rec.experience_id)')
     expect(page).not.toContain('aim__village-cards')
+    expect(page).not.toContain('recommendationGroups')
+    expect(page).not.toContain('aim__craft-group')
   })
 
   it('orders the price label, main price, distinct secondary price, and included-cost note inside the price column', () => {
@@ -117,8 +120,9 @@ describe('screen 22 follows mockup GhepTourAI.dc.html', () => {
     const detailsEnd = card.indexOf('</details>', detailsStart)
     const details = card.slice(detailsStart, detailsEnd)
     expect(detailsStart).toBeGreaterThanOrEqual(0)
-    expect(details).toContain('<summary>Vì sao hợp và điểm nổi bật</summary>')
+    expect(details).toContain("<summary>{view.why.trim() ? 'Vì sao hợp và điểm nổi bật' : 'Điểm nổi bật'}</summary>")
     expect(details).toContain('{view.why.trim()}')
+    expect(details).toMatch(/\{view\.why\.trim\(\)\s*&&\s*<p className="aim__details-why">/)
     expect(details).toContain('view.highlights.map')
     expect(card).toContain('{hasRecommendationDetails(view) && (')
     expect(details).not.toMatch(/<details[^>]*\bopen(?:=|\s|>)/)

@@ -1,8 +1,6 @@
 // Pure helpers for screen AIT121: turn API responses into what the conversation shows.
 // No fabricated results on failure (FR-003, BR-017, #27); Quote/Chat open COM048 on success (#31).
 import type { ResultView } from '@/lib/explore/v3-search'
-import { craftLabel as craftTypeLabel } from '@/lib/explore/vocabulary'
-import { craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
 import { TourPreferenceProfileSchema, type TourPreferenceProfile } from '@/lib/matching/types'
 
 export { allocateCraftQuotas } from '@/lib/matching/craft-quota'
@@ -141,6 +139,49 @@ const VALUE_TEXT: Record<string, string> = {
   'Consider flexible dates (+/- 2 days)': 'Có thể linh hoạt ngày đi (± 2 ngày)',
 }
 
+const labelList = (labels: unknown): string[] =>
+  Array.isArray(labels) ? labels.filter((label): label is string => typeof label === 'string' && label.trim() !== '').map(label => label.trim()) : []
+
+const joinVi = (items: string[]): string =>
+  items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} và ${items[items.length - 1]}`
+
+/**
+ * Short, natural sentences about the matching result that the assistant adds after its intro.
+ * They describe the result for the Agency in plain words; internal terms (quota, thẻ, lấp) never appear.
+ * When the Agency asked about one selected experience, count-related notes are left out: they did not ask for a list.
+ */
+export function matchingNotices(
+  body: any,
+  topMatches: Array<Pick<RecommendationView, 'craft_label'>> = [],
+  options: { selectedExperience?: boolean } = {},
+): string[] {
+  const notices: string[] = []
+  const missing = labelList(body?.missing_crafts)
+  if (missing.length > 0) {
+    notices.push(`Hiện chưa có xưởng nào cho nghề ${joinVi(missing)} phù hợp với yêu cầu của đoàn.`)
+  }
+  if (!options.selectedExperience) {
+    const shortfalls = labelList(body?.craft_shortfalls).filter(label => !missing.includes(label))
+    if (shortfalls.length === 1) {
+      const count = topMatches.filter(item => item.craft_label?.trim() === shortfalls[0]).length
+      notices.push(count > 0
+        ? `Với nghề ${shortfalls[0]}, hiện có ${count} lựa chọn phù hợp và mình đã đưa hết lên đây.`
+        : `Với nghề ${shortfalls[0]}, hiện chưa có nhiều lựa chọn phù hợp.`)
+    } else if (shortfalls.length > 1) {
+      notices.push(`Các nghề ${joinVi(shortfalls)} hiện có ít lựa chọn phù hợp, mình đã đưa hết những gì có lên đây.`)
+    }
+  }
+  if (body?.expanded_by_nearest) {
+    notices.push('Vì bạn ưu tiên gần nhất, mình gợi ý thêm vài xưởng nghề khác ở gần; khoảng cách có ghi trong từng gợi ý.')
+  }
+  if (body?.same_day_combination === 'conflict') {
+    notices.push('Lịch của ngày bạn chọn không cho phép ghép các nghề này trong cùng một ngày.')
+  } else if (body?.same_day_combination === 'unconfirmed') {
+    notices.push('Mình chưa xác nhận được lịch để ghép các nghề này trong cùng một ngày, bạn nên hỏi lại xưởng trước khi chốt.')
+  }
+  return notices
+}
+
 export function noMatchView(body: any): { prompt: string; lines: string[] } {
   const relaxation = body?.relaxation_suggestions ?? {}
   const lines = (relaxation.relaxation_suggestions ?? []).map((s: { criterion: string; suggested_value: string | number }) =>
@@ -170,22 +211,4 @@ export function understoodDateLine(body: any): string | null {
   const parts = isoParts(body?.extraction?.tour_context?.target_date_or_range?.start_date)
   if (!parts) return null
   return `AI hiểu ngày đi là ${parts.weekday} ${parts.d}/${parts.m}/${parts.y}. Nếu chưa đúng, bạn có thể gửi lại ngày mong muốn.`
-}
-
-/** Vietnamese craft label as on the card ("Gốm sứ"); an unknown preference is shown as written. */
-const craftChip = (preference: string) => { const type = craftTypeForPreference(preference.toLowerCase()); return type ? craftTypeLabel(type) : preference }
-
-/** Mockup 22 "AI đã hiểu": chips from the criteria the AI extracted (only what is present). */
-export function understoodChips(body: any): string[] {
-  const ctx = body?.extraction?.tour_context
-  if (!ctx) return []
-  const date = isoParts(ctx.target_date_or_range?.start_date)
-  const budget = ctx.budget?.max_per_person
-  return [
-    typeof ctx.group_size === 'number' ? `${ctx.group_size} khách` : '',
-    typeof ctx.visitor_profile === 'string' ? ctx.visitor_profile : '',
-    date ? `${date.weekday} ${date.d}/${date.m}` : '',
-    typeof budget === 'number' ? `≤ ${budget.toLocaleString('vi-VN')} ₫/khách` : '',
-    typeof ctx.craft_preference === 'string' ? craftChip(ctx.craft_preference) : '',
-  ].filter(Boolean)
 }

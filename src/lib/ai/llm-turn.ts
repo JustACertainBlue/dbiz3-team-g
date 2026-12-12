@@ -12,7 +12,7 @@ import {
 import { ALL_CATALOG_CRAFT_ENUMS } from '@/lib/matching/craft-taxonomy'
 import { buildTourPreferenceProfile } from './extractor'
 import { loadConversationState, saveConversationState } from './conversation-store'
-import { ConversationalAiService, isVietnameseText } from './llm-service'
+import { ConversationalAiService, languageForConversation } from './llm-service'
 import { postCheckReply, sanitizeTourMatchingIntro } from './postcheck'
 import { preCheckTurn } from './turn-validators'
 import { craftLabelFor, craftLabelVi, craftSuggestionTargets } from './turn-guards'
@@ -20,6 +20,7 @@ import { fallbackFollowUpText, followUpFieldsForProfile } from './follow-up-text
 import { isKnownPlace } from './place-names'
 import { languageOf, placeDetailUnavailable, requirementConflictFallback, unknownPlaceNotice, unsupportedCraftFallback } from './system-messages'
 import { loadVillages } from '@/lib/db/seed-loader'
+import { logger } from '@/lib/log'
 
 export interface CraftProfile {
   craft: string
@@ -66,8 +67,13 @@ export async function runLlmTurn(
   const now = systemClock
   const userTurns = messages.filter(message => message.sender?.toLowerCase() !== 'assistant')
   const latest = userTurns.at(-1)?.text ?? ''
-  const isVi = isVietnameseText(latest)
+  const isVi = languageForConversation(messages) === 'Vietnamese'
+  const stateLoadStartedAt = performance.now()
   const current = await loadConversationState(sessionId)
+  logger.info('[AIT] stage completed', {
+    stage: 'conversation_state_load',
+    duration_ms: Math.round(performance.now() - stateLoadStartedAt),
+  })
 
   const pre = options.isRetry ? null : preCheckTurn(latest, isVi)
   if (pre) {
@@ -90,14 +96,27 @@ export async function runLlmTurn(
     }
   }
 
+  const conversationStartedAt = performance.now()
   const result = await ConversationalAiService.processConversation(messages, {
     now,
     state: current,
     additionalContext: options.additionalContext,
   })
+  logger.info('[AIT] stage completed', {
+    stage: 'conversation_processing',
+    duration_ms: Math.round(performance.now() - conversationStartedAt),
+    used_llm: result.usedLlm,
+    model: result.modelUsed,
+  })
 
   const messageLanguage = languageOf(isVi)
+  const villagesStartedAt = performance.now()
   const villages = await loadVillages()
+  logger.info('[AIT] stage completed', {
+    stage: 'conversation_village_load',
+    duration_ms: Math.round(performance.now() - villagesStartedAt),
+    village_count: villages.length,
+  })
   const unknownPlace = result.unknown_place && !isKnownPlace(result.unknown_place, villages)
     ? result.unknown_place
     : undefined
@@ -163,7 +182,12 @@ export async function runLlmTurn(
   }
 
   if (followUpText) state.previous_follow_up_texts = [...previousFollowUpTexts, followUpText].slice(-30)
+  const stateSaveStartedAt = performance.now()
   await saveConversationState(sessionId, state)
+  logger.info('[AIT] stage completed', {
+    stage: 'conversation_state_save',
+    duration_ms: Math.round(performance.now() - stateSaveStartedAt),
+  })
 
   const dateNotice = outcome.dateNotice
   const isComplete = !dateNotice && !unsupportedCraft && !conflict && isCompleteConversationState(state)
@@ -171,6 +195,7 @@ export async function runLlmTurn(
 
   const profiles: CraftProfile[] = []
   const shouldMatch = !dateNotice && !unsupportedCraft && !conflict
+  const profilesStartedAt = performance.now()
   if (shouldMatch) {
     for (const craft of craftSuggestionTargets(state)) {
       const context: TourContext = { ...tourContext, craft_preference: craft }
@@ -189,6 +214,11 @@ export async function runLlmTurn(
       })
     }
   }
+  logger.info('[AIT] stage completed', {
+    stage: 'conversation_profile_build',
+    duration_ms: Math.round(performance.now() - profilesStartedAt),
+    profile_count: profiles.length,
+  })
 
   const craftQuestion = unsupportedCraft
     ? (result.conversational_reply.trim()

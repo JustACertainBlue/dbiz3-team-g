@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { addMessage, getMatchingSession, getMessages, withMatchingSessionWriteLock } from '@/lib/matching/session-service'
 import { extractTourContext, buildTourPreferenceProfile } from '@/lib/ai/extractor'
-import { AiServiceUnavailableError, ConversationalAiService, isVietnameseText } from '@/lib/ai/llm-service'
+import { AiServiceUnavailableError, ConversationalAiService, isVietnameseText, languageForConversation } from '@/lib/ai/llm-service'
 import { runLlmTurn } from '@/lib/ai/llm-turn'
 import { isProductionRuntime } from '@/lib/ai/runtime-mode'
 import { sanitizeInput } from '@/lib/ai/guard'
@@ -134,7 +134,31 @@ async function handlePost(
     }
     if (configured) {
       try {
-        const turn = await runLlmTurn(params.id, allMessages, { isRetry, additionalContext })
+        const turnStartedAt = performance.now()
+        const configuredTimeout = Number(process.env.AIT_BACKEND_TIMEOUT_MS)
+        const backendTimeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0
+          ? configuredTimeout
+          : 22_000
+        let timeoutId: ReturnType<typeof setTimeout> | undefined
+        const turn = await Promise.race([
+          runLlmTurn(params.id, allMessages, { isRetry, additionalContext }),
+          new Promise<never>((_resolve, reject) => {
+            timeoutId = setTimeout(() => {
+              logger.warn('[AIT] backend state-update timeout', {
+                stage: 'message_state_update_and_profile',
+                timeout_ms: backendTimeoutMs,
+              })
+              reject(new AiServiceUnavailableError())
+            }, backendTimeoutMs)
+          }),
+        ]).finally(() => {
+          if (timeoutId) clearTimeout(timeoutId)
+          logger.info('[AIT] stage completed', {
+            stage: 'message_state_update_and_profile',
+            duration_ms: Math.round(performance.now() - turnStartedAt),
+            is_retry: isRetry,
+          })
+        })
         if (!isRetry) {
           const assistantText = [turn.extraction.conversational_reply, turn.extraction.follow_up_text]
             .filter(Boolean)
@@ -181,7 +205,7 @@ async function handlePost(
         follow_up_text: fallbackFollowUpText(
           followUpFields,
           [],
-          isVietnameseText(latestAgencyText) ? 'Vietnamese' : 'English',
+          languageForConversation(allMessages),
         ),
       },
       tour_preference_profile: tourPreferenceProfile,
@@ -197,5 +221,13 @@ export async function POST(
   request: Request,
   context: { params: { id: string } }
 ) {
-  return withMatchingSessionWriteLock(context.params.id, () => handlePost(request, context))
+  const startedAt = performance.now()
+  try {
+    return await withMatchingSessionWriteLock(context.params.id, () => handlePost(request, context))
+  } finally {
+    logger.info('[AIT] stage completed', {
+      stage: 'message_request_total',
+      duration_ms: Math.round(performance.now() - startedAt),
+    })
+  }
 }

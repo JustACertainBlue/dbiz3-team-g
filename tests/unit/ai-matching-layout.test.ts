@@ -96,11 +96,12 @@ describe('assistant turn layout', () => {
     expect(page).toContain('setPendingScrollMessageId(null)')
   })
 
-  it('keeps auto-scroll out of assistant updates and tracks results visibility for a jump action', () => {
-    expect(page).toContain('resultsOutsideViewport')
-    expect(page).toContain('resultsAnchorRef')
-    expect(page).toContain('Xem kết quả')
-    expect(page).toContain('jumpToResults')
+  it('keeps assistant updates in the conversation without a jump-to-results action', () => {
+    expect(page).not.toContain('resultsOutsideViewport')
+    expect(page).not.toContain('resultsAnchorRef')
+    expect(page).not.toContain('Xem kết quả')
+    expect(page).not.toContain('jumpToResults')
+    expect(page).toMatch(/messages\.map\([\s\S]*msg\.recommendations/)
     expect(page).toContain('aim__scroll-spacer')
   })
 

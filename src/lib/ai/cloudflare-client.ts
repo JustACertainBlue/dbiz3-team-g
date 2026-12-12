@@ -10,6 +10,7 @@
  * - Quota exhaustion classification.
  * - Zero paid fallback.
  */
+import { logger } from '../log'
 
 export interface CloudflareChatMessage {
   role: 'system' | 'user' | 'assistant'
@@ -20,6 +21,7 @@ export interface CloudflareAiResponse {
   success: boolean
   text?: string
   rawResponse?: any
+  usage?: { neurons?: number }
   error?: string
   status?: number
   isQuotaExhausted: boolean
@@ -76,7 +78,8 @@ export class CloudflareAiClient {
   }
 
   get timeoutMs(): number {
-    return this.options?.timeoutMs || 30000
+    const configured = Number(process.env.AIT_BACKEND_TIMEOUT_MS)
+    return this.options?.timeoutMs || (Number.isFinite(configured) && configured > 0 ? configured : 30000)
   }
 
   isConfigured(): boolean {
@@ -112,10 +115,27 @@ export class CloudflareAiClient {
     let lastFailure: CloudflareAiResponse | undefined
 
     for (const model of [...new Set(candidates)]) {
+      const startedAt = performance.now()
       const response = await this.executeRequest(model, messages, options)
+      logger.info('[AIT] Cloudflare model attempt completed', {
+        provider: 'cloudflare',
+        model,
+        duration_ms: Math.round(performance.now() - startedAt),
+        status: response.status,
+        outcome: response.success && response.text?.trim()
+          ? 'success'
+          : response.isQuotaExhausted
+            ? 'quota_exhausted'
+            : response.isNetworkError
+              ? 'network_error'
+              : response.status
+                ? 'http_error'
+                : 'empty_response',
+        ...(response.usage?.neurons !== undefined ? { neurons: response.usage.neurons } : {}),
+      })
       if (response.success && response.text?.trim()) return response
       lastFailure = response
-      if (response.isQuotaExhausted || response.status === 503) break
+      if (response.isQuotaExhausted || response.status === 429 || response.status === 503) break
     }
 
     return lastFailure ?? {
@@ -203,6 +223,10 @@ export class CloudflareAiClient {
         success: true,
         text,
         rawResponse: parsed,
+        ...(typeof (parsed.usage?.neurons ?? parsed.result?.usage?.neurons) === 'number'
+          && Number.isFinite(parsed.usage?.neurons ?? parsed.result?.usage?.neurons)
+          ? { usage: { neurons: parsed.usage?.neurons ?? parsed.result?.usage?.neurons } }
+          : {}),
         isQuotaExhausted: false,
         isNetworkError: false,
         modelUsed: model,

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, messageOutcome, noMatchText, noMatchView, understoodChips, understoodDateLine } from './matching-view'
+import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, matchingNotices, messageOutcome, noMatchText, noMatchView, understoodDateLine } from './matching-view'
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
@@ -30,11 +30,7 @@ interface Message {
   dateLine?: string
   followUpText?: string
   recommendations?: any[]
-  recommendationGroups?: string[]
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
-  suggestionsLoaded?: boolean
-  suggestionsExhausted?: boolean
-  suggestionsUnavailable?: boolean
   relaxationLines?: string[]
   recomputed?: boolean // answer rebuilt by re-running the analysis (no memory of the original on this browser)
   retry?: 'reanalyze' | 'resend'
@@ -61,16 +57,13 @@ export default function AiMatchingScreen() {
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
   const [reloading, setReloading] = useState(false)
-  const [chips, setChips] = useState<string[]>([])
   const [history, setHistory] = useState<{ session_id: string; title: string; last_activity_at: string }[]>([])
   const [chatStatus, setChatStatus] = useState<Record<string, string>>({})
   const chatStreamRef = useRef<HTMLElement>(null)
   const pendingUserRef = useRef<HTMLDivElement>(null)
   const pendingLoadingRef = useRef<HTMLDivElement>(null)
-  const resultsAnchorRef = useRef<HTMLDivElement>(null)
   const shownExperienceIdsRef = useRef<Set<string>>(new Set())
   const [pendingScrollMessageId, setPendingScrollMessageId] = useState<string | null>(null)
-  const [resultsOutsideViewport, setResultsOutsideViewport] = useState(false)
   const epochRef = useRef(0) // bumps when another conversation is opened: late answers of the old one are dropped
   const shownRef = useRef<string | null | undefined>(undefined) // session id of the URL the screen shows (null = new)
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
@@ -111,35 +104,6 @@ export default function AiMatchingScreen() {
     setPendingScrollMessageId(null)
   }, [pendingScrollMessageId, loading])
 
-  useEffect(() => {
-    const stream = chatStreamRef.current
-    if (!stream) return
-    const updateResultsVisibility = () => {
-      const results = resultsAnchorRef.current
-      if (!results) {
-        setResultsOutsideViewport(false)
-        return
-      }
-      const viewport = stream.getBoundingClientRect()
-      const bounds = results.getBoundingClientRect()
-      setResultsOutsideViewport(bounds.bottom > viewport.bottom || bounds.top < viewport.top)
-    }
-
-    updateResultsVisibility()
-    stream.addEventListener('scroll', updateResultsVisibility, { passive: true })
-    window.addEventListener('resize', updateResultsVisibility)
-    const observer = typeof ResizeObserver === 'undefined'
-      ? undefined
-      : new ResizeObserver(updateResultsVisibility)
-    observer?.observe(stream)
-    if (resultsAnchorRef.current) observer?.observe(resultsAnchorRef.current)
-    return () => {
-      stream.removeEventListener('scroll', updateResultsVisibility)
-      window.removeEventListener('resize', updateResultsVisibility)
-      observer?.disconnect()
-    }
-  }, [messages])
-
   // A matching session is created when the first message is sent (not when the page or a new conversation opens).
   const initializeSession = async (): Promise<string | null> => {
     try {
@@ -163,7 +127,7 @@ export default function AiMatchingScreen() {
   const resetConversation = () => {
     epochRef.current += 1
     shownExperienceIdsRef.current.clear()
-    setMessages([]); setChips([]); setSessionId(null); setChatStatus({}); setInputText('')
+    setMessages([]); setSessionId(null); setChatStatus({}); setInputText('')
     setLoading(false); setReloading(false)
   }
   const openSession = (id: string, push = true) => {
@@ -194,7 +158,6 @@ export default function AiMatchingScreen() {
     if (remembered) {
       setSessionId(id)
       setMessages(remembered.messages as unknown as Message[])
-      setChips(remembered.chips)
       for (const message of remembered.messages as unknown as Message[]) {
         for (const item of [...(message.recommendations ?? []), ...(message.additionalSuggestions ?? [])]) {
           if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
@@ -223,12 +186,12 @@ export default function AiMatchingScreen() {
     }
   }
 
-  // Keep every answered turn (answer, chips, cards) in this browser, newest 20 sessions per agency.
+  // Keep every answered turn (answer and cards) in this browser, newest 20 sessions per agency.
   useEffect(() => {
     const last = messages[messages.length - 1]
     if (!sessionId || !agencyId || loading || !last || last.sender !== 'Assistant' || last.retry) return
-    saveTurns(browserStorage(), agencyId, sessionId, { messages: messages as never, chips })
-  }, [messages, chips, loading, sessionId, agencyId])
+    saveTurns(browserStorage(), agencyId, sessionId, { messages: messages as never })
+  }, [messages, loading, sessionId, agencyId])
 
   // Guest Access Guard (BR-001, BR-002)
   if (role === 'Guest') {
@@ -272,7 +235,6 @@ export default function AiMatchingScreen() {
       if (epoch !== epochRef.current) return
       const outcome = messageOutcome(result)
       // #156: show the date understood so the Agency can correct it.
-      if ('body' in result) { const found = understoodChips(result.body); if (found.length > 0) setChips(found) }
       const dateLine = 'body' in result ? understoodDateLine(result.body) ?? undefined : undefined
       if (outcome.kind === 'clarify') {
         const assistantId = addAssistant({
@@ -370,22 +332,7 @@ export default function AiMatchingScreen() {
     for (const item of [...topMatches, ...additional]) {
       if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
     }
-    const notices = [
-      ...(Array.isArray(result.body.missing_crafts) && result.body.missing_crafts.length > 0
-        ? [`Chưa có hoạt động phù hợp cho nghề ${result.body.missing_crafts.join(', ')}; không thay bằng hoạt động khác.`]
-        : []),
-      ...(Array.isArray(result.body.craft_shortfalls) && result.body.craft_shortfalls.length > 0
-        ? [`Chưa đủ thẻ cho nghề ${result.body.craft_shortfalls.join(', ')}; không thêm hoạt động nghề khác để lấp quota.`]
-        : []),
-      ...(result.body.expanded_by_nearest
-        ? ['Đang ưu tiên khoảng cách gần nhất nên có thêm lựa chọn ở nghề khác; khoảng cách được nêu trong lý do từng thẻ.']
-        : []),
-      ...(result.body.same_day_combination === 'conflict'
-        ? ['Lịch đã xác nhận cho ngày yêu cầu không cho phép kết hợp các nghề trong cùng ngày.']
-        : result.body.same_day_combination === 'unconfirmed'
-          ? ['Chưa đủ dữ liệu để xác nhận các nghề có thể kết hợp trong cùng ngày.']
-          : []),
-    ]
+    const notices = matchingNotices(result.body, topMatches, { selectedExperience: Boolean(selectedExperienceId) })
     if (topMatches.length > 0) {
       addAssistant({
         text: [
@@ -395,12 +342,7 @@ export default function AiMatchingScreen() {
           ...notices,
         ].filter(Boolean).join(' '),
         recommendations: topMatches,
-        recommendationGroups: [...new Set(topMatches
-          .map(item => item.craft_label)
-          .filter((label): label is string => typeof label === 'string' && label.length > 0))],
         additionalSuggestions: additional,
-        suggestionsLoaded: true,
-        suggestionsExhausted: additional.length === 0,
         followUpText,
       })
     } else {
@@ -410,8 +352,6 @@ export default function AiMatchingScreen() {
         text: [noMatchText(result.body, intro), ...notices].filter(Boolean).join(' '),
         relaxationLines: view.lines,
         additionalSuggestions: [],
-        suggestionsLoaded: true,
-        suggestionsExhausted: true,
       })
     }
   }
@@ -424,12 +364,7 @@ export default function AiMatchingScreen() {
       exclude_experience_ids: [...shownExperienceIdsRef.current],
     })
     if (epoch !== epochRef.current) return
-    if ('networkError' in result || !result.ok) {
-      setMessages(prev => prev.map(message => message.id === assistantId
-        ? { ...message, suggestionsLoaded: true, suggestionsUnavailable: true }
-        : message))
-      return
-    }
+    if ('networkError' in result || !result.ok) return
     const { additional } = matchResultsView(result.body)
     for (const item of additional) {
       if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
@@ -438,8 +373,6 @@ export default function AiMatchingScreen() {
       ? {
           ...message,
           additionalSuggestions: additional,
-          suggestionsLoaded: true,
-          suggestionsExhausted: additional.length === 0,
         }
       : message))
   }
@@ -457,18 +390,6 @@ export default function AiMatchingScreen() {
 
   const cardOf = recommendationCardView
   const isNew = messages.length === 0 && !loading
-  const latestRecommendationId = [...messages].reverse().find(message => message.recommendations?.length)?.id
-  const jumpToResults = () => {
-    const stream = chatStreamRef.current
-    const results = resultsAnchorRef.current
-    if (!stream || !results) return
-    const streamRect = stream.getBoundingClientRect()
-    const resultsRect = results.getBoundingClientRect()
-    stream.scrollTo({
-      top: Math.max(0, stream.scrollTop + resultsRect.top - streamRect.top - 16),
-      behavior: 'smooth',
-    })
-  }
   const spark = <span className="aim__av" aria-hidden="true"><Sparkles /></span>
 
   return (
@@ -503,12 +424,6 @@ export default function AiMatchingScreen() {
             <div className="aim__top">
               <div className="aim__col aim__topin">
                 <h1 className="aim__h1">Ghép tour AI</h1>
-                {chips.length > 0 && <><span className="aim__sub">AI đã hiểu:</span>{chips.map(chip => <span key={chip} className="aim__chip">{chip}</span>)}</>}
-                {resultsOutsideViewport && (
-                  <button type="button" className="aim__btn aim__btn--p aim__result-jump" onClick={jumpToResults}>
-                    Xem kết quả
-                  </button>
-                )}
               </div>
             </div>
 
@@ -557,25 +472,18 @@ export default function AiMatchingScreen() {
                     {msg.recommendations && msg.recommendations.length > 0 && (
                       <div
                         id="recommendations-container"
-                        ref={msg.id === latestRecommendationId ? resultsAnchorRef : undefined}
                         className="aim__cards"
                       >
-                        {msg.recommendations.map((rec, index) => {
+                        {msg.recommendations.map(rec => {
                           const view = cardOf(rec)
                           const price = view.price
                           const priceSummary = recommendationPriceSummary(price, view.pricePerPerson, rec.group_size)
                           const metadata = [view.duration, view.capacity, view.booking, ...view.extraTags, view.distance].filter(Boolean)
                           const quoteStatus = chatStatus[rec.experience_id]
                           const chatStatusForProvider = chatStatus[rec.provider_id]
-                          const previous = msg.recommendations?.[index - 1]
-                          const startsCraftGroup = Boolean(rec.craft_label)
-                            && (index === 0 || previous?.craft_label !== rec.craft_label)
 
                           return (
                             <React.Fragment key={rec.experience_id}>
-                            {startsCraftGroup && msg.recommendationGroups?.includes(rec.craft_label) && (
-                              <h3 className="aim__craft-group">{rec.craft_label}</h3>
-                            )}
                             <article key={rec.experience_id} className="aim__card">
                               <div className="aim__card-row">
                                 <Link href={view.href} className="aim__card-image" aria-label={`Xem ${view.name}`}>
@@ -640,7 +548,7 @@ export default function AiMatchingScreen() {
 
                               {hasRecommendationDetails(view) && (
                                 <details className="aim__card-details">
-                                  <summary>Vì sao hợp và điểm nổi bật</summary>
+                                  <summary>{view.why.trim() ? 'Vì sao hợp và điểm nổi bật' : 'Điểm nổi bật'}</summary>
                                   <div className="aim__details-content">
                                     {view.why.trim() && <p className="aim__details-why"><strong>Vì sao hợp:</strong> {view.why.trim()}</p>}
                                     {view.highlights.length > 0 && (
@@ -673,32 +581,24 @@ export default function AiMatchingScreen() {
                       </div>
                     )}
 
-                    {msg.suggestionsLoaded && (
+                    {(msg.additionalSuggestions?.length ?? 0) > 0 && (
                       <section className="aim__suggestions" aria-label="Gợi ý thêm">
                         <h4>Gợi ý thêm</h4>
-                        {msg.additionalSuggestions && msg.additionalSuggestions.length > 0 ? (
-                          <ul>
-                            {msg.additionalSuggestions.map(rec => (
-                              <li key={rec.experience_id}>
-                                <button
-                                  type="button"
-                                  className="aim__suggestion"
-                                  onClick={() => handleSendMessage(additionalSuggestionPrompt(rec))}
-                                  disabled={loading}
-                                >
-                                  <span>{rec.experience_name || 'Trải nghiệm được gợi ý'} · {rec.provider_name || 'Xưởng đã xác minh'}</span>
-                                  <ChevronRight aria-hidden="true" />
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p>{msg.suggestionsUnavailable
-                            ? 'Chưa tải được gợi ý thêm.'
-                            : msg.suggestionsExhausted
-                              ? 'Đã hết gợi ý phù hợp với tiêu chí hiện tại.'
-                              : 'Chưa có gợi ý thêm.'}</p>
-                        )}
+                        <ul>
+                          {msg.additionalSuggestions?.map(rec => (
+                            <li key={rec.experience_id}>
+                              <button
+                                type="button"
+                                className="aim__suggestion"
+                                onClick={() => handleSendMessage(additionalSuggestionPrompt(rec))}
+                                disabled={loading}
+                              >
+                                <span>{rec.experience_name || 'Trải nghiệm được gợi ý'} · {rec.provider_name || 'Xưởng đã xác minh'}</span>
+                                <ChevronRight aria-hidden="true" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
                       </section>
                     )}
                     {msg.followUpText && <p className="aim__followup-text">{msg.followUpText}</p>}

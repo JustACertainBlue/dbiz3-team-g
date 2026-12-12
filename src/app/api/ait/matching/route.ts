@@ -13,7 +13,7 @@ import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/ai/safe-error'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { getMatchingSession, getMessages } from '@/lib/matching/session-service'
-import { isVietnameseText } from '@/lib/ai/llm-service'
+import { languageForConversation } from '@/lib/ai/llm-service'
 import { getVerifiedCandidates } from '@/lib/matching/candidate-repo'
 import { applyHardConstraints } from '@/lib/matching/constraint-engine'
 import { rankCandidates } from '@/lib/matching/scoring-engine'
@@ -39,8 +39,10 @@ import {
   estimateDistanceKm,
   findPickupLocationByName,
 } from '@/lib/ai/pickup-locations'
+import { logger } from '@/lib/log'
 
 export async function POST(request: Request) {
+  const requestStartedAt = performance.now()
   let language: 'English' | 'Vietnamese' = 'Vietnamese'
   try {
     // Authorize before reading the body (contract: authorize → validate → read/write).
@@ -58,8 +60,7 @@ export async function POST(request: Request) {
     if (body.language === 'English' || body.language === 'Vietnamese') {
       language = body.language
     } else if (body.session_id) {
-      const latestAgency = (await getMessages(body.session_id)).filter(message => message.sender === 'Agency').at(-1)
-      if (latestAgency?.text) language = isVietnameseText(latestAgency.text) ? 'Vietnamese' : 'English'
+      language = languageForConversation(await getMessages(body.session_id))
     }
     const isVi = language === 'Vietnamese'
     const sessionState = typeof body.session_id === 'string'
@@ -103,13 +104,32 @@ export async function POST(request: Request) {
     }
 
     // 1. Retrieve verified candidates from seed catalog (BR-003)
+    const exploreLoadStartedAt = performance.now()
     const exploreSeed = await loadExploreRuntime()
+    logger.info('[AIT] stage completed', {
+      stage: 'matching_explore_runtime_load',
+      duration_ms: Math.round(performance.now() - exploreLoadStartedAt),
+    })
     // Experiences with no card image (own or village cover) are not recommended (UI v3 integration 21/11).
+    const candidateRetrievalStartedAt = performance.now()
     const listedIds = new Set(listableRows(exploreSeed).map(row => row.experience.experience_id))
-    const rawCandidates = (await getVerifiedCandidates(profile)).filter(candidate => listedIds.has(candidate.experience_id))
+    const enrichmentLoadStartedAt = performance.now()
+    const allExperiences = await loadExperiences()
+    logger.info('[AIT] stage completed', {
+      stage: 'matching_experience_enrichment_load',
+      duration_ms: Math.round(performance.now() - enrichmentLoadStartedAt),
+      experience_count: allExperiences.length,
+    })
+    const verifiedCandidates = await getVerifiedCandidates(profile, allExperiences)
+    const rawCandidates = verifiedCandidates.filter(candidate => listedIds.has(candidate.experience_id))
+    logger.info('[AIT] stage completed', {
+      stage: 'matching_verified_candidate_retrieval',
+      duration_ms: Math.round(performance.now() - candidateRetrievalStartedAt),
+      verified_candidate_count: verifiedCandidates.length,
+      listed_candidate_count: rawCandidates.length,
+    })
 
     // Enrich candidates with village_name for display (look up from experience location)
-    const allExperiences = await loadExperiences()
     const expMap = new Map(allExperiences.map(e => [e.experience_id, e]))
 
     const rawOrigin = profile.hard_constraints?.origin
@@ -126,6 +146,7 @@ export async function POST(request: Request) {
         : undefined
     const pickupLabel = resolvedPickup?.address ?? originName
 
+    const enrichmentStartedAt = performance.now()
     const enrichedCandidates = rawCandidates.map(c => {
       const exp = expMap.get(c.experience_id)
       // Derive village name from experience_location_address (last 2 segments before city)
@@ -168,6 +189,11 @@ export async function POST(request: Request) {
         },
       }
     })
+    logger.info('[AIT] stage completed', {
+      stage: 'matching_candidate_enrichment',
+      duration_ms: Math.round(performance.now() - enrichmentStartedAt),
+      candidate_count: enrichedCandidates.length,
+    })
     const candidatesForSearch = enrichedCandidates.filter(candidate =>
       !excludedIds.has(candidate.experience_id) || candidate.experience_id === selectedExperienceId,
     )
@@ -182,7 +208,8 @@ export async function POST(request: Request) {
         : []
     }))]
     const constraints = { ...(profile.hard_constraints || {}), craft_preferences: requestedCrafts }
-    const craftCandidates = candidatesForSearch.filter(candidate => matchesCraftPreferences(candidate, requestedCrafts))
+    const craftCandidates = rawCandidates.filter(candidate => matchesCraftPreferences(candidate, requestedCrafts))
+    const constraintsStartedAt = performance.now()
     const filtered = await applyHardConstraints(candidatesForSearch, constraints)
     const nearestRequested = profile.ranking_preferences?.nearest === true
     const nearestPool = nearestRequested && requestedCrafts.length > 0
@@ -190,13 +217,29 @@ export async function POST(request: Request) {
       : filtered
     const eligible = nearestPool.eligible_candidates
     const craftEligibility = await Promise.all(requestedCrafts.map(async craft => {
-      const byCraft = await applyHardConstraints(candidatesForSearch, { ...constraints, craft_preferences: [craft] })
+      const byCraft = await applyHardConstraints(rawCandidates, { ...constraints, craft_preferences: [craft] })
       return { craft, candidates: byCraft.eligible_candidates }
     }))
-    const missingCrafts = craftEligibility.filter(item => item.candidates.length === 0).map(item => item.craft)
+    const missingCrafts = requestedCrafts.filter(craft =>
+      !rawCandidates.some(candidate => matchesCraftPreferences(candidate, [craft])),
+    )
+    logger.info('[AIT] stage completed', {
+      stage: 'matching_hard_constraints',
+      duration_ms: Math.round(performance.now() - constraintsStartedAt),
+      candidate_count: candidatesForSearch.length,
+      eligible_candidate_count: eligible.length,
+      requested_craft_count: requestedCrafts.length,
+    })
 
     // 3. Score + rank surviving candidates (FR-007) and drop those below 60/100 (BR-020, #30)
+    const rankingStartedAt = performance.now()
     let ranked = applyScoreThreshold(await rankCandidates(eligible, profile))
+    logger.info('[AIT] stage completed', {
+      stage: 'matching_primary_ranking',
+      duration_ms: Math.round(performance.now() - rankingStartedAt),
+      eligible_candidate_count: eligible.length,
+      ranked_candidate_count: ranked.length,
+    })
     let selectedCandidate: typeof enrichedCandidates[number] | undefined
     if (selectedExperienceId) {
       selectedCandidate = enrichedCandidates.find(candidate => candidate.experience_id === selectedExperienceId)
@@ -218,7 +261,7 @@ export async function POST(request: Request) {
     // 4. No candidate left → relaxation suggestions (BR-011, FR-012, #23, #24)
     if (ranked.length === 0) {
       const availableCraftKeys = [...new Set(
-        candidatesForSearch
+        rawCandidates
           .map(candidate => classifyCandidateCraft(candidate))
           .filter((craft): craft is string => Boolean(craft))
       )]
@@ -254,14 +297,24 @@ export async function POST(request: Request) {
       const { max_budget_per_person: _budget, budget_per_person: _legacyBudget, ...withoutBudget } = constraints
       const budgetFree = await applyHardConstraints(candidatesForSearch, withoutBudget)
       const budgetFreeRanked = await rankCandidates(budgetFree.eligible_candidates, profile)
-      const relevantCandidates = requestedCrafts.length > 0 ? craftCandidates : candidatesForSearch
-      const largestGroup = relevantCandidates.reduce((max, c) => Math.max(max, Number(c.max_participants) || 0), 0)
+      const {
+        group_size: _groupSize,
+        min_group_size: _minGroupSize,
+        max_participants: _maxParticipants,
+        ...withoutGroupSize
+      } = constraints
+      const capacityCandidates = await applyHardConstraints(rawCandidates, withoutGroupSize)
+      const largestGroup = capacityCandidates.eligible_candidates.reduce(
+        (max, candidate) => Math.max(max, Number(candidate.max_participants) || 0),
+        0,
+      )
       const relaxation = await buildRelaxationSuggestions(budgetFreeRanked, constraints, {
-        largest_group_size: enrichedCandidates.length > 0 ? largestGroup : undefined,
+        largest_group_size: largestGroup || undefined,
         language,
       })
       return NextResponse.json({
         top_matches: [],
+        additional_suggestions: [],
         missing_crafts: missingCrafts.map(craftLabelVi),
         available_crafts: availableCrafts,
         available_crafts_text: availableCraftsText,
@@ -278,6 +331,7 @@ export async function POST(request: Request) {
     // by a stable per-session-turn seeded selection.
     let otherCraftPool: any[] = []
     const recentCrafts: string[] = []
+    const otherCraftStartedAt = performance.now()
     if (requestedCrafts.length > 0) {
       const { craft_preferences: _currentCrafts, ...withoutCraft } = constraints
       const crossCraft = await applyHardConstraints(candidatesForSearch, { ...withoutCraft, craft_preferences: [] })
@@ -295,6 +349,14 @@ export async function POST(request: Request) {
         if (craft && !requestedCrafts.includes(craft) && !recentCrafts.includes(craft)) recentCrafts.push(craft)
       }
     }
+    if (requestedCrafts.length > 0) {
+      logger.info('[AIT] stage completed', {
+        stage: 'matching_other_craft_ranking',
+        duration_ms: Math.round(performance.now() - otherCraftStartedAt),
+        candidate_count: otherCraftPool.length,
+      })
+    }
+    const recommendationsStartedAt = performance.now()
     const recs = await buildRecommendations(ranked.map(c => ({
       ...c,
       craft_display: craftDisplay(exploreSeed, c.experience_id),
@@ -302,6 +364,12 @@ export async function POST(request: Request) {
       otherCraftPool,
       recentCrafts,
       suggestionSeed: `${body.session_id ?? 'anonymous'}:${sessionState?.turn_history.length ?? 0}`,
+    })
+    logger.info('[AIT] stage completed', {
+      stage: 'matching_recommendation_build',
+      duration_ms: Math.round(performance.now() - recommendationsStartedAt),
+      top_match_count: recs.top_matches.length,
+      additional_suggestion_count: recs.additional_suggestions.length,
     })
     const lookup = (id: string) => ranked.find(r => r.experience_id === id) ?? otherCraftPool.find(r => r.experience_id === id)
     const withCard = <T extends { experience_id: string }>(m: T) => {
@@ -392,5 +460,10 @@ export async function POST(request: Request) {
   } catch (err: any) {
     // Database or host details stay on the server; the browser only gets a generic text.
     return errorResponse(err, 'matching', undefined, language)
+  } finally {
+    logger.info('[AIT] stage completed', {
+      stage: 'matching_request_total',
+      duration_ms: Math.round(performance.now() - requestStartedAt),
+    })
   }
 }

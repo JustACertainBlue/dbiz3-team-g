@@ -163,7 +163,7 @@ describe('H20 | experience detail pages', () => {
     expect(html).not.toContain('pv3-preview')
     const row = html.match(/<div class="v3d-tb__row">([\s\S]*?)<\/div><p class="v3d-provider">/)?.[1] ?? ''
     expect(row, 'title row').toMatch(/^<h1 class="v3d-h1">[^<]+<\/h1><div class="v3d-tb__ctl"><span class="pv3-pill-on" role="status">Đang hiển thị công khai<\/span><a [^>]*aria-label="Sửa trải nghiệm"/)
-    expect(html.indexOf('v3d-eyebrow')).toBeLessThan(html.indexOf('v3d-tb__row'))
+    expect(html).not.toContain('v3d-eyebrow') // H20c: no craft · village eyebrow above the title row
     expect(html.indexOf('v3d-provider')).toBeLessThan(html.indexOf('v3d-fromprice'))
     const css = readFileSync('src/app/provider/v3/provider-v3.css', 'utf8')
     expect(css).toMatch(/\.v3d-tb__row \{[^}]*display: flex[^}]*flex-wrap: wrap/)

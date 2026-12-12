@@ -5,6 +5,7 @@ import { hanoiTimestamp, systemClock, type Clock } from './clock'
 import { BookingError, invalid } from './create-booking'
 import { expireDueHoldsLocked } from './expire-holds'
 import { withBookingLocks } from './write-lock'
+import { bookingEventOperations } from './booking-events'
 
 // Screen 06 "Hoàn tất đặt chỗ" (UI v3, Part B step 3): the Tour Agency saves who is booking and reports the payment.
 // H6b: the report is the column bookings.paid_reported_at (first press only), no chat message. No payment gateway
@@ -35,9 +36,14 @@ export async function confirmBookerInfo(session: SessionLike, bookingId: string,
     const changes = { contact_name: name, contact_phone: phone, note, updated_at: at }
     // The report time is written only while it is still empty (conditional update, under the booking lock):
     // a repeat press still saves the info but keeps the first time.
+    // H19 B: the first report also writes "Công ty đã báo hoàn tất thanh toán" (one message: a repeat finds paid_reported_at set,
+    // and the message id of (booking, paid) is fixed, so even two presses at once write it once).
     await repository.applyBatch([
       { table: 'bookings', where: { booking_id: bookingId, status: 'On hold' }, changes },
-      ...(booking.paid_reported_at ? [] : [{ table: 'bookings', where: { booking_id: bookingId, status: 'On hold', paid_reported_at: EMPTY }, changes: { paid_reported_at: at } }]),
+      ...(booking.paid_reported_at ? [] : [
+        { table: 'bookings', where: { booking_id: bookingId, status: 'On hold', paid_reported_at: EMPTY }, changes: { paid_reported_at: at } },
+        ...(await bookingEventOperations({ booking: { ...booking, ...changes, paid_reported_at: at }, event: 'paid', actorUserId: actor.userId ?? '', at })),
+      ]),
     ])
   })
 }

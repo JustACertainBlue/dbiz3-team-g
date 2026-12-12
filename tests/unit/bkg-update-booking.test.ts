@@ -1,3 +1,4 @@
+import { bookingEventMessageId } from '@/lib/booking/booking-events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_IDENTITIES } from '@/lib/auth/demo-session'
 import { demoRepository } from '@/lib/demo/json-repository'
@@ -87,7 +88,7 @@ describe('T010 | updateBooking (F-SCHED-04)', () => {
     expect(audit).toMatchObject({ action: 'booking.update', target_type: 'booking', target_id: id, actor_user_id: provider.userId })
     expect(Object.keys(JSON.parse(audit.change_or_result))).toEqual(['group_size'])
     expect(row(id).group_size).toBe('11')
-    expect(result.agency_notification_message_id).toBe('') // H6b: field kept, no message
+    expect(result.agency_notification_message_id).toBe(bookingEventMessageId(id, 'updated', result.audit_log_id!)) // H19: the message of this edit
   })
 
   it('#52: identical values write nothing and return null ids', async () => {

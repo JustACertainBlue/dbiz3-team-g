@@ -9,6 +9,7 @@ import { termsOfExperience } from './booking-terms'
 import { parsePriceFields } from './agreed-price'
 import { assertSlotAndCapacity } from './slot-rules'
 import { parseBookingRequest } from './request-card'
+import { bookingEventOperations } from './booking-events'
 import { expireDueHoldsLocked } from './expire-holds'
 import { HOLD_HOURS } from '../provider/hold-hours'
 import { fitsOperatingHours } from './operating-hours'
@@ -27,6 +28,7 @@ export type BookingErrorCode =
   | 'SLOT_UNAVAILABLE'
   | 'BOOKING_TERMINAL'
   | 'INVALID_TRANSITION'
+  | 'REQUEST_USED'
 
 const STATUS_BY_CODE: Record<BookingErrorCode, number> = {
   VALIDATION_ERROR: 400,
@@ -37,6 +39,7 @@ const STATUS_BY_CODE: Record<BookingErrorCode, number> = {
   SLOT_UNAVAILABLE: 409,
   BOOKING_TERMINAL: 409,
   INVALID_TRANSITION: 409,
+  REQUEST_USED: 409,
 }
 
 export class BookingError extends Error {
@@ -185,13 +188,19 @@ export async function createBooking(
 
   // Xưởng H8 (decision 08/12): any Approved Agency can be booked, with or without a chat; a request card (below) still needs a chat of the pair.
 
-  // Screen 35 (UI v3): the request note of 04/24 is copied to bookings.note; only a Quote Request of this pair counts.
+  // Screen 35 (UI v3): the request note of 04/24 is copied to bookings.note.
+  // H19 C: the request must be a request card sent to THIS workshop (else FORBIDDEN), its company and experience must be the ones
+  // sent (the form shows them read-only, the server does not trust that), and it must not have a booking yet (checked again
+  // under the provider lock below; bookings_source_request_uq is the last guard).
   let requestNote = ''
   if (request.request_message_id) {
     const message = (await repository.where('chat_messages', { message_id: request.request_message_id, message_kind: 'Quote Request' }))[0]
-    const chat = message && (await repository.where('chat_sessions', { chat_session_id: message.chat_session_id }))[0]
-    const card = chat && chat.agency_id === request.agency_id && chat.provider_id === providerId ? parseBookingRequest(message.text) : null
-    if (!card) invalid('request_message_id is not a booking request of this Agency and Provider')
+    const card = message ? parseBookingRequest(message.text) : null
+    const chat = card ? (await repository.where('chat_sessions', { chat_session_id: message.chat_session_id }))[0] : undefined
+    if (!card || !chat) invalid('request_message_id is not a booking request')
+    if (chat.provider_id !== providerId) throw new BookingError('FORBIDDEN', 'The request was sent to another Provider')
+    if (chat.agency_id !== request.agency_id) invalid('agency_id is not the company of the request')
+    if (card.experience_id !== request.experience_id) invalid('experience_id is not the experience of the request')
     requestNote = card.note
   }
   // List price with the Group Discount when no price is given.
@@ -227,6 +236,9 @@ export async function createBooking(
     const lockedExperience = (await repository.where('experiences', { experience_id: request.experience_id }))[0] ?? experience
     await assertSlotAndCapacity(repository, { experience: lockedExperience, startAt, endAt, groupSize: request.group_size })
     if (options.afterConflictCheck) await options.afterConflictCheck()
+    if (request.request_message_id && (await repository.where('bookings', { source_request_message_id: request.request_message_id }))[0]) {
+      throw new BookingError('REQUEST_USED', 'A booking was already made from this request')
+    }
 
     const bookingId = randomUUID()
     const createdAt = hanoiTimestamp(now)
@@ -255,6 +267,7 @@ export async function createBooking(
       arrival_at: '',
       ...(requestNote ? { note: requestNote } : {}),
       ...(request.agreed_conditions ? { agreed_conditions: request.agreed_conditions } : {}),
+      ...(request.request_message_id ? { source_request_message_id: request.request_message_id } : {}), // H19 C
     }
     const history: DemoRow = {
       history_id: randomUUID(),
@@ -265,10 +278,12 @@ export async function createBooking(
       changed_at: createdAt,
       reason: '',
     }
-    // BR-019: Booking and its initial history in one persist (H6b: no Booking Update message).
+    // BR-019: Booking, its initial history and (H19) the "created" chat message in one persist; the message comes after the
+    // booking row (chat_messages.booking_id is not a deferrable foreign key).
     ;(await repository.applyBatch([
       { table: 'bookings', row: booking },
       { table: 'booking_status_history', row: history },
+      ...(await bookingEventOperations({ booking, event: 'created', actorUserId: userId, at: createdAt })),
     ]))
 
     return {

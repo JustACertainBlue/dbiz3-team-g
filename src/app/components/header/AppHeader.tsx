@@ -58,6 +58,8 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
 
   const variant = headerVariant(session)
   const isAgency = variant === 'agency'
+  // H19 (design 10): only on the messages screen of the two roles the bar spans the whole width (no 1100 px frame).
+  const fullWidth = pathname === '/messages' && (variant === 'agency' || variant === 'provider')
   const dropdownOpen = accountOpen || menuOpen
   menuOpenRef.current = dropdownOpen
 
@@ -132,7 +134,7 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
   })
 
   return <>
-    <header className={`hab-nav hab-nav--sticky ${variant === 'admin' ? 'hab-nav--admin' : 'hab-nav--green'}${isAgency ? ' hab-nav--agency' : ''}${navHidden && !dropdownOpen ? ' hab-nav--hidden' : ''}`}>
+    <header className={`hab-nav hab-nav--sticky ${variant === 'admin' ? 'hab-nav--admin' : 'hab-nav--green'}${isAgency ? ' hab-nav--agency' : ''}${fullWidth ? ' hab-nav--full' : ''}${navHidden && !dropdownOpen ? ' hab-nav--hidden' : ''}`}>
       {variant === 'admin'
         ? <span className="hab-nav__brand hab-nav__brand--admin">HAB · Quản trị</span>
         : <Link href={homeHref(session)} className={`hab-nav__brand${variant === 'guest' ? ' hab-nav__brand--guest' : ''}`}>Hanoi Artisan Bridge</Link>}

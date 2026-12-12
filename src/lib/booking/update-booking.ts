@@ -11,6 +11,8 @@ import { BookingError, invalid, isPositiveInteger, validateConditions } from './
 import { expireDueHoldsLocked } from './expire-holds'
 import { fitsOperatingHours } from './operating-hours'
 import { assertSlotAndCapacity } from './slot-rules'
+import { bookingEventOperations, bookingEventMessageId, timeValue } from './booking-events'
+import type { BookingEventChange } from './booking-event-card'
 import { withBookingLocks } from './write-lock'
 
 // F-SCHED-04 Update Booking details (spec-BKG US-5). Contract: specs/011-bkg-manage/contracts/manage-booking-api.md
@@ -151,13 +153,23 @@ export async function updateBooking(
         },
       }, // #27
     ]
+    // H19 B: "Bạn đã cập nhật đặt chỗ" with old → new lines, only when guests, time, total or the agreed conditions really changed.
+    const eventChanges: BookingEventChange[] = []
+    if (timeChanged) eventChanges.push({ field: 'time', before: timeValue(booking.start_at, booking.end_at), after: timeValue(startAt, endAt) })
+    if (changes.group_size) eventChanges.push({ field: 'group_size', before: String(changes.group_size.before), after: String(changes.group_size.after) })
+    if (changes.agreed_price) eventChanges.push({ field: 'total', before: String(changes.agreed_price.before), after: String(changes.agreed_price.after) })
+    if (changes.agreed_conditions) eventChanges.push({ field: 'conditions', before: String(changes.agreed_conditions.before), after: String(changes.agreed_conditions.after) })
+    const eventOperations = eventChanges.length
+      ? await bookingEventOperations({ booking: updated, event: 'updated', version: auditId, actorUserId: session.userId ?? '', at, changes: eventChanges })
+      : []
+    operations.push(...eventOperations)
     ;(await repository.applyBatch(operations)) // #44: one persist for the whole event
 
     return {
       updated_booking: (await toBookingDetail(updated, 'provider', new Date(now))),
       private_schedule_synced: true,
       public_schedule_updated: timeChanged,
-      agency_notification_message_id: '', // H6b: no chat message any more (deviation on spec-BKG #55)
+      agency_notification_message_id: eventOperations.length ? bookingEventMessageId(booking.booking_id, 'updated', auditId) : '', // H19: the message of this edit
       audit_log_id: auditId,
     }
   }))

@@ -59,8 +59,8 @@ describe('messages page source matches the drawing', () => {
     expect(page).not.toContain('chatStatusLine')
     expect(page).toContain('selected.experience_name || selected.participant_name')
   })
-  it('the list item has one sub line from listLine and no avatar ring', () => {
-    expect(page).toContain('listLine(chat, now)')
+  it('the list item has its lines from listTime / listPreview (H19, design 10; was one listLine) and no avatar ring', () => {
+    expect(page).toContain('listPreview(chat)')
     expect(page).not.toContain('ch9-item__time')
     expect(css).not.toContain('#4FA06E')
   })

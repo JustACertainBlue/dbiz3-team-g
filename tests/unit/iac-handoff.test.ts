@@ -61,14 +61,15 @@ describe('T029 | handoffs on the shared chat service', () => {
     expect(repo().all('chat_messages').filter(m => ['Text', 'Experience Context'].includes(m.message_kind))).toEqual([])
   })
 
-  it('a Booking creates no chat (H6b), so the handoff opens the pair\'s one Active Chat itself', async () => {
+  it('a Booking opens the pair\'s Active Chat (H19, source Booking), and the later handoff reuses it (FR-001)', async () => {
     await createBooking(DEMO_PROVIDER, {
       experience_id: EXPERIENCE, agency_id: AGENCY_ID, start_at: '2026-10-12T09:00:00+07:00', duration: 60, group_size: 10,
       agreed_price: 2000000, booking_conditions: { notice_period: 24, cancellation_policy: { before_hours: 24, refund_percent: 80 } },
     }, { now: () => new Date(SEED_NOW) })
-    expect(activePairChats(AGENCY_ID, PROVIDER_ID)).toHaveLength(0)
+    const [opened] = activePairChats(AGENCY_ID, PROVIDER_ID)
+    expect(opened.source).toBe('Booking')
     const handoff = await createChatHandoff(AGENCY, EXPERIENCE)
-    expect(handoff).toMatchObject({ is_new_session: true })
+    expect(handoff).toMatchObject({ is_new_session: false, chat_session_id: opened.chat_session_id })
     expect(activePairChats(AGENCY_ID, PROVIDER_ID)).toHaveLength(1)
   })
 })

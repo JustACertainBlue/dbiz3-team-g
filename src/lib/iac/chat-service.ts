@@ -1,5 +1,6 @@
 import { filterAsync } from '@/lib/db/async-collections'
 import { parseBookingRequest, requestPreview } from '../booking/request-card'
+import { eventPreview, parseBookingEvent, type BookingState } from '../booking/booking-event-card'
 import { randomUUID } from 'node:crypto'
 import type { SessionContext } from '../auth/session'
 import { demoRepository } from '../db/application-store'
@@ -149,7 +150,12 @@ export interface ChatListEntry {
   organization: string
   /** Experience of the chat context (screen 25 second line); '' when the chat has none. */
   experience_name: string
+  /** H19: id of that experience ("Xem trải nghiệm" of the company, the locked experience of "Tạo đặt chỗ"); '' when none. */
+  experience_id: string
   last_message_preview?: string
+  /** H19 (design 10): the last message is the reader's own → the list writes "Bạn: " before it (not before an automatic card). */
+  last_message_mine?: boolean
+  last_message_kind?: string
   last_message_at?: string
   unread_count: number
 }
@@ -169,28 +175,52 @@ export async function listChats(session: SessionContext): Promise<ChatListEntry[
         chat_status: chat.status as 'Active' | 'Closed',
         ...(await counterpart(actor, chat)),
         experience_name: chat.experience_id ? (await repository.where('experiences', { experience_id: chat.experience_id }))[0]?.name ?? '' : '',
+        experience_id: chat.experience_id || '',
         unread_count: Number(own?.unread_count || 0),
       }
-      const preview = latest && (await previewOf(latest))
+      const preview = latest && (await previewOf(latest, actor))
       if (preview) entry.last_message_preview = [...preview].slice(0, PREVIEW_CODE_POINTS).join('')
+      if (latest) { entry.last_message_mine = !!latest.sender_user_id && latest.sender_user_id === actor.userId; entry.last_message_kind = latest.message_kind }
       if (chat.last_message_at) entry.last_message_at = chat.last_message_at
       return entry
     })))
 }
 
 // spec-IAC #48: a message without text that has attachments previews as its file names.
-async function previewOf(message: DemoRow): Promise<string | undefined> {
+async function previewOf(message: DemoRow, actor: ChatActor): Promise<string | undefined> {
   const request = message.message_kind === 'Quote Request' ? parseBookingRequest(message.text) : null
   if (request) return requestPreview(request) // UI v3: the stored JSON is never shown as text
+  const event = message.message_kind === 'Booking Update' ? parseBookingEvent(message.text) : null
+  if (event) return eventPreview(event, actor.role === 'Tour_Agency' ? 'agency' : 'provider') // H19: the card title of this reader
   if (message.text) return message.text
   const names = (await attachmentsOf(message.message_id)).map(a => a.file_name)
   return names.length ? `${ATTACHMENT_PREVIEW_PREFIX}${names.join(', ')}` : undefined
 }
 
-// H6b (decision 08/12): booking events no longer write chat messages; the ones written before stay in the table but are
-// never shown, neither in the thread nor as the list preview. Nothing is deleted.
+// H6b (decision 08/12) hid every Booking Update message. H19 (decision 12/12) writes them again, as automatic cards whose text is
+// the booking_event JSON; the plain-text ones written before H6b stay hidden, in the thread and as the list preview. Nothing is deleted.
+const isVisible = (message: DemoRow) => message.message_kind !== 'Booking Update' || parseBookingEvent(message.text) !== null
 async function visibleMessages(chatSessionId: string): Promise<DemoRow[]> {
-  return (await orderedMessages(chatSessionId)).filter(message => message.message_kind !== 'Booking Update')
+  return (await orderedMessages(chatSessionId)).filter(isVisible)
+}
+
+/**
+ * H19: what the cards of one page need to know NOW (buttons follow the current state, not the state when the message was sent):
+ * the state of each booking named by an event card, and the booking made from each request card. Two keyed reads at most
+ * (WHERE booking_id = ANY(…), WHERE source_request_message_id = ANY(…)), only when the page holds such cards: no table scan.
+ */
+async function cardContext(page: readonly DemoRow[]): Promise<{ states: Map<string, BookingState>; madeFrom: Map<string, string> }> {
+  const repository = demoRepository()
+  const bookingIds = [...new Set(page.filter(m => m.message_kind === 'Booking Update' && m.booking_id).map(m => m.booking_id))]
+  const requestIds = page.filter(m => m.message_kind === 'Quote Request' && parseBookingRequest(m.text)).map(m => m.message_id)
+  const [bookings, linked] = await Promise.all([
+    bookingIds.length ? repository.where('bookings', { booking_id: bookingIds }) : Promise.resolve([] as DemoRow[]),
+    requestIds.length ? repository.where('bookings', { source_request_message_id: requestIds }) : Promise.resolve([] as DemoRow[]),
+  ])
+  return {
+    states: new Map(bookings.map(row => [row.booking_id, { status: row.status, paid_reported: !!row.paid_reported_at, hold_expires_at: row.hold_expires_at }])),
+    madeFrom: new Map(linked.map(row => [row.source_request_message_id, row.booking_id])),
+  }
 }
 
 async function attachmentsOf(messageId: string) {
@@ -201,8 +231,15 @@ async function attachmentsOf(messageId: string) {
   })))
 }
 
-async function historyItem(message: DemoRow) {
+async function historyItem(message: DemoRow, context: Awaited<ReturnType<typeof cardContext>> = { states: new Map(), madeFrom: new Map() }) {
+  const bookingState = message.message_kind === 'Booking Update' ? context.states.get(message.booking_id) : undefined
+  const requestCard = message.message_kind === 'Quote Request' && parseBookingRequest(message.text) !== null
+  const cards: { booking_state?: BookingState; request_booking_id?: string } = {
+    ...(bookingState ? { booking_state: bookingState } : {}), // H19: current state of the booking of an automatic card
+    ...(requestCard ? { request_booking_id: context.madeFrom.get(message.message_id) ?? '' } : {}), // H19: booking made from a request card
+  }
   return {
+    ...cards,
     message_id: message.message_id,
     message_kind: message.message_kind,
     text: message.text,
@@ -243,7 +280,7 @@ export async function getChatHistory(session: SessionContext, chatSessionId: str
   const result: ChatHistory = {
     chat_session_id: chat.chat_session_id,
     chat_status: chat.status as 'Active' | 'Closed',
-    message_history: await Promise.all(page.map(historyItem)),
+    message_history: await (async () => { const context = await cardContext(page); return Promise.all(page.map(message => historyItem(message, context))) })(),
     has_more_messages: start > 0,
   }
   // spec-IAC #34: who closed a Closed Chat and when.

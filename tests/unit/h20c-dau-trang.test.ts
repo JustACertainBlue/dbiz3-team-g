@@ -69,7 +69,8 @@ describe('H20c | top of the workshop page and the experience detail page', () =>
       const top = head(await pages[name]())
       expect(top).not.toContain('v3p-mark')
       expect(top).not.toContain(`>${view.initials}<`)
-      expect(top).toMatch(new RegExp(`<div class="v3p-head__who"><div><h1 class="v3d-h1 v3p-h1">${view.name}</h1><p class="v3d-provider">${view.address}</p></div></div>`))
+      // H20d (13/12): the address line now starts with MapPin and the "Làng …" link (tests/unit/h20d-dau-trang-lech-link-lang.test.ts).
+      expect(top).toMatch(new RegExp(`<div class="v3p-head__who"><div><h1 class="v3d-h1 v3p-h1">${view.name}</h1><p class="v3d-provider"><svg[^>]*>[\\s\\S]*?</svg><span><a [^>]*>${view.villageTitle}</a> · ${view.address}</span></p></div></div>`))
     })
   }
 

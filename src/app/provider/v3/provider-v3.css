@@ -106,8 +106,11 @@ div.pv3-cal__day { cursor: default; } .pv3-cal__day:disabled { cursor: default; 
 .pv3-lock__in > * { pointer-events: none; opacity: .5; }
 .pv3-lock--plain > .pv3-lock__in > * { opacity: 1; }
 .v3p-head__acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.v3d-titlebar--preview { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-.v3d-titlebar--preview > .v3d-titleside { align-self: flex-end; }
+/* H20d: two classes, so these beat explore-v3.css `.v3d-titlebar` (align-items: flex-end) whatever order Next loads the files in
+   (a client navigation from a page with only provider-v3.css appends explore-v3.css after it). */
+.v3d-titlebar.v3d-titlebar--preview { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.v3d-titlebar.v3d-titlebar--preview > .v3d-tb__row, .v3d-titlebar.v3d-titlebar--preview > .v3d-provider { align-self: stretch; justify-content: flex-start; }
+.v3d-titlebar.v3d-titlebar--preview > .v3d-titleside { align-self: flex-end; }
 /* H20 (design 12/12, screen 14): name left, status chip + pencil right on the same row; they wrap under the name on a narrow screen. */
 .v3d-tb__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .v3d-tb__row > .v3d-h1 { min-width: 0; margin: 0 auto 0 0; }

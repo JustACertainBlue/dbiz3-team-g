@@ -120,7 +120,8 @@ describe('H18b | both page.tsx render through ProviderProfileBody', () => {
 
   it('the explore page keeps its data loading; the preview page keeps its owner check and the legacy fallback', () => {
     const explore = read(EXPLORE_PAGE)
-    expect(explore).toContain('const seed = await loadExploreRuntime()')
+    // H24 (#383): catalog and session are read in parallel; H18b keeps that.
+    expect(explore).toContain('const [seed, session] = await Promise.all([loadExploreRuntime(), currentServerSession()])')
     expect(explore).toContain('providerView(seed, params.id, viewer, now, paymentsEnabled(), { date: query.date, guests: query.guests })')
     expect(explore).toContain('if (!view) notFound()')
     const preview = read(PREVIEW_PAGE)

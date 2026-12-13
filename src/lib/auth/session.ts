@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { DEMO_SESSION_COOKIE, demoSessionFor, demoSessionFromRequest, type ActorSession } from './demo-session'
-import { productSessionFromRequest, accountNeedsPasswordChange } from './product-session'
+import { productSessionAccountFromRequest, needsPasswordChange } from './product-session'
 import { demoRepository } from '../db/application-store'
 
 export type AuthRole = 'ADMIN' | 'Tour_Agency' | 'Local_Provider'
@@ -78,9 +78,11 @@ export async function demoSessionContextFor(key: string | null | undefined): Pro
 }
 
 export async function sessionContextFromRequest(request: NextRequest | Request): Promise<SessionContext> {
-  const productSession = (await productSessionFromRequest(request))
-  if (productSession) {
-    const mustChangePassword = (await accountNeedsPasswordChange(productSession.userId))
+  // H24: one user_accounts read per request (the row the session was checked against), not three.
+  const found = (await productSessionAccountFromRequest(request))
+  if (found) {
+    const productSession = found.identity
+    const mustChangePassword = needsPasswordChange(found.account)
     const path = new URL(request.url).pathname
     if (mustChangePassword && !['/api/auth/change-password', '/api/auth/session', '/api/auth/logout'].includes(path)) return (await sessionContextFor(demoSessionFor('guest')))
     return { ...(await sessionContextFor(productSession)), mustChangePassword }

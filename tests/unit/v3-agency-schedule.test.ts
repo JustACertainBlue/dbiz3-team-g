@@ -8,25 +8,26 @@ const row = (booking_id: string, start: string, status: string, extra: Record<st
 })
 const rows = [
   row('h1', '2026-11-24T09:00:00', 'On hold'), row('b1', '2026-12-03T09:00:00', 'Booked'), row('b2', '2026-11-24T14:00:00', 'Booked'),
+  row('b3', '2026-11-24T08:00:00', 'Booked'), row('d2', '2026-11-24T07:00:00', 'Completed'), row('b4', '2026-11-26T10:00:00', 'Booked'),
   row('d1', '2026-10-28T08:00:00', 'Completed'), row('c1', '2026-11-25T09:00:00', 'Cancelled'),
 ]
 
 describe('scheduleModel', () => {
-  const model = scheduleModel(rows as never, '2026-11', '2026-11-17')
-  it('summary: upcoming = On hold + Booked from today on; pending = On hold', () => {
-    expect(model.summary).toEqual({ upcoming: 3, pending: 1 })
+  const model = scheduleModel(rows as never, '2026-11', '2026-11-25')
+  it('summary: upcoming = non-completed tours in the displayed month regardless of past/future', () => {
+    expect(model.summary).toEqual({ upcoming: 4, pending: 1 })
   })
   it('November 2026 starts on a Sunday: 6 blanks (Monday first), 30 days, title Tháng 11/2026', () => {
     expect(model.title).toBe('Tháng 11/2026'); expect(model.leading).toBe(6); expect(model.days).toHaveLength(30)
   })
   it('day states: hold beats booked on the same day; past days are past; empty days are none; cancelled is hidden', () => {
     const state = (day: number) => model.days[day - 1].state
-    expect(state(24)).toBe('hold'); expect(state(16)).toBe('past'); expect(state(18)).toBe('none'); expect(state(25)).toBe('none')
+    expect(state(24)).toBe('hold'); expect(state(16)).toBe('past'); expect(state(27)).toBe('none'); expect(state(25)).toBe('none')
     expect(model.days[23].bookingId).toBe('h1')
   })
-  it('events of the month: sorted by start, no cancelled, with weekday and time range', () => {
-    expect(model.events.map(event => event.bookingId)).toEqual(['h1', 'b2'])
-    expect(model.events[0]).toMatchObject({ weekday: 'Thứ Ba', day: '24', time: '09:00 – 10:00', state: 'hold' })
+  it('events of the month: sorted by date desc, then status (hold > booked > done), then start time asc', () => {
+    expect(model.events.map(event => event.bookingId)).toEqual(['b4', 'h1', 'b3', 'b2', 'd2'])
+    expect(model.events[1]).toMatchObject({ weekday: 'Thứ Ba', day: '24', time: '09:00 – 10:00', state: 'hold' })
   })
   it('a past completed trip shows as done in its own month', () => {
     const october = scheduleModel(rows as never, '2026-10', '2026-11-17')

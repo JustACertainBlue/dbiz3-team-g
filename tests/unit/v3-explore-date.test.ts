@@ -26,6 +26,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { localTodayYmd, PAST_DATE_ERROR, validateFutureDate } from '@/lib/explore/date'
+import { hanoiDate } from '@/lib/booking/clock'
 import SearchBar from '@/app/explore/v3/SearchBar'
 import SearchPage from '@/app/explore/search/page'
 import ExperienceEntry from '@/app/explore/experiences/[id]/page'
@@ -44,6 +45,7 @@ describe('shared explore date helper (Guest + Agency)', () => {
     sessionAgencyId = 'ag-1'
     const searchHtml = renderToStaticMarkup(await SearchPage({ searchParams: { q: 'gốm', date: '2099-01-15' } }))
     expect(searchHtml).toContain('value="2099-01-15"')
+    expect(searchHtml).toContain('Cho ngày Thứ Năm 15/01/2099')
     expect(searchHtml).not.toContain('v3-seg--err')
     expect(searchHtml).not.toContain(PAST_DATE_ERROR)
 
@@ -98,7 +100,7 @@ describe('SearchBar and detail page date validation', () => {
     expect(html).not.toContain('2005-07-14')
     expect(html).not.toContain('14/07/2005')
     expect(html).not.toContain('Lịch ngày 14/07')
-    expect(html).toContain(`min="${localTodayYmd()}"`)
+    expect(html).toContain(`min="${hanoiDate(Date.now())}"`)
   })
 
   it.each([

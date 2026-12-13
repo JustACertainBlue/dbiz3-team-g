@@ -116,7 +116,7 @@ export default function AddExperiencePage({
   }
   const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); if (!saving) void save() }
 
-  if (!sessionReady) return <div className="prf-container" style={{ padding: '3rem' }}>Đang tải phiên demo…</div>
+  if (!sessionReady) return <div className="prf-container" style={{ padding: '3rem' }}>Đang tải…</div>
   const isLocalProvider = authorized
 
   return (

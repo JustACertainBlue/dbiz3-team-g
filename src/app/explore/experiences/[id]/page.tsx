@@ -20,15 +20,14 @@ type Params = Record<string, string | string[] | undefined>;
 
 // UI v3 Đợt 1: DSC033 Tour Agency = mockup 04, DSC124 Guest = mockup 23 (human decisions 2026-11-18 #3, #4, #5, #9, #10).
 export default async function ExperienceEntry({ params, searchParams }: { params: { id: string }; searchParams: Params }) {
-  const seed = await loadExploreRuntime();
-  const session = await currentServerSession();
+  // H24: catalog, session and slots are independent; read them in parallel.
+  const [seed, session, slotData] = await Promise.all([loadExploreRuntime(), currentServerSession(), loadExperienceSlots()]);
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true);
   const isAgency = viewer.kind === 'agency';
   const rawQuery = parseSearch(searchParams);
   const today = localTodayYmd();
   const dateState = validateFutureDate(rawQuery.date, today);
   const query = dateState.error ? { ...rawQuery, date: '' } : rawQuery;
-  const slotData = await loadExperienceSlots();
   const view = detailView(seed, params.id, viewer, { date: query.date, guests: query.guests }, slotData, paymentsEnabled());
   if (!view) notFound();
   const slots = slotRows(seed, slotData, view.id, query.date, query.guests);

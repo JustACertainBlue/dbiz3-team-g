@@ -5,6 +5,7 @@ import type { NextRequest } from 'next/server'
 import { DEMO_IDENTITIES, type DemoSession } from './demo-session'
 import { demoRepository } from '../db/application-store'
 import { verifyPassword } from './password'
+import type { DemoRow } from '../demo/types'
 
 export const PRODUCT_SESSION_COOKIE = 'hab_session'
 export const PRODUCT_SESSION_TTL_SECONDS = 60 * 60 * 12
@@ -20,9 +21,10 @@ export function hashProductSessionToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
 }
 
-async function identityForUser(userId: string): Promise<DemoSession | undefined> {
+// H24: `loaded` is the account row the caller already read in this request (one user_accounts read instead of three).
+async function identityForUser(userId: string, loaded?: DemoRow): Promise<DemoSession | undefined> {
   const repo = demoRepository()
-  const account = (await repo.where('user_accounts', { user_id: userId }))[0]
+  const account = loaded ?? (await repo.where('user_accounts', { user_id: userId }))[0]
   if (!account) return undefined
   const role = account.role_code
   if (role === 'Tour_Agency' && account.account_status !== 'Approved') return undefined
@@ -123,6 +125,11 @@ export async function authenticateAccount(email: string, password: string, remem
 }
 
 export async function productSessionFromRequest(request: NextRequest | Request): Promise<DemoSession | null> {
+  return (await productSessionAccountFromRequest(request))?.identity ?? null
+}
+
+/** The product session and the account row it was checked against (H24: callers reuse the row instead of reading it again). */
+export async function productSessionAccountFromRequest(request: NextRequest | Request): Promise<{ identity: DemoSession; account: DemoRow } | null> {
   const token = cookieValue(request, PRODUCT_SESSION_COOKIE)
   if (!token) return null
   const session = (await demoRepository().where('sessions', { token_hash: hashProductSessionToken(token) }))
@@ -131,7 +138,8 @@ export async function productSessionFromRequest(request: NextRequest | Request):
   const account = (await demoRepository().where('user_accounts', { user_id: session.user_id }))[0]
   if (!account || !['Active', 'Approved'].includes(account.account_status)) return null
   if (session.role_context !== account.role_code) return null
-  return (await identityForUser(session.user_id)) ?? null
+  const identity = await identityForUser(session.user_id, account)
+  return identity ? { identity, account } : null
 }
 
 export async function revokeProductSession(request: NextRequest | Request): Promise<boolean> {
@@ -152,5 +160,10 @@ export async function workspacePath(identity: DemoSession): Promise<string> {
 
 export async function accountNeedsPasswordChange(userId: string | null): Promise<boolean> {
   const row = userId && (await demoRepository().where('user_accounts', { user_id: userId }))[0]
+  return needsPasswordChange(row || undefined)
+}
+
+/** The password-change gate on an account row already read. */
+export function needsPasswordChange(row: DemoRow | undefined): boolean {
   return Boolean(row && row.must_change_password === 'true' && !row.password_hash.includes('seedhash'))
 }

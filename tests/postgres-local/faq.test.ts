@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Pool } from 'pg'
 import { localPgEnabled, LOCAL_PG_URL, openLocalPg, type LocalPg } from '../helpers/local-pg'
+import { contentPayload, emptyContentForm } from '@/lib/prf/experience-content-form'
 import { createDbClient } from '@/lib/db/client'
 import { AsyncPostgresStore } from '@/lib/db/async-store'
 import { withApplicationStore } from '@/lib/db/application-store'
 import { DEMO_IDENTITIES } from '@/lib/auth/demo-session'
 import { sessionContextFor } from '@/lib/auth/session'
 import { getProviderProfile, updateProviderProfile } from '@/lib/prf/provider-service'
-import { getExperienceById, updateExperience } from '@/lib/prf/experience-service'
+import { createExperience, getExperienceById, updateExperience } from '@/lib/prf/experience-service'
 
 // Xưởng H15 on a LOCAL PostgreSQL migrated with 20261209110000: faq (jsonb) on provider_profiles and experiences, the undo, the CHECK constraints,
 // and the strings the service writes as hab_app. Run: HAB_LOCAL_PG_URL=postgresql://me@localhost:5432/hab_tmp_h15 npm run test:postgres:local
@@ -102,5 +103,18 @@ describe.skipIf(!localPgEnabled())('faq through the application store as hab_app
     await expect(asApp(() => updateExperience(EXPERIENCE, session as never, { faq: [{ q: 'A?', a: '' }] } as never))).rejects.toMatchObject({ statusCode: 400 })
     await asApp(() => updateExperience(EXPERIENCE, session as never, { faq: [] } as never))
     expect((await admin(`SELECT faq FROM experiences WHERE experience_id=$1`, [EXPERIENCE]))[0].faq).toEqual([])
+  })
+
+  it('H22: a new experience created from the add page without any question has faq SQL NULL', async () => {
+    await pg.reseed()
+    const session = await owner()
+    const image = (category: string) => ({ url: `https://img.test/${category}.jpg`, category, media_type: 'image/jpeg', file_size_bytes: 1_000_000, width_px: 1920, height_px: 1080 })
+    const created = await asApp(() => createExperience(session as never, {
+      name: 'Trải nghiệm chưa có hỏi đáp', description: 'Tạo mới mà không thêm câu hỏi thường gặp nào.', category: 'Workshop/Hands-on',
+      duration_minutes: 90, price_per_person: 200000, max_participants: 10, notice_period_hours: 24, slots: [{ start: '09:00' }],
+      images: [image('Activity'), image('Space'), image('Product')], ...contentPayload(emptyContentForm()),
+    } as never))
+    const rows = await admin(`SELECT faq IS NULL AS is_null FROM experiences WHERE experience_id=$1`, [created.experience_id])
+    expect(rows).toEqual([{ is_null: true }])
   })
 })

@@ -74,7 +74,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
       <div className="v3x-hero__in">
         {isAgency && person && <p className="v3x-hero__eb">Chào {person},</p>}
         {isAgency
-          ? <h1 className="v3x-hero__h">Đoàn tiếp theo của bạn<br />muốn làm nghề gì?</h1>
+          ? <h1 className="v3x-hero__h">Bạn muốn khám phá<br />làng nghề nào?</h1>
           : <h1 className="v3x-hero__h">Tự tay làm nghề<br />cùng nghệ nhân làng</h1>}
         <p className="v3x-hero__sub">{isAgency ? 'Tìm theo nghề, ngày đi và số khách. Giá từng trải nghiệm hiện ngay trên kết quả.' : 'Gốm, lụa, nón lá, mây tre… cho đoàn khách của bạn, đặt thẳng với xưởng.'}</p>
         <Link className="v3x-hero__btn" href="/villages">Khám phá làng nghề</Link>

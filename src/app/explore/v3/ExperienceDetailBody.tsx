@@ -41,6 +41,8 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
   const providerHref = preview ? `/provider/${view.providerId}` : `/explore/providers/${view.providerId}`
   const providerLink = <Link className="v3-wlink" href={providerHref}>{providerName}</Link>
   const plainProviderLink = <Link className="v3-wlink v3-wlink--plain" href={providerHref}>{providerName}</Link>
+  // H18b: the owner box ("Chủ <Xưởng …>") without underline; links inside sentences keep providerLink.
+  const ownerProviderLink = <Link className="v3-wlink v3-wlink--noline" href={providerHref}>{providerName}</Link>
   const providerLineNode = <>{plainProviderLink}{placeParts.length > 0 && ` · ${placeParts.join(' · ')}`}</>
   const groupTitle = view.group.guests ? `Gợi ý cho đoàn ${view.group.guests} khách của bạn` : 'Gợi ý cho đoàn của bạn'
   const titleSide = <div className="v3d-titleside">
@@ -64,7 +66,7 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
         {view.images.length > 0 && <Gallery images={view.images} alt={view.name} maxWidth={804} keepOrder />}
         <aside className="v3d-side">
           <div className="v3-card v3d-owner">
-            <div className="v3d-owner__who"><span className="v3d-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title.startsWith(`Chủ ${providerName}`) ? <>Chủ {providerLink}{view.owner.title.slice(`Chủ ${providerName}`.length)}</> : view.owner.title}</p></div></div>
+            <div className="v3d-owner__who"><span className="v3d-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title.startsWith(`Chủ ${providerName}`) ? <>Chủ {ownerProviderLink}{view.owner.title.slice(`Chủ ${providerName}`.length)}</> : view.owner.title}</p></div></div>
             {view.owner.phone && <p className="v3d-owner__phone">Điện thoại <span className="v3-tnum">{view.owner.phone}</span></p>}
             {isAgency ? lock(<ChatButton experienceId={view.id} />) : <Link className="hab-btn hab-btn--secondary hab-btn--sm" href={`/explore/providers/${view.providerId}`}>Xem hồ sơ xưởng</Link>}
           </div>

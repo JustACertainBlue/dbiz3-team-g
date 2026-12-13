@@ -3,7 +3,7 @@ import { demoRepository } from '../db/application-store'
 import type { BatchOperation, DemoRow } from '../demo/types'
 import { findActivePairChat, newPairChatOperations, nextSentAt, pairUserIds } from '../iac/chat-pairs'
 import { hanoiClock } from '../time/hanoi-time'
-import { encodeBookingEvent, type BookingEventChange, type BookingEventKind } from './booking-event-card'
+import { encodeBookingEvent, eventVisibleTo, type BookingEventChange, type BookingEventKind } from './booking-event-card'
 import { snapshotTerms } from './booking-terms'
 
 // H19 B (decision of Khánh Linh 12/12; deviation row 54 reverses row 44 of H6b): every booking event writes ONE chat message.
@@ -16,6 +16,7 @@ import { snapshotTerms } from './booking-terms'
 //    paid only while paid_reported_at is empty); the audit_logs id for an edit (one audit row per real edit).
 //  - Chat: the pair's Active chat; none (never chatted, or the chat was Closed) → a new Active chat, source 'Booking' (Q1).
 //  - Unread: +1 for the other side, never for whoever caused it; the hold expiry has no author: +1 for both sides (Q2).
+//    H23: the hold reminder has no author either, but is for the Tour Agency only: +1 for the agency, +0 for the workshop.
 //  - Kind 'Booking Update' (allowed by chat_message_kind_chk; no schema change) with the JSON of booking-event-card.ts as text.
 //    Old plain-text Booking Update rows stay hidden (chat-service.ts); nothing is written for bookings made before H19.
 
@@ -88,7 +89,9 @@ export async function bookingEventOperations(input: BookingEventInput): Promise<
   })
 
   const system = !input.actorUserId
-  const recipients = system ? [users.agencyUserId, users.providerUserId] : [input.actorUserId === users.providerUserId ? users.agencyUserId : users.providerUserId]
+  const recipients = system
+    ? [users.agencyUserId, ...(eventVisibleTo(event, 'provider') ? [users.providerUserId] : [])]
+    : [input.actorUserId === users.providerUserId ? users.agencyUserId : users.providerUserId]
   const instant = new Date(Date.parse(input.at)).toISOString() // IAC sent_at format (issue #66)
   const message = (chatId: string, sentAt: string): DemoRow => ({
     message_id: messageId, chat_session_id: chatId, sender_user_id: input.actorUserId, text, message_kind: 'Booking Update',

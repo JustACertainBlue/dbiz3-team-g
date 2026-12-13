@@ -54,7 +54,6 @@ export default async function ProviderDashboardPage({ params }: { params: { prov
   const received = receivedViaQr({ bookings: own, history }, id, today.slice(0, 7))
   return <main className="pv3-page pv3-h5">
     <div className="pv3-h5-head"><h1 className="pv3-h5-h1">{name ? `Chào ${name}` : 'Tổng quan xưởng'}</h1>
-      <Link className="pv3-h5-ghost" href={`/provider/${id}`}>Xem hồ sơ xưởng</Link>
       <Link className="pv3-h5-primary" href={`/provider/${id}/bookings/new`}>{svg(<path d="M12 5v14M5 12h14" />, 16, 2)}Tạo đặt chỗ</Link></div>
     {revision && <p className="pv3-notice" role="status"><strong>UBND yêu cầu bổ sung hồ sơ:</strong> {revision.revision_comments} <Link className="pv3-link" href={`/provider/${id}/edit`}>Cập nhật hồ sơ ›</Link></p>}
     {banner && <div className="pv3-h5-hold" role="status">{svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16h.01" /></>)}

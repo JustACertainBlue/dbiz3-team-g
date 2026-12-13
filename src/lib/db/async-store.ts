@@ -174,6 +174,11 @@ export class AsyncPostgresStore {
     const table=await this.table('bookings')
     return(await this.database.query(`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at<=$1${providerId?' AND provider_id=$2':''}`,providerId?[at.toISOString(),providerId]:[at.toISOString()])).rows.map(legacyRow)
   }
+  /** H23 hold reminder: only the On hold rows whose hold ends in (from, to] and have no payment report leave the database. Same index as dueHolds (bookings_status_hold_expires_idx). */
+  async holdsEndingBetween(from:Date,to:Date):Promise<DemoRow[]> {
+    const table=await this.table('bookings')
+    return(await this.database.query(`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at>$1 AND hold_expires_at<=$2 AND paid_reported_at IS NULL`,[from.toISOString(),to.toISOString()])).rows.map(legacyRow)
+  }
  /** Approved Tour Agencies by name: ILIKE (% _ \\ in the text are plain characters), ORDER BY name, LIMIT; only two columns leave the database. */
   async activeAgencies(text:string,limit:number):Promise<DemoRow[]> {
     if(!Number.isInteger(limit)||limit<1||limit>100)throw new Error('Invalid limit')

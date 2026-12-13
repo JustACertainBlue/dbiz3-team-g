@@ -1,5 +1,5 @@
 // UI v3 Đợt 1, screen 02 /explore/search (human decision 2026-11-18 #1; deviation from spec-EXP Q8/Q11 recorded in
-// docs/build/ui-v3-spec-deviations.md #2). Keyword without diacritics over experience name, craft label and village;
+// docs/build/ui-v3-spec-deviations.md #2). Keywords match exact Vietnamese accents when present and allow folded input without marks;
 // guests → max_participants >= guests; date → lib/explore/availability.ts; filters, sort and pagination as mockup 02.
 import type { CsvRow, ExploreSeed, Viewer } from './catalog'
 import { eligibleRows } from './catalog'
@@ -111,12 +111,24 @@ export function resultView(seed: ExploreSeed, row: Row, query: Pick<SearchQuery,
 }
 
 const PLACE_PREFIX_RE = /^(?:lang nghe|lang|xa|phuong|thi tran|huyen|quan|thi xa)\s+/
-const PLACE_BOUNDARY_PREFIX = '(?:(?:lang|huyen|quan|xa|phuong|thi tran|thon|o|tai)\\s+)?'
+const PLACE_PREFIXES = [[], ['lang', 'nghe'], ['lang'], ['huyen'], ['quan'], ['xa'], ['phuong'], ['thi', 'tran'], ['thon'], ['o'], ['tai']]
 
-const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const normalizeSearch = (value: string) => foldText(value).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
-const hasWordPhrase = (haystack: string, phrase: string) =>
-  Boolean(haystack && phrase && new RegExp(`(?:^|\\s)${escapeRegex(phrase)}(?=\\s|$)`).test(haystack))
+const exactWords = (value: string) => value.normalize('NFC').toLocaleLowerCase('vi').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).filter(Boolean)
+
+interface QueryWord { value: string; folded: string; accented: boolean }
+const queryWords = (value: string): QueryWord[] => exactWords(value).map(word => {
+  const folded = normalizeSearch(word)
+  return { value: word, folded, accented: folded !== word }
+})
+const matchesQueryWord = (candidate: string, query: QueryWord) => query.accented ? candidate === query.value : normalizeSearch(candidate) === query.folded
+const hasQueryToken = (value: string, query: QueryWord) => exactWords(value).some(word => matchesQueryWord(word, query))
+const hasQueryPhrase = (value: string, query: QueryWord[]) => {
+  if (!query.length) return false
+  const words = exactWords(value)
+  return words.some((_, start) => start + query.length <= words.length
+    && query.every((term, offset) => matchesQueryWord(words[start + offset], term)))
+}
 
 function collectPlacePhrases(rows: Row[]): string[] {
   const seen = new Set<string>()
@@ -132,35 +144,47 @@ function collectPlacePhrases(rows: Row[]): string[] {
   return [...seen].sort((a, b) => b.split(' ').length - a.split(' ').length || b.length - a.length)
 }
 
-function splitSearchQuery(rawQuery: string, placePhrases: string[]): { locationTerms: string[]; craftQuery: string } {
-  let remaining = normalizeSearch(rawQuery)
-  const locationTerms: string[] = []
+function splitSearchQuery(rawQuery: string, placePhrases: string[]): { locationTerms: QueryWord[][]; craftTokens: QueryWord[] } {
+  const remaining = queryWords(rawQuery)
+  const locationTerms: QueryWord[][] = []
   for (const phrase of placePhrases) {
-    const re = new RegExp(`(?:^|\\s)${PLACE_BOUNDARY_PREFIX}${escapeRegex(phrase)}(?=\\s|$)`, 'g')
-    if (re.test(remaining)) {
-      locationTerms.push(phrase)
-      remaining = remaining.replace(re, ' ').replace(/\s+/g, ' ').trim()
+    const phraseWords = normalizeSearch(phrase).split(' ').filter(Boolean)
+    let removed = true
+    while (removed) {
+      removed = false
+      for (let start = 0; start < remaining.length && !removed; start += 1) {
+        for (const prefix of PLACE_PREFIXES) {
+          const phraseStart = start + prefix.length
+          if (prefix.some((word, index) => remaining[start + index]?.folded !== word)) continue
+          const candidate = remaining.slice(phraseStart, phraseStart + phraseWords.length)
+          if (candidate.length !== phraseWords.length || candidate.some((word, index) => word.folded !== phraseWords[index])) continue
+          locationTerms.push(candidate)
+          remaining.splice(start, prefix.length + phraseWords.length)
+          removed = true
+          break
+        }
+      }
     }
   }
-  return { locationTerms, craftQuery: remaining }
+  return { locationTerms, craftTokens: remaining }
 }
 
-function scoreRow(row: Row, parsed: { locationTerms: string[]; craftQuery: string }): number {
-  const { locationTerms, craftQuery } = parsed
-  if (!locationTerms.length && !craftQuery) return 1
+function scoreRow(row: Row, parsed: { locationTerms: QueryWord[][]; craftTokens: QueryWord[] }): number {
+  const { locationTerms, craftTokens } = parsed
+  if (!locationTerms.length && !craftTokens.length) return 1
 
   const village = row.village as CsvRow
   const exp = row.experience as CsvRow
-  const primaryLoc = normalizeSearch([village.name, village.commune, village.ward, village.district].filter(Boolean).join(' '))
-  const addressLoc = normalizeSearch([exp.experience_location_address, row.version.location_address].filter(Boolean).join(' '))
+  const primaryLoc = [village.name, village.commune, village.ward, village.district].filter(Boolean).join(' ')
+  const addressLoc = [exp.experience_location_address, row.version.location_address].filter(Boolean).join(' ')
 
   let locPoints = 0
   let locMatchedCount = 0
   for (const term of locationTerms) {
-    if (hasWordPhrase(primaryLoc, term)) {
+    if (hasQueryPhrase(primaryLoc, term)) {
       locPoints += 25
       locMatchedCount += 1
-    } else if (hasWordPhrase(addressLoc, term)) {
+    } else if (hasQueryPhrase(addressLoc, term)) {
       locPoints += 10
       locMatchedCount += 1
     }
@@ -170,16 +194,16 @@ function scoreRow(row: Row, parsed: { locationTerms: string[]; craftQuery: strin
   let hasCraftMatch = false
   let craftPoints = 0
   let partialBonus = 0
-  if (craftQuery) {
-    const expName = normalizeSearch(exp.name ?? '')
-    const craftText = normalizeSearch([
+  if (craftTokens.length) {
+    const expName = exp.name ?? ''
+    const craftText = [
       rowCraft(row.version.craft_type, row.village, row.version.craft_name),
       craftLabel(row.version.craft_type ?? ''),
       row.version.craft_name ?? '',
       row.village.editorial_craft ?? '',
-    ].filter(Boolean).join(' '))
+    ].filter(Boolean).join(' ')
     const inclusions = parseInclusions(exp.inclusions)
-    const detailText = normalizeSearch([
+    const detailText = [
       exp.description,
       exp.category,
       exp.tags,
@@ -187,33 +211,34 @@ function scoreRow(row: Row, parsed: { locationTerms: string[]; craftQuery: strin
       parseHighlights(exp.highlights).map(item => `${item.title} ${item.sub}`).join(' '),
       ...(inclusions ? [...inclusions.included, ...inclusions.per_guest] : []),
       row.version.business_name,
-    ].filter(Boolean).join(' '))
-    const combined = [expName, craftText, detailText].filter(Boolean).join(' ')
-    const tokens = craftQuery.split(' ').filter(Boolean)
+    ].filter(Boolean).join(' ')
+    // Single-word searches use the experience name/craft only; generic prose like "có hướng dẫn" is too noisy.
+    const searchableDetails = craftTokens.length > 1 ? detailText : ''
+    const searchable = [expName, craftText, searchableDetails].filter(Boolean).join(' ')
 
-    if (hasWordPhrase(expName, craftQuery)) craftPoints += 40
-    if (hasWordPhrase(craftText, craftQuery)) craftPoints += 30
-    if (hasWordPhrase(detailText, craftQuery)) craftPoints += 15
+    if (hasQueryPhrase(expName, craftTokens)) craftPoints += 40
+    if (hasQueryPhrase(craftText, craftTokens)) craftPoints += 30
+    if (craftTokens.length > 1 && hasQueryPhrase(detailText, craftTokens)) craftPoints += 15
 
-    const matchedTokens = tokens.filter(token => hasWordPhrase(combined, token))
-    const allTokensHit = tokens.length > 0 && matchedTokens.length === tokens.length
+    const matchedTokens = craftTokens.filter(token => hasQueryToken(searchable, token))
+    const allTokensHit = craftTokens.length > 0 && matchedTokens.length === craftTokens.length
     if (allTokensHit) {
       craftPoints += 12
-      for (const token of tokens) {
-        if (hasWordPhrase(expName, token)) craftPoints += 6
-        else if (hasWordPhrase(craftText, token)) craftPoints += 4
+      for (const token of craftTokens) {
+        if (hasQueryToken(expName, token)) craftPoints += 6
+        else if (hasQueryToken(craftText, token)) craftPoints += 4
         else craftPoints += 2
       }
     } else if (matchedTokens.length > 0) {
       partialBonus = matchedTokens.reduce((sum, token) => (
-        sum + (hasWordPhrase(expName, token) ? 4 : hasWordPhrase(craftText, token) ? 3 : 1)
+        sum + (hasQueryToken(expName, token) ? 4 : hasQueryToken(craftText, token) ? 3 : 1)
       ), 0)
     }
 
     hasCraftMatch = craftPoints > 0 || allTokensHit
   }
 
-  if (locationTerms.length > 0 && craftQuery) {
+  if (locationTerms.length > 0 && craftTokens.length > 0) {
     if (hasLocationMatch && hasCraftMatch) return 1000 + locPoints + craftPoints
     if (hasLocationMatch || hasCraftMatch) return 100 + locPoints + craftPoints + partialBonus
     return 0

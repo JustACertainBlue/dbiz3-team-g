@@ -309,8 +309,8 @@ describe('H15 | FaqField (design 09)', () => {
 
 describe('H15 | public pages hide the section and its tab when the list is empty', () => {
   const pages = [
-    'src/app/provider/[providerId]/page.tsx',
-    'src/app/explore/providers/[id]/page.tsx',
+    // H18b: both workshop pages (/provider/[providerId] and /explore/providers/[id]) render ProviderProfileBody.
+    'src/app/explore/v3/ProviderProfileBody.tsx',
     'src/app/explore/experiences/[id]/page.tsx',
     'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx',
   ]
@@ -320,8 +320,8 @@ describe('H15 | public pages hide the section and its tab when the list is empty
       expect(source).toContain('hoi-dap')
       const tabLine = source.split('\n').find(line => line.includes("href: '#hoi-dap'") || line.includes('"#hoi-dap"')) ?? ''
       expect(tabLine, 'the tab must be conditional').toMatch(/faq\.length/)
-      // The workshop pages draw their own section; the three experience pages share ExperienceDetailBody (checked below).
-      if (path.includes('/providers/') || path === 'src/app/provider/[providerId]/page.tsx') expect(source.match(/faq\.length/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
+      // The workshop pages share ProviderProfileBody (tab + section); the three experience pages share ExperienceDetailBody (checked below).
+      if (path.endsWith('ProviderProfileBody.tsx')) expect(source.match(/faq\.length/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
     })
   }
   it('ExperienceDetailBody draws the FAQ section only when there are questions', () => {

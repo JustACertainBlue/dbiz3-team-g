@@ -45,8 +45,9 @@ describe('tab bar CSS', () => {
 
 describe('the five screens use the shared bar', () => {
   it.each([
-    'src/app/village/[villageId]/page.tsx', 'src/app/explore/experiences/[id]/page.tsx', 'src/app/explore/providers/[id]/page.tsx',
-    'src/app/provider/[providerId]/page.tsx', 'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx',
+    // H18b: 24 (/explore/providers/[id]) and 30 (/provider/[providerId]) through ProviderProfileBody.
+    'src/app/village/[villageId]/page.tsx', 'src/app/explore/experiences/[id]/page.tsx', 'src/app/explore/v3/ProviderProfileBody.tsx',
+    'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx',
   ])('%s', file => {
     const source = readFileSync(file, 'utf8')
     expect(source).toContain('<PageTabs ')

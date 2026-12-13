@@ -99,7 +99,7 @@ describe('screen 30 as a preview of 24', () => {
     const section = (await render()).match(/<section id="trai-nghiem"[\s\S]*?<\/section>/)?.[0] ?? ''
     const count = Number(section.match(/Trải nghiệm của xưởng \((\d+)\)/)?.[1])
     expect(section.includes('Xem tất cả trải nghiệm ›')).toBe(count > 3)
-    expect(readFileSync('src/app/provider/[providerId]/page.tsx', 'utf8')).toMatch(/showAllExperiences\(view\.experiences\.length\) && .*href=\{`\/provider\/\$\{id\}\/experiences`\}/)
+    expect(readFileSync('src/app/explore/v3/ProviderProfileBody.tsx', 'utf8')).toMatch(/showAllExperiences\(view\.experiences\.length\) && .*href=\{`\/provider\/\$\{id\}\/experiences`\}/)
   })
   // H6a (design 07/12): the e-mail in the contact card is never broken inside the address: one line, cut with "…", full address in the tooltip.
   it('the owner e-mail is one line cut with an ellipsis and carries the full address as its title', async () => {

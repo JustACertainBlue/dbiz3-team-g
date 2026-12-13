@@ -68,7 +68,8 @@ describe('H18 A3 | workshop page: only the published workshop images', () => {
     expect(providerView(none, 'p1', agency, NOW, false)!.images).toEqual([])
   })
   it('the workshop preview hides the empty gallery like the public page', () => {
-    const page = readFileSync('src/app/provider/[providerId]/page.tsx', 'utf8')
+    // H18b: the preview renders ProviderProfileBody, the same body as the public page.
+    const page = readFileSync('src/app/explore/v3/ProviderProfileBody.tsx', 'utf8')
     expect(page).toMatch(/view\.images\.length > 0 && <Gallery /)
   })
 })
@@ -117,8 +118,10 @@ describe('H18 B2 | revision waiting for UBND', () => {
     expect(pendingRevision(seed({ revision: 'Revision Required' }), 'p1')).toBe(false)
   })
   it('the workshop preview shows the banner only then, and the save toast says the change is in the waiting revision', () => {
+    // H18b: the page computes pendingRevision and passes it on; ProviderProfileBody draws the banner (preview only).
     const page = readFileSync('src/app/provider/[providerId]/page.tsx', 'utf8')
-    expect(page).toContain('Có thay đổi đang chờ UBND duyệt – trang công khai vẫn hiện bản cũ.')
+    const body = readFileSync('src/app/explore/v3/ProviderProfileBody.tsx', 'utf8')
+    expect(body).toContain('Có thay đổi đang chờ UBND duyệt – trang công khai vẫn hiện bản cũ.')
     expect(page).toMatch(/pendingRevision\(/)
     expect(readFileSync('src/app/provider/[providerId]/edit/page.tsx', 'utf8')).toContain('Thay đổi nằm trong bản chờ UBND duyệt')
   })

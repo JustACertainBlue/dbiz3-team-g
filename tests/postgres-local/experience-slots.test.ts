@@ -80,9 +80,14 @@ describe.skipIf(!localPgEnabled())('Xưởng E2 | experience_slots on PostgreSQL
     expect((await slotsOf(experience_id)).map(row => row.s)).toEqual(['09:00:00', '13:00:00'])
   })
 
+  // H22: this test sometimes went over vitest's default 5 s. Measured on 13/12 (hab_tmp_h22, machine under load): per run, reseed()
+  // took 3.1–11.3 s (TRUNCATE + reload of every seed CSV, no app lock involved), createExperience 0.1–1.9 s and the parallel
+  // edit + booking 0.17–1.8 s, every run one fulfilled and one rejected (no hang). The time is the 20 reseeds, not locks waiting
+  // on each other, so the limit is per run (15 s each) instead of the 5 s default for the whole loop.
+  const RUNS = Number(process.env.HAB_CONCURRENCY_RUNS ?? 20)
   it('edit and booking on the same slot, in parallel on real connections: never a booking at a deleted slot', async () => {
     const session = await owner()
-    for (let run = 0; run < Number(process.env.HAB_CONCURRENCY_RUNS ?? 20); run += 1) {
+    for (let run = 0; run < RUNS; run += 1) {
       await pg.reseed()
       await admin(`INSERT INTO chat_sessions (chat_session_id,agency_id,provider_id,source,status,started_at,closed_at,closed_by)
         VALUES ('f0f0f0f0-0000-4000-8000-000000000001',$1,$2,'Explore','Closed','2026-09-01T08:00:00+07:00','2026-09-02T08:00:00+07:00','ac233721-7dd3-5466-941b-dc7d5d1b0bfa')`, [AGENCY_ID, PROVIDER_ID])
@@ -100,7 +105,7 @@ describe.skipIf(!localPgEnabled())('Xưởng E2 | experience_slots on PostgreSQL
       const slotStays = (await slotsOf(experience_id)).some(row => row.s === '09:00:00')
       if (booked) expect(slotStays, `run ${run}: booking without its slot`).toBe(true)
     }
-  })
+  }, RUNS * 15_000)
 
   it('without the write grant (undo): create answers 503 with a clear message and leaves no experience behind; edit answers 503 too', async () => {
     await pg.reseed()

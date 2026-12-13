@@ -28,10 +28,10 @@ const addBooking = (id: string, daysAhead: number, time: string, status: 'On hol
 
 describe('DSH018 | stats and removed blocks', () => {
   beforeEach(() => demoRepository().reset())
-  it('shows three equal stat cells and neither "Cần bạn xử lý" nor "Ngày đã chọn"', async () => {
+  it('shows three equal stat cells, NGÀY ĐÃ CHỌN, and no "Cần bạn xử lý"', async () => {
     const html = await render()
     expect(html).not.toContain('Cần bạn xử lý')
-    expect(html).not.toContain('NGÀY ĐÃ CHỌN')
+    expect(html).toContain('NGÀY ĐÃ CHỌN')
     // Design 07/12 (Xưởng H5): labels renamed, see h5-tong-quan.test.ts. Old → new: "Đoàn sắp tới (30 ngày)" → "Đoàn trong 30 ngày tới",
     // "Đã nhận qua QR tháng N" → "Đã nhận tiền", "Trải nghiệm đang hiển thị" → "Trải nghiệm đang hiện", class pv3-stat → pv3-h5-stat.
     expect(html).toContain('Đoàn trong 30 ngày tới')
@@ -39,35 +39,39 @@ describe('DSH018 | stats and removed blocks', () => {
     expect(html).toContain('Trải nghiệm đang hiện')
     expect([...html.matchAll(/class="pv3-h5-stat"/g)]).toHaveLength(3)
   })
-  it('has no link to /schedule ("Xem lịch đầy đủ" removed) but keeps Create booking, the pencil and the profile', async () => {
+  it('has no link to /schedule ("Xem lịch đầy đủ" removed) and no /edit shortcut, while keeping Create booking', async () => {
     const html = await render()
     const hrefs = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1])
     expect(html).not.toContain('Xem lịch đầy đủ')
     expect(hrefs.filter(h => h.endsWith('/schedule'))).toEqual([])
     expect(hrefs).toContain(`/provider/${BAT_TRANG}/bookings/new`)
-    expect(hrefs).toContain(`/provider/${BAT_TRANG}/edit`)
+    expect(hrefs).not.toContain(`/provider/${BAT_TRANG}/edit`)
   })
 })
 
-describe('DSH018 | "Đoàn sắp tới"', () => {
+describe('DSH018 | "Các đoàn trong tháng"', () => {
   beforeEach(() => demoRepository().reset())
-  it('empty: one sentence and no rows', async () => {
+  it('empty: shows empty state when no bookings exist in the displayed month, plus history link (without edit shortcut)', async () => {
     const html = await render()
-    expect(html).toContain('Đoàn sắp tới<a ')
-    expect(html).toContain('Chưa có đoàn sắp tới.')
+    expect(html).toContain('Các đoàn trong tháng')
+    expect(html).toContain(`href="/provider/${BAT_TRANG}/bookings"`)
+    expect(html).toContain('Lịch sử đặt chỗ ›')
+    expect(html).not.toContain(`href="/provider/${BAT_TRANG}/edit"`)
   })
-  it('lists at most 5 upcoming groups with date, time, experience, company, guests, payment label and detail link, then the history link', async () => {
-    for (let i = 1; i <= 6; i++) addBooking(`up-${i}`, i + 1, '09:30', i % 2 ? 'On hold' : 'Booked', 4 + i)
+  it('lists all monthly groups (>5) with date, time, experience, company, guests, payment label and detail link', async () => {
+    const today = hanoiDate(Date.now())
+    const day = Number(today.slice(8, 10))
+    const offset = day <= 15 ? 1 : -1
+    for (let i = 1; i <= 6; i++) addBooking(`up-${i}`, offset, `${String(7 + i).padStart(2, '0')}:30`, i % 2 ? 'On hold' : 'Booked', 4 + i)
     const html = await render()
-    const block = html.slice(html.indexOf('Đoàn sắp tới<a '), html.indexOf('pv3-h5-side')) // the cards only, not the calendar day links
-    expect([...block.matchAll(/href="\/provider\/[^"]+\/bookings\/up-\d"/g)]).toHaveLength(5)
-    expect(block).not.toContain('bookings/up-6')
-    expect(block).toContain('09:30')
-    expect(block).toContain('Chờ thanh toán')
-    expect(block).toContain('Đã thanh toán')
-    expect(block).toContain('5 khách')
-    expect(block).toContain(`href="/provider/${BAT_TRANG}/bookings"`)
-    expect(block).toContain('Lịch sử đặt chỗ ›') // was "Xem lịch sử đặt chỗ ›" below the list; now in the card title
+    const monthly = html.slice(html.indexOf('pv3-dcal-monthly'))
+    expect([...monthly.matchAll(/href="\/provider\/[^"]+\/bookings\/up-\d"/g)]).toHaveLength(6)
+    expect(monthly).toContain('08:30')
+    expect(monthly).toContain('Chờ thanh toán')
+    expect(monthly).toContain('Đã thanh toán')
+    expect(monthly).toContain('5 khách')
+    expect(monthly).toContain(`href="/provider/${BAT_TRANG}/bookings"`)
+    expect(monthly).toContain('Lịch sử đặt chỗ ›')
   })
 })
 

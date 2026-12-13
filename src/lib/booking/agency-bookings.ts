@@ -1,6 +1,7 @@
 import { filterAsync } from '@/lib/db/async-collections'
 import type { SessionLike } from '../auth/session'
 import { demoRepository } from '../db/application-store'
+import type { DemoRow } from '../demo/types'
 import { authorizeAgencyList } from './booking-access'
 import { hanoiDate, isQueryDate, systemClock, type Clock } from './clock'
 import { invalid } from './create-booking'
@@ -48,7 +49,12 @@ export async function listAgencyBookings(session: SessionLike, query: AgencyQuer
   await expireDueHolds(now)
 
   const repository = demoRepository()
-  const providerOf = async (providerId: string) => (await repository.where('provider_profiles', { provider_id: providerId }))[0]
+  // H24: each Provider is read once per call (keyed), not once per Booking.
+  const providers = new Map<string, Promise<DemoRow | undefined>>()
+  const providerOf = (providerId: string) => {
+    if (!providers.has(providerId)) providers.set(providerId, repository.where('provider_profiles', { provider_id: providerId }).then(rows => rows[0]))
+    return providers.get(providerId)!
+  }
   const rows = (await filterAsync((await repository.all('bookings'))
     .filter(row => row.agency_id === agencyId)
     .filter(row => !valid.status || row.status === valid.status),async row => !valid.village_id || (await providerOf(row.provider_id))?.village_id === valid.village_id))
@@ -58,13 +64,18 @@ export async function listAgencyBookings(session: SessionLike, query: AgencyQuer
     })
     .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at) || (a.booking_id < b.booking_id ? -1 : a.booking_id > b.booking_id ? 1 : 0))
 
+  // H24: villages, versions and experiences were read in full once PER Booking (find() scans the table), one after the
+  // other. Now once per call, in parallel with the Provider reads, and not at all when there is no Booking.
+  const lookups = rows.length
+    ? Promise.all([repository.all('villages'), repository.all('provider_profile_versions'), repository.all('experiences')])
+    : Promise.resolve([[], [], []] as DemoRow[][])
   const bookings = (await Promise.all(rows.map(async row => {
-    const provider = (await providerOf(row.provider_id))
-    const village = provider && (await repository.find('villages', item => item.village_id === provider.village_id))
+    const [provider, [villages, versions, experiences]] = await Promise.all([providerOf(row.provider_id), lookups])
+    const village = provider && villages.find(item => item.village_id === provider.village_id)
     // #79: the public name is the published profile version's (build-log §4, Entry 2).
-    const version = provider && (await repository.find('provider_profile_versions', item =>
-      item.provider_id === row.provider_id && item.version_no === (provider.published_version_no || provider.current_version_no)))
-    const experience = (await repository.find('experiences', item => item.experience_id === row.experience_id))
+    const version = provider && versions.find(item =>
+      item.provider_id === row.provider_id && item.version_no === (provider.published_version_no || provider.current_version_no))
+    const experience = experiences.find(item => item.experience_id === row.experience_id)
     const conditions = JSON.parse(row.conditions_snapshot || '{}') as { notice_period_hours?: number; cancellation_policy?: Record<string, unknown> }
     return {
       booking_id: row.booking_id,

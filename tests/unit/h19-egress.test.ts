@@ -44,7 +44,7 @@ describe('H19 egress | automatic booking cards', () => {
     for (const table of ['chat_sessions', 'chat_participants', 'chat_messages']) expect(meter.scans[table] ?? 0, table).toBe(0)
   })
 
-  it('a history poll with cards reads no table whole; the chat list adds no whole-table read beyond its existing chat_sessions one', async () => {
+  it('a history poll with cards reads no table whole, nor does the chat list (H22)', async () => {
     const request = await createBookingRequest(agency, { experience_id: EXPERIENCE, date: '2026-11-23', slot_start: '09:00', slot_end: '10:00', group_size: 10, note: '' }, { now })
     const { booking_id } = await createBooking(provider, base({ request_message_id: request.message_id }), { now })
     const chatId = json().find('chat_messages', m => m.booking_id === booking_id)!.chat_session_id
@@ -54,7 +54,7 @@ describe('H19 egress | automatic booking cards', () => {
     for (const table of CHAT_TABLES) expect(meter.scans[table] ?? 0, table).toBe(0)
     meter.reset()
     await withApplicationStore(store, () => listChats(PROVIDER))
-    // listChats already read chat_sessions whole before H19 (measured on origin/main: 1); H19 must not add any other.
-    expect(meter.scans).toEqual({ chat_sessions: 1 })
+    // listChats read chat_sessions whole before H22 (1 scan, measured on origin/main); H22 item 2 removed it, so no table is read whole.
+    expect(meter.scans).toEqual({})
   })
 })

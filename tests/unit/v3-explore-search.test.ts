@@ -1,11 +1,11 @@
 /**
- * UI v3 Đợt 1, screen 02 /explore/search (human decision 2026-11-18 #1): keyword without diacritics over experience
+ * UI v3 Đợt 1, screen 02 /explore/search (human decision 2026-11-18 #1): accent-aware keyword matching over experience
  * name, craft and village; guests → max_participants >= guests; date → lib/explore/availability.ts; filters, sort and
  * pagination as mockup 02 (7 per page: "Hiển thị 1–7 / 12 trải nghiệm").
  */
 import { describe, expect, it } from 'vitest'
 import type { ExploreSeed } from '@/lib/explore/catalog'
-import { foldText, parseSearch, searchExperiences } from '@/lib/explore/v3-search'
+import { foldText, PAGE_SIZE, parseSearch, searchExperiences } from '@/lib/explore/v3-search'
 import { withVillageCovers } from '../helpers/village-covers'
 
 const seed = () => withVillageCovers(rawSeed())
@@ -99,6 +99,29 @@ describe('keyword, guests, filters', () => {
     expect(runCustom('gốm').sort()).toEqual(['e1', 'e4', 'e5'])
     // Tag & description match
     expect(runCustom('đoàn gia đình')).toEqual(['e6'])
+  })
+  it('matches an accented single word exactly and paginates the fully filtered, globally ranked results', () => {
+    const custom = rawSeed()
+    const template = custom.experiences[0]
+    for (let index = 1; index <= 15; index += 1) {
+      custom.experiences.push({ ...template, experience_id: `dan-${index}`, name: `Đan mây tre ${String(index).padStart(2, '0')}` })
+    }
+    custom.experiences.push(
+      { ...template, experience_id: 'false-dan-dan', name: 'Tạc tượng dân gian', description: 'Có nghệ nhân hướng dẫn đoàn.' },
+      { ...template, experience_id: 'false-dan-dan2', name: 'Đàn tính truyền thống', description: 'Có nghệ nhân hướng dẫn đoàn.' },
+      { ...template, experience_id: 'false-dan-dang', name: 'Đang học nghề mộc', description: 'Có nghệ nhân hướng dẫn đoàn.' },
+      { ...template, experience_id: 'false-dan-xen', name: 'Chạm hoa lá', description: 'Họa tiết đan xen trong sản phẩm.' },
+    )
+    const data = withVillageCovers(custom)
+    const page = (number: number) => searchExperiences(data, parseSearch({ q: 'đan', page: String(number) }), agency)
+    const pages = [page(1), page(2), page(3)]
+
+    expect(pages.map(result => result.total)).toEqual([15, 15, 15])
+    expect(pages.map(result => result.items.length)).toEqual([PAGE_SIZE, PAGE_SIZE, 1])
+    expect(pages.flatMap(result => result.items.map(item => item.name))).toHaveLength(15)
+    expect(pages.flatMap(result => result.items.map(item => item.name)).every(name => name.startsWith('Đan mây tre'))).toBe(true)
+    const unaccented = [1, 2, 3].flatMap(number => searchExperiences(data, parseSearch({ q: 'dan', page: String(number) }), agency).items.map(item => item.name))
+    expect(unaccented).toContain('Tạc tượng dân gian')
   })
   it('keeps experiences whose max_participants >= guests', () => {
     expect(ids({ guests: '10' }).sort()).toEqual(['e1', 'e2', 'e3'])

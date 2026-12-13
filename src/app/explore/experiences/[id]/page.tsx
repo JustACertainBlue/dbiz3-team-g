@@ -20,15 +20,14 @@ type Params = Record<string, string | string[] | undefined>;
 
 // UI v3 Đợt 1: DSC033 Tour Agency = mockup 04, DSC124 Guest = mockup 23 (human decisions 2026-11-18 #3, #4, #5, #9, #10).
 export default async function ExperienceEntry({ params, searchParams }: { params: { id: string }; searchParams: Params }) {
-  const seed = await loadExploreRuntime();
-  const session = await currentServerSession();
+  // H24: catalog, session and slots are independent; read them in parallel.
+  const [seed, session, slotData] = await Promise.all([loadExploreRuntime(), currentServerSession(), loadExperienceSlots()]);
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true);
   const isAgency = viewer.kind === 'agency';
   const rawQuery = parseSearch(searchParams);
   const today = localTodayYmd();
   const dateState = validateFutureDate(rawQuery.date, today);
   const query = dateState.error ? { ...rawQuery, date: '' } : rawQuery;
-  const slotData = await loadExperienceSlots();
   const view = detailView(seed, params.id, viewer, { date: query.date, guests: query.guests }, slotData, paymentsEnabled());
   if (!view) notFound();
   const slots = slotRows(seed, slotData, view.id, query.date, query.guests);
@@ -41,7 +40,7 @@ export default async function ExperienceEntry({ params, searchParams }: { params
       <SearchBar q={query.q} date={dateState.validDate} dateError={dateState.error} today={today} guests={query.guests ? String(query.guests) : ''} label="Sửa tìm kiếm" />
       <nav aria-label="Đường dẫn" className="v3-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href="/explore/search">Khám phá</Link><span aria-hidden="true">›</span><Link href={`/village/${view.villageId}`}>{view.villageName}</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav>
     </div>
-    <PageTabs items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, ...(view.info.length > 0 ? [{ href: '#thong-tin', label: 'Thông tin & liên hệ' }] : []), ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
+    <PageTabs stickyAgency={isAgency} items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, ...(view.info.length > 0 ? [{ href: '#thong-tin', label: 'Thông tin & liên hệ' }] : []), ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
 
     <ExperienceDetailBody view={view} mode={isAgency ? 'agency' : 'guest'} query={query} slots={slots} week={week} dateLong={dateLong} dateError={dateState.error} today={today} />
   </div>;

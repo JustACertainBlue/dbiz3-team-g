@@ -11,6 +11,7 @@ import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { BookingError } from '@/lib/booking/create-booking'
 import { demoRepository } from '@/lib/db/application-store'
+import type { DemoRow } from '@/lib/demo/types'
 import { loadExploreRuntime } from '@/lib/explore/seed-repository'
 import { experienceImage } from '@/lib/explore/v3-home'
 import { agencyPageSession } from '../agency-booking-gate'
@@ -36,11 +37,6 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
   } catch (error) {
     return <main className="v3l"><h1 className="v3l-h1">Lịch sử đặt chỗ</h1><p role="alert">{error instanceof BookingError ? error.message : 'Không tải được danh sách đặt chỗ.'}</p></main>
   }
-  const repository = demoRepository()
-  const seed = await loadExploreRuntime()
-  const bookings = new Map((await repository.all('bookings')).filter(row => row.agency_id === params.agencyId).map(row => [row.booking_id, row]))
-  const ruleRows = await repository.all('experience_discount_rules')
-  const experiences = new Map((await repository.all('experiences')).map(row => [row.experience_id, row]))
   const q = (searchParams.q ?? '').trim().toLowerCase()
   const matches = (row: typeof all[number]) => !q || `HAB-${row.booking_id.slice(0, 6)} ${row.provider_name} ${row.experience_name}`.toLowerCase().includes(q)
   const searched = all.filter(matches)
@@ -53,7 +49,18 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
   const pageRows = visible.slice(from, from + PAGE)
   const pending = searched.filter(row => row.status === 'On hold')
   const href = (nextTab: string, nextPage = 1) => `${base}?${new URLSearchParams({ ...(q ? { q: searchParams.q! } : {}), tab: nextTab, page: String(nextPage) })}`
-  const history = await repository.all('booking_status_history')
+  // H24: the reads below are independent: one round trip instead of five. `seed.bookings` is the same fresh read the page
+  // made again before (bookings are not cached); the status history is read only for the Cancelled cards of this page.
+  const repository = demoRepository()
+  const cancelledIds = pageRows.filter(row => row.status === 'Cancelled').map(row => row.booking_id)
+  const [seed, ruleRows, experienceRows, history] = await Promise.all([
+    loadExploreRuntime(),
+    repository.all('experience_discount_rules'),
+    repository.all('experiences'),
+    cancelledIds.length ? repository.where('booking_status_history', { booking_id: cancelledIds }) : Promise.resolve([]),
+  ])
+  const bookings = new Map((seed.bookings ?? []).filter(row => row.agency_id === params.agencyId).map(row => [row.booking_id, row as unknown as DemoRow]))
+  const experiences = new Map(experienceRows.map(row => [row.experience_id, row]))
 
   return <main className="v3l">
     <AutoRefresh />

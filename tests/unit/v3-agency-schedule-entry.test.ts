@@ -43,11 +43,19 @@ describe('screen 05 → screen 27', () => {
     expect(html).toMatch(/<button[^>]*class="v3l-btn"[^>]*disabled=""[^>]*>Tìm trải nghiệm cho ngày này<\/button>/)
     expect(html).not.toContain('href="/explore"')
   })
-  it('ends with a centred "Xem thêm" link to the booking history (mockup 27), after the month list', async () => {
+  it('searches the selected valid day with only its ISO date in the URL', async () => {
+    const date = '2099-06-15'
+    const html = renderToStaticMarkup(await AgencySchedulePage({
+      params: { agencyId: TRANG_AN },
+      searchParams: { thang: '2099-06', ngay: date },
+    }))
+    expect(html).toMatch(new RegExp(`<a[^>]*href="/explore/search\\?date=${date}"[^>]*>Tìm trải nghiệm cho ngày này</a>`))
+  })
+  it('does not render "Xem thêm" and shows "Hoạt động trong tháng" with the "Sắp tới" chip', async () => {
     const html = renderToStaticMarkup(await AgencySchedulePage({ params: { agencyId: TRANG_AN }, searchParams: {} }))
-    const more = html.match(/<div class="v3s-more"><a[^>]*href="([^"]+)"[^>]*>Xem thêm<\/a><\/div>/)
-    expect(more?.[1]).toBe(`/agency/${TRANG_AN}/bookings`)
-    expect(html.indexOf('v3s-more')).toBeGreaterThan(html.indexOf('v3s-list'))
+    expect(html).not.toContain('Xem thêm')
+    expect(html).toContain('Hoạt động trong tháng')
+    expect(html).toContain('Sắp tới')
   })
   it('keeps the "‹ Lịch sử đặt chỗ" link above the title (spec #68)', async () => {
     const html = renderToStaticMarkup(await AgencySchedulePage({ params: { agencyId: TRANG_AN }, searchParams: {} }))

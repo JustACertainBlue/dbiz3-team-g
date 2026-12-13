@@ -35,8 +35,8 @@ const NOTE_ICONS: Record<string, LucideIcon> = { trang_phuc: Shirt, san_pham: Gi
 // UI v3 Đợt 1: VIL030 Village Profile = mockup 03 (pack 19/11/2026; human decisions 2026-11-18 #5, #7, #9 and
 // 2026-11-19). Guest and Tour Agency share the page; the Agency sees group prices and can message a workshop.
 export default async function VillagePage({ params, searchParams }: { params: { villageId: string }; searchParams: Params }) {
-  const seed = await loadExploreRuntime()
-  const session = await currentServerSession()
+  // H24: catalog and session are independent; read them in parallel.
+  const [seed, session] = await Promise.all([loadExploreRuntime(), currentServerSession()])
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true)
   const isAgency = viewer.kind === 'agency'
   const query = parseSearch(searchParams)

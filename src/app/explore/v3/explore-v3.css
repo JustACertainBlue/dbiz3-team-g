@@ -227,7 +227,11 @@
 .v3-mini { display: inline-flex; align-items: center; gap: 6px; margin: 0 6px 6px 0; padding: 3px 8px; border: 1px solid var(--c-input-border); border-radius: 4px; font: 400 14px/20px var(--font-body); }
 .v3-tnum { font-variant-numeric: tabular-nums; }
 .v3-error { margin: 4px 0 0; color: var(--c-error); font: 400 14px/20px var(--font-body); }
-.v3d-tabs { margin-top: 8px; background: var(--c-white); border-bottom: 1px solid var(--c-border); } /* not sticky (human review 30/11 #10) */
+.v3d-tabs { margin-top: 8px; background: var(--c-white); border-bottom: 1px solid var(--c-border); }
+.v3d-tabs--agency { position: sticky; top: var(--nav-h); z-index: 100; }
+body:has(.hab-nav--hidden) .v3d-tabs--agency { top: 0; }
+body:has(.v3d-tabs--agency) .v3d-sec { scroll-margin-top: calc(var(--nav-h) + 56px + 16px); }
+body:has(.hab-nav--hidden):has(.v3d-tabs--agency) .v3d-sec { scroll-margin-top: 72px; }
 .v3d-tabs__in { display: flex; overflow-x: auto; }
 .v3d-tabs a { flex: 1 1 0; min-width: max-content; padding: 16px 12px; border-bottom: 3px solid transparent; font: 700 16px/20px var(--font-body); color: var(--c-text-3); text-align: center; text-decoration: none; white-space: nowrap; }
 .v3d-tabs a:hover, .v3d-tabs a:focus-visible { color: var(--c-primary-dark); }

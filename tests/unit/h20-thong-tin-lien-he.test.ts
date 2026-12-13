@@ -40,7 +40,7 @@ const LOCKED = 'Đăng nhập tài khoản công ty lữ hành để xem'
 const ALL_LABELS = ['Địa điểm tổ chức', 'Xưởng tổ chức', 'Giờ nhận đoàn', 'Thời lượng mỗi ca', 'Sức chứa', 'Ngôn ngữ hướng dẫn', 'Thanh toán', 'Điện thoại', 'Email']
 const text = (html: string) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()
 const section = (html: string, id: string) => html.match(new RegExp(`<section id="${id}"[\\s\\S]*?</section>`))?.[0] ?? ''
-const tabs = (html: string) => [...(html.match(/<nav class="v3d-tabs"[\s\S]*?<\/nav>/)?.[0] ?? '').matchAll(/<a href="(#[^"]+)"[^>]*>([^<]+)<\/a>/g)].map(match => match[2].replace(/&amp;/g, '&'))
+const tabs = (html: string) => [...(html.match(/<nav class="v3d-tabs(?: v3d-tabs--agency)?"[\s\S]*?<\/nav>/)?.[0] ?? '').matchAll(/<a href="(#[^"]+)"[^>]*>([^<]+)<\/a>/g)].map(match => match[2].replace(/&amp;/g, '&'))
 const labels = (block: string) => [...block.matchAll(/<div class="v3p-kvi">[\s\S]*?<b>([^<]+)<\/b>/g)].map(match => match[1])
 
 const agencyViewer = { kind: 'agency', agencyId: '__test__' } as const

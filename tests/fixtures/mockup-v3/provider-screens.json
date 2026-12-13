@@ -6,8 +6,6 @@
    "Đoàn trong 30 ngày tới",
    "Đã nhận tiền",
    "Trải nghiệm đang hiện",
-   "Đoàn sắp tới",
-   "Lịch sử đặt chỗ ›",
    "T2",
    "T3",
    "T4",
@@ -15,11 +13,13 @@
    "T6",
    "T7",
    "CN",
-   "Mở cửa",
+   "NGÀY ĐÃ CHỌN",
+   "Tất cả",
    "Chờ thanh toán",
-   "Đã có đoàn",
-   "Nghỉ",
-   "Giờ nhận đoàn"
+   "Đã thanh toán",
+   "Hoàn thành tour",
+   "Các đoàn trong tháng",
+   "Lịch sử đặt chỗ ›"
   ],
   "optional": []
  },

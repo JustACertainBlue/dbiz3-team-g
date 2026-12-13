@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   buildProviderCalendarMonth,
   formatVietnameseLongDate,
@@ -238,17 +238,7 @@ export default function DashboardCalendarSection({
       <section className="pv3-dcal-monthly" aria-label={`Các đoàn trong tháng ${model.headingLabel}`}>
         <div className="pv3-dcal-monthly__head">
           <h2 className="pv3-dcal-monthly__h2">Các đoàn trong tháng {model.headingLabel}</h2>
-          <div className="pv3-dcal-monthly__actions">
-            <Link className="pv3-h5-more" href={`/provider/${providerId}/bookings`}>Lịch sử đặt chỗ ›</Link>
-            <Link
-              className="pv3-dcal-edit"
-              href={`/provider/${providerId}/edit`}
-              aria-label="Sửa hồ sơ xưởng"
-              title="Sửa hồ sơ xưởng"
-            >
-              <Pencil size={15} aria-hidden="true" />
-            </Link>
-          </div>
+          <Link className="pv3-h5-more" href={`/provider/${providerId}/bookings`}>Lịch sử đặt chỗ ›</Link>
         </div>
         {model.events.length === 0 ? (
           <div className="pv3-h5-card">

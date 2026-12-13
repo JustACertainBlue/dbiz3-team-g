@@ -39,24 +39,24 @@ describe('DSH018 | stats and removed blocks', () => {
     expect(html).toContain('Trải nghiệm đang hiện')
     expect([...html.matchAll(/class="pv3-h5-stat"/g)]).toHaveLength(3)
   })
-  it('has no link to /schedule ("Xem lịch đầy đủ" removed) but keeps Create booking, the pencil and the profile', async () => {
+  it('has no link to /schedule ("Xem lịch đầy đủ" removed) and no /edit shortcut, while keeping Create booking', async () => {
     const html = await render()
     const hrefs = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1])
     expect(html).not.toContain('Xem lịch đầy đủ')
     expect(hrefs.filter(h => h.endsWith('/schedule'))).toEqual([])
     expect(hrefs).toContain(`/provider/${BAT_TRANG}/bookings/new`)
-    expect(hrefs).toContain(`/provider/${BAT_TRANG}/edit`)
+    expect(hrefs).not.toContain(`/provider/${BAT_TRANG}/edit`)
   })
 })
 
 describe('DSH018 | "Các đoàn trong tháng"', () => {
   beforeEach(() => demoRepository().reset())
-  it('empty: shows empty state when no bookings exist in the displayed month, plus history and edit links', async () => {
+  it('empty: shows empty state when no bookings exist in the displayed month, plus history link (without edit shortcut)', async () => {
     const html = await render()
     expect(html).toContain('Các đoàn trong tháng')
     expect(html).toContain(`href="/provider/${BAT_TRANG}/bookings"`)
     expect(html).toContain('Lịch sử đặt chỗ ›')
-    expect(html).toContain(`href="/provider/${BAT_TRANG}/edit"`)
+    expect(html).not.toContain(`href="/provider/${BAT_TRANG}/edit"`)
   })
   it('lists all monthly groups (>5) with date, time, experience, company, guests, payment label and detail link', async () => {
     const today = hanoiDate(Date.now())

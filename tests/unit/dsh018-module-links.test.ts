@@ -28,15 +28,15 @@ describe('#128 / #203 | DSH018 navigation tiles and narrow status summary', () =
   // Mockup v3 (approved, screen 29) replaced the old tile grid: the provider reaches Experiences, Bookings, Schedule and
   // Messages from the header (Tổng quan · Trải nghiệm · Lịch sử đặt chỗ, message button) and from links inside the page.
   // 07/12 (Xưởng H5): the "Xem trải nghiệm" button and the clickable third tile are gone; Experiences stays one click away in the header menu.
-  it('from the dashboard the provider reaches Bookings (no SCH139 link since 30/11); Create booking goes to the existing route', async () => {
+  it('from the dashboard the provider reaches Bookings and Create booking (no SCH139, profile, or edit shortcut on dashboard)', async () => {
     const page = renderToStaticMarkup(await ProviderDashboardPage({ params: { providerId: BAT_TRANG } }))
     const hrefs = [...page.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1])
     expect(hrefs).not.toContain(`/provider/${BAT_TRANG}/experiences`)
     expect(hrefs).toContain(`/provider/${BAT_TRANG}/bookings`)
     expect(hrefs).not.toContain(`/provider/${BAT_TRANG}/schedule`)
     expect(hrefs).toContain(`/provider/${BAT_TRANG}/bookings/new`)
-    expect(hrefs).toContain(`/provider/${BAT_TRANG}`)
-    expect(hrefs).toContain(`/provider/${BAT_TRANG}/edit`)
+    expect(hrefs).not.toContain(`/provider/${BAT_TRANG}`)
+    expect(hrefs).not.toContain(`/provider/${BAT_TRANG}/edit`)
     expect(page).not.toContain('provider-module-grid')
   })
 

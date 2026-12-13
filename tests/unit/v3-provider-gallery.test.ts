@@ -51,7 +51,8 @@ describe('providerView images (screen 24 gallery)', () => {
 })
 
 describe('screen 24 page: no empty gallery block', () => {
-  const page = readFileSync('src/app/explore/providers/[id]/page.tsx', 'utf8')
+  // H18b: /explore/providers/[id] renders ProviderProfileBody.
+  const page = readFileSync('src/app/explore/v3/ProviderProfileBody.tsx', 'utf8')
   const css = readFileSync('src/app/explore/v3/explore-v3.css', 'utf8')
   it('renders the Gallery only when there are images and lets the side column take the row otherwise', () => {
     expect(page).toMatch(/view\.images\.length > 0 && <Gallery /)

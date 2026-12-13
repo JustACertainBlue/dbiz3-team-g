@@ -83,7 +83,8 @@ describe('H17 B | workshop page: the large tile is the form cover (first image o
     expect(view.images.map(image => idOf(image.url))).not.toContain('old-version')
   })
   it('both workshop pages keep the order', () => {
-    for (const page of ['src/app/provider/[providerId]/page.tsx', 'src/app/explore/providers/[id]/page.tsx']) {
+    // H18b: both workshop pages render ProviderProfileBody, so the Gallery is drawn in one place.
+    for (const page of ['src/app/explore/v3/ProviderProfileBody.tsx']) {
       expect(readFileSync(page, 'utf8'), page).toMatch(/<Gallery\b[^>]*\bkeepOrder\b/)
     }
   })

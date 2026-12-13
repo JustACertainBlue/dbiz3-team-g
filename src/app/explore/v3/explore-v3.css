@@ -18,6 +18,8 @@
 .v3-wlink:hover { color: var(--c-primary); }
 /* H20: workshop name at the top of the experience detail and in "Xưởng tổ chức": a link without underline (design 12/12). */
 .v3-wlink--plain { color: var(--c-primary); font-weight: 500; text-decoration: none; }
+/* H18b (13/12): the workshop link in the owner box ("Chủ <Xưởng …>") drops only the underline; colour and hover stay those of .v3-wlink. */
+.v3-wlink--noline { text-decoration: none; }
 .v3-more { font: 700 16px/23px var(--font-body); color: var(--c-primary); text-decoration: none; }
 .v3-more:hover { text-decoration: underline; text-underline-offset: 3px; }
 .v3-more-row { display: flex; justify-content: flex-end; margin-top: 24px; }
@@ -152,7 +154,7 @@
 /* ---- 02 /explore/search ---- */
 .v3s-top { padding-top: 20px; }
 .v3-crumbs { margin-top: 16px; display: flex; gap: 6px; flex-wrap: wrap; font: 400 14px/20px var(--font-body); color: var(--c-muted); }
-.v3-crumbs a { color: var(--c-primary); }
+.v3-crumbs a { color: var(--c-primary); text-decoration: none; } /* H18b: no underline; the global :focus-visible ring stays */
 .v3-crumbs [aria-current="page"] { color: var(--c-text-2); }
 .v3s-body { padding-top: 16px; padding-bottom: 64px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .v3s-aside { flex: 1 1 260px; max-width: 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }

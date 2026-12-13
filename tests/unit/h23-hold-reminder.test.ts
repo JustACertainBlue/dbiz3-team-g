@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_IDENTITIES } from '@/lib/auth/demo-session'
 import { demoRepository } from '@/lib/demo/json-repository'
 import { withApplicationStore } from '@/lib/db/application-store'
@@ -11,7 +11,8 @@ import { encodeBookingEvent, eventCardActions, eventCardView, eventVisibleTo, pa
 import { getChatHistory, listChats } from '@/lib/iac/chat-service'
 import { addSlots } from '../helpers/slots'
 import { countingStore } from '../helpers/counting-store'
-import { AGENCY, AGENCY_ID, AGENCY_USER, PROVIDER, PROVIDER_ID, PROVIDER_USER, repo } from './iac-fixtures'
+import { logger } from '@/lib/log'
+import { AGENCY, AGENCY_ID, AGENCY_USER, PROVIDER, PROVIDER_ID, PROVIDER_USER, closeChat, repo } from './iac-fixtures'
 
 // H23 (decision of Khánh Linh 13/12): one automatic "Đặt chỗ sắp hết thời gian giữ chỗ" message for the Tour Agency only, when an
 // On hold booking with no payment report has ≤ 24 h of hold left. Sent from the existing hold-expiry tick, once per booking
@@ -138,6 +139,24 @@ describe('H23: when the reminder is sent', () => {
     await runExpiryTick(new Date(HOLD_END + 3_600_000))
     expect(repo().find('bookings', r => r.booking_id === id)!.status).toBe('Cancelled')
     expect(reminders(id)).toHaveLength(0)
+  })
+})
+
+describe('H23 follow-up (Khánh Linh 13/12): no Active chat of the pair → no reminder', () => {
+  beforeEach(() => { demoRepository().reset(); addSlots() })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('the pair chat was closed: no new chat, nothing written, an info log; the expiry still works', async () => {
+    const id = await book()
+    closeChat(activeChat().chat_session_id, PROVIDER_USER)
+    const snapshot = () => JSON.stringify(['chat_sessions', 'chat_messages', 'chat_participants', 'bookings'].map(t => repo().all(t)))
+    const before = snapshot()
+    const info = vi.spyOn(logger, 'info')
+    expect(await remindEndingHolds(hoursBeforeEnd(5))).not.toContain(id)
+    await runExpiryTick(hoursBeforeEnd(4))
+    expect(snapshot()).toBe(before)
+    expect(reminders(id)).toHaveLength(0)
+    expect(info).toHaveBeenCalledWith('hold-reminder skipped: no active chat', { booking_id: id })
   })
 })
 

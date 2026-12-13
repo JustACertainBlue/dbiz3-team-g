@@ -10,8 +10,11 @@ import { describe, expect, it } from 'vitest'
 //      Vietnamese letter), read with the TypeScript parser: comments, identifiers and import paths are never checked, nor are
 //      ids, cookie names and CSS class names (no space).
 // The markers are the ones of supabase/manual/h25_demo_survey.sql (kept identical, see MARKERS_SQL below).
-const MARKERS = /DEMO|demo84|mẫu|giả lập|minh họa|minh hoạ|không phải .{0,30}thật|Synthetic|fixture|Lorem|example\.invalid|Nghệ nhân mẫu|Xưởng [0-9]+/i
-const MARKERS_SQL = String.raw`DEMO|demo84|mẫu|giả lập|minh họa|minh hoạ|không phải .{0,30}thật|Synthetic|fixture|Lorem|example\.invalid|Nghệ nhân mẫu|Xưởng [0-9]+`
+// H26 (Khánh Linh 13/12): the bare word "mẫu" is no longer a marker ("đan theo mẫu", "chọn mẫu thêu" are real Vietnamese); only the
+// phrases that are leftovers are: "Dữ liệu mẫu", "mẫu <digit>", "Nghệ nhân / tour / Yêu cầu / Xưởng / Công ty / tài khoản mẫu", plus
+// "dữ liệu giả", "simulated", and "kiểm thử" inside square brackets or at the start of a sentence.
+const MARKERS = /DEMO|demo84|Dữ liệu mẫu|mẫu [0-9]|Nghệ nhân mẫu|tour mẫu|Yêu cầu mẫu|Xưởng mẫu|Công ty mẫu|tài khoản mẫu|dữ liệu giả|giả lập|minh họa|minh hoạ|không phải .{0,30}thật|Synthetic|simulated|fixture|Lorem|example\.invalid|Xưởng [0-9]+|\[[^\]]{0,40}kiểm thử|(^|[.!?]\s+)kiểm thử/i
+const MARKERS_SQL = String.raw`DEMO|demo84|Dữ liệu mẫu|mẫu [0-9]|Nghệ nhân mẫu|tour mẫu|Yêu cầu mẫu|Xưởng mẫu|Công ty mẫu|tài khoản mẫu|dữ liệu giả|giả lập|minh họa|minh hoạ|không phải .{0,30}thật|Synthetic|simulated|fixture|Lorem|example\.invalid|Xưởng [0-9]+|\[[^\]]{0,40}kiểm thử|(^|[.!?]\s+)kiểm thử`
 
 // Seed values that are allowed, with the reason. Matched on "<file>.<column>" and the value.
 const SEED_EXCEPTIONS: Array<{ where: RegExp; value: RegExp; why: string }> = [
@@ -25,8 +28,6 @@ const SEED_EXCEPTIONS: Array<{ where: RegExp; value: RegExp; why: string }> = [
 
 // Source strings that are allowed, with the reason. Matched on the file and the literal.
 const SRC_EXCEPTIONS: Array<{ file: string; text: RegExp; why: string }> = [
-  { file: 'src/lib/iac/chat-service.ts', text: /^Tệp mẫu không có nội dung\.$/,
-    why: 'spec-IAC #40 (Closed, decided 2026-11-05) fixes this exact 404 text for a seed attachment without content; changing it needs a spec change.' },
   { file: 'src/app/image-credits/page.tsx', text: /^Ảnh được dùng để minh họa nghề truyền thống\. Ảnh không xác nhận danh tính, cơ sở hay dịch vụ của bất kỳ nhà cung cấp nào trên trang\. Ảnh tải lên bởi nhà cung cấp được xử lý riêng\.$/,
     why: '"minh họa" is the ordinary verb here ("photos illustrate the traditional crafts"), not sample data.' },
   { file: 'src/app/explore/ExploreHeader.tsx', text: /^Agency demo$/,
@@ -65,6 +66,18 @@ describe('H25: no demo / sample wording in the seed or in user-facing strings', 
     expect(MARKERS.source).toBe(MARKERS_SQL)
     expect(readFileSync(join(process.cwd(), 'supabase', 'manual', 'h25_demo_rules.sql'), 'utf8')).toContain(`'${MARKERS_SQL}'`)
   })
+
+  it.each([
+    'Dữ liệu mẫu: hủy trước 48 giờ hoàn 100%', 'dữ liệu mẫu.', '[DEMO] Du lịch Di sản 01', 'Điều hành tour mẫu 1', 'Nghệ nhân mẫu 6', 'Yêu cầu mẫu',
+    'Xưởng mẫu', 'Công ty mẫu', 'tài khoản mẫu', 'Dữ liệu giả để thử', 'Trải nghiệm giả lập', 'hab-demo-84-20261108-v1: simulated fixture review',
+    'Synthetic test account created by db:set-test-passwords', 'ops@example.invalid', '[T-Hoang-20261108-215545] Gốm — fixture UI',
+    '[Kiểm thử] Gốm', 'Kiểm thử luồng đặt chỗ', 'Đã xong. Kiểm thử lại sau.', 'mẫu 2',
+  ])('H26: %j is a leftover', text => expect(MARKERS.test(text)).toBe(true))
+
+  it.each([
+    'Khách đan theo mẫu có sẵn', 'Chọn mẫu thêu yêu thích', 'Mẫu gốm men lam', 'Nhiều mẫu mã đẹp', 'Nghệ nhân hướng dẫn tô mẫu',
+    'Sản phẩm đã qua kiểm thử chất lượng', 'Đồ gốm được kiểm thử độ bền',
+  ])('H26: %j is ordinary Vietnamese, not a leftover', text => expect(MARKERS.test(text)).toBe(false))
 
   it('data/seed/*.csv holds no marker outside the explained exceptions', () => {
     const seedDir = join(process.cwd(), 'data', 'seed')

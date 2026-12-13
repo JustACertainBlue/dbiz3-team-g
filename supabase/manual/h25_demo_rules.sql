@@ -2,6 +2,9 @@
 -- checked by tests/unit/h25-no-demo-text.test.ts (same marker list as the seed / src guard) and tests/postgres-local/h25-demo-scan.test.ts.
 -- Session-only functions (pg_temp): nothing is created in the database.
 --   marker        : any of the H25 prompt's patterns, case-insensitive (~*)
+--                   H26 (13/12): the bare word "mẫu" is no longer a marker ("đan theo mẫu" is real Vietnamese); only leftover phrases
+--                   ("Dữ liệu mẫu", "mẫu <digit>", "tour / Xưởng / Công ty / tài khoản mẫu" …), "dữ liệu giả", "simulated", and "kiểm thử" in
+--                   square brackets or at the start of a sentence
 --   private column: a column name with email / phone / contact / password / token (and otp / verifier / hash / secret):
 --                   the survey prints its count only, never a value
 --   fake artisan  : an element of provider_profile_versions.artisan_names with "[DEMO]" or "Nghệ nhân mẫu" (the bug report's
@@ -9,7 +12,7 @@
 --   usable owner  : user_accounts.full_name trimmed, not empty and without any marker
 
 CREATE OR REPLACE FUNCTION pg_temp.h25_markers() RETURNS text LANGUAGE sql IMMUTABLE AS $f$
-  SELECT 'DEMO|demo84|mẫu|giả lập|minh họa|minh hoạ|không phải .{0,30}thật|Synthetic|fixture|Lorem|example\.invalid|Nghệ nhân mẫu|Xưởng [0-9]+'::text
+  SELECT 'DEMO|demo84|Dữ liệu mẫu|mẫu [0-9]|Nghệ nhân mẫu|tour mẫu|Yêu cầu mẫu|Xưởng mẫu|Công ty mẫu|tài khoản mẫu|dữ liệu giả|giả lập|minh họa|minh hoạ|không phải .{0,30}thật|Synthetic|simulated|fixture|Lorem|example\.invalid|Xưởng [0-9]+|\[[^\]]{0,40}kiểm thử|(^|[.!?]\s+)kiểm thử'::text
 $f$;
 
 CREATE OR REPLACE FUNCTION pg_temp.h25_is_private(column_name text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $f$

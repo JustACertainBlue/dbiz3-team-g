@@ -171,6 +171,29 @@ describe('validateSnapshot', () => {
   })
 })
 
+describe('H22: slot label "Ca trưa" (migration 20261208110100)', () => {
+  it('a snapshot slot starting 11:00–13:59 with the old automatic label is written as "Ca trưa"; other labels are written as they are', async () => {
+    const slot = (label: string, start_time: string, end_time: string) => ({ ...SLOT, label, start_time, end_time })
+    const snapshot = makeSnapshot(c => {
+      c.slots[E2] = [slot('Ca sáng', '11:00', '11:30'), slot('Ca đặc biệt', '11:40', '11:50'), slot('Ca chiều', '12:30', '13:00'), slot('Ca sáng', '13:05', '13:10'),
+        slot('Ca chiều', '13:59', '14:20'), slot('Ca chiều', '14:30', '15:30')]
+    })
+    const { client, options, deps } = setup({ apply: true }, {}, snapshot)
+    await run(options, deps)
+    expect((client.state.slots[E2] as Array<{ start_time: string; label: string }>).map(row => [row.start_time, row.label])).toEqual([
+      ['11:00', 'Ca trưa'], ['11:40', 'Ca đặc biệt'], ['12:30', 'Ca trưa'], ['13:05', 'Ca sáng'], ['13:59', 'Ca trưa'], ['14:30', 'Ca chiều'],
+    ])
+  })
+  it('a database already relabelled by the migration is not changed back by an older snapshot', async () => {
+    const old = { ...SLOT, label: 'Ca chiều', start_time: '12:30', end_time: '13:00' }
+    const snapshot = makeSnapshot(c => { c.slots[E2] = [old] })
+    const { client, options, deps } = setup({ apply: true }, { slotsInDb: { [E1]: [SLOT], [E2]: [{ ...old, label: 'Ca trưa' }] } }, snapshot)
+    await run(options, deps)
+    expect(client.state.slots[E2]).toEqual([{ ...old, label: 'Ca trưa' }])
+    expect(client.state.log.filter(entry => entry === 'DELETE' || entry === 'INSERT')).toEqual([])
+  })
+})
+
 describe('run: guards before any write', () => {
   it('refuses when a required migration is missing from the ledger, with no write', async () => {
     const { client, options, deps } = setup({ apply: true }, { ledger: REQUIRED_MIGRATIONS.slice(1) })

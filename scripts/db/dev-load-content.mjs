@@ -19,6 +19,7 @@ import { pathToFileURL } from 'node:url'
 import { parse } from 'csv-parse/sync'
 import { projectRefFromDatabaseUrl } from './lecturer-accounts.mjs'
 import { DEV_PROJECT_REF, PROD_PROJECT_REF, assertNoRetiredRef } from './project-refs.mjs'
+import { truaLabel } from './slot-label.mjs'
 
 export { DEV_PROJECT_REF, PROD_PROJECT_REF }
 const MIGRATION = 'supabase/migrations/20261118120000_hab_ui_v3_content.sql'
@@ -95,7 +96,7 @@ export function plan(draft, vocab = vocabulary()) {
     slots[row.experience_id] = json(row.slots, `${where} slots`).map(slot => {
       if (!nonEmpty(slot.label) || !TIME.test(slot.start) || !TIME.test(slot.end) || slot.end <= slot.start) refuse(`${where}: invalid slot.`)
       if (!Array.isArray(slot.weekdays) || !slot.weekdays.length || slot.weekdays.some(day => !Number.isInteger(day) || day < 1 || day > 7)) refuse(`${where}: invalid slot weekdays.`)
-      return { label: slot.label, start_time: slot.start, end_time: slot.end, weekdays: slot.weekdays }
+      return { label: truaLabel(slot.label, slot.start), start_time: slot.start, end_time: slot.end, weekdays: slot.weekdays } // H22: 11:00–13:59 = "Ca trưa"
     })
   }
   for (const row of draft.providers) {

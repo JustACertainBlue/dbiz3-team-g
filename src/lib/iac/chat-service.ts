@@ -165,7 +165,11 @@ export async function listChats(session: SessionContext): Promise<ChatListEntry[
   const actor = requireChatActor(session)
   const repository = demoRepository()
   const activity = (chat: DemoRow) => Date.parse(chat.last_message_at || chat.started_at)
-  return (await Promise.all((await filterAsync((await repository.all('chat_sessions')),async chat => (await isParticipant(actor, chat))))
+  // H22 egress: only the chats the viewer takes part in (participant rows by user_id, then those sessions by key), never the whole
+  // chat_sessions table. isParticipant still applies the same side-of-the-pair rule as before, so the list is unchanged.
+  const chatIds = [...new Set((await repository.where('chat_participants', { user_id: actor.userId })).map(row => row.chat_session_id))]
+  const candidates = chatIds.length ? await repository.where('chat_sessions', { chat_session_id: chatIds }) : []
+  return (await Promise.all((await filterAsync(candidates, async chat => (await isParticipant(actor, chat))))
     .sort((a, b) => (activity(b) - activity(a)) || a.chat_session_id.localeCompare(b.chat_session_id))
     .map(async chat => {
       const latest = (await visibleMessages(chat.chat_session_id)).at(-1)

@@ -876,13 +876,283 @@ CREATE INDEX auth_rate_limits_key_at ON hab_runtime.auth_rate_limits(key,at);
 ALTER TABLE hab_runtime.auth_rate_limits ENABLE ROW LEVEL SECURITY;
 
 
-DO $ DECLARE item record; BEGIN
+DO $$ DECLARE item record; BEGIN
   FOR item IN SELECT conrelid::regclass AS relation,conname FROM pg_constraint
     WHERE contype='f' AND connamespace='public'::regnamespace
   LOOP EXECUTE format('ALTER TABLE %s ALTER CONSTRAINT %I DEFERRABLE INITIALLY IMMEDIATE',item.relation,item.conname); END LOOP;
-END $;
+END $$;
 
 CREATE INDEX agency_review_subject_history_idx ON agency_review_records(registration_request_id,registration_version_no,decided_at DESC);
 CREATE INDEX provider_review_subject_history_idx ON provider_verification_reviews(provider_id,version_no,reviewed_at DESC);
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Structure added by supabase/migrations from 20261107041154 to 20261212100000 (H22, synced 2026-12-13).
+-- supabase/migrations/*.sql is what runs on DEV and PROD (npm run db:migrate); this file is the readable copy of the
+-- resulting structure. Kept out on purpose: roles, GRANT/REVOKE, row level security and policies (server access), and
+-- data backfills (UPDATE). Each block names its migration; the final shape of a constraint replaced later is written once.
+-- Check after every new migration: tests/unit/schema-sql-sync.test.ts (npm test) and, on a local throw-away database,
+-- tests/postgres-local/schema-sync.test.ts (compares both catalogs).
+-- ---------------------------------------------------------------------------------------------------------------------
+
+-- 20261107041154_hab_server_access: trigger functions run with a fixed search_path.
+ALTER FUNCTION chat_message_not_closed() SET search_path = public, pg_temp;
+ALTER FUNCTION chat_message_immutable() SET search_path = public, pg_temp;
+
+-- 20261107094557_hab_provider_registration_history (A4 / BR-007): unique among currently Verified versions only.
+DROP INDEX provider_registration_number_uq;
+CREATE UNIQUE INDEX provider_registration_number_uq
+    ON provider_profile_versions (business_registration_number)
+    WHERE version_status = 'Verified';
+
+-- 20261117120000_hab_catalog_editorial_content + 20261118101709_hab_db_only_content_columns: village editorial profile.
+ALTER TABLE villages
+    ADD COLUMN description text,
+    ADD COLUMN editorial_craft text,
+    ADD COLUMN tour_suggestion text,
+    ADD CONSTRAINT village_editorial_profile_chk CHECK (
+        (description IS NULL AND editorial_craft IS NULL AND tour_suggestion IS NULL)
+        OR (
+            description IS NOT NULL AND btrim(description) <> '' AND
+            editorial_craft IS NOT NULL AND btrim(editorial_craft) <> '' AND
+            tour_suggestion IS NOT NULL AND btrim(tour_suggestion) <> ''
+        )
+    );
+
+-- 20261117120000 + 20261119100000_hab_highlights_shape: highlights = NULL or 1–4 items, each a non-empty string or
+-- {"title": non-empty string, "sub"?: string}.
+ALTER TABLE experiences
+    ADD COLUMN highlights jsonb,
+    ADD COLUMN group_note text,
+    ADD CONSTRAINT experience_editorial_highlights_chk CHECK (
+        highlights IS NULL OR CASE
+            WHEN jsonb_typeof(highlights) <> 'array' THEN false
+            ELSE jsonb_array_length(highlights) BETWEEN 1 AND 4
+                AND NOT jsonb_path_exists(highlights, '$[*].type() ? (@ != "string" && @ != "object")')
+                AND jsonb_array_length(highlights) = jsonb_array_length(jsonb_path_query_array(highlights,
+                    '$[*] ? ((@.type() == "string" && @ != "") || (@.type() == "object" && @.title.type() == "string" && @.title != "" && (!exists(@.sub) || @.sub.type() == "string")))'))
+        END
+    ),
+    ADD CONSTRAINT experience_editorial_group_note_chk CHECK (
+        group_note IS NULL OR btrim(group_note) <> ''
+    );
+
+-- 20261118120000_hab_ui_v3_content: UI v3 content fields (all nullable).
+ALTER TABLE experiences
+    ADD COLUMN inclusions jsonb,
+    ADD COLUMN guide_languages text[],
+    ADD COLUMN child_policy text,
+    ADD COLUMN suitable_for text[],
+    ADD CONSTRAINT experience_inclusions_shape_chk CHECK (inclusions IS NULL OR jsonb_typeof(inclusions) = 'object'),
+    ADD CONSTRAINT experience_suitable_for_vocab_chk CHECK (suitable_for IS NULL OR suitable_for <@ ARRAY[
+        'Đoàn học sinh', 'Đoàn gia đình', 'Khách quốc tế', 'Team building', 'Tour nửa ngày', 'Tour văn hoá – di sản',
+        'Không cần kinh nghiệm', 'Sản phẩm mang về', 'Chụp ảnh cùng nghệ nhân', 'Xem nghệ nhân làm việc'
+    ]::text[]);
+
+ALTER TABLE provider_profiles
+    ADD COLUMN founded_year integer,
+    ADD COLUMN parking_note text,
+    ADD CONSTRAINT provider_founded_year_chk CHECK (founded_year IS NULL OR founded_year BETWEEN 1000 AND 2100);
+
+ALTER TABLE villages
+    ADD COLUMN distance_km numeric(6,1),
+    ADD COLUMN visit_notes jsonb,
+    ADD COLUMN tour_suggestion_detail jsonb,
+    ADD COLUMN highlights jsonb,
+    ADD CONSTRAINT village_distance_chk CHECK (distance_km IS NULL OR distance_km >= 0),
+    ADD CONSTRAINT village_visit_notes_shape_chk CHECK (visit_notes IS NULL OR jsonb_typeof(visit_notes) = 'object'),
+    ADD CONSTRAINT village_tour_detail_shape_chk CHECK (tour_suggestion_detail IS NULL OR jsonb_typeof(tour_suggestion_detail) = 'object'),
+    ADD CONSTRAINT village_highlights_shape_chk CHECK (
+        highlights IS NULL OR CASE
+            WHEN jsonb_typeof(highlights) <> 'array' THEN false
+            ELSE jsonb_array_length(highlights) BETWEEN 1 AND 4
+                AND NOT jsonb_path_exists(highlights, '$[*].type() ? (@ != "string" && @ != "object")')
+                AND jsonb_array_length(highlights) = jsonb_array_length(jsonb_path_query_array(highlights,
+                    '$[*] ? ((@.type() == "string" && @ != "") || (@.type() == "object" && @.title.type() == "string" && @.title != "" && (!exists(@.sub) || @.sub.type() == "string")))'))
+        END
+    );
+ALTER TABLE villages
+    ADD COLUMN cover_image_id uuid REFERENCES stored_files(file_id) ON DELETE RESTRICT;
+
+-- Provenance of imported images. Read by the server only; never shown in the UI.
+CREATE TABLE image_sources (
+    file_id uuid PRIMARY KEY REFERENCES stored_files(file_id) ON DELETE CASCADE,
+    source_type varchar(20) NOT NULL,
+    page_url text,
+    license_url text,
+    nguoi_chup varchar(255),
+    ngay_chup date,
+    co_nguoi_ro_mat boolean NOT NULL DEFAULT false,
+    da_xin_phep boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT image_source_type_chk CHECK (source_type IN ('unsplash', 'pexels', 'pixabay', 'commons_cc0', 'flickr_pd', 'tu_chup')),
+    CONSTRAINT image_source_page_chk CHECK (source_type = 'tu_chup' OR page_url IS NOT NULL),
+    CONSTRAINT image_source_own_photo_chk CHECK (source_type <> 'tu_chup' OR (nguoi_chup IS NOT NULL AND ngay_chup IS NOT NULL)),
+    CONSTRAINT image_source_consent_chk CHECK (NOT co_nguoi_ro_mat OR da_xin_phep)
+);
+
+-- Fixed time slots per Experience. weekdays: ISO 1 = Monday … 7 = Sunday.
+CREATE TABLE experience_slots (
+    slot_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    experience_id uuid NOT NULL REFERENCES experiences(experience_id) ON DELETE CASCADE,
+    label varchar(80) NOT NULL,
+    start_time time NOT NULL,
+    end_time time NOT NULL,
+    weekdays smallint[] NOT NULL,
+    CONSTRAINT experience_slot_time_chk CHECK (end_time > start_time),
+    CONSTRAINT experience_slot_weekdays_chk CHECK (cardinality(weekdays) > 0 AND weekdays <@ ARRAY[1,2,3,4,5,6,7]::smallint[])
+);
+CREATE INDEX experience_slots_experience_idx ON experience_slots(experience_id);
+
+-- 20261120100000_hab_media_file_indexes: lookups of one file by file_id.
+CREATE INDEX profile_media_file_idx ON profile_media (file_id);
+CREATE INDEX provider_version_media_file_idx ON provider_version_media (file_id);
+CREATE INDEX provider_version_documents_file_idx ON provider_version_documents (file_id);
+CREATE INDEX villages_cover_image_idx ON villages (cover_image_id) WHERE cover_image_id IS NOT NULL;
+
+-- 20261121100000_hab_booking_contact_fields: contact person, phone and note of a Booking.
+ALTER TABLE bookings ADD COLUMN contact_name varchar(120), ADD COLUMN contact_phone varchar(32), ADD COLUMN note text;
+
+-- 20261125100000_hab_ai_quota_cooldowns: persistent 24-hour AI quota cooldown.
+CREATE TABLE hab_runtime.ai_quota_cooldowns (
+    cooldown_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    provider_name varchar(64) NOT NULL,
+    model_name varchar(128) NOT NULL,
+    exhausted_at bigint NOT NULL,
+    cooldown_until bigint NOT NULL,
+    reason text,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ai_quota_cooldowns_active_idx
+    ON hab_runtime.ai_quota_cooldowns (provider_name, cooldown_until)
+    WHERE is_active = true;
+
+-- 20261129100000_hab_ubnd_one_per_village (BR-008): a village has at most one assigned UBND.
+ALTER TABLE ubnd_village_assignments
+    ADD CONSTRAINT ubnd_village_assignments_village_uq UNIQUE (village_id);
+
+-- 20261129100100_hab_booking_hold_expiry_index: hold-expiry sweeper.
+CREATE INDEX bookings_status_hold_expires_idx ON bookings (status, hold_expires_at);
+
+-- 20261203100000_hab_workshop_highlights_profile_visibility (D2): the workshop's own highlights (same shape rule as
+-- villages.highlights); experiences.show_on_profile = false hides an experience on the workshop page only.
+ALTER TABLE provider_profiles
+    ADD COLUMN highlights jsonb,
+    ADD CONSTRAINT provider_highlights_shape_chk CHECK (
+        highlights IS NULL OR CASE
+            WHEN jsonb_typeof(highlights) <> 'array' THEN false
+            ELSE jsonb_array_length(highlights) BETWEEN 1 AND 4
+                AND NOT jsonb_path_exists(highlights, '$[*].type() ? (@ != "string" && @ != "object")')
+                AND jsonb_array_length(highlights) = jsonb_array_length(jsonb_path_query_array(highlights,
+                    '$[*] ? ((@.type() == "string" && @ != "") || (@.type() == "object" && @.title.type() == "string" && @.title != "" && (!exists(@.sub) || @.sub.type() == "string")))'))
+        END
+    );
+ALTER TABLE experiences ADD COLUMN show_on_profile boolean NOT NULL DEFAULT true;
+
+-- 20261208100000_hab_experience_categories (H4): one or more activity types plus an optional "Khác" text.
+-- experiences.category is kept; the trigger keeps it equal to categories[1] (dropping it needs a later migration).
+ALTER TABLE experiences
+    ADD COLUMN categories text[] NOT NULL DEFAULT '{}'::text[],
+    ADD COLUMN category_other varchar(60);
+
+CREATE OR REPLACE FUNCTION experiences_sync_categories() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF cardinality(NEW.categories) = 0 THEN NEW.categories := ARRAY[NEW.category]::text[]; END IF;
+  ELSIF NEW.categories IS NOT DISTINCT FROM OLD.categories
+        AND NEW.category IS DISTINCT FROM OLD.category THEN
+    NEW.categories := ARRAY[NEW.category]::text[];
+  ELSIF cardinality(NEW.categories) = 0 THEN
+    NEW.categories := ARRAY[NEW.category]::text[];
+  END IF;
+  IF (SELECT count(DISTINCT item) FROM unnest(NEW.categories) AS item) <> cardinality(NEW.categories) THEN
+    RAISE EXCEPTION 'experience_categories_distinct: an activity type is listed twice' USING ERRCODE = 'check_violation';
+  END IF;
+  NEW.category := NEW.categories[1];
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER experiences_sync_categories_trg BEFORE INSERT OR UPDATE ON experiences
+    FOR EACH ROW EXECUTE FUNCTION experiences_sync_categories();
+
+ALTER TABLE experiences
+    ADD CONSTRAINT experience_categories_chk CHECK (
+        cardinality(categories) >= 1
+        AND categories <@ ARRAY['Workshop/Hands-on', 'Sightseeing', 'Culinary/Tasting', 'Cultural Show', 'Combo']::text[]),
+    ADD CONSTRAINT experience_category_other_chk CHECK (
+        category_other IS NULL OR btrim(category_other) <> '');
+
+-- 20261208110000_hab_booking_conditions_paid (H6b): conditions typed when the place was held; first payment report.
+ALTER TABLE bookings
+    ADD COLUMN agreed_conditions text,
+    ADD COLUMN paid_reported_at timestamptz;
+
+-- 20261209100000_hab_extra_info_craft_name (H11): "Thông tin thêm" lists and "Tên nghề".
+-- (301 characters is written as 150 + 150 + 1 because a PostgreSQL regular expression allows at most 255 repetitions.)
+ALTER TABLE provider_profiles ADD COLUMN extra_info jsonb;
+ALTER TABLE experiences ADD COLUMN extra_info jsonb;
+ALTER TABLE provider_profile_versions ADD COLUMN craft_name varchar(60);
+ALTER TABLE provider_profiles ADD CONSTRAINT provider_extra_info_shape_chk CHECK (
+    extra_info IS NULL OR CASE
+        WHEN jsonb_typeof(extra_info) <> 'array' THEN false
+        ELSE jsonb_array_length(extra_info) <= 10
+            AND jsonb_array_length(extra_info) = jsonb_array_length(jsonb_path_query_array(extra_info,
+                '$[*] ? (@.type() == "object" && @.label.type() == "string" && @.value.type() == "string" && @.label like_regex "\\S" && @.value like_regex "\\S" && !(@.label like_regex "^[\\s\\S]{41,}$") && !(@.value like_regex "^[\\s\\S]{150}[\\s\\S]{150}[\\s\\S]"))'))
+    END
+);
+ALTER TABLE experiences ADD CONSTRAINT experience_extra_info_shape_chk CHECK (
+    extra_info IS NULL OR CASE
+        WHEN jsonb_typeof(extra_info) <> 'array' THEN false
+        ELSE jsonb_array_length(extra_info) <= 10
+            AND jsonb_array_length(extra_info) = jsonb_array_length(jsonb_path_query_array(extra_info,
+                '$[*] ? (@.type() == "object" && @.label.type() == "string" && @.value.type() == "string" && @.label like_regex "\\S" && @.value like_regex "\\S" && !(@.label like_regex "^[\\s\\S]{41,}$") && !(@.value like_regex "^[\\s\\S]{150}[\\s\\S]{150}[\\s\\S]"))'))
+    END
+);
+ALTER TABLE provider_profile_versions ADD CONSTRAINT provider_craft_name_chk CHECK (craft_name IS NULL OR length(btrim(craft_name)) > 0);
+
+-- 20261209110000_hab_faq (H15): "Câu hỏi thường gặp". NULL = never saved (the page generates questions); '[]' = owner removed all.
+-- (601 characters is written as 200 + 200 + 200 + 1, same reason as above.)
+ALTER TABLE provider_profiles ADD COLUMN faq jsonb;
+ALTER TABLE experiences ADD COLUMN faq jsonb;
+ALTER TABLE provider_profiles ADD CONSTRAINT provider_faq_shape_chk CHECK (
+    faq IS NULL OR CASE
+        WHEN jsonb_typeof(faq) <> 'array' THEN false
+        ELSE jsonb_array_length(faq) <= 10
+            AND jsonb_array_length(faq) = jsonb_array_length(jsonb_path_query_array(faq,
+                '$[*] ? (@.type() == "object" && @.q.type() == "string" && @.a.type() == "string" && @.q like_regex "\\S" && @.a like_regex "\\S" && !(@.q like_regex "^[\\s\\S]{121,}$") && !(@.a like_regex "^[\\s\\S]{200}[\\s\\S]{200}[\\s\\S]{200}[\\s\\S]"))'))
+    END
+);
+ALTER TABLE experiences ADD CONSTRAINT experience_faq_shape_chk CHECK (
+    faq IS NULL OR CASE
+        WHEN jsonb_typeof(faq) <> 'array' THEN false
+        ELSE jsonb_array_length(faq) <= 10
+            AND jsonb_array_length(faq) = jsonb_array_length(jsonb_path_query_array(faq,
+                '$[*] ? (@.type() == "object" && @.q.type() == "string" && @.a.type() == "string" && @.q like_regex "\\S" && @.a like_regex "\\S" && !(@.q like_regex "^[\\s\\S]{121,}$") && !(@.a like_regex "^[\\s\\S]{200}[\\s\\S]{200}[\\s\\S]{200}[\\s\\S]"))'))
+    END
+);
+
+-- 20261209170000_hab_booking_capacity_on_change (H17): replaces B5 above. An INSERT, or an UPDATE that changes group_size
+-- or experience_id, is checked against max_participants; any other UPDATE is not (a lowered capacity keeps old Bookings).
+CREATE OR REPLACE FUNCTION booking_group_within_capacity() RETURNS trigger AS $$
+DECLARE cap integer;
+BEGIN
+    IF TG_OP = 'UPDATE' AND NEW.group_size = OLD.group_size AND NEW.experience_id = OLD.experience_id THEN
+        RETURN NEW;
+    END IF;
+    SELECT max_participants INTO cap FROM experiences WHERE experience_id = NEW.experience_id;
+    IF cap IS NOT NULL AND NEW.group_size > cap THEN
+        RAISE EXCEPTION 'group_size % exceeds Experience max_participants % for booking %.',
+            NEW.group_size, cap, NEW.booking_id;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = public, pg_temp;
+
+-- 20261212100000_hab_booking_source_request (H19): the request card a Booking was made from; one Booking per request.
+ALTER TABLE bookings
+    ADD COLUMN source_request_message_id uuid REFERENCES chat_messages(message_id) ON DELETE RESTRICT;
+CREATE UNIQUE INDEX bookings_source_request_uq
+    ON bookings (source_request_message_id) WHERE source_request_message_id IS NOT NULL;
 
 COMMIT;

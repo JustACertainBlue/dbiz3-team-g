@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 // Tests for .claude/hooks/block-git-push.mjs (Node, so it runs the same on macOS and Windows).
-// Rule (human decision 2026-11-05, deviation from constitution V, build log section 4 row 46): the agent
-// may push a feature branch to a named remote and open PRs; it never pushes to main, never force-pushes,
-// never deletes remote refs, never pushes tags, --mirror or --all, and never merges a pull request.
-// Since 2026-11-08 it may run `git merge origin/main` as a single command on a feature branch.
-// The cases are the ones of the former Python test (tests/hooks/test_block_git_push.py).
+// Rule since H22 (2026-12-13; Khánh Linh 09/12: "Claude Code does not push or touch PRs; Khánh Linh pushes"): the agent never
+// runs `git push` in any form, never runs `gh pr create`, `gh pr merge` or `gh pr review --approve`, and never calls `gh api`
+// with a writing method; also inside `&&` / `;` chains and wrappers. Unchanged since 2026-11-08: it may run
+// `git merge origin/main` as a single command on a feature branch (build log section 4 row 78).
+// Before H22 the hook let a feature-branch push through (decision 2026-11-05, row 46); those cases are now in BLOCKED.
 
 const SCRIPT = resolve(__dirname, '../../.claude/hooks/block-git-push.mjs')
 const MARKER = 'Blocked by .claude/hooks/block-git-push.mjs'
@@ -72,9 +72,7 @@ const BLOCKED: string[] = [
     "gh pr merge --squash --delete-branch 47",
     WRAP + "gh pr merge 47",
     "gh api -X PUT repos/example/repo/pulls/47/merge",
-]
-
-const ALLOWED: string[] = [
+  // H22: every git push, also a feature branch, a dry run, and inside && / ; chains
     "git push -u origin feat/x",
     "git push origin feat/x",
     "git push --set-upstream origin 016-iac-attach",
@@ -87,14 +85,47 @@ const ALLOWED: string[] = [
     WRAP + "git push -u origin 016-iac-attach",
     'sh -c "git push -u origin feat/x"',
     "npm test && git push -u origin feat/x",
-  // shell redirections are not push arguments (found on 016-iac-attach)
+    "npm test; git push -u origin feat/x",
+    "git status;git push origin feat/x",
+    "git push origin feat/x && echo done",
+    "git push origin feat/x; echo done",
     "git push -u origin feat/x 2>&1 | tail -3",
-    WRAP + "git push -u origin feat/x 2>&1 | tail -3",
-    "git push origin feat/x 2>/dev/null",
     "git push origin feat/x > push.log",
-    "git push origin feat/x >>push.log 2>&1",
-    "git push origin feat/x &>push.log",
-    "git push origin feat/x < /dev/null",
+  // H22: gh pr create / merge / review --approve, alone and in chains
+    "gh pr create --base main --head feat/x",
+    "gh pr create --fill",
+    "npm test && gh pr create --fill",
+    "git status; gh pr create --title t --body b",
+    'sh -c "gh pr create --fill"',
+    "npm run lint && gh pr merge 47 --squash",
+    "echo ok; gh pr merge 47",
+    "gh pr review 47 --approve",
+    "gh pr review --approve 47",
+    "gh pr review 47 -a",
+    "gh pr review 47 --approve -b ok",
+    "gh pr review 47 --approve=true",
+    "npm test && gh pr review 47 --approve",
+    "echo x; gh pr review --approve",
+    WRAP + "gh pr review 47 --approve",
+  // H22: gh api with a writing method (explicit, or implied POST by fields / --input / graphql)
+    "gh api -X POST repos/example/repo/issues -f title=x",
+    "gh api -XPOST repos/example/repo/issues",
+    "gh api --method PATCH repos/example/repo/pulls/1 -f state=closed",
+    "gh api --method=PUT repos/example/repo/contents/a.txt",
+    "gh api -X delete repos/example/repo/git/refs/heads/x",
+    "gh api repos/example/repo/issues -f title=x",
+    "gh api repos/example/repo/issues -F title=x",
+    "gh api repos/example/repo/issues --raw-field title=x",
+    "gh api repos/example/repo/issues --field title=x",
+    "gh api repos/example/repo/issues --input body.json",
+    "gh api graphql -f query=x",
+    "npm test && gh api -X POST repos/example/repo/issues",
+    "git status; gh api --method DELETE repos/example/repo/issues/1/labels",
+    'sh -c "gh api -X POST repos/example/repo/issues"',
+    "gh api repos/example/repo/issues -f title=$(cat t)",
+]
+
+const ALLOWED: string[] = [
   // unrelated commands
     "git pull",
     WRAP + "git pull",
@@ -105,11 +136,20 @@ const ALLOWED: string[] = [
     'git commit -m "chore: block pushes via a PreToolUse hook"',
     "git stash push -m wip",
     "npm test",
-    "gh pr create --base main --head feat/x",
-    "gh pr view 45",
-    "gh pr list --state merged",
+    "npm test && git status",
     "echo push",
     "echo merge",
+  // reading GitHub stays allowed
+    "gh pr view 45",
+    "gh pr list --state merged",
+    "gh pr checks 45",
+    "gh pr diff 45",
+    "gh pr review 45 --comment -b ok",
+    "gh api repos/example/repo/pulls/45",
+    "gh api repos/example/repo/pulls/45/comments --paginate",
+    "gh api -X GET search/issues -f q=repo:example/repo",
+    "gh api --method get repos/example/repo",
+    "npm test && gh pr view 45",
 ]
 
 // `git merge origin/main` (human decision 2026-11-08): only on a feature branch, only as the whole command.
@@ -235,9 +275,9 @@ describe('block-git-push hook (node)', () => {
   })
 
   it('reads the repository from the cwd of the payload, not from the process cwd', () => {
-    // feat/x exists in the `main` repo only; the payload cwd points there, the process cwd does not.
-    expect(runHook(bash('git push -u origin feat/x', main), tmpdir()).code).toBe(0)
-    expect(runHook(bash('git push -u origin no-such-branch', main), tmpdir()).code).toBe(2)
+    // The merge check reads the branch of the payload cwd: feature allows, main blocks, whatever the process cwd is.
+    expect(runHook(bash('git merge origin/main', feature), main).code).toBe(0)
+    expect(runHook(bash('git merge origin/main', main), feature).code).toBe(2)
   })
 
   it('is wired in .claude/settings.json with a command that works in any shell', () => {

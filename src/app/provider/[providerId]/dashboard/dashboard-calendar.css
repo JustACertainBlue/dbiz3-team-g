@@ -312,12 +312,49 @@
   gap: 12px;
 }
 
+.pv3-dcal-monthly__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pv3-dcal-monthly__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
 .pv3-dcal-monthly__h2 {
   margin: 0;
   font-size: 20px;
   line-height: 28px;
   font-weight: 700;
   color: #0F3D2A;
+}
+
+.pv3-dcal-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid #E2DED5;
+  background: #fff;
+  color: #165235;
+  text-decoration: none;
+}
+
+.pv3-dcal-edit:hover {
+  background: #EDF4EF;
+}
+
+.pv3-dcal-edit:focus-visible {
+  outline: 3px solid #24513A;
+  outline-offset: 2px;
 }
 
 .pv3-dcal-mlist {

@@ -27,6 +27,13 @@ function parseObject(value: string | undefined): Record<string, number> {
   } catch { return {}; }
 }
 
+/** The session id (cookie) names no Explore session, usually because it expired. An expected answer, not an incident: it
+ * declares status 400 (what /api/explore/events already returns), so logRouteError writes no ERROR line (M5). */
+export class ExploreSessionError extends Error {
+  readonly status = 400;
+  constructor(message = 'Unknown Explore session') { super(message); this.name = 'ExploreSessionError'; }
+}
+
 /** Local prototype state. A process restart discards new interactions; use data/schema.sql for durable deployment. */
 export class ExploreRuntime {
   private sessions = new Map<string, RuntimeSession>();
@@ -126,13 +133,13 @@ export class ExploreRuntime {
   eventsFor(id: string) { return this.events.get(id) ?? []; }
   resultsFor(id: string) {
     const session = this.sessions.get(id);
-    if (!session) throw new Error('Unknown Explore session');
+    if (!session) throw new ExploreSessionError();
     return session.ranked_results.at(-1)?.results ?? this.snapshot(session);
   }
 
   recordEvent(sessionId: string, input: { event_id: string; action_type: ExploreAction; experience_id?: string; provider_id?: string; filter_values?: Record<string, string>; duration_on_previous_screen?: number }) {
     const session = this.sessions.get(sessionId);
-    if (!session) throw new Error('Unknown Explore session');
+    if (!session) throw new ExploreSessionError();
     if (session.tracking_scope === 'No Non-essential Tracking') return { logged: false, interaction_log_id: null, results_refreshed_indicator: false };
     if (this.seenEventIds.get(sessionId)!.has(input.event_id)) return { logged: false, interaction_log_id: null, results_refreshed_indicator: false };
     const catalog = this.catalog();

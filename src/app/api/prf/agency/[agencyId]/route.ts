@@ -5,7 +5,7 @@ import {
   AgencyError,
 } from '@/lib/prf/agency-service'
 import { ZodError } from 'zod'
-import { internalErrorBody } from '@/lib/log/route-error'
+import { internalErrorBody, INTERNAL_ERROR_MESSAGE } from '@/lib/log/route-error'
 
 export async function GET(
   req: Request,
@@ -21,7 +21,7 @@ export async function GET(
     })
   } catch (error: unknown) {
     const status = error instanceof AgencyError ? error.statusCode : 500
-    return new Response(JSON.stringify(internalErrorBody(error, { route: '/api/prf/agency/[agencyId]', op: 'load agency profile' }, { error: error instanceof Error ? error.message : 'Internal Server Error' })), {
+    return new Response(JSON.stringify(internalErrorBody(error, { route: '/api/prf/agency/[agencyId]', op: 'load agency profile' }, { error: error instanceof AgencyError ? error.message : INTERNAL_ERROR_MESSAGE })), {
       status,
       headers: { 'Content-Type': 'application/json' },
     })

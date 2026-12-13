@@ -30,8 +30,8 @@ type Params = Record<string, string | string[] | undefined>;
 
 // UI v3 Đợt 1: DSC122 (Tour Agency) / DSC123 (Guest) = mockup 24 (human decisions 2026-11-18 #4, #5, #9, #10).
 export default async function ProviderPage({ params, searchParams }: { params: { id: string }; searchParams: Params }) {
-  const seed = await loadExploreRuntime();
-  const session = await currentServerSession();
+  // H24: catalog and session are independent; read them in parallel.
+  const [seed, session] = await Promise.all([loadExploreRuntime(), currentServerSession()]);
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true);
   const isAgency = viewer.kind === 'agency';
   const query = parseSearch(searchParams);

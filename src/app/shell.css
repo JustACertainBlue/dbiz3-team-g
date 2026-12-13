@@ -144,3 +144,17 @@ body { background: var(--c-white); color: var(--c-text); }
 }
 /* H19: the chat cards lead to these two; keep them clear of the sticky bar. */
 #hoan-tat-thanh-toan, #da-nhan-tien { scroll-margin-top: calc(var(--nav-h) + 16px); }
+
+/* H24: thin progress bar under the nav while a client navigation loads (components/NavProgress.tsx); replaces the
+ * full-page skeletons. Under the nav when it is shown, at the very top when the nav is hidden or absent. */
+.hab-progress { position: fixed; z-index: 1150; top: var(--nav-h); left: 0; right: 0; height: 3px; pointer-events: none; opacity: 0; transition: opacity 200ms ease; }
+body:has(.hab-nav--hidden) .hab-progress, body:not(:has(.hab-nav)) .hab-progress { top: 0; }
+.hab-progress__bar { display: block; height: 100%; width: 0; background: var(--c-accent); transform-origin: left; }
+.hab-progress--loading { opacity: 1; }
+.hab-progress--loading .hab-progress__bar { width: 85%; transition: width 8s cubic-bezier(.08, .7, .2, 1); }
+.hab-progress--done { opacity: 0; transition: opacity 250ms ease 100ms; }
+.hab-progress--done .hab-progress__bar { width: 100%; transition: width 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .hab-progress--loading .hab-progress__bar { width: 100%; transition: none; opacity: .7; }
+  .hab-progress--done .hab-progress__bar { transition: none; }
+}

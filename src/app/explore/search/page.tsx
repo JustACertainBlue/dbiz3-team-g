@@ -4,7 +4,8 @@ import { Info, Sparkles } from 'lucide-react';
 import { resolveViewer } from '../../../lib/explore/catalog';
 import { loadExploreRuntime } from '../../../lib/explore/seed-repository';
 import { currentServerSession } from '../../../lib/auth/server-session';
-import { localTodayYmd, validateFutureDate } from '../../../lib/explore/date';
+import { validateFutureDate } from '../../../lib/explore/date';
+import { hanoiDate } from '../../../lib/booking/clock';
 import { activeFilterCount, clearFiltersHref, parseSearch, PAGE_SIZE, searchExperiences, searchSubtitle, SORT_OPTIONS } from '../../../lib/explore/v3-search';
 import Pagination from '../../components/ui/Pagination';
 import SearchBar from '../v3/SearchBar';
@@ -24,7 +25,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true);
   const isAgency = viewer.kind === 'agency';
   const rawQuery = parseSearch(searchParams);
-  const today = localTodayYmd();
+  const today = hanoiDate(Date.now());
   const dateState = validateFutureDate(rawQuery.date, today);
   const query = dateState.error ? { ...rawQuery, date: '' } : rawQuery;
   const safeParams = dateState.error

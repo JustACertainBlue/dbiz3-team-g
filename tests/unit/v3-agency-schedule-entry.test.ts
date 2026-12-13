@@ -43,6 +43,14 @@ describe('screen 05 → screen 27', () => {
     expect(html).toMatch(/<button[^>]*class="v3l-btn"[^>]*disabled=""[^>]*>Tìm trải nghiệm cho ngày này<\/button>/)
     expect(html).not.toContain('href="/explore"')
   })
+  it('searches the selected valid day with only its ISO date in the URL', async () => {
+    const date = '2099-06-15'
+    const html = renderToStaticMarkup(await AgencySchedulePage({
+      params: { agencyId: TRANG_AN },
+      searchParams: { thang: '2099-06', ngay: date },
+    }))
+    expect(html).toMatch(new RegExp(`<a[^>]*href="/explore/search\\?date=${date}"[^>]*>Tìm trải nghiệm cho ngày này</a>`))
+  })
   it('does not render "Xem thêm" and shows "Hoạt động trong tháng" with the "Sắp tới" chip', async () => {
     const html = renderToStaticMarkup(await AgencySchedulePage({ params: { agencyId: TRANG_AN }, searchParams: {} }))
     expect(html).not.toContain('Xem thêm')

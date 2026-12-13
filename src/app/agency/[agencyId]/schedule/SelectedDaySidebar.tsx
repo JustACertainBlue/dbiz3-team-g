@@ -93,7 +93,7 @@ export default function SelectedDaySidebar({
           <p style={{ margin: 0 }}>Chưa có chuyến nào trong ngày này.</p>
           {selectedDate < today
             ? <button className="v3l-btn" type="button" disabled>Tìm trải nghiệm cho ngày này</button>
-            : <Link className="v3l-btn" href="/explore">Tìm trải nghiệm cho ngày này</Link>}
+            : <Link className="v3l-btn" href={`/explore/search?date=${selectedDate}`}>Tìm trải nghiệm cho ngày này</Link>}
         </>
       )}
     </aside>

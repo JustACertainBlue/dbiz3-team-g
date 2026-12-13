@@ -1,0 +1,413 @@
+/* Scoped styles for Local Provider Dashboard Calendar, Selected-Day panel, and Monthly Groups list. */
+.pv3-dcal-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.pv3-dcal-card {
+  gap: 14px;
+}
+
+.pv3-dcal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pv3-dcal-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  color: #0F3D2A;
+}
+
+.pv3-dcal-nav {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #CFCAC0;
+  border-radius: 999px;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #165235;
+  padding: 0;
+  cursor: pointer;
+}
+
+.pv3-dcal-nav:hover {
+  background: #F4F6F2;
+}
+
+.pv3-dcal-nav:focus-visible {
+  outline: 3px solid #24513A;
+  outline-offset: 2px;
+}
+
+.pv3-dcal-wd,
+.pv3-dcal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pv3-dcal-wd {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #165235;
+  padding: 4px 0;
+}
+
+.pv3-dcal-blank {
+  min-height: 44px;
+}
+
+.pv3-dcal-cell {
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid #F0EDE4;
+  background: #fff;
+  color: #1E2F27;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background .15s, border-color .15s, box-shadow .15s;
+}
+
+.pv3-dcal-cell:hover:not(:disabled) {
+  border-color: #165235;
+}
+
+.pv3-dcal-cell:focus-visible {
+  outline: 3px solid #24513A;
+  outline-offset: 2px;
+}
+
+.pv3-dcal-cell.is-free {
+  background: #fff;
+  color: #1E2F27;
+}
+
+.pv3-dcal-cell.is-closed {
+  background: #F5F3EE;
+  color: #6B746F;
+}
+
+.pv3-dcal-cell.is-past {
+  background: #FAF9F6;
+  color: #A7ADA9;
+  cursor: default;
+}
+
+.pv3-dcal-cell.is-hold {
+  background: #fbf6dc;
+  color: #7A4B00;
+  border-color: #EFE4B4;
+}
+
+.pv3-dcal-cell.is-booked {
+  background: #dcfce7;
+  color: #165235;
+  border-color: #BBE7C9;
+}
+
+.pv3-dcal-cell.is-done {
+  background: #043922;
+  color: #fff;
+  border-color: #043922;
+}
+
+.pv3-dcal-cell.is-selected {
+  box-shadow: 0 0 0 2px #165235;
+}
+
+.pv3-dcal-cell.is-today:not(.is-hold):not(.is-booked):not(.is-done) {
+  border-color: #043922;
+  font-weight: 700;
+}
+
+/* Selected-Day Sidebar */
+.pv3-dcal-side {
+  gap: 12px;
+  min-width: 0;
+}
+
+.pv3-dcal-side__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pv3-dcal-eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: #5F6B64;
+}
+
+.pv3-dcal-date {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  color: #0F3D2A;
+}
+
+.pv3-dcal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pv3-dcal-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #DCE7DF;
+  background: #EDF4EF;
+  color: #165235;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.pv3-dcal-chip.is-active {
+  background: #043922;
+  border-color: #043922;
+  color: #fff;
+}
+
+.pv3-dcal-chip:focus-visible {
+  outline: 3px solid #24513A;
+  outline-offset: 2px;
+}
+
+.pv3-dcal-slist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.pv3-dcal-sitem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.pv3-dcal-sitem + .pv3-dcal-sitem {
+  border-top: 1px solid #F0EDE4;
+}
+
+.pv3-dcal-sitem__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pv3-dcal-sitem__top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pv3-dcal-sitem__company {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: #0F3D2A;
+}
+
+.pv3-dcal-sitem__meta {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: #4B5851;
+}
+
+.pv3-dcal-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pv3-dcal-pill.is-hold {
+  background: #fbf6dc;
+  color: #7A4B00;
+}
+
+.pv3-dcal-pill.is-booked {
+  background: #dcfce7;
+  color: #165235;
+}
+
+.pv3-dcal-pill.is-done {
+  background: #043922;
+  color: #fff;
+}
+
+.pv3-dcal-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid #E2DED5;
+  color: #165235;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+.pv3-dcal-arrow:hover {
+  background: #EDF4EF;
+}
+
+.pv3-dcal-emptybox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pv3-dcal-empty-strong {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0F3D2A;
+}
+
+.pv3-dcal-empty {
+  margin: 0;
+  font-size: 14px;
+  color: #5F6B64;
+}
+
+/* Monthly Groups Section */
+.pv3-dcal-monthly {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pv3-dcal-monthly__h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  color: #0F3D2A;
+}
+
+.pv3-dcal-mlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pv3-dcal-mitem {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  border: 1px solid #E2DED5;
+  border-left-width: 5px;
+  border-radius: 12px;
+  padding: 14px 18px;
+}
+
+.pv3-dcal-mitem.is-hold {
+  border-left-color: #D9A441;
+}
+
+.pv3-dcal-mitem.is-booked {
+  border-left-color: #4FA06E;
+}
+
+.pv3-dcal-mitem.is-done {
+  border-left-color: #043922;
+}
+
+.pv3-dcal-mdate {
+  min-width: 68px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.pv3-dcal-mdate span {
+  font-size: 12.5px;
+  color: #5F6B64;
+}
+
+.pv3-dcal-mdate strong {
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
+  color: #0F3D2A;
+}
+
+.pv3-dcal-mbody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.pv3-dcal-mcompany {
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 700;
+  color: #0F3D2A;
+}
+
+.pv3-dcal-mmeta {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: #4B5851;
+}
+
+@media (max-width: 900px) {
+  .pv3-dcal-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .pv3-dcal-mitem {
+    padding: 12px 14px;
+    gap: 12px;
+  }
+  .pv3-dcal-mdate {
+    min-width: 56px;
+  }
+}

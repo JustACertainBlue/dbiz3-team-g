@@ -1,6 +1,6 @@
 import { filterAsync } from '@/lib/db/async-collections'
 import { parseBookingRequest, requestPreview } from '../booking/request-card'
-import { eventPreview, parseBookingEvent, type BookingState } from '../booking/booking-event-card'
+import { eventPreview, eventVisibleTo, parseBookingEvent, type BookingState, type Viewer } from '../booking/booking-event-card'
 import { randomUUID } from 'node:crypto'
 import type { SessionContext } from '../auth/session'
 import { demoRepository } from '../db/application-store'
@@ -168,7 +168,7 @@ export async function listChats(session: SessionContext): Promise<ChatListEntry[
   return (await Promise.all((await filterAsync((await repository.all('chat_sessions')),async chat => (await isParticipant(actor, chat))))
     .sort((a, b) => (activity(b) - activity(a)) || a.chat_session_id.localeCompare(b.chat_session_id))
     .map(async chat => {
-      const latest = (await visibleMessages(chat.chat_session_id)).at(-1)
+      const latest = (await visibleMessages(chat.chat_session_id, viewerOf(actor.role))).at(-1)
       const own = (await repository.where('chat_participants', { chat_session_id: chat.chat_session_id, user_id: actor.userId }))[0]
       const entry: ChatListEntry = {
         chat_session_id: chat.chat_session_id,
@@ -199,9 +199,15 @@ async function previewOf(message: DemoRow, actor: ChatActor): Promise<string | u
 
 // H6b (decision 08/12) hid every Booking Update message. H19 (decision 12/12) writes them again, as automatic cards whose text is
 // the booking_event JSON; the plain-text ones written before H6b stay hidden, in the thread and as the list preview. Nothing is deleted.
-const isVisible = (message: DemoRow) => message.message_kind !== 'Booking Update' || parseBookingEvent(message.text) !== null
-async function visibleMessages(chatSessionId: string): Promise<DemoRow[]> {
-  return (await orderedMessages(chatSessionId)).filter(isVisible)
+// H23: an event card for the Tour Agency only (the hold reminder) is hidden from the workshop, in the thread and as the list preview.
+const viewerOf = (role: ChatActor['role']): Viewer => role === 'Tour_Agency' ? 'agency' : 'provider'
+const isVisible = (viewer: Viewer) => (message: DemoRow) => {
+  if (message.message_kind !== 'Booking Update') return true
+  const event = parseBookingEvent(message.text)
+  return event !== null && eventVisibleTo(event.event, viewer)
+}
+async function visibleMessages(chatSessionId: string, viewer: Viewer): Promise<DemoRow[]> {
+  return (await orderedMessages(chatSessionId)).filter(isVisible(viewer))
 }
 
 /**
@@ -259,7 +265,7 @@ async function historyItem(message: DemoRow, context: Awaited<ReturnType<typeof 
 export async function getChatHistory(session: SessionContext, chatSessionId: string, query: { beforeCursor?: string } = {}): Promise<ChatHistory> {
   const chat = (await requireParticipant(session, chatSessionId))
   const userId = session.userId!
-  const messages = (await visibleMessages(chatSessionId))
+  const messages = (await visibleMessages(chatSessionId, viewerOf(requireChatActor(session).role)))
   let end = messages.length
   if (query.beforeCursor !== undefined) {
     end = messages.findIndex(row => row.message_id === query.beforeCursor)

@@ -5,8 +5,12 @@
 import { hanoiClock, hanoiDate } from '../time/hanoi-time'
 import type { BookingRequestCard } from './request-card'
 
-export const BOOKING_EVENTS = ['created', 'updated', 'paid', 'booked', 'completed', 'cancelled_provider', 'cancelled_agency', 'expired'] as const
+export const BOOKING_EVENTS = ['created', 'updated', 'paid', 'booked', 'completed', 'cancelled_provider', 'cancelled_agency', 'expired', 'hold_reminder'] as const
 export type BookingEventKind = typeof BOOKING_EVENTS[number]
+
+/** H23: events written for the Tour Agency only (the hold reminder). The workshop never sees them and gets no unread for them. */
+const AGENCY_ONLY: ReadonlySet<BookingEventKind> = new Set(['hold_reminder'])
+export const eventVisibleTo = (event: BookingEventKind, viewer: 'provider' | 'agency') => viewer === 'agency' || !AGENCY_ONLY.has(event)
 
 /** One changed field of an edit, raw values: numbers as text, time as "start|end", conditions as the free text. */
 export interface BookingEventChange { field: 'group_size' | 'time' | 'total' | 'conditions'; before: string; after: string }
@@ -115,10 +119,10 @@ export interface EventCardView {
 
 const ACTOR: Record<BookingEventKind, Viewer | 'system'> = {
   created: 'provider', updated: 'provider', paid: 'agency', booked: 'provider', completed: 'provider',
-  cancelled_provider: 'provider', cancelled_agency: 'agency', expired: 'system',
+  cancelled_provider: 'provider', cancelled_agency: 'agency', expired: 'system', hold_reminder: 'system',
 }
 const TONE: Record<BookingEventKind, CardTone> = {
-  created: 'hold', updated: 'edit', paid: 'pay', booked: 'done', completed: 'star', cancelled_provider: 'cancel', cancelled_agency: 'cancel', expired: 'system',
+  created: 'hold', updated: 'edit', paid: 'pay', booked: 'done', completed: 'star', cancelled_provider: 'cancel', cancelled_agency: 'cancel', expired: 'system', hold_reminder: 'hold',
 }
 
 function changeLines(p: BookingEventPayload): CardChange[] {
@@ -140,7 +144,8 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer): EventCard
   const own = actor === viewer
   const card: EventCardView = {
     side: actor === 'system' ? 'center' : own ? 'mine' : 'theirs',
-    label: actor === 'system' ? 'Tin tự động của hệ thống' : 'Tin tự động',
+    // H23: the hold reminder is a system message (no sender, centre) labelled "Tin tự động" as the prompt asks.
+    label: actor === 'system' && p.event !== 'hold_reminder' ? 'Tin tự động của hệ thống' : 'Tin tự động',
     tone: TONE[p.event], title: '', lead: '', rows: [], changes: [],
   }
   const workshop = viewer === 'provider'
@@ -207,6 +212,10 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer): EventCard
         ? `Đặt chỗ của ${p.agency_name} ngày ${day} (${guests(p.group_size)}) chưa được thanh toán trước ${holdText(p.hold_expires_at)} nên đã tự huỷ. Ca này đã được mở lại.`
         : `Đặt chỗ ngày ${day} (${guests(p.group_size)}) chưa được thanh toán trước ${holdText(p.hold_expires_at)} nên đã tự huỷ. Nếu vẫn muốn tham gia, hãy nhắn xưởng để giữ chỗ lại.`
       break
+    case 'hold_reminder': // H23: Tour Agency only (eventVisibleTo); ≤ 24 h before the hold ends, no payment reported.
+      card.title = 'Đặt chỗ sắp hết thời gian giữ chỗ'
+      card.lead = `Đặt chỗ "${p.experience_name}" ngày ${longDay(p.start_at)} (${guests(p.group_size)}) sẽ tự huỷ lúc ${holdText(p.hold_expires_at)} nếu chưa hoàn tất thanh toán.`
+      break
   }
   return card
 }
@@ -223,7 +232,7 @@ const detailHref = (bookingId: string, viewer: Viewer, ids: ViewerIds) =>
   viewer === 'provider' ? `/provider/${ids.providerId}/bookings/${bookingId}` : `/agency/${ids.agencyId}/bookings/${bookingId}`
 
 /**
- * Every card: "Xem đặt chỗ". The agency's hold card: "Hoàn tất thanh toán" while the booking is still On hold, not yet reported as paid
+ * Every card: "Xem đặt chỗ". The agency's hold card and hold reminder (H23): "Hoàn tất thanh toán" while the booking is still On hold, not yet reported as paid
  * and its hold has not ended; it leads to the existing BookerForm (#hoan-tat-thanh-toan), the real payment flow comes later (Q3).
  * The workshop's "paid" card: "Xác nhận đã nhận tiền" while the booking is still On hold; it leads to the existing "Đã nhận tiền"
  * button of the booking detail (#da-nhan-tien), so the confirmation step stays the current one (Q4).
@@ -232,7 +241,7 @@ export function eventCardActions(p: BookingEventPayload, viewer: Viewer, state: 
   const href = detailHref(p.booking_id, viewer, ids)
   const actions: CardAction[] = [{ kind: 'view', label: 'Xem đặt chỗ', href }]
   if (!state || state.status !== 'On hold') return actions
-  if (p.event === 'created' && viewer === 'agency' && !state.paid_reported && now.getTime() < Date.parse(state.hold_expires_at)) {
+  if ((p.event === 'created' || p.event === 'hold_reminder') && viewer === 'agency' && !state.paid_reported && now.getTime() < Date.parse(state.hold_expires_at)) {
     actions.push({ kind: 'primary', label: 'Hoàn tất thanh toán', href: `${href}#hoan-tat-thanh-toan` })
   }
   if (p.event === 'paid' && viewer === 'provider') actions.push({ kind: 'primary', label: 'Xác nhận đã nhận tiền', href: `${href}#da-nhan-tien` })

@@ -5,7 +5,7 @@ import { matchesAny, matchesScope, type RowScope, type TxScope } from '@/lib/db/
 
 // Egress meter. Wraps the isolated fixture store and charges every call the way AsyncPostgresStore
 // does against the pooler: all / find / update / remove / snapshot / transaction read the WHOLE table
-// (SELECT * with the predicate applied in JS); where / dueHolds / project read only what SQL returns.
+// (SELECT * with the predicate applied in JS); where / dueHolds / holdsEndingBetween / project read only what SQL returns.
 export interface Meter {
   rows: number
   bytes: number
@@ -66,7 +66,7 @@ export function countingStore(): { store: ApplicationStore; meter: Meter } {
   }
   // Keyed reads exist only after the egress fix; before it the production code never calls them.
   void matchesScope
-  for (const method of ['where', 'dueHolds', 'project'] as const) {
+  for (const method of ['where', 'dueHolds', 'holdsEndingBetween', 'project'] as const) {
     store[method] = async (...args: any[]) => {
       const rows = (await (inner[method] as (...a: any[]) => Promise<DemoRow[]>)(...args))
       charge(String(args[0] instanceof Date ? 'bookings' : args[0]), rows, false)

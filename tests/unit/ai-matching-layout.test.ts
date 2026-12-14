@@ -136,3 +136,15 @@ describe('assistant turn layout', () => {
     expect(mobile).toMatch(/\.aim__card-price\s*\{[^}]*flex-direction:\s*column/)
   })
 })
+
+describe('intro before cards', () => {
+  it('shows the understood intro as soon as the message is parsed, then fills the same message with the cards', () => {
+    const src = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
+    const introAt = src.indexOf('const introId = intro ? addAssistant({ text: intro }) : undefined')
+    const matchAt = src.indexOf('await fetchMatchingResults(outcome.profile')
+    expect(introAt).toBeGreaterThan(0)
+    expect(matchAt).toBeGreaterThan(introAt)
+    expect(src).toContain('const assistantId = settleAssistant(introId, {')
+    expect(src).toMatch(/settleAssistant\(introId, \{\s*\/\/ The intro already on screen stays/)
+  })
+})

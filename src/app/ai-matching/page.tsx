@@ -215,6 +215,13 @@ export default function AiMatchingScreen() {
     return id
   }
 
+  /** Fills an assistant message already on screen (the intro shown before matching), or adds a new one. */
+  const settleAssistant = (id: string | undefined, message: Omit<Message, 'id' | 'sender' | 'sent_at'>) => {
+    if (!id) return addAssistant(message)
+    setMessages(prev => prev.map(item => item.id === id ? { ...item, ...message } : item))
+    return id
+  }
+
   // Analyze a new Agency message, or on Retry the stored conversation without adding a message (#33).
   const analyze = async (body: Record<string, unknown>, idArg: string | null = null) => {
     const epoch = epochRef.current
@@ -247,6 +254,8 @@ export default function AiMatchingScreen() {
         await fetchSuggestionsOnly(id, assistantId)
       } else if (outcome.kind === 'match') {
         const intro = [outcome.reply, dateLine].filter(Boolean).join(' ')
+        // The intro is ready as soon as the message is understood: show it now, the cards follow under it.
+        const introId = intro ? addAssistant({ text: intro }) : undefined
         const selectedExperienceId = typeof body.selected_experience_id === 'string'
           ? body.selected_experience_id
           : undefined
@@ -258,9 +267,9 @@ export default function AiMatchingScreen() {
             addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
             return
           }
-          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId)
+          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId)
         } else {
-          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId)
+          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId)
         }
       } else if (outcome.kind === 'answer') {
         const assistantId = addAssistant({ text: outcome.text })
@@ -316,6 +325,7 @@ export default function AiMatchingScreen() {
     intro?: string,
     followUpText = '',
     selectedExperienceId?: string,
+    introId?: string,
   ) => {
     const epoch = epochRef.current
     const result = await postJsonWithTimeout('/api/ait/matching', {
@@ -337,7 +347,7 @@ export default function AiMatchingScreen() {
     }
     const notices = matchingNotices(result.body, topMatches, { selectedExperience: Boolean(selectedExperienceId) })
     if (topMatches.length > 0) {
-      const assistantId = addAssistant({
+      const assistantId = settleAssistant(introId, {
         text: [
           intro || (craftLabel
           ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
@@ -353,8 +363,9 @@ export default function AiMatchingScreen() {
     } else {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
-      addAssistant({
-        text: [noMatchText(result.body, intro), ...notices].filter(Boolean).join(' '),
+      settleAssistant(introId, {
+        // The intro already on screen stays; the no-match explanation follows it.
+        text: [introId ? intro : '', noMatchText(result.body, introId ? '' : intro), ...notices].filter(Boolean).join(' '),
         relaxationLines: view.lines,
         additionalSuggestions: [],
       })

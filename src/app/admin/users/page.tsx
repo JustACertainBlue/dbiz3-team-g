@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { filterAdminUsers, roleOptions } from '@/lib/auth/admin-user-filter'
 import { accountStatusView, filterByStatusGroup, formatLastLogin, roleLabel, switchAction, type StatusGroup } from '@/lib/adm/v3-accounts'
 import { Button, Container, Modal, Pagination, Select, StatusPill, Switch } from '@/app/components/ui'
+import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 import { accountActionBody } from './account-action'
 import '../_v3/admin-v3.css'
 
@@ -61,7 +62,7 @@ export default function UsersPage() {
       <label className="av3-field">Tìm<input type="search" placeholder="Tên, email hoặc tổ chức" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <label className="av3-field">Vai trò<Select value={role} onChange={e => setRole(e.target.value)}><option value="">Tất cả</option>{roleOptions(users).map(o => <option key={o.value} value={o.value}>{roleLabel(o.value.split(':')[0], o.value.split(':')[1])}</option>)}</Select></label>
       <label className="av3-field">Trạng thái<Select value={group} onChange={e => setGroup(e.target.value as StatusGroup | '')}><option value="">Tất cả</option><option value="active">Đang hoạt động</option><option value="off">Đã tắt</option><option value="pending">Chờ duyệt</option><option value="rejected">Bị từ chối</option></Select></label>
-      <label className="av3-field">Tạo từ ngày<input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></label>
+      <label className="av3-field">Tạo từ ngày<LocalizedDateInput value={dateFrom} onChange={setDateFrom} /></label>
     </section>
 
     {error && <p className="av3-alert" role="alert">{error}</p>}

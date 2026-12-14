@@ -26,6 +26,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { localTodayYmd, PAST_DATE_ERROR, validateFutureDate } from '@/lib/explore/date'
+import { hanoiDate } from '@/lib/booking/clock'
 import SearchBar from '@/app/explore/v3/SearchBar'
 import SearchPage from '@/app/explore/search/page'
 import ExperienceEntry from '@/app/explore/experiences/[id]/page'
@@ -44,6 +45,7 @@ describe('shared explore date helper (Guest + Agency)', () => {
     sessionAgencyId = 'ag-1'
     const searchHtml = renderToStaticMarkup(await SearchPage({ searchParams: { q: 'gốm', date: '2099-01-15' } }))
     expect(searchHtml).toContain('value="2099-01-15"')
+    expect(searchHtml).toContain('Cho ngày Thứ Năm 15/01/2099')
     expect(searchHtml).not.toContain('v3-seg--err')
     expect(searchHtml).not.toContain(PAST_DATE_ERROR)
 
@@ -68,8 +70,14 @@ describe('SearchBar and detail page date validation', () => {
   it('SearchBar adds min=today (yyyy-mm-dd), keeps valid future date, and shows inline error without storing past date', () => {
     const today = '2026-12-09'
     const validHtml = renderToStaticMarkup(React.createElement(SearchBar, { date: '2099-01-15', today }))
-    expect(validHtml).toMatch(/<input[^>]*name="date"[^>]*type="date"[^>]*min="2026-12-09"/)
-    expect(validHtml).toContain('value="2099-01-15"')
+    expect(validHtml).toContain('placeholder="dd"')
+    expect(validHtml).toContain('placeholder="mm"')
+    expect(validHtml).toContain('placeholder="yyyy"')
+    expect(validHtml).toContain('value="15"')
+    expect(validHtml).toContain('value="01"')
+    expect(validHtml).toContain('value="2099"')
+    expect(validHtml).toMatch(/<input[^>]*type="hidden"[^>]*name="date"[^>]*value="2099-01-15"/)
+    expect(validHtml).toContain('min="2026-12-09"')
     expect(validHtml).not.toContain('v3-seg--err')
     expect(validHtml).not.toContain(PAST_DATE_ERROR)
 
@@ -92,7 +100,7 @@ describe('SearchBar and detail page date validation', () => {
     expect(html).not.toContain('2005-07-14')
     expect(html).not.toContain('14/07/2005')
     expect(html).not.toContain('Lịch ngày 14/07')
-    expect(html).toContain(`min="${localTodayYmd()}"`)
+    expect(html).toContain(`min="${hanoiDate(Date.now())}"`)
   })
 
   it.each([

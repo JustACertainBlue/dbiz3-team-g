@@ -1,7 +1,5 @@
 /** Screen 22 (AIT121): verifies complete expandable cards, plain follow-up text and the always-visible composer. */
-import { existsSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const code = (file: string) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
@@ -9,7 +7,8 @@ const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
 const view = code('src/app/ai-matching/matching-view.ts')
 const pageCode = code('src/app/ai-matching/page.tsx')
 const screenCss = readFileSync('src/app/ai-matching/ai-matching.css', 'utf8')
-const mockupFile = join(homedir(), 'Desktop/hab-mockup-v3/source/GhepTourAI.dc.html')
+// H22: the texts of the team mockup live in the repo (tests/fixtures/mockup-v3/ghep-tour-ai-22.json), not in a file on one laptop.
+const mockup = JSON.parse(readFileSync('tests/fixtures/mockup-v3/ghep-tour-ai-22.json', 'utf8')) as { texts: string[]; v2_deviations: Record<string, string> }
 
 const SIDEBAR = ['Các cuộc ghép tour', 'Cuộc ghép tour mới', 'Gần đây']
 const EMPTY_STATE = [
@@ -144,11 +143,11 @@ describe('screen 22 follows mockup GhepTourAI.dc.html', () => {
     }
   })
 
-  it.skipIf(!existsSync(mockupFile))('every expected text exists in the mockup file', () => {
-    const mockup = readFileSync(mockupFile, 'utf8')
+  it('every expected text exists in the mockup, or is a recorded v2 deviation', () => {
     for (const text of [...SIDEBAR.slice(1), ...EMPTY_STATE, ...CHAT_STATE.filter(t => !t.startsWith('aim__'))]) {
       if (text === 'Các cuộc ghép tour') continue
-      expect(mockup, text).toContain(text)
+      if (mockup.v2_deviations[text]) continue // e.g. "Xin báo giá": ui-v3-spec-deviations.md V2-6
+      expect(mockup.texts, text).toContain(text)
     }
   })
 })

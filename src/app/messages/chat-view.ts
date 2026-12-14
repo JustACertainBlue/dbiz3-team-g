@@ -62,15 +62,32 @@ export function groupByDay<T extends { sent_at: string }>(messages: T[], now: Da
   return groups
 }
 
-export type ChatAction = { key: 'create_booking'; label: string; href: string }
+export type ChatAction = { key: 'create_booking' | 'view_experience'; label: string; href: string }
 
 /**
- * Header buttons of the thread (screen 25, decision 21/11): "Đóng hội thoại", "Đặt chỗ" and "Lịch" are gone for both
- * roles. The Local Provider keeps "Tạo đặt chỗ"; the request card has its own "Tạo đặt chỗ từ yêu cầu" button.
+ * Header buttons of the thread (screen 25, decision 21/11; H19 design 10): "Đóng hội thoại", "Đặt chỗ" and "Lịch" are gone for both
+ * roles. The Local Provider has "Tạo đặt chỗ": with the open chat it opens the form for that chat (?chat=, the page locks the company
+ * and, when the chat has one, the experience). The Tour Agency has "Xem trải nghiệm" when the chat has an experience.
  */
-export function chatActions(session: { role: string | null; agencyId?: string | null; providerId?: string | null }, _status: string): ChatAction[] {
-  if (session.role === 'Local_Provider') return [{ key: 'create_booking', label: 'Tạo đặt chỗ', href: `/provider/${session.providerId}/bookings/new` }]
+export function chatActions(
+  session: { role: string | null; agencyId?: string | null; providerId?: string | null }, _status: string,
+  chat?: { chatSessionId: string; experienceId: string },
+): ChatAction[] {
+  if (session.role === 'Local_Provider') {
+    const query = chat?.chatSessionId ? `?chat=${encodeURIComponent(chat.chatSessionId)}` : ''
+    return [{ key: 'create_booking', label: 'Tạo đặt chỗ', href: `/provider/${session.providerId}/bookings/new${query}` }]
+  }
+  if (session.role === 'Tour_Agency' && chat?.experienceId) {
+    return [{ key: 'view_experience', label: 'Xem trải nghiệm', href: `/explore/experiences/${encodeURIComponent(chat.experienceId)}` }]
+  }
   return []
+}
+
+/** Third line of a list row (design 10): the last message, "Bạn: " before the reader's own text (an automatic card is its own title). */
+export function listPreview(chat: { last_message_preview?: string; last_message_mine?: boolean; last_message_kind?: string }): string {
+  const text = chat.last_message_preview ?? ''
+  if (!text) return ''
+  return chat.last_message_mine && chat.last_message_kind !== 'Booking Update' ? `Bạn: ${text}` : text
 }
 
 // #158: a poll fetches the latest page of the open Chat. Messages the user already loaded with

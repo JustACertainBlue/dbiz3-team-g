@@ -8,6 +8,7 @@
 import { useHydrated } from '@/app/provider/v3/useHydrated'
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { ChevronLeft, FileText } from 'lucide-react'
 import Select from '@/app/ui-v3/Select'
 import IconButton from '@/app/ui-v3/IconButton'
@@ -67,6 +68,7 @@ export default function EditProviderProfilePage({
   params: { providerId: string }
 }) {
   const toast = useToast()
+  const router = useRouter()
   const [initial, setInitial] = useState<ProviderEditForm>(EMPTY_FORM)
   const [formData, setFormData] = useState<ProviderEditForm>(EMPTY_FORM)
   const [authorized, setAuthorized] = useState<boolean | null>(null)
@@ -204,11 +206,12 @@ export default function EditProviderProfilePage({
       if (res.ok) {
         setInitial({ ...formData, founded_year: formData.founded_year.trim() }); setInitialCertificate(certificate?.file_id || ''); setInitialMedia(JSON.stringify(media)); setInitialVisibility(visibility)
         if (data.new_version_pending) {
-          toast.success('Đã lưu thay đổi', 'Bản sửa đổi chờ UBND duyệt; trang công khai vẫn giữ bản đã xác minh.')
+          toast.success('Đã lưu thay đổi', 'Thay đổi nằm trong bản chờ UBND duyệt; trang công khai vẫn hiện bản cũ.')
         } else {
           setStatus(data.verification_status)
           toast.success('Đã lưu thay đổi', 'Trang xưởng đã cập nhật.')
         }
+        router.refresh() // H18: the preview fetches the page again, not the client router cache
       } else {
         failure(data.error || 'Lỗi khi lưu hồ sơ.', () => saveAgain.current())
       }

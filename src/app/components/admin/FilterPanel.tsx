@@ -5,6 +5,7 @@ import { DashboardFilterParams, TimePreset, VillageOption, FilterAutocompleteOpt
 import { getAuthHeaders } from '@/lib/prf/client-session'
 import { ChevronDown, Lock } from 'lucide-react'
 import { hanoiDate } from '@/lib/time/hanoi-time'
+import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 
 interface FilterPanelProps {
   filters: DashboardFilterParams
@@ -352,8 +353,8 @@ export function FilterPanel({
           <span className="ad9-field__hint">{getDateRangeText()}</span>
           {currentPreset === 'Custom' && (
             <div className="ad9-dates">
-              <label>Từ ngày<input type="date" className="ad9-input" value={filters.startDate || ''} onChange={e => onFilterChange({ startDate: e.target.value })} /></label>
-              <label>Đến ngày<input type="date" className="ad9-input" value={filters.endDate || ''} onChange={e => onFilterChange({ endDate: e.target.value })} /></label>
+              <label>Từ ngày<LocalizedDateInput className="ad9-input" value={filters.startDate || ''} onChange={startDate => onFilterChange({ startDate })} /></label>
+              <label>Đến ngày<LocalizedDateInput className="ad9-input" value={filters.endDate || ''} onChange={endDate => onFilterChange({ endDate })} /></label>
             </div>
           )}
         </div>

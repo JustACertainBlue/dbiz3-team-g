@@ -16,6 +16,10 @@
 .v3-link:hover { color: var(--c-primary-dark); }
 .v3-wlink { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .v3-wlink:hover { color: var(--c-primary); }
+/* H20: workshop name at the top of the experience detail and in "Xưởng tổ chức": a link without underline (design 12/12). */
+.v3-wlink--plain { color: var(--c-primary); font-weight: 500; text-decoration: none; }
+/* H18b (13/12): the workshop link in the owner box ("Chủ <Xưởng …>") drops only the underline; colour and hover stay those of .v3-wlink. */
+.v3-wlink--noline { text-decoration: none; }
 .v3-more { font: 700 16px/23px var(--font-body); color: var(--c-primary); text-decoration: none; }
 .v3-more:hover { text-decoration: underline; text-underline-offset: 3px; }
 .v3-more-row { display: flex; justify-content: flex-end; margin-top: 24px; }
@@ -150,7 +154,7 @@
 /* ---- 02 /explore/search ---- */
 .v3s-top { padding-top: 20px; }
 .v3-crumbs { margin-top: 16px; display: flex; gap: 6px; flex-wrap: wrap; font: 400 14px/20px var(--font-body); color: var(--c-muted); }
-.v3-crumbs a { color: var(--c-primary); }
+.v3-crumbs a { color: var(--c-primary); text-decoration: none; } /* H18b: no underline; the global :focus-visible ring stays */
 .v3-crumbs [aria-current="page"] { color: var(--c-text-2); }
 .v3s-body { padding-top: 16px; padding-bottom: 64px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .v3s-aside { flex: 1 1 260px; max-width: 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
@@ -223,7 +227,11 @@
 .v3-mini { display: inline-flex; align-items: center; gap: 6px; margin: 0 6px 6px 0; padding: 3px 8px; border: 1px solid var(--c-input-border); border-radius: 4px; font: 400 14px/20px var(--font-body); }
 .v3-tnum { font-variant-numeric: tabular-nums; }
 .v3-error { margin: 4px 0 0; color: var(--c-error); font: 400 14px/20px var(--font-body); }
-.v3d-tabs { margin-top: 8px; background: var(--c-white); border-bottom: 1px solid var(--c-border); } /* not sticky (human review 30/11 #10) */
+.v3d-tabs { margin-top: 8px; background: var(--c-white); border-bottom: 1px solid var(--c-border); }
+.v3d-tabs--agency { position: sticky; top: var(--nav-h); z-index: 100; }
+body:has(.hab-nav--hidden) .v3d-tabs--agency { top: 0; }
+body:has(.v3d-tabs--agency) .v3d-sec { scroll-margin-top: calc(var(--nav-h) + 56px + 16px); }
+body:has(.hab-nav--hidden):has(.v3d-tabs--agency) .v3d-sec { scroll-margin-top: 72px; }
 .v3d-tabs__in { display: flex; overflow-x: auto; }
 .v3d-tabs a { flex: 1 1 0; min-width: max-content; padding: 16px 12px; border-bottom: 3px solid transparent; font: 700 16px/20px var(--font-body); color: var(--c-text-3); text-align: center; text-decoration: none; white-space: nowrap; }
 .v3d-tabs a:hover, .v3d-tabs a:focus-visible { color: var(--c-primary-dark); }
@@ -234,6 +242,7 @@
 .v3d-titlebar { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
 .v3d-eyebrow { margin: 0; font: 700 14px/20px var(--font-body); color: var(--c-accent); letter-spacing: .08em; }
 .v3d-h1 { margin: 6px 0 0; font: 700 38px/46px var(--font-body); color: var(--c-primary-dark); }
+.v3d-titlebar .v3d-h1 { margin-top: 0; }
 .v3d-provider { margin: 8px 0 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font: 400 16px/23px var(--font-body); color: var(--c-text-2); }
 .v3d-provider svg { width: 18px; height: 18px; }
 .v3d-titleside { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; min-width: 0; }
@@ -363,8 +372,7 @@
 /* ---- 24 workshop profile ---- */
 .v3p-head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
 .v3p-head__who { display: flex; gap: 18px; align-items: center; }
-.v3p-mark { width: 84px; height: 84px; flex: none; display: grid; place-items: center; border-radius: 999px; background: var(--c-green-soft); color: var(--c-primary-dark); font: 800 30px/1 var(--font-body); }
-.v3p-h1 { margin-top: 4px; }
+.v3p-h1 { margin-top: 0; }
 .v3p-chat { width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 999px; background: var(--c-white); color: var(--c-primary); box-shadow: inset 0 0 0 1.5px var(--c-primary); cursor: pointer; }
 .v3p-chat:hover { background: var(--c-surface-green); }
 .v3p-mosaic { flex: 999 1 600px; min-width: 0; height: 380px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -423,13 +431,6 @@
 .v3p-sim__name { font: 700 19px/27px var(--font-body); color: var(--c-text); }
 .v3p-sim:hover .v3p-sim__name { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 899px) { .v3p-kv dl { grid-template-columns: 1fr; } .v3p-kvr { grid-template-columns: 1fr; gap: 4px; } .v3p-mosaic { height: 260px; } .v3p-cal__side { max-width: none; } }
-/* /explore loading (human review 2026-11-19): white page, v3 tokens, no gradient. */
-.v3-loading { background: var(--c-white); padding-top: 32px; padding-bottom: 48px; }
-.v3-loading__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; }
-.v3-loading__card { overflow: hidden; }
-.v3-loading__media { aspect-ratio: 16 / 10; background: var(--c-ghost); }
-.v3-loading__body { padding: 20px 24px 24px; }
-.v3-loading__bar { display: block; height: 14px; margin-bottom: 10px; border-radius: 999px; background: var(--c-ghost); }
 /* Screen 24 per mockup 19/11: experiences as result cards, contact info as icon rows. */
 .v3p-exlist { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
 .v3p-kvg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
@@ -472,7 +473,7 @@
 @media (max-width: 899px) { .v3s-aside, .v3s-head .v3-sort { display: none; } .v3s-mobilebar { display: flex; } }
 @media (min-width: 900px) { .v3s-mobilebar, .v3s-need-mobile { display: none; } }
 /* Screen 24 below 600 px (human review 2026-11-19): message button on the avatar + name row, aligned right. */
-@media (max-width: 599px) { .v3p-head { flex-wrap: nowrap; align-items: flex-start; } .v3p-head__who { min-width: 0; gap: 12px; align-items: flex-start; } .v3p-head__who > div { min-width: 0; } .v3p-mark { width: 56px; height: 56px; font-size: 22px; } .v3p-h1 { font-size: 28px; line-height: 34px; } .v3p-chat { flex: none; margin-left: auto; } }
+@media (max-width: 599px) { .v3p-head { flex-wrap: nowrap; align-items: flex-start; } .v3p-head__who { min-width: 0; gap: 12px; align-items: flex-start; } .v3p-head__who > div { min-width: 0; } .v3p-h1 { font-size: 28px; line-height: 34px; } .v3p-chat { flex: none; margin-left: auto; } }
 
 /* ---- gallery lightbox (human review 30/11 #9) ---- */
 .v3g__open { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; background: transparent; cursor: zoom-in; }

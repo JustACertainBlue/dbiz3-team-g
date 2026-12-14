@@ -1,6 +1,6 @@
-/* The chat frame fills the space under the normal-flow header on this screen only. */
+/* The chat frame fills the space below the shared sticky header. */
 body:has(.aim) { display: flex; height: 100dvh; flex-direction: column; overflow: hidden; }
-body:has(.aim) .hab-nav { position: static; flex: none; }
+body:has(.aim) .hab-nav { position: sticky; top: 0; z-index: 1100; flex: none; }
 body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; }
 /* UI v3 screen 22 (mockup 22-GhepTourAI, AIT121). Values from hab-mockup-v3/screens/22-GhepTourAI.html; tokens from tokens.css.
    The recommendation card reuses .v3-card / .v3r from explore-v3.css (screen 02). */

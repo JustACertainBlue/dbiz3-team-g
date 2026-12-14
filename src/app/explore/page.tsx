@@ -27,8 +27,8 @@ type Params = { loc?: string };
 // from docs/spec are listed in docs/build/ui-v3-spec-deviations.md). Four cards (Agency: personal ranking order),
 // quick filters by duration and capacity, villages with an image, the hold banner for an Agency On hold booking.
 export default async function ExplorePage({ searchParams }: { searchParams: Params }) {
-  const seed = (await loadExploreRuntime({ sessions: true }));
-  const session = (await currentServerSession());
+  // H24: catalog and session are independent; read them in parallel (one round trip less to wait for).
+  const [seed, session] = await Promise.all([loadExploreRuntime({ sessions: true }), currentServerSession()]);
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true);
   const isAgency = viewer.kind === 'agency';
   const agencyId = viewer.kind === 'agency' ? viewer.agencyId : null;
@@ -57,6 +57,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
   const allExperiences = <Link href="/explore/search" className="v3-more">Xem tất cả trải nghiệm ›</Link>;
   const allVillages = <Link href="/villages" className="v3-more">Xem tất cả làng nghề ›</Link>;
 
+  // H24: the hero is the LCP image of /explore: eager + fetchpriority high (@types/react 18 lacks the prop; Next's React reads it, as in CoverImage).
   return <div className="v3x">
     <section className="v3x-hero" aria-label="Giới thiệu">
       <img
@@ -67,12 +68,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
         height={682}
         loading="eager"
         decoding="async"
+        {...{ fetchPriority: 'high' }}
       />
       <div className="v3x-hero__shade" aria-hidden="true" />
       <div className="v3x-hero__in">
         {isAgency && person && <p className="v3x-hero__eb">Chào {person},</p>}
         {isAgency
-          ? <h1 className="v3x-hero__h">Đoàn tiếp theo của bạn<br />muốn làm nghề gì?</h1>
+          ? <h1 className="v3x-hero__h">Bạn muốn khám phá<br />làng nghề nào?</h1>
           : <h1 className="v3x-hero__h">Tự tay làm nghề<br />cùng nghệ nhân làng</h1>}
         <p className="v3x-hero__sub">{isAgency ? 'Tìm theo nghề, ngày đi và số khách. Giá từng trải nghiệm hiện ngay trên kết quả.' : 'Gốm, lụa, nón lá, mây tre… cho đoàn khách của bạn, đặt thẳng với xưởng.'}</p>
         <Link className="v3x-hero__btn" href="/villages">Khám phá làng nghề</Link>

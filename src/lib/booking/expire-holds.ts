@@ -6,6 +6,8 @@ import { hanoiTimestamp } from './clock'
 import { logger } from '../log'
 import { recordExpiryRun, setDbUp } from '../observability/metrics'
 import { withBookingLocks } from './write-lock'
+import { bookingEventMessageId, bookingEventOperations } from './booking-events'
+import { findActivePairChat } from '../iac/chat-pairs'
 
 // Automatic expiry after HOLD_HOURS (72 h, one constant in lib/provider/hold-hours.ts) (BR-004, #40, #45, #46, #50, AC-BKG-EXPIRY).
 export const EXPIRY_REASON = 'Hết hạn giữ chỗ'
@@ -15,7 +17,8 @@ const TIMER_MS = 60_000
 // callers already inside withBookingLocks({ providerId, dueAt }) use this one; that plan locked exactly these
 // Bookings and their pairs (analyze H1). Callers expire only their own Provider's holds, so they never need another
 // Provider's key.
-// Each Booking is one event: Booking and history in one persist (#44); no chat message (H6b).
+// Each Booking is one event: Booking, history and the system chat message "Đặt chỗ đã tự huỷ…" in one persist (#44, H19 B).
+// The message is built from the due row the SQL query already returned: no extra scan, no new job.
 export async function expireDueHoldsLocked(now: Date, providerId?: string): Promise<string[]> {
   const repository = demoRepository()
   const at = hanoiTimestamp(now.getTime())
@@ -28,6 +31,7 @@ export async function expireDueHoldsLocked(now: Date, providerId?: string): Prom
         table: 'booking_status_history',
         row: { history_id: randomUUID(), booking_id: booking.booking_id, from_status: 'On hold', to_status: 'Cancelled', changed_by: '', changed_at: at, reason: EXPIRY_REASON },
       },
+      ...(await bookingEventOperations({ booking: { ...booking, status: 'Cancelled', updated_at: at }, event: 'expired', actorUserId: '', at })),
     ]))
   }
   return due.map(row => row.booking_id)
@@ -48,6 +52,46 @@ export async function expireDueHolds(now: Date, observe?: (databaseUp: boolean) 
   return expired
 }
 
+// H23 (decision of Khánh Linh 13/12): "Đặt chỗ sắp hết thời gian giữ chỗ", for the Tour Agency only, once per Booking.
+export const REMINDER_WINDOW_HOURS = 24
+const REMINDER_VERSION = '1'
+
+/**
+ * Sends the hold reminder for every On hold Booking with no payment report whose hold ends in (now, now + 24 h]. Never late: a hold
+ * that has already ended is outside the range (the expiry cancels it instead), and every condition is checked again inside the lock.
+ * Once per Booking: the message id is (booking_id, hold_reminder, 1); the ids already written are skipped with ONE keyed read.
+ * Never opens a chat (Khánh Linh 13/12, unlike the other H19 events): no Active chat of the pair → skipped, info log, nothing written.
+ * Egress: one indexed range query on bookings (none leave the database when nothing is in the window), no lock when nothing is new.
+ */
+export async function remindEndingHolds(now: Date): Promise<string[]> {
+  const repository = demoRepository()
+  const windowEnd = new Date(now.getTime() + REMINDER_WINDOW_HOURS * 3_600_000)
+  const candidates = await repository.holdsEndingBetween(now, windowEnd)
+  if (!candidates.length) return []
+  const messageIdOf = (bookingId: string) => bookingEventMessageId(bookingId, 'hold_reminder', REMINDER_VERSION)
+  const written = new Set((await repository.where('chat_messages', { message_id: candidates.map(row => messageIdOf(row.booking_id)) })).map(row => row.message_id))
+  const sent: string[] = []
+  for (const candidate of candidates.filter(row => !written.has(messageIdOf(row.booking_id)))) {
+    // provider → booking → pair, the keys expire-holds and the other booking writers take for this Booking and its Chat.
+    const done = await withBookingLocks({ providerId: candidate.provider_id, bookingId: candidate.booking_id, agencyId: candidate.agency_id }, async () => {
+      const booking = (await repository.where('bookings', { booking_id: candidate.booking_id }))[0]
+      const ends = Date.parse(booking?.hold_expires_at ?? '')
+      if (!booking || booking.status !== 'On hold' || booking.paid_reported_at || !(ends > now.getTime() && ends <= windowEnd.getTime())) return false
+      // Checked under the pair key, so no chat can open or close between this read and the write.
+      if (!(await findActivePairChat(booking.agency_id, booking.provider_id))) {
+        logger.info('hold-reminder skipped: no active chat', { booking_id: booking.booking_id })
+        return false
+      }
+      const operations = await bookingEventOperations({ booking, event: 'hold_reminder', version: REMINDER_VERSION, actorUserId: '', at: hanoiTimestamp(now.getTime()) })
+      if (!operations.length) return false
+      await repository.applyBatch(operations)
+      return true
+    })
+    if (done) sent.push(candidate.booking_id)
+  }
+  return sent
+}
+
 // One scanner tick. Never throws: a failure is logged (redacted), counted, sets hab_db_up 0, and the timer keeps running.
 export async function runExpiryTick(now: Date = new Date()): Promise<void> {
   try {
@@ -56,6 +100,13 @@ export async function runExpiryTick(now: Date = new Date()): Promise<void> {
   } catch (error) {
     recordExpiryRun('error', 0)
     logger.error('hold-expiry tick failed', {}, error)
+  }
+  // H23: the hold reminder rides on the same tick (no new job or timer). After the expiry, so a hold that ended is cancelled, never
+  // reminded. Its own guard: a failed reminder never changes the expiry metrics; the next tick retries (the message id stays the same).
+  try {
+    await remindEndingHolds(now)
+  } catch (error) {
+    logger.error('hold-reminder tick failed', {}, error)
   }
 }
 

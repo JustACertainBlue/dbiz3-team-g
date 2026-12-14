@@ -1,4 +1,5 @@
 import { toSessionContext, type SessionLike } from '@/lib/auth/session'
+import { isFakeContact } from '@/lib/contact/fake-contact'
 
 export interface AgencyLocation {
   street?: string
@@ -68,12 +69,20 @@ export async function filterAgencyFields(
   const isHDT = actor.role === 'ADMIN' && actor.adminType === 'HDT'
   const isOwner = actor.role === 'Tour_Agency' && actor.agencyId === profile.agency_id
 
+  // H26: a fake business e-mail (src/lib/contact/fake-contact.ts) reaches only the company itself, which is asked to update it.
+  const contact = (): AgencyContact | undefined => {
+    if (!profile.contact || isOwner || !isFakeContact('business_email', profile.contact.business_email)) return profile.contact
+    const { business_email: _fake, ...rest } = profile.contact
+    return rest
+  }
+
   if (isHDT || isOwner) {
-    return { ...profile }
+    return { ...profile, contact: contact(), viewer_is_owner: isOwner }
   }
 
   // Base public fields
   const base: Partial<AgencyProfileInput> = {
+    viewer_is_owner: false,
     agency_name: profile.agency_name,
     company_type: profile.company_type,
     location: profile.location,
@@ -89,7 +98,7 @@ export async function filterAgencyFields(
     actor.role === 'Tour_Agency'
 
   if (isCollaborator) {
-    base.contact = profile.contact
+    base.contact = contact()
   }
 
   return base

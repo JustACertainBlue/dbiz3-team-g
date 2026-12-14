@@ -7,6 +7,7 @@ import { HOLD_HOURS } from '@/lib/provider/hold-hours'
 import GuestsInput, { guestsError } from './GuestsInput'
 import './request-v3.css'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
+import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 
 export interface FreeSlotOption { start: string; end: string; label: string }
 export interface RequestExperience { id: string; name: string; /** guests per slot */ max?: number }
@@ -63,7 +64,7 @@ export default function RequestButton({ experiences, date = '', guests = null, s
         <p className="v3rq__cap">Gửi yêu cầu chưa mất phí. Xưởng nhận lời thì giữ chỗ {HOLD_HOURS} giờ.</p>
         {experiences.length > 1 && <label className="v3rq__f"><span>Trải nghiệm</span>
           <select value={experienceId} onChange={event => setExperienceId(event.target.value)}>{experiences.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-        <label className="v3rq__f"><span>Ngày</span><input type="date" required value={day} onChange={event => setDay(event.target.value)} /></label>
+        <label className="v3rq__f"><span>Ngày</span><LocalizedDateInput required value={day} onChange={setDay} /></label>
         {noSlots
           ? <p className="v3rq__err" role="alert">Ngày này xưởng không có ca trống</p>
           : <label className="v3rq__f" htmlFor="v3rq-slot"><span>Ca</span>

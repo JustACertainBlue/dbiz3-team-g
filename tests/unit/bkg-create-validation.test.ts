@@ -63,7 +63,8 @@ describe('T014 | createBooking input validation', () => {
   it('#42: valid adjusted conditions are stored in conditions_snapshot', async () => {
     const adjusted = { notice_period: 48, cancellation_policy: { before_hours: 48, refund_percent: 50 } }
     const result = await createBooking(provider, input({ booking_conditions: adjusted }), options)
-    expect(JSON.parse(bookingRow(result.booking_id).conditions_snapshot)).toEqual({
+    // H17 (deviation row 52): plus the Booking's own price, discounts and address (xuong-h17-bo-khoa.test.ts).
+    expect(JSON.parse(bookingRow(result.booking_id).conditions_snapshot)).toMatchObject({
       notice_period_hours: 48, cancellation_policy: { before_hours: 48, refund_percent: 50 },
     })
   })

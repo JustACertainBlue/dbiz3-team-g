@@ -23,7 +23,8 @@ function withinOneSecond<T>(promise: Promise<T>): Promise<T> {
   return Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error('deadlock: did not resolve within 1 s')), 1000))])
 }
 
-// H6b (Entry 154): expiry no longer posts a chat message; the status, history and reason are the record.
+// H6b (Entry 154) stopped the expiry message; H19 (Entry 168) writes it again: ONE system message (no sender) per expired hold.
+const eventsOf = (id: string) => messagesFor(id).map(r => JSON.parse(r.text).event as string)
 describe('T013 | 72-hour expiry', () => {
   beforeEach(() => demoRepository().reset())
 
@@ -34,16 +35,17 @@ describe('T013 | 72-hour expiry', () => {
     await expireDueHolds(new Date('2026-10-01T08:00:00+07:00'))
     expect(row(ON_HOLD).status).toBe('Cancelled')
     expect(historyOf(ON_HOLD).at(-1)).toMatchObject({ from_status: 'On hold', to_status: 'Cancelled', changed_by: '', reason: EXPIRY_REASON })
-    expect(messagesFor(ON_HOLD)).toHaveLength(0)
+    expect(eventsOf(ON_HOLD)).toEqual(['expired'])
+    expect(messagesFor(ON_HOLD)[0].sender_user_id ?? '').toBe('')
   })
 
-  it('#26: running it twice changes nothing and sends no message at all', async () => {
+  it('#26: running it twice changes nothing and sends one message only', async () => {
     const at = new Date('2026-10-01T08:00:00+07:00')
     await expireDueHolds(at)
     const history = historyOf(ON_HOLD).length
     await expireDueHolds(at)
     expect(historyOf(ON_HOLD)).toHaveLength(history)
-    expect(messagesFor(ON_HOLD)).toHaveLength(0)
+    expect(eventsOf(ON_HOLD)).toEqual(['expired'])
   })
 
   it('only On hold is expired; Booked and Cancelled are untouched', async () => {
@@ -60,7 +62,7 @@ describe('T013 | 72-hour expiry', () => {
     expect(findConflict(demoRepository().all('bookings'), providerId, ...slot)).toBeUndefined()
   })
 
-  it('AC-BKG-EXPIRY and #45: confirm racing expiry at the deadline ends with one transition and no message', async () => {
+  it('AC-BKG-EXPIRY and #45: confirm racing expiry at the deadline ends with one transition and its one message', async () => {
     const at = new Date('2026-10-01T08:00:00+07:00')
     const session = providerSession(row(ON_HOLD).provider_id)
     const history = historyOf(ON_HOLD).length
@@ -70,7 +72,7 @@ describe('T013 | 72-hour expiry', () => {
     ])
     expect(row(ON_HOLD).status).toBe('Cancelled')
     expect(historyOf(ON_HOLD)).toHaveLength(history + 1)
-    expect(messagesFor(ON_HOLD)).toHaveLength(0)
+    expect(eventsOf(ON_HOLD)).toEqual(['expired'])
   })
 
   it('#50 and analyze H1: a service call runs expiry first inside the lock without deadlock', async () => {
@@ -99,6 +101,6 @@ describe('T013 | 72-hour expiry', () => {
     expect(second.status).toBe('On hold')
     expect(row(first.booking_id).status).toBe('Cancelled')
     expect(historyOf(first.booking_id).at(-1)).toMatchObject({ to_status: 'Cancelled', reason: EXPIRY_REASON })
-    expect(messagesFor(first.booking_id)).toHaveLength(0)
+    expect(eventsOf(first.booking_id)).toEqual(['created', 'expired'])
   })
 })

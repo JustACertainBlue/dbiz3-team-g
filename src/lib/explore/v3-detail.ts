@@ -6,7 +6,7 @@ import { formatVillageName } from '@/lib/village-name'
 import type { CsvRow, ExploreSeed, Viewer } from './catalog'
 import { eligibleRows } from './catalog'
 import { calculateAvailability } from './availability'
-import { durationLabel, experienceImages, placeLine, providerImages } from './v3-home'
+import { durationLabel, experienceImages, placeLine } from './v3-home'
 import { availabilityOn, priceFor, type PriceView } from './v3-search'
 import { craftLabel, parseDistance, parseHighlights, parseInclusions, parseSlots, parseStringList, type Highlight, rowCraft } from './vocabulary'
 import { initials } from '../../app/components/nav/nav-model'
@@ -14,6 +14,7 @@ import { experienceExtraInfo, extraInfoValue, providerExtraInfo } from '../prf/e
 import { effectiveFaq } from '../prf/faq'
 import { experienceAutoFaq } from '../prf/faq-auto'
 import { uniqueImages, type ImageRef } from '../prf/media-urls'
+import { openingHoursText } from './v3-provider'
 
 import { HOLD_HOURS } from '../provider/hold-hours'
 export { HOLD_HOURS }
@@ -84,6 +85,18 @@ function openingLine(seed: ExploreSeed, providerId: string): string {
 }
 
 export interface InfoGroup { title: string; items: string[]; note?: string }
+/**
+ * H20 "Thông tin & liên hệ" row. "Xưởng tổ chức" carries the workshop name in `value` (drawn as a link) and the artisans in
+ * `note`. Phone and e-mail: `locked` for a viewer who is not a Tour Agency, whose `value` is then always '' (never sent).
+ */
+export interface InfoRow { label: string; value: string; note?: string; locked?: boolean }
+
+function artisanNames(raw: string | undefined): string[] {
+  const value = (raw ?? '').trim()
+  if (!value) return []
+  try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) return parsed.map(item => String(item).trim()).filter(Boolean) } catch { /* plain text */ }
+  return [value]
+}
 export interface DetailView {
   id: string; providerId: string; villageId: string; villageName: string; name: string; eyebrow: string; providerLine: string; priceFrom: number
   images: ImageRef[]; owner: { initials: string; name: string; title: string; phone: string | null }
@@ -94,6 +107,8 @@ export interface DetailView {
   perfect: { title: string; lines: string[]; extras: string[] } | null
   includes: InfoGroup[]; policies: Array<{ title: string; rows: Array<{ when?: string; what: string }> }>
   faq: Array<{ q: string; a: string }>; payments: boolean
+  /** H20 block "Thông tin & liên hệ" (design 12/12, screen 12): empty rows are left out. */
+  info: InfoRow[]
 }
 
 export function detailView(seed: ExploreSeed, id: string, viewer: Viewer, query: { date: string; guests: number | null }, slotData: CsvRow[], payments: boolean): DetailView | null {
@@ -143,11 +158,26 @@ export function detailView(seed: ExploreSeed, id: string, viewer: Viewer, query:
   // H15: NULL = the generated questions (faq-auto.ts, also what the form opens with); a list = only the owner's; [] = none (section and tab hidden).
   const faq = effectiveFaq(experience.faq, experienceAutoFaq({ max, km, parking: extraInfoValue(providerExtraInfo(provider), 'Đỗ xe'), payments }))
 
+  // H20: same sources as the workshop page (contact_information of the published version, opening hours), plus the
+  // experience's own address, duration, capacity and languages. A guest never receives the phone number or the e-mail.
+  const artisans = artisanNames(version.artisan_names)
+  const contactRow = (label: string, raw: string | undefined): InfoRow[] => !raw ? [] : [isAgency ? { label, value: raw, locked: false } : { label, value: '', locked: true }]
+  const info: InfoRow[] = [
+    { label: 'Địa điểm tổ chức', value: [experience.experience_location_address || version.location_address, km !== null ? `cách trung tâm khoảng ${km.toLocaleString('vi-VN')} km` : ''].filter(Boolean).join(' · ') },
+    { label: 'Xưởng tổ chức', value: version.business_name, note: artisans.length ? `nghệ nhân ${artisans.join(', ')}` : '' },
+    { label: 'Giờ nhận đoàn', value: openingHoursText((seed.provider_operating_hours ?? []).filter(item => item.provider_id === provider.provider_id)) },
+    { label: 'Thời lượng mỗi ca', value: minutes > 0 ? durationLabel(minutes) : '' },
+    { label: 'Sức chứa', value: max > 0 ? `Tối đa ${max} khách mỗi ca` : '' },
+    { label: 'Ngôn ngữ hướng dẫn', value: parseStringList(experience.guide_languages).join(', ') },
+    { label: 'Thanh toán', value: payments ? 'Mã QR, tiền vào thẳng tài khoản của xưởng' : '' },
+  ].filter(row => row.value)
+  info.push(...contactRow('Điện thoại', contact.phone_number), ...contactRow('Email', contact.business_email))
+
   return {
     id, providerId: provider.provider_id, villageId: village.village_id, villageName: village.name, name: experience.name,
     eyebrow: [craft, formatVillageName(village.name)].filter(Boolean).join(' · ').toUpperCase(),
     providerLine: `${version.business_name} · ${placeLine(village)}`, priceFrom: Number(experience.price_per_person),
-    images: uniqueImages([...experienceImages(seed, id), ...providerImages(seed, provider.provider_id, version.version_no)]),
+    images: uniqueImages(experienceImages(seed, id)), // H18: only this experience's images, exactly what its edit form shows
     owner: { initials: initials(owner || version.business_name), name: owner, title: `Chủ ${version.business_name}`, phone: isAgency ? contact.phone_number || null : null },
     highlights: parseHighlights(experience.highlights).slice(0, 4), maxGuests: max, durationText: durationLabel(minutes),
     group: { guests: query.guests, dateText, perGuest: inclusions?.per_guest ?? [], guide: Boolean(inclusions?.included.length), cancel: cancel[0]?.short ?? '',
@@ -155,6 +185,6 @@ export function detailView(seed: ExploreSeed, id: string, viewer: Viewer, query:
     about: aboutParagraphs(experience.description ?? ''), suitableFor,
     halfDay: suitableFor.includes('Tour nửa ngày') ? perfectBody : null,
     perfect: groupNote ? { title: groupNote, ...perfectBody } : null,
-    includes, policies, faq, payments,
+    includes, policies, faq, payments, info,
   }
 }

@@ -6,9 +6,9 @@ import { changeBookingStatus } from '@/lib/booking/change-status'
 import { getChatHistory } from '@/lib/iac/chat-service'
 import { PROVIDER } from './iac-fixtures'
 
-// Issue #66, interface BKG → IAC (rewritten in H6b, build-log Entry 154): booking events no longer write chat messages,
-// so there is no Booking Update sent_at to order. What is kept: a booking event never moves the chat's last_message_at,
-// and old Booking Update rows (any sent_at format) stay hidden and never disturb the order of the messages people see.
+// Issue #66, interface BKG → IAC (rewritten in H6b, Entry 154; again in H19, Entry 168): booking events write one chat message
+// each again. Their sent_at is ISO UTC with milliseconds and strictly later than the chat's latest message, even when two events
+// fall in the same instant, and last_message_at follows the newest. Old plain-text Booking Update rows stay hidden.
 const provider = DEMO_IDENTITIES.provider
 const EBF = 'ebf4fcfa-1013-5ecd-b7c6-e0d8e9fa0277' // Agency with an Active Chat with the demo Provider
 const at = (iso: string) => ({ now: () => new Date(iso) })
@@ -25,24 +25,28 @@ function body(startAt: string) {
   }
 }
 
-describe('Issue #66 | BKG → IAC ordering after H6b', () => {
+describe('Issue #66 | BKG → IAC ordering (H19)', () => {
   beforeEach(() => repo().reset())
 
-  it('create, confirm and cancel at the same instant write no message and keep last_message_at', async () => {
-    const chatsBefore = JSON.stringify(repo().all('chat_sessions'))
+  it('create and cancel at the same instant: two messages, strictly increasing UTC sent_at, last_message_at = the newest', async () => {
     const instant = at('2026-09-29T17:00:00.500Z')
     const { booking_id } = await createBooking(provider, body('2026-10-12T11:00:00+07:00'), instant)
     await changeBookingStatus(provider, booking_id, { target_status: 'Cancelled', cancellation_reason: 'Khách đổi lịch' }, instant)
-    expect(updatesFor(booking_id)).toHaveLength(0)
-    expect(JSON.stringify(repo().all('chat_sessions'))).toBe(chatsBefore)
+    const sent = updatesFor(booking_id).map(r => r.sent_at).sort()
+    expect(sent).toHaveLength(2)
+    for (const value of sent) expect(value).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+    expect(Date.parse(sent[1])).toBeGreaterThan(Date.parse(sent[0]))
+    const chat = repo().find('chat_sessions', r => r.chat_session_id === updatesFor(booking_id)[0].chat_session_id)!
+    expect(chat.last_message_at).toBe(sent[1])
   })
 
-  it('a refused status change writes nothing and the next accepted one still writes no message', async () => {
+  it('a refused status change writes nothing; the next accepted one writes its one message', async () => {
     const { booking_id } = await createBooking(provider, body('2026-10-12T13:00:00+07:00'), at('2026-09-29T17:00:00.100Z'))
     await expect(changeBookingStatus(provider, booking_id, { target_status: 'Cancelled' }, at('2026-09-29T17:00:00.200Z')))
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
+    expect(updatesFor(booking_id)).toHaveLength(1)
     await changeBookingStatus(provider, booking_id, { target_status: 'Booked' }, at('2026-09-29T17:00:00.300Z'))
-    expect(updatesFor(booking_id)).toHaveLength(0)
+    expect(updatesFor(booking_id).map(r => JSON.parse(r.text).event)).toEqual(['created', 'booked'])
   })
 
   it('BR-014 (legacy rows): old Booking Update rows in +07:00 or UTC format are hidden; visible messages keep instant order', async () => {

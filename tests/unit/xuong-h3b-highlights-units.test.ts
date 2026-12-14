@@ -56,9 +56,11 @@ describe('number boxes with a unit in the box', () => {
       expect(tag, id).toContain('inputMode="numeric"'); expect(tag, id).toContain('type="text"'); expect(tag, id).not.toContain('type="number"')
     }
   })
-  it('locked by an active booking: the boxes stay disabled and keep the format', () => {
-    const locked = body({ hasActiveBookings: true })
-    expect(locked).toMatch(/<input[^>]*id="experience-field-4"[^>]*disabled=""[^>]*value="200.000"|<input[^>]*id="experience-field-4"[^>]*value="200.000"[^>]*disabled=""/)
+  it('H17: an active booking no longer disables the boxes; they keep the format', () => {
+    const html = body({ hasActiveBookings: true })
+    const tag = html.match(/<input[^>]*id="experience-field-4"[^>]*>/)![0]
+    expect(tag).toContain('value="200.000"')
+    expect(tag).not.toMatch(/disabled/)
   })
   it('saves whole numbers only: the change handler stores parseWholeNumber, not Number(text)', () => {
     const src = readFileSync(`${base}/ExperienceFormBody.tsx`, 'utf8')

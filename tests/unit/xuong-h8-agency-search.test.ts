@@ -86,12 +86,13 @@ describe('GET /api/bkg/agencies', () => {
 
 describe('createBooking for an agency that never chatted', () => {
   beforeEach(() => demoRepository().reset())
-  it('is accepted and writes no chat session or chat message', async () => {
+  it('is accepted and opens the pair\'s first chat (source Booking) with the one "created" card (H19, decision Q1)', async () => {
     demoRepository().remove('chat_sessions', r => r.chat_session_id === PAIR_CHAT_ID) // fixture shim: the pair never chatted
     const chats = demoRepository().all('chat_sessions').length, messages = demoRepository().all('chat_messages').length
     expect(await code(createBooking(provider, body(), options))).toBe('OK')
-    expect(demoRepository().all('chat_sessions').length).toBe(chats)
-    expect(demoRepository().all('chat_messages').length).toBe(messages)
+    expect(demoRepository().all('chat_sessions').length).toBe(chats + 1)
+    expect(demoRepository().all('chat_sessions').at(-1)).toMatchObject({ agency_id: AGENCY_ID, source: 'Booking', status: 'Active' })
+    expect(demoRepository().all('chat_messages').length).toBe(messages + 1)
   })
   it('an agency that is not Approved is still refused', async () => {
     const agency = demoRepository().find('agency_profiles', r => r.agency_id === AGENCY_ID)!

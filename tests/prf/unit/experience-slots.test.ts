@@ -149,13 +149,15 @@ describe('E2 locked slots (future On hold / Booked bookings at that start)', () 
     addBooking(id, `${MONDAY}T13:00:00+07:00`)
     expect(await status(updateExperience(id, owner, { slots: [{ start: '13:00' }] } as never, { now }))).toBe(200)
   })
-  it('changing the duration recomputes the end of every slot when none is locked, and is refused when one is', async () => {
+  // H17 (decision 09/12): a slot with future bookings is re-timed too; those bookings keep their own duration and end_at
+  // (xuong-h17-bo-khoa.test.ts checks that overlap uses the stored end_at).
+  it('changing the duration recomputes the end of every slot, also of a slot with future bookings', async () => {
     const id = await make({ slots: [{ start: '09:00' }, { start: '13:00' }] })
     await updateExperience(id, owner, { duration_minutes: 60 }, { now })
     expect(rows(id).map(slot => slot.end)).toEqual(['10:00', '14:00'])
     addBooking(id, `${MONDAY}T09:00:00+07:00`)
-    expect(await status(updateExperience(id, owner, { duration_minutes: 90 }, { now }))).toBe(409)
-    expect(rows(id).map(slot => slot.end)).toEqual(['10:00', '14:00'])
+    expect(await status(updateExperience(id, owner, { duration_minutes: 90 }, { now }))).toBe(200)
+    expect(rows(id).map(slot => slot.end)).toEqual(['10:30', '14:30'])
   })
   it('a longer duration that would make two slots overlap or leave the hours is refused', async () => {
     const id = await make({ duration_minutes: 60, slots: [{ start: '09:00' }, { start: '10:30' }] })

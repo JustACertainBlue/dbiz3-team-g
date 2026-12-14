@@ -6,7 +6,7 @@ import { providerKey } from '../db/lock-keys'
 import { ExperienceCreateSchema, ExperienceImageSchema, INVALID_CATEGORY_MESSAGE, KeptImageSchema } from './validators'
 import { categoriesLiteral, checkCategoryInput } from './experience-categories'
 import type { DiscountRule } from './experience-terms'
-import { mediaUrl } from './media-urls'
+import { imageRef, mediaUrl } from './media-urls'
 import { missingCategories, type ExperienceImageCategory } from './experience-images'
 import { parseDistance, parseSlots } from '../explore/vocabulary'
 import { extraInfoValue, providerExtraInfo } from './extra-info'
@@ -312,21 +312,8 @@ export async function updateExperience(
     throw new ExperienceError('Forbidden: Only owning provider can update experience (BR-002)', 403)
   }
 
-  // BR-014 (checklist §3 #44): while the Experience has an On hold or Booked Booking, these fields cannot
-  // change. Real Bookings decide it; the fixture id stays for the existing unit tests.
-  const hasActiveBooking = experienceId === 'exp-with-active-booking' || (await repository.where('bookings', { experience_id: experienceId }))
-    .some(row => row.experience_id === experienceId && (row.status === 'On hold' || row.status === 'Booked'))
-  if (hasActiveBooking) {
-    const lockedFields = ['price_per_person', 'duration_minutes', 'max_participants', 'experience_location_address'] as const
-    // Unchanged values are allowed (numbers compared as numbers: the seed stores "150000.00").
-    const changed = (field: typeof lockedFields[number]) => !stored || (field === 'experience_location_address'
-      ? String(input[field]) !== String(stored[field] ?? '')
-      : Number(input[field]) !== Number(stored[field]))
-    const attemptedLocked = lockedFields.some(field => input[field] !== undefined && changed(field))
-    if (attemptedLocked) {
-      throw new ExperienceError('Active Booking Field Locked: price, capacity, duration and location cannot change while active bookings exist (BR-014)', 409)
-    }
-  }
+  // H17 (deviation row 52 on BR-014, decision 09/12): no field is locked by an On hold / Booked Booking any more. Each Booking
+  // keeps its own price, discounts, address (conditions_snapshot) and duration / end_at, so an edit applies to new Bookings only.
 
   // E2: slots are planned (and refused) before anything is written; a duration change re-times every slot (Q2).
   let slotPlan: SlotPlan | null = null
@@ -499,8 +486,11 @@ export async function getExperienceById(experienceId: string, options: ClockOpti
     .sort((a, b) => Number(a.display_order) - Number(b.display_order))
     .map(async item => {
       const file = (await repository.find('stored_files', stored => stored.file_id === item.file_id))
+      // H17: the form shows what the public pages show. A file they cannot show (not an image, or a key imageRef cannot serve) is
+      // sent with broken: true, so the form draws "Ảnh không tải được" instead of an empty tile.
+      const servable = file?.media_type?.startsWith('image/') ? imageRef({ storage_key: file.storage_key, file_id: file.file_id, file_size_bytes: file.file_size_bytes, width_px: file.width_px, height_px: file.height_px }) : null
       return file ? [{
-        file_id: item.file_id, category: item.category, url: mediaUrl(file.storage_key), file_name: file.file_name,
+        file_id: item.file_id, category: item.category, url: servable?.url ?? mediaUrl(file.storage_key), ...(servable ? {} : { broken: true }), file_name: file.file_name,
         media_type: file.media_type, file_size_bytes: Number(file.file_size_bytes),
         width_px: Number(file.width_px), height_px: Number(file.height_px),
       }] : []

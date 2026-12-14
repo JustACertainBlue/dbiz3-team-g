@@ -42,7 +42,7 @@ export default function BookingActionsBar({ providerId, bookingId, actions, stat
     <div className="h9-actions">
       {actions.update && <IconButton icon="edit" label="Sửa đặt chỗ" href={`${base}/edit`} />}
       {actions.cancel && <button type="button" className="h9-btn h9-btn--danger" disabled={pending} onClick={() => setCancelling(true)}>Huỷ đặt chỗ</button>}
-      {actions.confirm && <button type="button" className="h9-btn h9-btn--pri" disabled={pending} onClick={() => change({ target_status: 'Booked' })}>{tick}Đã nhận tiền</button>}
+      {actions.confirm && <button type="button" id="da-nhan-tien" className="h9-btn h9-btn--pri" disabled={pending} onClick={() => change({ target_status: 'Booked' })}>{tick}Đã nhận tiền</button>}
       {showArrival && (lock
         ? <button type="button" className="h9-btn h9-btn--pri is-locked" aria-disabled="true" title={lock}>{tick}Đoàn đã đến</button>
         : <button type="button" className="h9-btn h9-btn--pri" disabled={pending} onClick={() => router.push(`${base}/arrival`)}>{tick}Đoàn đã đến</button>)}

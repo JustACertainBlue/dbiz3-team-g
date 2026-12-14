@@ -1,1 +1,6 @@
 .v3-gerr{display:block;margin-top:4px;font-size:14px;line-height:20px;color:#B3261E;font-weight:600}
+.v3-sv .hab-date-input__display{display:flex;align-items:center;box-sizing:border-box;gap:0}
+.v3-sv .hab-date-input__segment{flex:none;width:2ch;min-width:0;padding:0!important;border:0!important;outline:0;background:transparent;font:500 18px/26px var(--font-body);color:var(--c-text);text-align:center;appearance:none;-webkit-appearance:none}
+.v3-sv .hab-date-input__segment[data-date-part="year"]{width:4ch}
+.v3-sv .hab-date-input__segment::placeholder{color:var(--c-text-3);opacity:1}
+.v3-sv .hab-date-input__separator{font:500 18px/26px var(--font-body);color:var(--c-text)}

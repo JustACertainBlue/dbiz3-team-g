@@ -39,6 +39,8 @@ export interface LlmTurn {
     conversational_reply: string
     intent: string
     missing_primary: string[]
+    /** The customer started a different request; the page forgets which cards it already showed. */
+    new_request?: boolean
   }
   tour_preference_profile: TourPreferenceProfile | null
   tour_preference_profiles: CraftProfile[]
@@ -153,7 +155,9 @@ export async function runLlmTurn(
     : ALL_CATALOG_CRAFT_ENUMS
   // Evidence for inferred intent must come from the customer's recent words (last three turns), not from our replies.
   const recentUserText = userTurns.slice(-3).map(message => message.text).join('\n')
-  const outcome = applyStructuredStateUpdate(current, result.state_update, now(), allowedCraftEnums, { userText: recentUserText })
+  // A new, different request starts from a clean search state, so criteria of the previous group never leak into it.
+  const base = result.new_request ? newRequestState(current) : current
+  const outcome = applyStructuredStateUpdate(base, result.state_update, now(), allowedCraftEnums, { userText: recentUserText })
   const state: AitConversationState = {
     ...outcome.state,
     relaxed_fields: [...outcome.state.relaxed_fields],
@@ -256,8 +260,15 @@ export async function runLlmTurn(
       conversational_reply: conversationalReply,
       intent: result.intent,
       missing_primary: [],
+      ...(result.new_request ? { new_request: true } : {}),
     },
     tour_preference_profile: profiles[0]?.profile ?? null,
     tour_preference_profiles: profiles,
   }
+}
+
+/** Clean search criteria for a new request: nothing of the previous group carries over, not even the cards already
+ * shown (the new group may well want those workshops). Only the turn count continues. */
+export function newRequestState(current: AitConversationState): AitConversationState {
+  return { ...emptyConversationState(), turn_count: current.turn_count }
 }

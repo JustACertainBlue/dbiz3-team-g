@@ -84,6 +84,7 @@ export function buildTourTurnJsonSchema(allowedCraftEnums: readonly string[]): R
       requirement_conflict: { type: 'array', items: { type: 'string' }, maxItems: 4 },
       place_detail_topic: { type: 'string' },
       referenced_card: { type: ['integer', 'null'] },
+      new_request: { type: 'boolean' },
       unsupported_craft: {
         type: 'object',
         additionalProperties: false,

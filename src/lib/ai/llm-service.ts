@@ -77,6 +77,8 @@ export interface ConversationalAiResult {
   place_detail_topic?: string
   /** The shown card the customer pointed at ("cái thứ hai"), resolved from referenced_card. */
   referenced_experience_id?: string
+  /** The customer started a new, different request ("đoàn khác", "làm lại"): earlier criteria do not carry over. */
+  new_request?: boolean
 }
 
 export function sanitizeConversationalReply(text: string): string {
@@ -576,6 +578,7 @@ export class ConversationalAiService {
       requirement_conflict: conflictCriteria(parsed.requirement_conflict),
       place_detail_topic: shortLabel(parsed.place_detail_topic),
       ...referencedCard(parsed.referenced_card, currentState.last_shown_experience_ids),
+      ...(parsed.new_request === true ? { new_request: true } : {}),
     }
   }
 

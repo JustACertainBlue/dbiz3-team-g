@@ -409,6 +409,11 @@ export async function POST(request: Request) {
       recentCrafts,
       suggestionSeed: `${body.session_id ?? 'anonymous'}:${sessionState?.turn_history.length ?? 0}`,
       deferReasons,
+      intent: {
+        audience: sessionState?.audience,
+        purpose: sessionState?.purpose,
+        experience_kinds: sessionState?.experience_types,
+      },
     })
     const reasonJobId = recs.reason_job ? randomUUID() : undefined
     logger.info('[AIT] stage completed', {

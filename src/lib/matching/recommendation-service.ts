@@ -1,4 +1,5 @@
 import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
+import { INTENT_NEEDS, PURPOSE_LABELS, type Audience, type ExperienceKind, type Purpose } from '@/lib/ait/intent-profile'
 import { activityOther, activityTypesOf } from './activity-types'
 import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
 import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
@@ -333,12 +334,27 @@ function acceptedReason(reason: string, item: any, crafts: string[], usedReasons
   return text
 }
 
-export function prepareReasonJob(items: any[], profile: any): ReasonJob {
+/** Who the trip is for and why (from the conversation), so the reasons answer the original ask. */
+export interface ReasonIntent {
+  audience?: Audience
+  purpose?: Purpose
+  experience_kinds?: ExperienceKind[]
+}
+
+export function prepareReasonJob(items: any[], profile: any, intent: ReasonIntent = {}): ReasonJob {
   const crafts = currentCrafts(profile)
-  const requirements = requirementsFor(profile, crafts)
+  const audience = intent.audience && intent.audience !== 'general' ? INTENT_NEEDS[intent.audience] : undefined
+  const purpose = intent.purpose ? PURPOSE_LABELS[intent.purpose] : undefined
+  const requirements: Record<string, unknown> = {
+    ...requirementsFor(profile, crafts),
+    ...(audience ? { audience: audience.label_vi, worth_mentioning_for_audience: audience.mention } : {}),
+    ...(purpose ? { purpose: purpose.vi } : {}),
+    ...(intent.experience_kinds?.length ? { wanted_activity: intent.experience_kinds.map(kind => KIND_LABELS_VI[kind]) } : {}),
+  }
   const criteria: CriterionEntry[] = [
     ...(typeof requirements.group_size === 'number' ? [{ id: 'group_size', label: `số khách ${requirements.group_size}` }] : []),
     ...(typeof requirements.budget_per_person === 'number' ? [{ id: 'budget', label: `ngân sách tối đa ${requirements.budget_per_person.toLocaleString('vi-VN')}` }] : []),
+    ...(audience ? [{ id: 'audience', label: `phù hợp ${audience.label_vi}` }] : []),
   ]
   return {
     crafts,
@@ -347,6 +363,8 @@ export function prepareReasonJob(items: any[], profile: any): ReasonJob {
     experiences: items.map(item => ({ experience_id: item.experience_id, facts: factsFor(item) })),
   }
 }
+
+const KIND_LABELS_VI: Record<ExperienceKind, string> = { hands_on: 'khách tự tay làm', tour_only: 'tham quan, xem nghệ nhân làm', tasting: 'thưởng thức ẩm thực' }
 
 /** Runs LLM #2 for a prepared job and keeps only grounded, checked sentences. An unavailable model gives no reasons. */
 export async function runReasonJob(job: ReasonJob): Promise<Map<string, string>> {
@@ -376,9 +394,9 @@ export async function runReasonJob(job: ReasonJob): Promise<Map<string, string>>
   return reasons
 }
 
-async function generateReasons(items: any[], profile: any): Promise<Map<string, string>> {
+async function generateReasons(items: any[], profile: any, intent?: ReasonIntent): Promise<Map<string, string>> {
   if (items.length === 0 || !ConversationalAiService.isConfigured()) return new Map()
-  return runReasonJob(prepareReasonJob(items, profile))
+  return runReasonJob(prepareReasonJob(items, profile, intent))
 }
 
 export interface RecommendationOptions {
@@ -390,6 +408,8 @@ export interface RecommendationOptions {
   suggestionSeed?: string
   /** Return the cards without reasons plus a reason_job, so the page can show cards first and fetch reasons after. */
   deferReasons?: boolean
+  /** Audience / purpose / activity kind from the conversation, for the reasons. */
+  intent?: ReasonIntent
 }
 
 export async function buildRecommendations(
@@ -427,8 +447,8 @@ export async function buildRecommendations(
   }
 
   const reasonItems = [...topMatchesRaw, ...sameCraftAdditional]
-  const reasonJob = options.deferReasons ? prepareReasonJob(reasonItems, profile) : undefined
-  const reasons = options.deferReasons ? new Map<string, string>() : await generateReasons(reasonItems, profile)
+  const reasonJob = options.deferReasons ? prepareReasonJob(reasonItems, profile, options.intent) : undefined
+  const reasons = options.deferReasons ? new Map<string, string>() : await generateReasons(reasonItems, profile, options.intent)
   const formatItem = (item: any, index: number, offset: number): RecommendationItem => ({
     experience_id: item.experience_id,
     provider_id: item.provider_id,

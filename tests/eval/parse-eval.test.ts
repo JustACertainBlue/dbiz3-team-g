@@ -9,6 +9,7 @@ import { ConversationalAiService } from '@/lib/ai/llm-service'
 import { applyStructuredStateUpdate } from '@/lib/ait/conversation-delta'
 import { emptyConversationState, type AitConversationState } from '@/lib/ait/conversation-state'
 import { ALL_CATALOG_CRAFT_ENUMS } from '@/lib/matching/craft-taxonomy'
+import { newRequestState } from '@/lib/ai/llm-turn'
 import { scoreTurn, tally, type SlotOutcome, type TurnExpectation } from './parse-eval-score'
 
 interface GoldenTurn { user: string; assistant_before?: string; expect: TurnExpectation }
@@ -38,6 +39,7 @@ describe.skipIf(!enabled)('AIT parse eval (live models)', () => {
         const startedAt = performance.now()
         try {
           const result = await ConversationalAiService.processConversation(messages, { now: () => now, state })
+          if (result.new_request) state = newRequestState(state)
           if (result.state_update) {
             const userText = messages.filter(message => message.sender !== 'Assistant').slice(-3).map(message => message.text).join('\n')
             state = applyStructuredStateUpdate(state, result.state_update, now, result.allowed_craft_enums ?? ALL_CATALOG_CRAFT_ENUMS, { userText }).state

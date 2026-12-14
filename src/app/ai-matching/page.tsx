@@ -234,6 +234,8 @@ export default function AiMatchingScreen() {
       const result = await postJsonWithTimeout(`/api/ait/sessions/${id}/messages`, body)
       if (epoch !== epochRef.current) return
       const outcome = messageOutcome(result)
+      // A different group: cards shown for the previous one may suit this one too.
+      if ('body' in result && result.body?.extraction?.new_request === true) shownExperienceIdsRef.current.clear()
       // #156: show the date understood so the Agency can correct it.
       const dateLine = 'body' in result ? understoodDateLine(result.body) ?? undefined : undefined
       if (outcome.kind === 'clarify') {

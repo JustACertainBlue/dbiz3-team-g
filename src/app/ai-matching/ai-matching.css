@@ -57,6 +57,10 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__comp textarea::placeholder { color: #7A857F; }
 .aim__comp:focus-within { box-shadow: 0 4px 18px rgba(15,61,42,.08), inset 0 0 0 2px var(--c-primary); }
 .aim__send { position: absolute; right: 16px; bottom: 12px; width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--c-primary); color: var(--c-white); display: grid; place-items: center; cursor: pointer; }
+/* "Go to the latest message": centred, 6px above the input. */
+.aim__to-end { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); width: 36px; height: 36px; border-radius: 999px; border: 1px solid #D8D3C4; background: var(--c-white); color: var(--c-text); display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 12px rgba(15,61,42,.12); z-index: 3; }
+.aim__to-end svg { width: 18px; height: 18px; }
+.aim__to-end:focus-visible { outline: 3px solid var(--c-primary-dark); outline-offset: 2px; }
 .aim__send:disabled { background: var(--c-disabled); cursor: not-allowed; }
 .aim__send svg { width: 20px; height: 20px; }
 .aim__note { margin: 6px 0 0; text-align: center; font: 400 13px/18px var(--font-body); color: var(--c-muted); }

@@ -175,7 +175,7 @@ describe('messages route with the language model (fake providers only)', () => {
     const id = await newSession()
     const answers = [
       { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'set', crafts: ['bamboo'], unsupported_craft: null } } },
-      { state_update: { ...EMPTY_STATE_UPDATE, group_size: { action: 'set', value: 12 } } },
+      // "Đoàn 12 khách" changes only the group size, so it is read in code without a model answer.
       { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'set', crafts: ['silk'], unsupported_craft: null } } },
       { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'set', crafts: ['silk', 'embroidery'], unsupported_craft: null } } },
       { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'remove', crafts: [], unsupported_craft: null } } },

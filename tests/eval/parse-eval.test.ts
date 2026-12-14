@@ -42,7 +42,7 @@ describe.skipIf(!enabled)('AIT parse eval (live models)', () => {
           if (result.new_request) state = newRequestState(state)
           if (result.state_update) {
             const userText = messages.filter(message => message.sender !== 'Assistant').slice(-3).map(message => message.text).join('\n')
-            state = applyStructuredStateUpdate(state, result.state_update, now, result.allowed_craft_enums ?? ALL_CATALOG_CRAFT_ENUMS, { userText }).state
+            state = applyStructuredStateUpdate(state, result.state_update, now, result.allowed_craft_enums ?? ALL_CATALOG_CRAFT_ENUMS, { userText, latestUserText: turn.user }).state
           }
           const outcome = scoreTurn({ intent: result.intent, unsupported_craft: result.unsupported_craft, state: state as any }, turn.expect)
           outcomes.push(outcome)

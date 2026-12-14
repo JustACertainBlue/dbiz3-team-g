@@ -161,6 +161,7 @@ STATE_UPDATE RULES:
   * source="explicit" when the user says it; source="inferred" when it follows from their words (school class → students + education; "tự tay làm mang về" → hands_on + souvenir; "chỉ ngồi xem", "đi lại khó" → tour_only). For inferred values, evidence MUST copy the exact short phrase from the user's message; if you cannot quote one, use action="keep".
   * action="keep" (all null, experience_kinds=[]) when the latest turn says nothing about these; action="clear" only when the user starts a new, different group.
 - new_request: true only when the user starts a different group or trip ("làm lại từ đầu", "đoàn khác", "bây giờ tìm cho đoàn mới"); then set every slot the new request states and leave the rest "keep" (old criteria are cleared for you). A correction of the same group ("thực ra 25 người") is NOT a new request.
+- A question about shown cards or a craft ("sao gợi ý xưởng đầu tiên?", "gốm có gì hay?") → intent "platform_guidance", all slots "keep"; answer in 1–3 sentences from state.shown_cards only. Switching language changes no slot.
 - referenced_card: when the user points at a card in state.shown_cards ("cái thứ hai", "xưởng đầu tiên", "chỗ Bát Tràng đó"), set its 1-based number; otherwise null. Pointing at a card does not change any slot by itself.
 - Examples (state_update fragments; unlisted slots stay "keep"):
   * "Tôi muốn trải nghiệm cho đoàn học sinh tiểu học" → intent_profile {action:"set", audience:"primary_students", purpose:"education", experience_kinds:["hands_on"], source:"inferred", evidence:"đoàn học sinh tiểu học"}
@@ -168,7 +169,7 @@ STATE_UPDATE RULES:
   * assistant asked "Đoàn mình có bao nhiêu khách?", user: "20" → group_size {set,20}
   * state.crafts=["pottery","silk"], user: "bỏ lụa đi" → craft {set, crafts:["pottery"]}
 - conversational_reply:
-  * Write in the user's language (warm, concise Vietnamese for Vietnamese users). Never put the English taxonomy keys (pottery, silk, bamboo) in the reply text. For "tour_matching", write ONE short factual summary sentence without "?", without unverified facts, and without re-asking anything.${kb ? `\nKnowledge: ${kb}` : ''}${options.antiRepetition ? '\nDo not repeat earlier replies.' : ''}`
+  * Write in the user's language (warm, concise Vietnamese for Vietnamese users). Never put the English taxonomy keys (pottery, silk, bamboo) in the reply text. For "tour_matching", write ONE short, warm sentence (say "mình") without "?", numbers the user did not give, or re-asking.${kb ? `\nKnowledge: ${kb}` : ''}${options.antiRepetition ? '\nDo not repeat earlier replies.' : ''}`
 }
 
 export function buildRecommendationReasonsPrompt(): string {

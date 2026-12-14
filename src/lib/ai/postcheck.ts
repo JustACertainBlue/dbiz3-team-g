@@ -122,7 +122,7 @@ export function buildGroundedTourSummary(state: Pick<AitConversationState, 'craf
  */
 export function sanitizeTourMatchingIntro(
   reply: string,
-  state: Pick<AitConversationState, 'craft' | 'crafts' | 'group_size' | 'date' | 'budget_per_person' | 'origin'>,
+  state: Pick<AitConversationState, 'craft' | 'crafts' | 'group_size' | 'date' | 'budget_per_person' | 'origin'> & { budget_amount_raw?: number },
   isVi = true,
 ): string {
   const trimmed = reply.trim()
@@ -137,6 +137,7 @@ export function sanitizeTourMatchingIntro(
       sentence.length > 0
       && !/[?？]/.test(sentence)
       && !OUTSIDE_DATA_INTRO_PHRASES.test(sentence)
+      && !hasUnknownAmount(sentence, [state.budget_per_person, state.budget_amount_raw])
       && !/(?:hãy\s+(?:cho\s+biết|chia\s+sẻ|cung\s+cấp)|bạn\s+(?:muốn|cần)\s+(?:đi\s+ngày\s+nào|bao\s+nhiêu\s+khách|ngân\s+sách\s+nào))/iu.test(sentence),
     )
 
@@ -145,4 +146,18 @@ export function sanitizeTourMatchingIntro(
   }
   const first = cleanSentences[0]
   return /[.!]$/.test(first) ? first : `${first}.`
+}
+
+/** A money amount the customer never gave (the model wrote "40k" for a 50k budget) makes the sentence untrustworthy. */
+export function hasUnknownAmount(sentence: string, known: number | null | undefined | Array<number | null | undefined>): boolean {
+  const amounts = (Array.isArray(known) ? known : [known]).filter((value): value is number => typeof value === 'number' && value > 0).map(Math.round)
+  for (const match of sentence.matchAll(/(\d[\d.,]*)\s*(k|nghìn|ngàn|triệu|tr|₫|đồng|đ|vnd)(?![\p{L}])/giu)) {
+    const unit = match[2].toLowerCase()
+    const digits = Number(match[1].replace(/[.,]/g, ''))
+    const amount = unit === 'k' || unit === 'nghìn' || unit === 'ngàn' ? digits * 1000
+      : unit === 'triệu' || unit === 'tr' ? Number(match[1].replace(',', '.')) * 1_000_000
+      : digits
+    if (!amounts.includes(Math.round(amount))) return true
+  }
+  return false
 }

@@ -7,6 +7,7 @@ import { CATALOG_CRAFTS, classifyCandidateCraft } from '@/lib/matching/craft-tax
 import { composeGroundedReason, unconfirmedSentence, validFactIds, type CriterionEntry } from './grounded-reasons'
 import { logger } from '../log'
 import { candidatePrice } from '@/lib/matching/effective-price'
+import { craftLabelVi } from '@/lib/ai/turn-guards'
 
 export interface RecommendationItem {
   experience_id: string
@@ -364,6 +365,37 @@ export function prepareReasonJob(items: any[], profile: any, intent: ReasonInten
   }
 }
 
+/**
+ * The reason shown at once, without a model: it ties the card to what the customer asked (craft, budget, group size,
+ * audience), using only this experience's facts. Shown only while no model reason is on the card.
+ */
+export function requirementReason(item: any, profile: any, intent: ReasonIntent = {}): string {
+  const crafts = currentCrafts(profile)
+  const req = requirementsFor(profile, crafts)
+  const parts: string[] = []
+  const craft = classifyCandidateCraft(item)?.toLowerCase()
+  const matched = craft && crafts.includes(craft) ? craft : crafts.find(wanted => matchesCraftPreferences(item, [wanted]))
+  if (matched) parts.push(`Đúng nghề ${craftLabelVi(matched).toLowerCase()} bạn tìm`)
+  const price = candidatePrice(item)
+  const budget = typeof req.budget_per_person === 'number' ? req.budget_per_person : undefined
+  if (budget !== undefined && Number.isFinite(price) && price <= budget) {
+    parts.push(`giá ${Math.ceil(price).toLocaleString('vi-VN')} ₫/người, trong ngân sách ${budget.toLocaleString('vi-VN')} ₫`)
+  }
+  const capacity = Number(item.max_participants ?? item.max_capacity)
+  const group = typeof req.group_size === 'number' ? req.group_size : undefined
+  if (group !== undefined && Number.isFinite(capacity) && capacity >= group) {
+    parts.push(`nhận tối đa ${capacity} khách, đủ cho đoàn ${group} người`)
+  }
+  const minutes = Number(item.duration_minutes)
+  const audience = intent.audience && intent.audience !== 'general' ? INTENT_NEEDS[intent.audience] : undefined
+  if (audience && audience.mention.includes('duration') && Number.isFinite(minutes) && minutes > 0 && minutes <= 150) {
+    parts.push(`thời lượng ${minutes} phút, vừa sức ${audience.label_vi}`)
+  }
+  if (parts.length === 0) return ''
+  const sentence = parts.join('; ')
+  return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`
+}
+
 const KIND_LABELS_VI: Record<ExperienceKind, string> = { hands_on: 'khách tự tay làm', tour_only: 'tham quan, xem nghệ nhân làm', tasting: 'thưởng thức ẩm thực' }
 
 /** Runs LLM #2 for a prepared job and keeps only grounded, checked sentences. An unavailable model gives no reasons. */
@@ -505,8 +537,8 @@ export async function buildRelaxationSuggestions(
   const largest = options.largest_group_size
   const en = options.language === 'English'
   let conversation_prompt = en
-    ? 'No experience reaches the 60/100 match threshold. You can loosen the budget or travel distance, or change the group size to see more options.'
-    : 'Chưa có trải nghiệm nào đạt đủ tiêu chí trên 60/100. Bạn có thể nới ngân sách hoặc khoảng cách di chuyển, hoặc đổi số khách để xem thêm lựa chọn.'
+    ? 'No verified workshop fits all of these requirements yet. You can loosen the budget, the date or the travel distance, or change the group size to see more options.'
+    : 'Chưa có xưởng nào đáp ứng đủ các yêu cầu này. Bạn có thể nới ngân sách, đổi ngày, mở rộng khoảng cách hoặc đổi số khách để xem thêm lựa chọn.'
   if (groupSize !== undefined && largest !== undefined && groupSize > largest) {
     conversation_prompt = en
       ? `No experience takes a group of ${groupSize}: the largest group a matching experience accepts is ${largest}. You can split the group or reduce the number of guests.`

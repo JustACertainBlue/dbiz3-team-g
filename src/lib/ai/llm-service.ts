@@ -139,13 +139,21 @@ export class AiServiceUnavailableError extends Error {
 }
 
 /** "1. <experience> (<village>)" for the cards shown last, so the model can resolve "cái thứ hai". Names only, no prices. */
-function shownCardsSummary(ids: readonly string[] | undefined, experiences: ReadonlyArray<{ experience_id: string; name?: string; experience_name?: string; village_name?: string }>): string[] {
+function shownCardsSummary(ids: readonly string[] | undefined, experiences: ReadonlyArray<{ experience_id: string; name?: string; experience_name?: string; village_name?: string; provider_name?: string; price_per_person?: number; duration_minutes?: number; max_participants?: number; category?: string }>): string[] {
   if (!ids?.length) return []
   const byId = new Map(experiences.map(item => [item.experience_id, item]))
   return ids.slice(0, 8).map((id, index) => {
     const item = byId.get(id)
     const name = (item?.experience_name || item?.name || id).replace(/\s+/g, ' ').slice(0, 80)
-    return item?.village_name ? `${index + 1}. ${name} (${item.village_name.slice(0, 40)})` : `${index + 1}. ${name}`
+    const facts = [
+      item?.village_name ? item.village_name.slice(0, 40) : '',
+      item?.provider_name ? item.provider_name.slice(0, 40) : '',
+      item?.category ? item.category : '',
+      Number(item?.price_per_person) > 0 ? `${Number(item!.price_per_person).toLocaleString('vi-VN')} ₫/người` : '',
+      Number(item?.duration_minutes) > 0 ? `${item!.duration_minutes} phút` : '',
+      Number(item?.max_participants) > 0 ? `tối đa ${item!.max_participants} khách` : '',
+    ].filter(Boolean)
+    return `${index + 1}. ${name}${facts.length ? ` (${facts.join('; ')})` : ''}`
   })
 }
 
@@ -427,8 +435,14 @@ export class ConversationalAiService {
 
     const inferenceStartedAt = performance.now()
     const parseCall = { ...schemaMode, ...parseBudget() }
+    // AIT_GROQ_FIRST=1 tries Groq (the fastest free provider) before Cloudflare; Cloudflare and OpenRouter stay as fallbacks.
+    const groqFirst = process.env.AIT_GROQ_FIRST === '1' && this.groqClient.isConfigured()
     try {
-      if (canUseCloudflare) {
+      if (groqFirst) {
+        const groq = await this.runFallbackChain(cfMessages, parseCall, ['openrouter'])
+        if (groq.success) aiResponse = groq
+      }
+      if (canUseCloudflare && (!aiResponse.success || !aiResponse.text)) {
         const previousAssistantReplies = messages
           .filter(message => message.sender?.toLowerCase() === 'assistant')
           .map(message => message.text)
@@ -446,7 +460,7 @@ export class ConversationalAiService {
       }
 
       if ((!aiResponse.success || !aiResponse.text) && canUseFallback) {
-        const fallback = await this.runFallbackChain(cfMessages, parseCall)
+        const fallback = await this.runFallbackChain(cfMessages, parseCall, groqFirst ? ['groq'] : [])
         if (fallback.success) aiResponse = fallback
       }
 
@@ -482,7 +496,8 @@ export class ConversationalAiService {
       ]
       let retried: typeof aiResponse = { success: false }
       // The one schema retry gets its own short window (10 s) on top of the first chain.
-      const retryCall = { ...parseCall, deadline_at: Date.now() + 10_000 }
+      // Short (6 s) so the first chain plus the retry stays inside the route's 22 s limit.
+      const retryCall = { ...parseCall, deadline_at: Date.now() + 6_000 }
       const usedProvider = aiResponse.modelUsed?.split(':')[0]
       const usedFallback = this.fallbackProviders().find(provider => provider.name === usedProvider)
       if (usedFallback) {

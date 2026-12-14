@@ -10,11 +10,11 @@ describe('AIT call budget', () => {
 
   it('caps one attempt by its own limit and by what is left of the chain', () => {
     expect(attemptTimeoutMs(30000, undefined, 0)).toBe(30000)
-    expect(attemptTimeoutMs(30000, { timeout_ms: 9000 }, 0)).toBe(9000)
-    expect(attemptTimeoutMs(30000, { timeout_ms: 9000, deadline_at: 5000 }, 1000)).toBe(4000)
+    expect(attemptTimeoutMs(30000, { timeout_ms: 8000 }, 0)).toBe(8000)
+    expect(attemptTimeoutMs(30000, { timeout_ms: 8000, deadline_at: 5000 }, 1000)).toBe(4000)
     expect(budgetExhausted(30000, { deadline_at: 1200 }, 1000)).toBe(true)
     const parse = parseBudget(0)
-    expect(parse).toEqual({ timeout_ms: 9000, deadline_at: 20000, max_tokens: 900 })
+    expect(parse).toEqual({ timeout_ms: 8000, deadline_at: 15000, max_tokens: 900 })
     expect(reasonsBudget(0).deadline_at).toBe(15000)
   })
 

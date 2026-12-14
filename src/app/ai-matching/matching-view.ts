@@ -102,6 +102,8 @@ export interface RecommendationView {
   experience_id: string; provider_id: string; experience_name: string; provider_name: string; village_name: string
   rank: number; match_score: number; price_per_person: number; max_participants: number; explanation: string
   craft_label?: string; craft_preference?: string; group_size?: number
+  /** Why it fits, from the customer's criteria; shown until the model reason arrives. */
+  fit_reason?: string
   card?: ResultView | null // screen 22: card data of screen 02 added by /api/ait/matching
 }
 
@@ -112,6 +114,7 @@ const recommendationView = (m: any): RecommendationView => ({
   ...(typeof m.craft_label === 'string' ? { craft_label: m.craft_label } : {}),
   ...(typeof m.craft_preference === 'string' ? { craft_preference: m.craft_preference } : {}),
   ...(typeof m.group_size === 'number' ? { group_size: m.group_size } : {}),
+  ...(typeof m.fit_reason === 'string' && m.fit_reason ? { fit_reason: m.fit_reason } : {}),
   ...(m.card ? { card: m.card as ResultView } : {}),
 })
 
@@ -247,6 +250,9 @@ function isoParts(date: unknown): { weekday: string; d: string; m: string; y: nu
 }
 
 export function understoodDateLine(body: any): string | null {
+  // Only when this turn set or changed the date; repeating it every turn reads like boilerplate.
+  const changed = body?.extraction?.changed_slots
+  if (Array.isArray(changed) && !changed.includes('date')) return null
   const parts = isoParts(body?.extraction?.tour_context?.target_date_or_range?.start_date)
   if (!parts) return null
   return `AI hiểu ngày đi là ${parts.weekday} ${parts.d}/${parts.m}/${parts.y}. Nếu chưa đúng, bạn có thể gửi lại ngày mong muốn.`
@@ -266,8 +272,9 @@ export function withArrivedReasons<T extends { experience_id: string; explanatio
   return items.map(item => {
     const reason = reasons[item.experience_id]
     if (typeof reason !== 'string' || !reason.trim()) return item
-    const current = item.explanation?.trim() ?? ''
-    const explanation = !current || /\bkm\b/i.test(reason) ? reason.trim() : `${reason.trim()} ${current}`
+    // The model reason replaces the instant requirement reason; only the distance note (asked "gần nhất") is kept.
+    const distanceNote = item.explanation?.match(/Được ưu tiên theo khoảng cách gần[^.]*\./)?.[0] ?? ''
+    const explanation = !distanceNote || /\bkm\b/i.test(reason) ? reason.trim() : `${reason.trim()} ${distanceNote}`
     return { ...item, explanation }
   })
 }

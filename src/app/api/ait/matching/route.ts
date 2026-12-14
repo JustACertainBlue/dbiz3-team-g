@@ -21,6 +21,7 @@ import { rankCandidates } from '@/lib/matching/scoring-engine'
 import {
   applyScoreThreshold,
   buildRecommendations,
+  requirementReason,
   buildRelaxationSuggestions,
 } from '@/lib/matching/recommendation-service'
 import { loadExperiences } from '@/lib/db/seed-loader'
@@ -437,6 +438,12 @@ export async function POST(request: Request) {
       }
       return { ...m, card }
     }
+    const reasonIntent = { audience: sessionState?.audience, purpose: sessionState?.purpose, experience_kinds: sessionState?.experience_types }
+    // The instant "why it fits" from the customer's own criteria; the card shows it until a model reason arrives.
+    const withFitReason = <T extends { experience_id: string }>(item: T) => {
+      const fit = requirementReason(lookup(item.experience_id) ?? {}, profile, reasonIntent)
+      return fit ? { ...item, fit_reason: fit } : item
+    }
     const withDistanceReason = <T extends { explanation?: string; experience_id: string }>(item: T) => {
       if (!nearestRequested || /\bkm\b/i.test(item.explanation ?? '')) return item
       const distance = lookup(item.experience_id)?.distance_km
@@ -445,7 +452,7 @@ export async function POST(request: Request) {
       return { ...item, explanation: [item.explanation?.trim(), reason].filter(Boolean).join(' ') }
     }
 
-    const topMatches = recs.top_matches.map(m => withDistanceReason(withCard({
+    const topMatches = recs.top_matches.map(m => withFitReason(withDistanceReason(withCard({
         ...m,
         // Carry through display fields
         village_name: ranked.find(r => r.experience_id === m.experience_id)?.village_name ?? '',
@@ -455,8 +462,8 @@ export async function POST(request: Request) {
         craft_preference: m.craft_preference ?? classifyCandidateCraft(ranked.find(r => r.experience_id === m.experience_id) ?? {}),
         craft_label: m.craft_label || craftLabelVi(classifyCandidateCraft(ranked.find(r => r.experience_id === m.experience_id) ?? {}) ?? ''),
         group_size: profile.hard_constraints?.group_size,
-      })))
-    const additionalSuggestions = recs.additional_suggestions.map(m => withDistanceReason(withCard({
+      }))))
+    const additionalSuggestions = recs.additional_suggestions.map(m => withFitReason(withDistanceReason(withCard({
         ...m,
         village_name: lookup(m.experience_id)?.village_name ?? '',
         price_per_person: lookup(m.experience_id)?.price_per_person,
@@ -464,7 +471,7 @@ export async function POST(request: Request) {
         craft_preference: m.craft_preference ?? classifyCandidateCraft(lookup(m.experience_id) ?? {}),
         craft_label: m.craft_label || craftLabelVi(classifyCandidateCraft(lookup(m.experience_id) ?? {}) ?? ''),
         group_size: profile.hard_constraints?.group_size,
-      })))
+      }))))
     const requestedDate = profile.hard_constraints?.target_date_or_range?.start_date
       ?? profile.hard_constraints?.target_date_or_range?.date
     const sameDayCombination = requestedCrafts.length > 1 && requestedDate

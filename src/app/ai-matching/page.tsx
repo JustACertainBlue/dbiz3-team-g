@@ -12,7 +12,7 @@ import { additionalSuggestionPrompt } from './suggestion-prompt'
 import { resizeChatComposer } from './composer-sizing'
 import { postJsonWithTimeout } from './request'
 import { useAgencySession } from './agency-name'
-import { ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles } from 'lucide-react'
 import CoverImage from '../explore/v3/CoverImage'
 import { RESULT_SIZES } from '../explore/v3/image-sizes'
 import { vnd } from '../explore/v3/ExperienceCard'
@@ -67,6 +67,17 @@ export default function AiMatchingScreen() {
   const epochRef = useRef(0) // bumps when another conversation is opened: late answers of the old one are dropped
   const shownRef = useRef<string | null | undefined>(undefined) // session id of the URL the screen shows (null = new)
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
+  // The "go to the latest message" arrow shows only when the conversation is scrolled away from its end.
+  const [awayFromEnd, setAwayFromEnd] = useState(false)
+  const updateAwayFromEnd = () => {
+    const stream = chatStreamRef.current
+    setAwayFromEnd(Boolean(stream && stream.scrollHeight - stream.scrollTop - stream.clientHeight > 120))
+  }
+  useEffect(() => { updateAwayFromEnd() }, [messages, loading])
+  const scrollToEnd = () => {
+    const stream = chatStreamRef.current
+    if (stream) stream.scrollTo({ top: stream.scrollHeight, behavior: 'smooth' })
+  }
 
   // First visit and browser back/forward: the URL (?session=<id>) decides which conversation shows. A click on the rail
   // changes the state itself and the URL with router.push, so this effect finds nothing to do.
@@ -458,7 +469,7 @@ export default function AiMatchingScreen() {
               </div>
             </div>
 
-            <section ref={chatStreamRef} className="aim__col aim__stream" aria-label="Cuộc trò chuyện với AI">
+            <section ref={chatStreamRef} className="aim__col aim__stream" aria-label="Cuộc trò chuyện với AI" onScroll={updateAwayFromEnd}>
               {messages.map(msg => msg.sender === 'Agency' ? (
                 <div
                   key={msg.id}
@@ -652,6 +663,11 @@ export default function AiMatchingScreen() {
               handleSendMessage()
             }}
           >
+            {awayFromEnd && (
+              <button type="button" className="aim__to-end" aria-label="Xuống tin nhắn mới nhất" onClick={scrollToEnd}>
+                <ArrowDown aria-hidden="true" />
+              </button>
+            )}
             <textarea
               id="matching-prompt-input"
               value={inputText}

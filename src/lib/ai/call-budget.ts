@@ -25,9 +25,9 @@ function envMs(name: string, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? value : fallback
 }
 
-/** Parse call (LLM #1): one attempt at most 9 s, the whole chain at most 20 s. Output is small JSON. */
+/** Parse call (LLM #1): one attempt at most 8 s, the whole chain at most 15 s; with the 6 s schema retry that stays inside the route's 22 s. Output is small JSON. */
 export function parseBudget(now = Date.now()): CallBudget & { max_tokens: number } {
-  return { timeout_ms: envMs('AIT_PARSE_ATTEMPT_MS', 9000), deadline_at: now + envMs('AIT_PARSE_BUDGET_MS', 20000), max_tokens: envMs('AIT_PARSE_MAX_TOKENS', 900) }
+  return { timeout_ms: envMs('AIT_PARSE_ATTEMPT_MS', 8000), deadline_at: now + envMs('AIT_PARSE_BUDGET_MS', 15000), max_tokens: envMs('AIT_PARSE_MAX_TOKENS', 900) }
 }
 
 /** Reason call (LLM #2): runs after the cards are on screen; one attempt at most 8 s, chain at most 15 s. */

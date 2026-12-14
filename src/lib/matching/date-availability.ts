@@ -3,7 +3,7 @@
 // Bookings are read fresh on every matching request, so a hold another agency released frees the day at once.
 // A day blocked only by On hold bookings is "held": the hold may lapse or be released, so it is kept (scored lower,
 // with a note) instead of hidden. A weekday without opening hours is "closed": kept, scored lower, with a note. Pure.
-import { dayAvailability, type DayInput } from '@/lib/booking/day-availability'
+import { dayAvailability, type DayInput, type DaySlot } from '@/lib/booking/day-availability'
 import { hanoiTimestamp } from '@/lib/booking/clock'
 import { parseSlots } from '@/lib/explore/vocabulary'
 import type { DemoRow } from '@/lib/demo/types'
@@ -20,6 +20,30 @@ export interface MatchingCalendar {
 
 const DAY = 86_400_000
 const BLOCKING = new Set(['On hold', 'Booked'])
+
+const toMinutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5))
+const toClock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+
+/**
+ * The experience's published time slots; without any, every half hour of the opening hours at which the whole
+ * experience still fits. Without this a workshop with no fixed slots could never show as full, because the booking
+ * check leaves the time to the Provider when there are no slots.
+ */
+function slotsFor(experienceId: string, rows: readonly DemoRow[], hours: ReadonlyArray<OperatingHoursRow>, duration: number): DaySlot[] {
+  const published = parseSlots(rows.filter(row => row.experience_id === experienceId) as DemoRow[])
+    .map(slot => ({ ...slot, weekdays: slot.weekdays.length ? slot.weekdays : [1, 2, 3, 4, 5, 6, 7] }))
+  if (published.length > 0) return published
+  const synthetic: DaySlot[] = []
+  for (const row of hours) {
+    const weekday = Number(row.weekday)
+    const open = toMinutes(String(row.local_start)), close = toMinutes(String(row.local_end))
+    if (!Number.isInteger(weekday) || !Number.isFinite(open) || !Number.isFinite(close)) continue
+    for (let start = open; start + duration <= close; start += 30) {
+      synthetic.push({ label: toClock(start), start: toClock(start), end: toClock(start + duration), weekdays: [weekday] })
+    }
+  }
+  return synthetic
+}
 
 /** True when the date keeps this experience out of the results: every slot of the day is taken, or the day is over.
  * "closed" (no opening hours that weekday) only lowers the score, because many workshops have not entered every
@@ -43,8 +67,7 @@ export function dateFitFor(
   const bookings = calendar.bookings.filter(row => row.provider_id === candidate.provider_id && BLOCKING.has(String(row.status)))
   const input: DayInput = {
     experience: { experience_id: candidate.experience_id, max_participants: capacity },
-    slots: parseSlots(calendar.slots.filter(row => row.experience_id === candidate.experience_id) as DemoRow[])
-      .map(slot => ({ ...slot, weekdays: slot.weekdays.length ? slot.weekdays : [1, 2, 3, 4, 5, 6, 7] })),
+    slots: slotsFor(candidate.experience_id, calendar.slots, hours, duration),
     hours,
     bookings,
     now,

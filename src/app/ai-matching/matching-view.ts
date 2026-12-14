@@ -179,6 +179,45 @@ export function matchingNotices(
   } else if (body?.same_day_combination === 'unconfirmed') {
     notices.push('Mình chưa xác nhận được lịch để ghép các nghề này trong cùng một ngày, bạn nên hỏi lại xưởng trước khi chốt.')
   }
+  notices.push(...dateNotices(body))
+  return notices
+}
+
+const viDay = (iso: unknown): string => {
+  if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return ''
+  const [, month, day] = iso.split('-')
+  return `${Number(day)}/${Number(month)}`
+}
+
+const placeNames = (items: unknown): string[] => (Array.isArray(items) ? items : [])
+  .map((item: any) => String(item?.village_name || item?.experience_name || '').trim())
+  .filter((name, index, all) => name && all.indexOf(name) === index)
+
+/** Sentences about the wanted date: workshops hidden because the day is full (with the nearest free day), shown ones
+ * another group is holding, and shown ones with no opening hours that weekday. */
+export function dateNotices(body: any): string[] {
+  const date = viDay(body?.wanted_date)
+  if (!date) return []
+  const notices: string[] = []
+  const full = Array.isArray(body?.date_unavailable) ? body.date_unavailable : []
+  if (full.length > 0) {
+    const names = placeNames(full)
+    const next = full.map((item: any) => viDay(item?.next_open)).filter(Boolean).sort((a: string, b: string) => {
+      const [da, ma] = a.split('/').map(Number), [db, mb] = b.split('/').map(Number)
+      return ma - mb || da - db
+    })[0]
+    const count = Number(body?.date_unavailable_count) || full.length
+    const who = names.length ? ` (${joinVi(names)}${count > names.length ? '…' : ''})` : ''
+    notices.push(`${count} xưởng phù hợp${who} đã kín lịch ngày ${date} nên mình chưa đưa vào${next ? `; ngày trống gần nhất là ${next}` : ''}.`)
+  }
+  const held = placeNames(body?.date_held)
+  if (held.length > 0) {
+    notices.push(`Ngày ${date} ở ${joinVi(held)} đang có đoàn khác giữ chỗ; nếu họ không xác nhận thì chỗ sẽ trống lại, bạn nên hỏi xưởng trước khi chốt.`)
+  }
+  const closed = placeNames(body?.date_closed)
+  if (closed.length > 0) {
+    notices.push(`${joinVi(closed)} chưa đăng giờ mở cửa cho ngày ${date}, bạn nên hỏi xưởng trước khi chốt.`)
+  }
   return notices
 }
 

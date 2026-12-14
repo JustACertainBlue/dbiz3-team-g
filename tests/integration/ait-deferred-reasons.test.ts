@@ -80,3 +80,44 @@ describe('AIT deferred reasons', () => {
     expect(matching.json.top_matches[0].explanation).toContain('dệt lụa')
   })
 })
+
+describe('AIT matching on a wanted date', () => {
+  beforeEach(() => { demoRepository().reset(); addVillageCovers(demoRepository()) })
+  afterEach(() => restoreRealClients())
+
+  // Vạn Phúc's workshop opens Tuesdays 08:00–17:00; 2027-01-05 is a Tuesday.
+  const VAN_PHUC = 'c8281688-2dc1-5cb1-9ff6-139df04ba562'
+  const profileOn = (date: string) => ({ ...SILK_PROFILE, hard_constraints: { group_size: 10, target_date_or_range: { start_date: date } } })
+  const fillDay = (status: string) => {
+    const experience = demoRepository().all('experiences').find((row: any) => row.experience_id === VAN_PHUC) as any
+    demoRepository().insert('bookings', {
+      booking_id: `fill-${status}`, experience_id: VAN_PHUC, provider_id: experience.provider_id, status, group_size: 10,
+      start_at: '2027-01-05T08:00:00+07:00', end_at: '2027-01-05T17:00:00+07:00', hold_expires_at: '2027-01-01T00:00:00+07:00',
+    } as any)
+  }
+  const match = async (date: string) => {
+    const sessionId = (await call(POST_SESSIONS, '/api/ait/sessions', 'agency', {})).json.session_id as string
+    return (await call(POST_MATCHING, '/api/ait/matching', 'agency', { session_id: sessionId, tour_preference_profile: profileOn(date), defer_reasons: true })).json
+  }
+  const ids = (body: any) => [...body.top_matches, ...body.additional_suggestions].map((item: any) => item.experience_id)
+
+  it('hides a fully booked day and names it with the next free day; a release brings it back at once', async () => {
+    expect(ids(await match('2027-01-05'))).toContain(VAN_PHUC)
+    fillDay('Booked')
+    const full = await match('2027-01-05')
+    expect(ids(full)).not.toContain(VAN_PHUC)
+    expect(full.date_unavailable).toEqual(expect.arrayContaining([expect.objectContaining({ village_name: 'Vạn Phúc', next_open: '2027-01-12' })]))
+    // No other silk workshop takes 10 guests that day, so the page offers the nearest free day.
+    expect(full.relaxation_suggestions.relaxation_suggestions).toContainEqual({ criterion: 'Dates', suggested_value: '12/1/2027' })
+
+    demoRepository().update('bookings', (row: any) => row.booking_id === 'fill-Booked', { status: 'Cancelled' } as any)
+    expect(ids(await match('2027-01-05'))).toContain(VAN_PHUC)
+  })
+
+  it('keeps a day held only by another group hold, with a note', async () => {
+    fillDay('On hold')
+    const held = await match('2027-01-05')
+    expect(ids(held)).toContain(VAN_PHUC)
+    expect(held.date_held).toEqual(expect.arrayContaining([expect.objectContaining({ village_name: 'Vạn Phúc' })]))
+  })
+})

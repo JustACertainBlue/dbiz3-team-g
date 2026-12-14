@@ -346,6 +346,13 @@ export async function POST(request: Request) {
         largest_group_size: largestGroup || undefined,
         language,
       })
+      // Matching workshops hidden only because the day is full: suggest their nearest free day.
+      const blockedMatches = hasWantedDate ? dateBlocked.filter(c => matchesCraftPreferences(c, requestedCrafts)) : []
+      const nextOpen = blockedMatches.map(c => c.date_next_open).filter((d): d is string => typeof d === 'string').sort()[0]
+      // A concrete free day replaces the generic "change the date" suggestion.
+      const dateSuggestion = nextOpen
+        ? [{ criterion: 'Dates' as const, suggested_value: `${Number(nextOpen.slice(8, 10))}/${Number(nextOpen.slice(5, 7))}/${nextOpen.slice(0, 4)}` }]
+        : []
       return NextResponse.json({
         top_matches: [],
         additional_suggestions: [],
@@ -353,9 +360,12 @@ export async function POST(request: Request) {
         available_crafts: availableCrafts,
         available_crafts_text: availableCraftsText,
         relaxation_suggestions: {
-          relaxation_suggestions: relaxation.relaxation_suggestions,
+          relaxation_suggestions: dateSuggestion.length
+            ? [...relaxation.relaxation_suggestions.filter(item => item.criterion !== 'Dates'), ...dateSuggestion]
+            : relaxation.relaxation_suggestions,
           conversation_prompt: relaxation.conversation_prompt,
         },
+        ...(hasWantedDate ? dateNotes(wantedDate, blockedMatches, []) : {}),
       })
     }
 

@@ -10,7 +10,7 @@ import type { OpenRouterClient } from '@/lib/ai/openrouter-client'
 import { restoreRealClients } from '../../helpers/ait-fake-clients'
 import { addVillageCovers } from '../../helpers/village-covers'
 import { demoRepository } from '@/lib/demo/json-repository'
-import { CASES, runCase, summarize, writeReport, type CaseResult, type ContractTurn } from './contract-support'
+import { CASES, DATA_SOURCE, runCase, summarize, writeReport, type CaseResult, type ContractTurn } from './contract-support'
 
 const KEEP = {
   craft: { action: 'keep', crafts: [], unsupported_craft: null },
@@ -39,7 +39,8 @@ const runChat = vi.fn(async () => {
   }
 })
 
-const BASELINE = path.resolve(__dirname, 'baseline-code.json')
+// Mỗi nguồn dữ liệu có baseline riêng: baseline-code.json (seed mock), baseline-code.snapshot.json (catalog thật).
+const BASELINE = path.resolve(__dirname, DATA_SOURCE === 'snapshot' ? 'baseline-code.snapshot.json' : 'baseline-code.json')
 const results: CaseResult[] = []
 
 describe('AI matching contract — tầng code (AI giả lập)', () => {
@@ -61,7 +62,7 @@ describe('AI matching contract — tầng code (AI giả lập)', () => {
     const summary = summarize(results)
     const report = writeReport('code', results)
     const passing = results.filter(result => result.pass).map(result => result.id).sort()
-    console.log(`[contract:code] Pass ${summary.pass}/${summary.total} — ${JSON.stringify(summary.groups)} — report ${report}`)
+    console.log(`[contract:code] data=${DATA_SOURCE} Pass ${summary.pass}/${summary.total} — ${JSON.stringify(summary.groups)} — report ${report}`)
 
     if (process.env.AIT_CONTRACT_UPDATE === '1' || !existsSync(BASELINE)) {
       writeFileSync(BASELINE, JSON.stringify({ pass: passing.length, total: summary.total, passing }, null, 1) + '\n')

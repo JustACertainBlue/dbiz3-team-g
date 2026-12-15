@@ -1,7 +1,7 @@
 // Shared runner of the AI matching contract suite (tests/contract/ai-matching/cases.json).
 // One case = one conversation, played through the real routes the page uses: messages, then matching when the page
 // would search. Checks state, intent, reply text, cards and timing. Pure of any model: the caller installs one.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { vi } from 'vitest'
 import { resetAiRateLimiter } from '@/lib/ai/ai-rate-limit'
@@ -12,6 +12,12 @@ import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
 import { matchingNotices, noMatchText, understoodDateLine } from '@/app/ai-matching/matching-view'
 import suite from './cases.json'
+
+// Dữ liệu chạy: snapshot catalog thật của nhóm (npm run ait:snapshot) nếu có, nếu không thì seed mock.
+// AIT_CONTRACT_DATA=seed ép dùng seed mock.
+const SNAPSHOT_DIR = path.resolve(process.cwd(), 'tests', 'fixtures', 'catalog-snapshot')
+if (process.env.AIT_CONTRACT_DATA !== 'seed' && !process.env.HAB_SEED_OVERLAY_DIR && existsSync(SNAPSHOT_DIR)) process.env.HAB_SEED_OVERLAY_DIR = SNAPSHOT_DIR
+export const DATA_SOURCE: 'snapshot' | 'seed' = process.env.HAB_SEED_OVERLAY_DIR ? 'snapshot' : 'seed'
 
 export interface ContractTurn { user: string; expect: Record<string, any>; model?: Record<string, any> | 'fail' }
 export interface ContractCase { id: string; source: string; group: string; now: string; note?: string; tags?: string[]; turns: ContractTurn[] }
@@ -189,9 +195,9 @@ export function writeReport(tier: string, results: CaseResult[], extra: Record<s
   const dir = path.resolve(process.cwd(), '.demo-data', 'ai-contract')
   mkdirSync(dir, { recursive: true })
   const summary = summarize(results)
-  writeFileSync(path.join(dir, `latest-${tier}.json`), JSON.stringify({ tier, at: new Date().toISOString(), summary, ...extra, results }, null, 1))
+  writeFileSync(path.join(dir, `latest-${tier}.json`), JSON.stringify({ tier, data: DATA_SOURCE, at: new Date().toISOString(), summary, ...extra, results }, null, 1))
   const lines = [
-    `# AI matching contract — ${tier}`, '', `Pass ${summary.pass}/${summary.total}`, '',
+    `# AI matching contract — ${tier} (data: ${DATA_SOURCE})`, '', `Pass ${summary.pass}/${summary.total}`, '',
     '| Nhóm | Pass |', '|---|---|',
     ...Object.entries(summary.groups).map(([group, value]) => `| ${group} | ${value.pass}/${value.total} |`), '',
     '## Case lỗi', '',

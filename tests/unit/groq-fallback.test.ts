@@ -6,6 +6,9 @@ import { ConversationalAiService, AiServiceUnavailableError } from '@/lib/ai/llm
 import { QuotaManager } from '@/lib/ai/quota-manager'
 import { restoreRealClients } from '../helpers/ait-fake-clients'
 
+// OpenRouter is off by default since 16/12 (jade); these tests cover it as the opt-in last fallback.
+process.env.AIT_OPENROUTER = '1'
+
 const state = {
   craft: { action: 'set', crafts: ['pottery'], unsupported_craft: null },
   group_size: { action: 'set', value: 12 },

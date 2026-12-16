@@ -1,6 +1,7 @@
 import { CloudflareAiClient, type CloudflareChatMessage } from './cloudflare-client'
 import { OpenRouterClient } from './openrouter-client'
 import { GroqClient } from './groq-client'
+import { priorityChain } from './openai-compat-client'
 import { QuotaManager, type QuotaStatus } from './quota-manager'
 import {
   buildSystemPrompt,
@@ -163,18 +164,23 @@ function referencedCard(value: unknown, ids: readonly string[] | undefined): { r
   return id ? { referenced_experience_id: id } : {}
 }
 
+/** OpenRouter was dropped from the chain (jade 16/12); AIT_OPENROUTER=1 brings it back as the last fallback. */
+const openRouterEnabled = () => process.env.AIT_OPENROUTER === '1'
+
 export class ConversationalAiService {
-  private static client: CloudflareAiClient = new CloudflareAiClient()
+  // Gemini → Cerebras → Mistral, then Cloudflare (jade 16/12); Groq is the last fallback. OpenRouter is no longer called.
+  private static client: CloudflareAiClient = priorityChain(new CloudflareAiClient())
   private static openRouterClient: OpenRouterClient = new OpenRouterClient()
   private static groqClient: GroqClient = new GroqClient()
 
   static isConfigured(): boolean {
-    return this.client.isConfigured() || this.groqClient.isConfigured() || this.openRouterClient.isConfigured()
+    return this.client.isConfigured() || this.groqClient.isConfigured() || (openRouterEnabled() && this.openRouterClient.isConfigured())
   }
 
   /** Tests pass fakes. Unless a Groq client is passed too, Groq is switched off so a real key in the environment is never used. */
   static setClients(cloudflare?: CloudflareAiClient, openRouter?: OpenRouterClient, groq?: GroqClient) {
-    if (cloudflare) this.client = cloudflare
+    // A real Cloudflare client gets the free providers in front of it; a test fake is used as it is.
+    if (cloudflare) this.client = cloudflare instanceof CloudflareAiClient ? priorityChain(cloudflare) : cloudflare
     if (openRouter) this.openRouterClient = openRouter
     if (groq) this.groqClient = groq
     else if (cloudflare || openRouter) this.groqClient = { isConfigured: () => false } as unknown as GroqClient
@@ -187,7 +193,7 @@ export class ConversationalAiService {
   private static fallbackProviders(): Array<{ name: 'groq' | 'openrouter'; client: GroqClient | OpenRouterClient }> {
     return [
       { name: 'groq' as const, client: this.groqClient as GroqClient | OpenRouterClient },
-      { name: 'openrouter' as const, client: this.openRouterClient as GroqClient | OpenRouterClient },
+      ...(openRouterEnabled() ? [{ name: 'openrouter' as const, client: this.openRouterClient as GroqClient | OpenRouterClient }] : []),
     ].filter(provider => provider.client.isConfigured())
   }
 

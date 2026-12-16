@@ -107,7 +107,7 @@ async function handlePost(
     // With AI credentials configured, every request goes through the language model and a failure is a
     // 503: there is no silent fallback to rules. In production, missing credentials are also a 503.
     // In development and test without credentials the route keeps the existing rule-based extractor.
-    // AIT_BRAIN=v2: the rule brain (src/lib/ait/v2) answers; it needs no model credentials to return cards.
+    // v2 (default; AIT_BRAIN=v1 for the old brain): the rule brain (src/lib/ait/v2) answers; it needs no model credentials to return cards.
     const useV2 = brainV2Enabled() && !additionalContext
     const configured = ConversationalAiService.isConfigured()
     let text: string = body.text || ''

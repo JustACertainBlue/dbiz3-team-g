@@ -10,6 +10,9 @@ import * as matchingRoute from '@/app/api/ait/matching/route'
 import * as quoteRoute from '@/app/api/ait/sessions/[id]/quote/route'
 import * as chatRoute from '@/app/api/ait/sessions/[id]/chat/route'
 import { addVillageCovers } from '../helpers/village-covers'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 // Round 3 (specs/001-ait-core/tasks.md Phase 5): AIT through the route handlers the UI calls.
 // T034 (D8), T055 (D11) and the route-level parts of T035, T037, T039, T041, T043, T051.

@@ -69,7 +69,7 @@ describe('AIT v2 natural intro', () => {
   })
 
   it('v1 never asks for an intro', async () => {
-    process.env.AIT_BRAIN = ''
+    process.env.AIT_BRAIN = 'v1'
     const res = await cardsThenReasons('Đây là các xưởng dệt lụa mình thấy hợp với đoàn của bạn.')
     expect(res.json.intro).toBeUndefined()
   })

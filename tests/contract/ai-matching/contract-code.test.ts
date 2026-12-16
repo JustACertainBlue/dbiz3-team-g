@@ -40,8 +40,8 @@ const runChat = vi.fn(async () => {
 })
 
 // Mỗi nguồn dữ liệu có baseline riêng: baseline-code.json (seed mock), baseline-code.snapshot.json (catalog thật).
-// AIT_BRAIN=v2 (não mới) có baseline riêng: baseline-code[.snapshot].v2.json; baseline v1 giữ nguyên.
-const BRAIN = process.env.AIT_BRAIN === 'v2' ? 'v2' : 'v1'
+// Não v2 (mặc định) có baseline riêng: baseline-code[.snapshot].v2.json; AIT_BRAIN=v1 dùng baseline v1.
+const BRAIN = process.env.AIT_BRAIN === 'v1' ? 'v1' : 'v2'
 const BASELINE = path.resolve(__dirname, `baseline-code${DATA_SOURCE === 'snapshot' ? '.snapshot' : ''}${BRAIN === 'v2' ? '.v2' : ''}.json`)
 const results: CaseResult[] = []
 

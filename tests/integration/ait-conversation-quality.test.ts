@@ -8,6 +8,9 @@ import { messageOutcome, noMatchText } from '@/app/ai-matching/matching-view'
 import { CANONICAL_HOW_IT_WORKS_VI, CANONICAL_OUT_OF_SCOPE_VI, CANONICAL_UNAVAILABLE_INFO_VI } from '@/lib/ai/postcheck'
 import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 import { addVillageCovers } from '../helpers/village-covers'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 type Handler = (request: never, context?: never) => Promise<Response>
 const POST_SESSIONS = (sessionsRoute as unknown as { POST: Handler }).POST

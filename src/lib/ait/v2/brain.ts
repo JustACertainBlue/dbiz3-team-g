@@ -28,9 +28,7 @@ export const BRAIN_VERSION = 'v2.1-soft'
 /** jade 16/12: when few workshops fit the budget, show ones at most 20% over it, with a note. */
 export const BUDGET_TOLERANCE_PCT = 20
 
-export function brainV2Enabled(): boolean {
-  return process.env.AIT_BRAIN === 'v2'
-}
+export { brainV2Enabled } from '../brain-flag'
 
 const money = (amount: number) => `${amount.toLocaleString('vi-VN')} ₫`
 const dmy = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}` }

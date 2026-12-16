@@ -7,6 +7,9 @@ import { OpenRouterClient } from '@/lib/ai/openrouter-client'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 type Handler = (request: never, context?: never) => Promise<Response>
 const POST_SESSIONS = (sessionsRoute as unknown as { POST: Handler }).POST

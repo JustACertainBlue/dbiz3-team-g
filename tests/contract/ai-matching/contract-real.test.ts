@@ -60,7 +60,7 @@ describe.skipIf(process.env.AIT_CONTRACT_REAL !== '1')('AI matching contract —
     const latency = { p50: percentile(turnMs, 0.5), p95: percentile(turnMs, 0.95), max: Math.max(0, ...turnMs), slow_turns: slow.length }
     // A case counts as passing on the real tier when it passes in every run.
     const stable = Object.entries(perCase).map(([id, value]) => ({ id, pass_rate: value.pass / value.runs }))
-    const report = writeReport(process.env.AIT_BRAIN === 'v2' ? 'real-v2' : 'real', runs, { runs_per_case: RUNS, latency, per_case: stable, slow })
+    const report = writeReport(process.env.AIT_BRAIN === 'v1' ? 'real' : 'real-v2', runs, { runs_per_case: RUNS, latency, per_case: stable, slow })
     console.log(`[contract:real] ${stable.filter(item => item.pass_rate === 1).length}/${stable.length} case pass mọi lần; p50 ${latency.p50}ms, p95 ${latency.p95}ms, ${slow.length} lượt > ${SLOW_MS}ms — ${report}`)
   }, 3_600_000)
 })

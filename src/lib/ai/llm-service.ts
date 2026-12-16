@@ -2,6 +2,7 @@ import { CloudflareAiClient, type CloudflareChatMessage } from './cloudflare-cli
 import { OpenRouterClient } from './openrouter-client'
 import { GroqClient } from './groq-client'
 import { priorityChain, type ModelRole } from './openai-compat-client'
+import { brainV2Enabled } from '@/lib/ait/brain-flag'
 import { QuotaManager, type QuotaStatus } from './quota-manager'
 import {
   buildSystemPrompt,
@@ -277,7 +278,7 @@ export class ConversationalAiService {
       if (this.client.isConfigured()) {
         try {
           // AI matching v2 (step 4): "Vì sao hợp" is written by the writing model (GEMINI_WRITE_MODEL, e.g. Hydrogen).
-          const role = process.env.AIT_BRAIN === 'v2' ? { role: 'write' as ModelRole } : {}
+          const role = brainV2Enabled() ? { role: 'write' as ModelRole } : {}
           response = await this.client.runChat(reasonMessages, { ...jsonMode, ...role } as typeof jsonMode)
         } catch {
           response = { success: false }

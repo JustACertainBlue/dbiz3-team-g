@@ -19,7 +19,8 @@ export interface GroqClientOptions {
 }
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
-const DEFAULT_MODEL = 'llama-3.3-70b-versatile'
+// llama-3.3-70b-versatile is gone from Groq (404 in jade's real run 17/12); gpt-oss-20b is fast and supports strict JSON.
+const DEFAULT_MODEL = 'openai/gpt-oss-20b'
 
 /** gpt-oss models support strict json_schema and spend tokens on reasoning first. */
 const isGptOss = (model: string) => model.startsWith('openai/gpt-oss')

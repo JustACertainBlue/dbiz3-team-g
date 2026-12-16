@@ -57,7 +57,7 @@ function slotValue(state: Record<string, any>, slot: string): unknown {
 }
 
 const NON_STATE = new Set(['intent', 'status', 'cards', 'reply_match', 'text_not_match', 'no_new_search', 'no_llm', 'max_ms',
-  'relaxed_fields_include', 'follow_up_not_contain', 'follow_up_match', 'absent', 'crafts_unsupported'])
+  'relaxed_fields_include', 'follow_up_not_contain', 'follow_up_match', 'absent', 'crafts_unsupported', 'text_match'])
 
 export interface TurnObservation {
   status: number
@@ -102,6 +102,9 @@ export function checkTurn(expect: Record<string, any>, seen: TurnObservation): s
   }
   if (expect.follow_up_match && !new RegExp(expect.follow_up_match, 'iu').test(`${extraction.conversational_reply ?? ''} ${extraction.follow_up_text ?? ''}`)) {
     failures.push(`reply/follow-up "${extraction.conversational_reply ?? ''} ${extraction.follow_up_text ?? ''}" !~ /${expect.follow_up_match}/`)
+  }
+  if (expect.text_match && !new RegExp(expect.text_match, 'iu').test(seen.text)) {
+    failures.push(`shown text lacks /${expect.text_match}/: "${seen.text.slice(0, 200)}"`)
   }
   if (expect.text_not_match && new RegExp(expect.text_not_match, 'iu').test(seen.text)) {
     failures.push(`shown text has forbidden /${expect.text_not_match}/: "${seen.text.slice(0, 200)}"`)

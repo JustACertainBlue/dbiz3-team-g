@@ -1,6 +1,6 @@
 {
- "pass": 112,
- "total": 114,
+ "pass": 115,
+ "total": 115,
  "passing": [
   "B1-Q3",
   "B1-Q4",
@@ -27,6 +27,7 @@
   "J1512-11",
   "J1512-12",
   "J1512-13",
+  "M6-01",
   "MANUAL-01",
   "MANUAL-02",
   "MANUAL-03",
@@ -69,8 +70,10 @@
   "PARSE-infer-09",
   "PARSE-infer-10",
   "PARSE-infer-11",
+  "PARSE-infer-12",
   "PARSE-infer-13",
   "PARSE-infer-14",
+  "PARSE-infer-15",
   "PARSE-infer-16",
   "PARSE-intent-01",
   "PARSE-intent-02",

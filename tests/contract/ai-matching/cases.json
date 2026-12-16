@@ -1194,7 +1194,7 @@
     {
      "user": "Khách ở khách sạn gần hồ Gươm",
      "expect": {
-      "origin": "Hoàn Kiếm"
+      "origin": "Phố cổ"
      }
     }
    ]
@@ -3687,6 +3687,29 @@
        "conical hat"
       ],
       "group_size": 15
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "M6-01",
+   "group": "input",
+   "note": "Mốc 6 (jade 16/12): ít xưởng vừa ngân sách thì hiện thêm xưởng vượt tối đa 20%, có ghi chú",
+   "turns": [
+    {
+     "user": "Làm gốm cho 10 khách dưới 100k",
+     "expect": {
+      "crafts": [
+       "pottery"
+      ],
+      "budget_per_person": 100000,
+      "cards": {
+       "min": 1,
+       "max_price": 120000
+      },
+      "text_match": "vượt ngân sách"
      }
     }
    ],

@@ -248,7 +248,18 @@ export async function POST(request: Request) {
         ? [record.value.toLowerCase()]
         : []
     }))]
-    const constraints = { ...(profile.hard_constraints || {}), craft_preferences: requestedCrafts }
+    const strictConstraints = { ...(profile.hard_constraints || {}), craft_preferences: requestedCrafts }
+    // AI matching v2 (jade 16/12): when fewer than 3 workshops fit the budget, ones at most budget_tolerance_pct over it are
+    // shown too, each named in a note. Without the field (v1) the budget stays a strict limit.
+    const wantedBudget: number | undefined = strictConstraints.max_budget_per_person ?? strictConstraints.budget_per_person
+    const budgetTolerance = Number(profile.hard_constraints?.budget_tolerance_pct) || 0
+    let constraints = strictConstraints
+    if (budgetTolerance > 0 && typeof wantedBudget === 'number') {
+      const strict = await applyHardConstraints(candidatesForSearch, strictConstraints)
+      if (strict.eligible_candidates.length < 3) {
+        constraints = { ...strictConstraints, max_budget_per_person: Math.round(wantedBudget * (1 + budgetTolerance / 100)), budget_per_person: undefined }
+      }
+    }
     const craftCandidates = rawCandidates.filter(candidate => matchesCraftPreferences(candidate, requestedCrafts))
     const constraintsStartedAt = performance.now()
     const filtered = await applyHardConstraints(candidatesForSearch, constraints)
@@ -362,7 +373,7 @@ export async function POST(request: Request) {
         : []
       // Remember why nothing matched, so "tại sao không có?" is answered from facts, not guessed.
       if (body.session_id && sessionState && !suggestionsOnly) {
-        const budget = constraints.max_budget_per_person ?? constraints.budget_per_person
+        const budget = wantedBudget
         const groupSize = constraints.group_size ?? constraints.min_group_size
         const cheapest = budgetFreeRanked.map(c => Math.ceil(candidatePrice(c))).filter(Number.isFinite).sort((a, b) => a - b)[0]
         const reasons: string[] = []
@@ -540,6 +551,7 @@ export async function POST(request: Request) {
         Boolean(item.craft_preference && !requestedCrafts.includes(item.craft_preference)),
       ),
       ...(sameDayCombination ? { same_day_combination: sameDayCombination } : {}),
+      ...(typeof wantedBudget === 'number' && budgetTolerance > 0 ? overBudgetNotes(visibleItems.map(item => lookup(item.experience_id) ?? item), wantedBudget) : {}),
       ...(recs.reason_job && reasonJobId && visibleItems.length > 0 ? { reasons_pending: true, reason_job_id: reasonJobId } : {}),
       ...(hasWantedDate ? dateNotes(wantedDate, dateBlocked.filter(c => matchesCraftPreferences(c, requestedCrafts)), visibleItems.map(item => lookup(item.experience_id) ?? item)) : {}),
     })
@@ -552,6 +564,16 @@ export async function POST(request: Request) {
       duration_ms: Math.round(performance.now() - requestStartedAt),
     })
   }
+}
+
+/** Shown workshops that cost more than the budget (only possible with the v2 tolerance), with how much more per person. */
+function overBudgetNotes(shown: any[], budget: number) {
+  const over = shown
+    .map(item => ({ item, price: Math.ceil(Number(item?.effective_price_per_person ?? item?.price_per_person)) }))
+    .filter(entry => Number.isFinite(entry.price) && entry.price > budget)
+    .slice(0, 3)
+    .map(({ item, price }) => ({ experience_name: String(item.experience_name || item.name || ''), provider_name: String(item.provider_name || ''), over_by: price - budget }))
+  return over.length ? { over_budget: over } : {}
 }
 
 /** What the page says about the wanted date: matching workshops it hid (with their next free day), and shown ones that

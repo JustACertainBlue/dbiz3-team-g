@@ -183,6 +183,14 @@ export function matchingNotices(
     notices.push('Mình chưa xác nhận được lịch để ghép các nghề này trong cùng một ngày, bạn nên hỏi lại xưởng trước khi chốt.')
   }
   notices.push(...dateNotices(body))
+  const over = Array.isArray(body?.over_budget) ? body.over_budget : []
+  for (const item of over) {
+    const name = [item?.experience_name, item?.provider_name].filter(Boolean).join(' – ')
+    const amount = Number(item?.over_by)
+    if (name && Number.isFinite(amount) && amount > 0) {
+      notices.push(`${name} vượt ngân sách khoảng ${amount.toLocaleString('vi-VN')} ₫/người, mình vẫn đưa vào để bạn cân nhắc.`)
+    }
+  }
   return notices
 }
 

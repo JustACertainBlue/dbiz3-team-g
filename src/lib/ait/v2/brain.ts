@@ -22,6 +22,8 @@ import { fold } from './normalize'
 import { LLM_PARSE_PROMPT_VERSION, modelParse } from './llm-parse'
 
 export const BRAIN_VERSION = 'v2.0-rules'
+/** jade 16/12: when few workshops fit the budget, show ones at most 20% over it, with a note. */
+export const BUDGET_TOLERANCE_PCT = 20
 
 export function brainV2Enabled(): boolean {
   return process.env.AIT_BRAIN === 'v2'
@@ -235,9 +237,9 @@ export async function runBrainV2(
     for (const craft of craftSuggestionTargets(state)) {
       const context: TourContext = { ...tourContext, craft_preference: craft }
       delete context.craft_preferences
-      profiles.push({ craft, label: craftLabelFor(craft, true), profile: await buildTourPreferenceProfile(context, exclusions, ranking, includeIds) })
+      profiles.push({ craft, label: craftLabelFor(craft, true), profile: await buildTourPreferenceProfile(context, exclusions, ranking, includeIds, BUDGET_TOLERANCE_PCT) })
     }
-    if (!profiles.length) profiles.push({ craft: '', label: '', profile: await buildTourPreferenceProfile(tourContext, exclusions, ranking, includeIds) })
+    if (!profiles.length) profiles.push({ craft: '', label: '', profile: await buildTourPreferenceProfile(tourContext, exclusions, ranking, includeIds, BUDGET_TOLERANCE_PCT) })
   }
 
   logger.info('[AIT] stage completed', { stage: 'v2_turn', duration_ms: Math.round(performance.now() - startedAt), profile_count: profiles.length })

@@ -113,6 +113,7 @@ turn('PARSE-multi-12', 1).update({'ranking_nearest': True, 'group_size': 12, 'ca
 turn('PARSE-multi-12', 2).update({'ranking_nearest': True})                                 # C10 ③ giữ hết
 turn('PARSE-multi-14', 1).update({'group_size': 10})                                        # C11 giữ hết
 turn('J1512-12', 1)['reply_match'] = 'liên hệ|hỏi (thêm )?xưởng|xưởng'                       # D4
+turn('PARSE-infer-12', 0)['origin'] = 'Phố cổ'                                            # jade 16/12: hồ Gươm = điểm đón Phố cổ (từ điển bước 2)
 turn('PARSE-extra-01', 0)['follow_up_match'] = '32'                                         # Q3
 turn('PARSE-infer-04', 0)['follow_up_match'] = '4 người'                                    # Q4
 STEP1 = [
@@ -127,6 +128,8 @@ STEP1 = [
  {'id': 'B1-Q6', 'group': 'state', 'note': 'Q6: một con số khi máy vừa hỏi số người = số người', 'turns': [
    T('Mình cần tour làm nón lá', {'crafts': ['conical hat']}),
    T('15', {'crafts': ['conical hat'], 'group_size': 15})]},
+ {'id': 'M6-01', 'group': 'input', 'note': 'Mốc 6 (jade 16/12): ít xưởng vừa ngân sách thì hiện thêm xưởng vượt tối đa 20%, có ghi chú', 'turns': [
+   T('Làm gốm cho 10 khách dưới 100k', {'crafts': ['pottery'], 'budget_per_person': 100000, 'cards': {'min': 1, 'max_price': 120000}, 'text_match': 'vượt ngân sách'})]},
 ]
 for c in STEP1:
     c['source'] = 'bước 1 jade duyệt 16/12'; c['now'] = NOW; cases.append(c)

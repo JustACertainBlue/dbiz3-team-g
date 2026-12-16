@@ -16,6 +16,7 @@ export interface HardConstraintsInput {
   excluded_village_ids?: string[]
   /** AI matching v2: only workshops of these villages (the Agency named the village). */
   included_village_ids?: string[]
+  budget_tolerance_pct?: number
   excluded_crafts?: string[]
   craft_preferences?: string[]
   target_date_or_range?: {

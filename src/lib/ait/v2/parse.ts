@@ -223,7 +223,11 @@ function readDate(n: string, now: Date): { date?: string; shift?: number; vague?
     if (!next && d < iso) d = addDays(d, 7)
     return d
   }
-  if (/\bcuoi tuan\b/.test(n)) return { date: dayInWeek(6, nextWeek) }
+  if (/\bcuoi tuan\b/.test(n)) {
+    // Saturday; asked on that Saturday itself, "cuối tuần này" is Sunday (jade 16/12: workshops rarely take a same-day group).
+    const saturday = dayInWeek(6, nextWeek)
+    return { date: !nextWeek && saturday === iso ? addDays(iso, 1) : saturday }
+  }
   for (const [word, weekday] of Object.entries(WEEKDAY_INDEX)) {
     if (new RegExp(`\\b${word}\\b`).test(n)) return { date: dayInWeek(weekday, nextWeek) }
   }

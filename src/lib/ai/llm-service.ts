@@ -225,6 +225,29 @@ export class ConversationalAiService {
     return { success: false }
   }
 
+  /**
+   * AI matching v2: one small JSON call through the free chain (Cloudflare, then Groq, then OpenRouter) inside the given
+   * budget. Returns null on any failure; the caller keeps its rule result. Message text is never logged.
+   */
+  static async runJsonCall(
+    system: string,
+    user: string,
+    budget: CallBudget & { max_tokens?: number },
+  ): Promise<{ text: string; modelUsed: string } | null> {
+    const messages: CloudflareChatMessage[] = [{ role: 'system', content: system }, { role: 'user', content: user }]
+    const options = { response_format: { type: 'json_object' as const }, ...budget }
+    if (this.client.isConfigured()) {
+      try {
+        const response = await this.client.runChat(messages, options)
+        if (response.success && response.text) return { text: response.text, modelUsed: `cloudflare:${response.modelUsed || 'default'}` }
+      } catch {
+        // falls through to the next provider
+      }
+    }
+    const fallback = await this.runFallbackChain(messages, options)
+    return fallback.success && fallback.text ? { text: fallback.text, modelUsed: fallback.modelUsed ?? 'fallback' } : null
+  }
+
   static async generateRecommendationReasons(input: {
     customer_requirements: Record<string, unknown>
     criteria: CriterionEntry[]

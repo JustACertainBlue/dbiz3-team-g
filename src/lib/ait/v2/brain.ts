@@ -19,6 +19,7 @@ import type { CraftProfile, LlmTurn } from '@/lib/ai/llm-turn'
 import { parseTurn } from './parse'
 import { mergeTurn, nextAsk, villageIds, type AskField, type MergeResult } from './merge'
 import { fold } from './normalize'
+import { LLM_PARSE_PROMPT_VERSION, modelParse } from './llm-parse'
 
 export const BRAIN_VERSION = 'v2.0-rules'
 
@@ -148,10 +149,18 @@ export async function runBrainV2(
   const parsed = parseTurn(latest, now)
   const villageRows = await loadVillages()
   const catalog = villageRows.map(row => ({ village_id: row.village_id, name: row.name }))
-  const merged: MergeResult = options.isRetry
+  let merged: MergeResult = options.isRetry
     ? { state: current, kind: 'more', search: true, changed: [] }
     : mergeTurn(current, parsed, now, catalog)
   const parseMs = Math.round(performance.now() - parseStartedAt)
+  // Milestone 5: only a message the rules did not understand goes to the model, and only its quoted values count.
+  let model: { used: string; accepted: number; dropped: number; ms: number } | undefined
+  if (merged.kind === 'unclear' && latest.trim().split(/\s+/).length >= 2) {
+    const modelStartedAt = performance.now()
+    const read = await modelParse(latest, current, now)
+    model = { used: read?.model ?? 'none', accepted: read?.accepted ?? 0, dropped: read?.dropped ?? 0, ms: Math.round(performance.now() - modelStartedAt) }
+    if (read && (read.accepted > 0 || read.parsed.cues.question || read.parsed.cues.outOfScope)) merged = mergeTurn(current, read.parsed, now, catalog)
+  }
   const state = merged.state
   state.turn_count = current.turn_count + (options.isRetry ? 0 : 1)
 
@@ -162,6 +171,7 @@ export async function runBrainV2(
     changed: merged.changed,
     search: merged.search,
     parse_ms: parseMs,
+    ...(model ? { llm_parse: { prompt: LLM_PARSE_PROMPT_VERSION, model: model.used, accepted: model.accepted, dropped: model.dropped, ms: model.ms } } : {}),
   })
   if (process.env.AIT_TRACE === '1' && !isProductionRuntime()) {
     logger.info('[AIT] v2 trace', { parsed: { ...parsed, text: undefined, normalized: undefined }, state: { crafts: state.crafts, villages: state.villages, group_size: state.group_size, date: state.date, budget: state.budget_per_person } })

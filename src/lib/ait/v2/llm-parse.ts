@@ -129,7 +129,8 @@ export async function modelParse(
   // A hard cap for the whole chain (Gemini, then Cloudflare, Groq): past it the turn goes on with the rule result.
   let timer: ReturnType<typeof setTimeout> | undefined
   const result = await Promise.race([
-    ConversationalAiService.runJsonCall(SYSTEM, JSON.stringify({ known, message }), { timeout_ms: attempt, deadline_at: Date.now() + attempt, max_tokens: 600 }, 'parse'),
+    // Each provider gets at most 60% of the cap, so a slow Gemini leaves time for Groq (real run 17/12: Gemini used it all).
+    ConversationalAiService.runJsonCall(SYSTEM, JSON.stringify({ known, message }), { timeout_ms: Math.round(attempt * 0.6), deadline_at: Date.now() + attempt, max_tokens: 600 }, 'parse'),
     new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), attempt) }),
   ]).finally(() => clearTimeout(timer))
   if (!result) return null

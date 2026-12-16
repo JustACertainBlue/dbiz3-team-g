@@ -68,7 +68,7 @@ describe('one model per job (step 4): Flash reads, Hydrogen writes', () => {
     delete process.env.GEMINI_PARSE_MODEL
     delete process.env.GEMINI_WRITE_MODEL
     const client = new OpenAiCompatClient(COMPAT_PROVIDERS[0])
-    expect(client.modelFor('parse')).toBe('gemini-3.8-flash')
+    expect(client.modelFor('parse')).toBe('gemini-3.5-flash-lite')
     expect(client.modelFor('write')).toBe('gemini-4-hydrogen')
     process.env.GEMINI_PARSE_MODEL = 'flash-x'
     process.env.GEMINI_WRITE_MODEL = 'hydro-y'

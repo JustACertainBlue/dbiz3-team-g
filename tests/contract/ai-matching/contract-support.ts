@@ -57,7 +57,7 @@ function slotValue(state: Record<string, any>, slot: string): unknown {
 }
 
 const NON_STATE = new Set(['intent', 'status', 'cards', 'reply_match', 'text_not_match', 'no_new_search', 'no_llm', 'max_ms',
-  'relaxed_fields_include', 'follow_up_not_contain', 'absent', 'crafts_unsupported'])
+  'relaxed_fields_include', 'follow_up_not_contain', 'follow_up_match', 'absent', 'crafts_unsupported'])
 
 export interface TurnObservation {
   status: number
@@ -100,6 +100,9 @@ export function checkTurn(expect: Record<string, any>, seen: TurnObservation): s
   if (expect.reply_match && !new RegExp(expect.reply_match, 'iu').test(String(extraction.conversational_reply ?? ''))) {
     failures.push(`reply "${extraction.conversational_reply}" !~ /${expect.reply_match}/`)
   }
+  if (expect.follow_up_match && !new RegExp(expect.follow_up_match, 'iu').test(`${extraction.conversational_reply ?? ''} ${extraction.follow_up_text ?? ''}`)) {
+    failures.push(`reply/follow-up "${extraction.conversational_reply ?? ''} ${extraction.follow_up_text ?? ''}" !~ /${expect.follow_up_match}/`)
+  }
   if (expect.text_not_match && new RegExp(expect.text_not_match, 'iu').test(seen.text)) {
     failures.push(`shown text has forbidden /${expect.text_not_match}/: "${seen.text.slice(0, 200)}"`)
   }
@@ -115,6 +118,13 @@ export function checkTurn(expect: Record<string, any>, seen: TurnObservation): s
       if (expect.cards.crafts_only) {
         const other = items.filter(item => !expect.cards.crafts_only.includes(item.craft_preference))
         if (other.length) failures.push(`cards of other crafts: ${other.map(item => item.craft_preference).join(', ')}`)
+      }
+      if (expect.cards.distinct_crafts_min !== undefined) {
+        const crafts = new Set(items.map(item => item.craft_preference))
+        if (crafts.size < expect.cards.distinct_crafts_min) failures.push(`${crafts.size} crafts on cards (expected ≥ ${expect.cards.distinct_crafts_min})`)
+      }
+      if (expect.cards.top_place_match && items.length && !new RegExp(expect.cards.top_place_match, 'iu').test(`${items[0].village_name ?? ''} ${items[0].provider_name ?? ''} ${items[0].experience_location_address ?? ''}`)) {
+        failures.push(`first card is not in /${expect.cards.top_place_match}/: ${items[0].village_name ?? items[0].provider_name}`)
       }
       if (expect.cards.max_price !== undefined) {
         const over = items.filter(item => Number(item.price_per_person) > expect.cards.max_price)

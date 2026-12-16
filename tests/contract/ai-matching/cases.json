@@ -541,7 +541,13 @@
      "expect": {
       "group_size": 15,
       "budget_per_person": 100000,
-      "budget_scope": "total"
+      "budget_scope": "total",
+      "cards": {
+       "min": 1,
+       "distinct_crafts_min": 2,
+       "max_price": 100000
+      },
+      "follow_up_match": "nghề"
      }
     }
    ]
@@ -639,24 +645,6 @@
    ]
   },
   {
-   "id": "MANUAL-08",
-   "source": "tests/replay/ait-conversations.json",
-   "group": "input",
-   "now": "2026-12-08T02:00:00Z",
-   "turns": [
-    {
-     "user": "Group of 15 tourists, interested in silk weaving, budget 400,000 VND each",
-     "expect": {
-      "crafts": [
-       "silk"
-      ],
-      "group_size": 15,
-      "budget_per_person": 400000
-     }
-    }
-   ]
-  },
-  {
    "id": "MANUAL-09",
    "source": "tests/replay/ait-conversations.json",
    "group": "input",
@@ -711,28 +699,6 @@
       ],
       "group_size": 12,
       "date": "2026-12-20"
-     }
-    }
-   ]
-  },
-  {
-   "id": "PARSE-explicit-03",
-   "source": "tests/eval/parse-golden.json",
-   "group": "input",
-   "tags": [
-    "explicit",
-    "english"
-   ],
-   "now": "2026-12-12T03:00:00Z",
-   "turns": [
-    {
-     "user": "Group of 8 tourists, pottery, budget 400k per person",
-     "expect": {
-      "crafts": [
-       "pottery"
-      ],
-      "group_size": 8,
-      "budget_per_person": 400000
      }
     }
    ]
@@ -957,29 +923,6 @@
    ]
   },
   {
-   "id": "PARSE-explicit-14",
-   "source": "tests/eval/parse-golden.json",
-   "group": "input",
-   "tags": [
-    "explicit",
-    "english",
-    "date"
-   ],
-   "now": "2026-12-12T03:00:00Z",
-   "turns": [
-    {
-     "user": "I need a pottery workshop for 14 people on December 28",
-     "expect": {
-      "crafts": [
-       "pottery"
-      ],
-      "group_size": 14,
-      "date": "2026-12-28"
-     }
-    }
-   ]
-  },
-  {
    "id": "PARSE-explicit-15",
    "source": "tests/eval/parse-golden.json",
    "group": "input",
@@ -1018,7 +961,10 @@
       "experience_types": [
        "hands_on"
       ],
-      "purpose": "education"
+      "purpose": "education",
+      "cards": {
+       "min": 1
+      }
      }
     }
    ]
@@ -1083,7 +1029,8 @@
       "audience": "families_with_kids",
       "experience_types": [
        "hands_on"
-      ]
+      ],
+      "follow_up_match": "4 người"
      }
     }
    ]
@@ -1436,7 +1383,8 @@
       "crafts": [
        "pottery"
       ],
-      "group_size": 32
+      "group_size": 32,
+      "follow_up_match": "32"
      }
     }
    ]
@@ -1979,7 +1927,15 @@
       "nearest": true,
       "crafts": [
        "pottery"
-      ]
+      ],
+      "ranking_nearest": true,
+      "group_size": 12,
+      "cards": {
+       "min": 1,
+       "crafts_only": [
+        "pottery"
+       ]
+      }
      }
     },
     {
@@ -1989,7 +1945,8 @@
       "crafts": [
        "pottery"
       ],
-      "group_size": 12
+      "group_size": 12,
+      "ranking_nearest": true
      }
     }
    ]
@@ -2068,38 +2025,8 @@
       "date": "2026-12-21",
       "crafts": [
        "pottery"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "id": "PARSE-multi-15",
-   "source": "tests/eval/parse-golden.json",
-   "group": "input",
-   "tags": [
-    "multi_turn",
-    "english",
-    "correction"
-   ],
-   "now": "2026-12-12T03:00:00Z",
-   "turns": [
-    {
-     "user": "Group of 12 wants pottery",
-     "expect": {
-      "crafts": [
-       "pottery"
       ],
-      "group_size": 12
-     }
-    },
-    {
-     "user": "Actually make it silk and add 3 more people",
-     "expect": {
-      "crafts": [
-       "silk"
-      ],
-      "group_size": 15
+      "group_size": 10
      }
     }
    ]
@@ -2699,7 +2626,7 @@
      "user": "dưới 300k thôi",
      "expect": {
       "budget_per_person": 300000,
-      "reply_match": "^Mình đã cập nhật: ngân sách tối đa 300\\.000 ₫/người\\.$",
+      "reply_match": "300\\.000.*người|300k.*người",
       "cards": {
        "min": 1,
        "max_price": 300000
@@ -3299,7 +3226,8 @@
       "crafts": [
        "pottery"
       ],
-      "group_size": 10
+      "group_size": 10,
+      "reply_match": "liên hệ|hỏi (thêm )?xưởng|xưởng"
      },
      "model": "fail"
     }
@@ -3506,7 +3434,13 @@
       "crafts": [
        "pottery"
       ],
-      "audience": "families_with_kids"
+      "audience": "families_with_kids",
+      "cards": {
+       "min": 1,
+       "crafts_only": [
+        "pottery"
+       ]
+      }
      }
     }
    ],
@@ -3622,7 +3556,11 @@
       ],
       "group_size": 10,
       "budget_per_person": 200000,
-      "budget_scope": "total"
+      "budget_scope": "total",
+      "cards": {
+       "min": 1,
+       "top_place_match": "Vạn Phúc"
+      }
      }
     }
    ],
@@ -3643,6 +3581,108 @@
     }
    ],
    "source": "viết tắt tiếng Việt",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "B1-Q3",
+   "group": "state",
+   "note": "Q3: 32 người, hỏi xác nhận ở lượt 2, không hỏi lại ở lượt 3",
+   "turns": [
+    {
+     "user": "Khoảng 2 xe 16 chỗ, đầy khách, muốn làm gốm",
+     "expect": {
+      "crafts": [
+       "pottery"
+      ],
+      "group_size": 32,
+      "follow_up_match": "32"
+     }
+    },
+    {
+     "user": "ok",
+     "expect": {
+      "group_size": 32,
+      "crafts": [
+       "pottery"
+      ],
+      "follow_up_not_contain": "32|bao nhiêu người|mấy người"
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "B1-Q4",
+   "group": "state",
+   "note": "Q4: 4 người, hỏi xác nhận ở lượt 2, không hỏi lại ở lượt 3",
+   "turns": [
+    {
+     "user": "Gia đình có 2 bé 5 tuổi, muốn cho bé tự tay làm cái gì đó mang về",
+     "expect": {
+      "group_size": 4,
+      "audience": "families_with_kids",
+      "follow_up_match": "4 người",
+      "cards": {
+       "min": 1
+      }
+     }
+    },
+    {
+     "user": "ừ",
+     "expect": {
+      "group_size": 4,
+      "follow_up_not_contain": "4 người|bao nhiêu người|mấy người"
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "B1-Q5",
+   "group": "input",
+   "note": "Q5: ngày đã qua trong tháng = tháng sau, nói rõ trong lời",
+   "turns": [
+    {
+     "user": "Làm gốm cho 10 khách ngày 10",
+     "expect": {
+      "crafts": [
+       "pottery"
+      ],
+      "group_size": 10,
+      "date": "2027-01-10",
+      "follow_up_match": "10/0?1"
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "B1-Q6",
+   "group": "state",
+   "note": "Q6: một con số khi máy vừa hỏi số người = số người",
+   "turns": [
+    {
+     "user": "Mình cần tour làm nón lá",
+     "expect": {
+      "crafts": [
+       "conical hat"
+      ]
+     }
+    },
+    {
+     "user": "15",
+     "expect": {
+      "crafts": [
+       "conical hat"
+      ],
+      "group_size": 15
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
    "now": "2026-12-15T03:00:00Z"
   }
  ]

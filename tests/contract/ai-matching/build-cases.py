@@ -92,6 +92,41 @@ for c in new:
     c.setdefault('source', 'jade 15/12 sessions' if c['id'].startswith('J') else 'viết tắt tiếng Việt')
     c['now'] = NOW
     cases.append(c)
+
+# --- Bước 1: bảng hành vi jade duyệt 16/12 (artifact "Bước 1: Bảng hành vi mong muốn của AI matching") ---
+# Quyết định: bỏ case tiếng Anh (Q2); lời không phải đúng từng chữ (Q1); "2 xe 16 chỗ" = 32 và hỏi xác nhận một lần (Q3);
+# "gia đình có 2 bé" = 4 người và hỏi xác nhận một lần (Q4); ngày đã qua = tháng sau (Q5); thẻ được hiện lại khi tiêu chí đổi (Q7).
+DROP = {'PARSE-explicit-03', 'PARSE-explicit-14', 'MANUAL-08', 'PARSE-multi-15'}
+cases = [c for c in cases if c['id'] not in DROP]
+byid = {c['id']: c for c in cases}
+def turn(cid, i): return byid[cid]['turns'][i]['expect']
+turn('J1512-06', 1)['reply_match'] = '300\\.000.*người|300k.*người'                       # Q1
+turn('VN-14', 0)['cards'] = {'min': 1, 'top_place_match': 'Vạn Phúc'}                        # A12
+turn('MANUAL-01', 0).update({'cards': {'min': 1, 'distinct_crafts_min': 2, 'max_price': 100000}, 'follow_up_match': 'nghề'})  # A15
+turn('VN-08', 0)['cards'] = {'min': 1, 'crafts_only': ['pottery']}                          # A17: không có thẻ "hợp trẻ" rõ ràng vẫn hiện gốm
+turn('PARSE-infer-01', 0)['cards'] = {'min': 1}                                             # A18
+turn('J1512-01', 0)['cards'] = {'min': 1, 'crafts_only': ['pottery']}                       # A19
+turn('PARSE-multi-12', 1).update({'ranking_nearest': True, 'group_size': 12, 'cards': {'min': 1, 'crafts_only': ['pottery']}})  # C10 ②
+turn('PARSE-multi-12', 2).update({'ranking_nearest': True})                                 # C10 ③ giữ hết
+turn('PARSE-multi-14', 1).update({'group_size': 10})                                        # C11 giữ hết
+turn('J1512-12', 1)['reply_match'] = 'liên hệ|hỏi (thêm )?xưởng|xưởng'                       # D4
+turn('PARSE-extra-01', 0)['follow_up_match'] = '32'                                         # Q3
+turn('PARSE-infer-04', 0)['follow_up_match'] = '4 người'                                    # Q4
+STEP1 = [
+ {'id': 'B1-Q3', 'group': 'state', 'note': 'Q3: 32 người, hỏi xác nhận ở lượt 2, không hỏi lại ở lượt 3', 'turns': [
+   T('Khoảng 2 xe 16 chỗ, đầy khách, muốn làm gốm', {'crafts': ['pottery'], 'group_size': 32, 'follow_up_match': '32'}),
+   T('ok', {'group_size': 32, 'crafts': ['pottery'], 'follow_up_not_contain': '32|bao nhiêu người|mấy người'})]},
+ {'id': 'B1-Q4', 'group': 'state', 'note': 'Q4: 4 người, hỏi xác nhận ở lượt 2, không hỏi lại ở lượt 3', 'turns': [
+   T('Gia đình có 2 bé 5 tuổi, muốn cho bé tự tay làm cái gì đó mang về', {'group_size': 4, 'audience': 'families_with_kids', 'follow_up_match': '4 người', 'cards': {'min': 1}}),
+   T('ừ', {'group_size': 4, 'follow_up_not_contain': '4 người|bao nhiêu người|mấy người'})]},
+ {'id': 'B1-Q5', 'group': 'input', 'note': 'Q5: ngày đã qua trong tháng = tháng sau, nói rõ trong lời', 'turns': [
+   T('Làm gốm cho 10 khách ngày 10', {'crafts': ['pottery'], 'group_size': 10, 'date': '2027-01-10', 'follow_up_match': '10/0?1'})]},
+ {'id': 'B1-Q6', 'group': 'state', 'note': 'Q6: một con số khi máy vừa hỏi số người = số người', 'turns': [
+   T('Mình cần tour làm nón lá', {'crafts': ['conical hat']}),
+   T('15', {'crafts': ['conical hat'], 'group_size': 15})]},
+]
+for c in STEP1:
+    c['source'] = 'bước 1 jade duyệt 16/12'; c['now'] = NOW; cases.append(c)
 json.dump({'version': 1, 'note': 'Bộ test hợp đồng AI matching. Mỗi lượt: user, expect, model (câu trả lời của AI giả lập ở tầng code; không có = AI không giúp gì; "fail" = AI lỗi).', 'cases': cases},
           open('tests/contract/ai-matching/cases.json', 'w'), ensure_ascii=False, indent=1)
 print(len(cases), sum(len(c['turns']) for c in cases))

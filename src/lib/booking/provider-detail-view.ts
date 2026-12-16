@@ -1,6 +1,7 @@
 import type { DemoRow } from '../demo/types'
 import { hanoiClock, hanoiDate } from '../time/hanoi-time'
 import type { BookingView } from './booking-view'
+import { formatAgreedPolicySummary } from './refund-policy'
 
 // Workshop booking detail (BKG135), design of 07/12 (`06-chi-tiet-dat-cho`, updated 08/12). Pure: stored rows in, wording out.
 // Every string below is the wording of the design; the data comes from the booking, its status history and the agency.
@@ -90,8 +91,5 @@ export function moneyLines(view: BookingView): { lines: MoneyLine[]; total: stri
 
 /** "Báo trước 24 giờ, hoàn 80%" from the conditions snapshot; '' when the snapshot has no policy. */
 export function policyLine(snapshot: string | undefined): string {
-  try {
-    const policy = (JSON.parse(snapshot ?? '') as { cancellation_policy?: { before_hours?: number; refund_percent?: number } }).cancellation_policy
-    return policy?.before_hours !== undefined && policy.refund_percent !== undefined ? `Báo trước ${policy.before_hours} giờ, hoàn ${policy.refund_percent}%` : ''
-  } catch { return '' }
+  return formatAgreedPolicySummary(snapshot)
 }

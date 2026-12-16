@@ -164,8 +164,8 @@ describe('H9 | action bar', () => {
 describe('H9 | cancel dialog', () => {
   it('asks for a reason, with the wording of the design', () => {
     const open = renderToStaticMarkup(React.createElement(CancelDialog, { open: true, reason: '', pending: false, onReason: () => {}, onKeep: () => {}, onConfirm: () => {} }))
-    for (const text of ['Huỷ đặt chỗ này?', 'Lý do huỷ', 'Công ty lữ hành thấy lý do này ở chi tiết đặt chỗ của họ.', 'placeholder="VD: Xưởng nghỉ đột xuất ngày này"', 'Giữ đặt chỗ', 'Xác nhận huỷ']) expect(open, text).toContain(text)
-    expect(open).toMatch(/<button[^>]*disabled[^>]*>Xác nhận huỷ/) // reason is required
+    for (const text of ['Bạn chắc chắn muốn hủy đặt chỗ này?', 'Lý do huỷ', 'Công ty lữ hành thấy lý do này ở chi tiết đặt chỗ của họ.', 'placeholder="VD: Xưởng nghỉ đột xuất ngày này"', 'Quay lại', 'Xác nhận hủy đặt chỗ']) expect(open, text).toContain(text)
+    expect(open).toMatch(/<button[^>]*disabled[^>]*>Xác nhận hủy đặt chỗ/) // reason is required
     expect(renderToStaticMarkup(React.createElement(CancelDialog, { open: false, reason: '', pending: false, onReason: () => {}, onKeep: () => {}, onConfirm: () => {} }))).toBe('')
   })
 })

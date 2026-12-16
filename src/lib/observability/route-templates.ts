@@ -46,6 +46,8 @@ export const ROUTE_TEMPLATES: readonly string[] = [
   '/api/bkg/bookings/[bookingId]',
   '/api/bkg/bookings/[bookingId]/arrival',
   '/api/bkg/bookings/[bookingId]/booker-info',
+  '/api/bkg/bookings/[bookingId]/cancel-preview',
+  '/api/bkg/bookings/[bookingId]/refund',
   '/api/bkg/bookings/[bookingId]/status',
   '/api/bkg/providers/[providerId]/schedule',
   '/api/bkg/requests',

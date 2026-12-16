@@ -5,7 +5,7 @@
 import { hanoiClock, hanoiDate } from '../time/hanoi-time'
 import type { BookingRequestCard } from './request-card'
 
-export const BOOKING_EVENTS = ['created', 'updated', 'paid', 'booked', 'completed', 'cancelled_provider', 'cancelled_agency', 'expired', 'hold_reminder'] as const
+export const BOOKING_EVENTS = ['created', 'updated', 'paid', 'booked', 'completed', 'cancelled_provider', 'cancelled_agency', 'expired', 'hold_reminder', 'refund_sent', 'refund_received'] as const
 export type BookingEventKind = typeof BOOKING_EVENTS[number]
 
 /** H23: events written for the Tour Agency only (the hold reminder). The workshop never sees them and gets no unread for them. */
@@ -35,6 +35,10 @@ export interface BookingEventPayload {
   address: string
   reason: string
   changes: BookingEventChange[]
+  paid_amount?: number
+  refund_percent?: number
+  refund_amount?: number
+  before_deadline?: boolean
 }
 
 export type Viewer = 'provider' | 'agency'
@@ -76,6 +80,10 @@ export function parseBookingEvent(text: string | null | undefined): BookingEvent
       discount_percent: Number(value.discount_percent ?? 0), hold_expires_at: str('hold_expires_at'), slot_label: str('slot_label'),
       address: str('address'), reason: str('reason'),
       changes: Array.isArray(value.changes) ? value.changes.filter(change => change && typeof change.field === 'string').map(change => ({ field: change.field, before: String(change.before ?? ''), after: String(change.after ?? '') })) : [],
+      ...(typeof value.paid_amount === 'number' && Number.isFinite(value.paid_amount) ? { paid_amount: value.paid_amount } : {}),
+      ...(typeof value.refund_percent === 'number' && Number.isFinite(value.refund_percent) ? { refund_percent: value.refund_percent } : {}),
+      ...(typeof value.refund_amount === 'number' && Number.isFinite(value.refund_amount) ? { refund_amount: value.refund_amount } : {}),
+      ...(typeof value.before_deadline === 'boolean' ? { before_deadline: value.before_deadline } : {}),
     }
   } catch { return null }
 }
@@ -94,7 +102,6 @@ const holdText = (value: string) => `${hanoiClock(value)} ${weekdayOf(hanoiDate(
 export const money = (value: number) => `${Math.round(value).toLocaleString('vi-VN')} ₫`
 const guests = (count: number | string) => `${count} khách`
 const lowerFirst = (text: string) => text ? text[0].toLocaleLowerCase('vi') + text.slice(1) : text
-const upperFirst = (text: string) => text ? text[0].toLocaleUpperCase('vi') + text.slice(1) : text
 /** "ca sáng" from the slot name, or "ca 09:00–10:30" when the start is not a named slot. */
 const slotName = (p: BookingEventPayload) => p.slot_label ? lowerFirst(p.slot_label) : `ca ${hanoiClock(p.start_at)}–${hanoiClock(p.end_at)}`
 
@@ -120,9 +127,12 @@ export interface EventCardView {
 const ACTOR: Record<BookingEventKind, Viewer | 'system'> = {
   created: 'provider', updated: 'provider', paid: 'agency', booked: 'provider', completed: 'provider',
   cancelled_provider: 'provider', cancelled_agency: 'agency', expired: 'system', hold_reminder: 'system',
+  refund_sent: 'provider', refund_received: 'agency',
 }
 const TONE: Record<BookingEventKind, CardTone> = {
-  created: 'hold', updated: 'edit', paid: 'pay', booked: 'done', completed: 'star', cancelled_provider: 'cancel', cancelled_agency: 'cancel', expired: 'system', hold_reminder: 'hold',
+  created: 'hold', updated: 'edit', paid: 'pay', booked: 'done', completed: 'star',
+  cancelled_provider: 'cancel', cancelled_agency: 'cancel', expired: 'system', hold_reminder: 'hold',
+  refund_sent: 'pay', refund_received: 'done',
 }
 
 function changeLines(p: BookingEventPayload): CardChange[] {
@@ -192,20 +202,39 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer): EventCard
         ? `Đặt chỗ chuyển sang Hoàn thành. ${p.agency_name} đã được báo.`
         : `${p.provider_name} xác nhận đoàn ${guests(p.group_size)} đã hoàn thành "${p.experience_name}". Cảm ơn bạn đã đồng hành cùng xưởng!`
       break
-    case 'cancelled_provider':
-      card.title = workshop ? 'Bạn đã huỷ đặt chỗ' : 'Xưởng đã huỷ đặt chỗ'
-      card.lead = workshop
-        ? `${upperFirst(slotName(p))} ${longDay(p.start_at)} đã được mở lại. ${p.agency_name} đã được báo.`
-        : `${p.provider_name} đã huỷ đặt chỗ ngày ${day} (${guests(p.group_size)}). Bạn có thể nhắn xưởng để chọn ngày khác.`
-      card.rows = [{ label: 'Lý do', value: p.reason }]
+    case 'cancelled_provider': {
+      card.title = 'Xưởng đã hủy đặt chỗ'
+      const refundText = p.refund_amount && p.refund_amount > 0
+        ? ` Xưởng cần hoàn lại toàn bộ số tiền đã nhận từ công ty du lịch, tương đương ${money(p.refund_amount)} (100%).`
+        : ''
+      card.lead = `Xưởng ${p.provider_name} đã hủy đặt chỗ "${p.experience_name}".${refundText}`
+      if (p.reason) card.rows = [{ label: 'Lý do', value: p.reason }]
       break
-    case 'cancelled_agency':
-      card.title = workshop ? 'Công ty đã huỷ đặt chỗ' : 'Bạn đã huỷ đặt chỗ'
-      card.lead = workshop
-        ? `${p.agency_name} đã huỷ đặt chỗ ngày ${day} (${guests(p.group_size)}). Ca này đã được mở lại cho đoàn khác.`
-        : `${p.provider_name} đã được báo. Bạn có thể nhắn xưởng nếu muốn đặt lại.`
-      card.rows = [{ label: 'Lý do', value: p.reason }]
+    }
+    case 'cancelled_agency': {
+      card.title = 'Công ty du lịch đã hủy đặt chỗ'
+      if (p.before_deadline === false) {
+        card.lead = `${p.agency_name} đã hủy đặt chỗ "${p.experience_name}". Do đã quá thời hạn được hoàn tiền theo thỏa thuận, khoản thanh toán này không được hoàn lại.`
+      } else if (p.refund_amount && p.refund_amount > 0 && p.refund_percent !== undefined) {
+        card.lead = `${p.agency_name} đã hủy đặt chỗ "${p.experience_name}". Theo thỏa thuận giữa hai bên, công ty được hoàn lại ${p.refund_percent}% số tiền đã thanh toán, tương đương ${money(p.refund_amount)}.`
+      } else {
+        card.lead = `${p.agency_name} đã hủy đặt chỗ "${p.experience_name}".`
+      }
+      if (p.reason) card.rows = [{ label: 'Lý do', value: p.reason }]
       break
+    }
+    case 'refund_sent': {
+      const amount = p.refund_amount ?? 0
+      card.title = 'Xưởng đã xác nhận hoàn tiền'
+      card.lead = `Xưởng ${p.provider_name} đã xác nhận hoàn lại ${money(amount)} cho đặt chỗ này. Công ty vui lòng kiểm tra tài khoản nhận tiền và xác nhận khi đã nhận được.`
+      break
+    }
+    case 'refund_received': {
+      const amount = p.refund_amount ?? 0
+      card.title = 'Đã nhận được tiền hoàn lại'
+      card.lead = `${p.agency_name} đã xác nhận nhận được ${money(amount)} tiền hoàn lại. Quy trình hoàn tiền cho đặt chỗ này đã hoàn tất.`
+      break
+    }
     case 'expired':
       card.title = 'Đặt chỗ đã tự huỷ vì hết thời gian giữ chỗ'
       card.lead = workshop

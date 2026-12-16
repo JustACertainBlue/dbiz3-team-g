@@ -43,6 +43,10 @@ export interface BookingEventInput {
   version?: string
   reason?: string
   changes?: BookingEventChange[]
+  paidAmount?: number
+  refundPercent?: number
+  refundAmount?: number
+  beforeDeadline?: boolean
 }
 
 async function providerName(providerId: string): Promise<string> {
@@ -86,6 +90,10 @@ export async function bookingEventOperations(input: BookingEventInput): Promise<
     discount_percent: discountPercent(booking), hold_expires_at: booking.hold_expires_at, slot_label: slot,
     address: snapshotTerms(booking.conditions_snapshot).location_address ?? experience?.experience_location_address ?? '',
     reason: input.reason ?? '', changes: input.changes ?? [],
+    ...(input.paidAmount !== undefined ? { paid_amount: input.paidAmount } : {}),
+    ...(input.refundPercent !== undefined ? { refund_percent: input.refundPercent } : {}),
+    ...(input.refundAmount !== undefined ? { refund_amount: input.refundAmount } : {}),
+    ...(input.beforeDeadline !== undefined ? { before_deadline: input.beforeDeadline } : {}),
   })
 
   const system = !input.actorUserId

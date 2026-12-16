@@ -125,25 +125,29 @@ describe('H19 card text: payment, confirmation, arrival', () => {
 
 describe('H19 card text: cancellations and expiry', () => {
   it('workshop cancels, with the reason', () => {
-    const p = event('cancelled_provider', { ...after, reason: 'Xưởng có việc đột xuất ngày 31/10.' })
+    const p = event('cancelled_provider', { ...after, reason: 'Xưởng có việc đột xuất ngày 31/10.', refund_amount: 1_500_000, refund_percent: 100 })
     expect(eventCardView(p, 'provider')).toMatchObject({
-      side: 'mine', title: 'Bạn đã huỷ đặt chỗ', lead: 'Ca sáng Thứ Bảy, 31/10/2026 đã được mở lại. Công ty Lữ hành Mây Ngàn đã được báo.',
+      side: 'mine', title: 'Xưởng đã hủy đặt chỗ',
+      lead: 'Xưởng Xưởng nón Mai Khê đã hủy đặt chỗ "Khâu nón lá mini cùng thợ làng". Xưởng cần hoàn lại toàn bộ số tiền đã nhận từ công ty du lịch, tương đương 1.500.000 ₫ (100%).',
       rows: [{ label: 'Lý do', value: 'Xưởng có việc đột xuất ngày 31/10.' }],
     })
     expect(eventCardView(p, 'agency')).toMatchObject({
-      side: 'theirs', title: 'Xưởng đã huỷ đặt chỗ', lead: 'Xưởng nón Mai Khê đã huỷ đặt chỗ ngày 31/10/2026 (15 khách). Bạn có thể nhắn xưởng để chọn ngày khác.',
+      side: 'theirs', title: 'Xưởng đã hủy đặt chỗ',
+      lead: 'Xưởng Xưởng nón Mai Khê đã hủy đặt chỗ "Khâu nón lá mini cùng thợ làng". Xưởng cần hoàn lại toàn bộ số tiền đã nhận từ công ty du lịch, tương đương 1.500.000 ₫ (100%).',
       rows: [{ label: 'Lý do', value: 'Xưởng có việc đột xuất ngày 31/10.' }],
     })
   })
   it('agency cancels, with the reason', () => {
-    const p = event('cancelled_agency', { ...after, reason: 'Đoàn đổi lịch sang tháng sau.' })
+    const p = event('cancelled_agency', { ...after, reason: 'Đoàn đổi lịch sang tháng sau.', refund_percent: 75, refund_amount: 1_125_000, before_deadline: true })
     expect(eventCardView(p, 'provider')).toMatchObject({
-      side: 'theirs', title: 'Công ty đã huỷ đặt chỗ',
-      lead: 'Công ty Lữ hành Mây Ngàn đã huỷ đặt chỗ ngày 31/10/2026 (15 khách). Ca này đã được mở lại cho đoàn khác.',
+      side: 'theirs', title: 'Công ty du lịch đã hủy đặt chỗ',
+      lead: 'Công ty Lữ hành Mây Ngàn đã hủy đặt chỗ "Khâu nón lá mini cùng thợ làng". Theo thỏa thuận giữa hai bên, công ty được hoàn lại 75% số tiền đã thanh toán, tương đương 1.125.000 ₫.',
       rows: [{ label: 'Lý do', value: 'Đoàn đổi lịch sang tháng sau.' }],
     })
     expect(eventCardView(p, 'agency')).toMatchObject({
-      side: 'mine', title: 'Bạn đã huỷ đặt chỗ', lead: 'Xưởng nón Mai Khê đã được báo. Bạn có thể nhắn xưởng nếu muốn đặt lại.',
+      side: 'mine', title: 'Công ty du lịch đã hủy đặt chỗ',
+      lead: 'Công ty Lữ hành Mây Ngàn đã hủy đặt chỗ "Khâu nón lá mini cùng thợ làng". Theo thỏa thuận giữa hai bên, công ty được hoàn lại 75% số tiền đã thanh toán, tương đương 1.125.000 ₫.',
+      rows: [{ label: 'Lý do', value: 'Đoàn đổi lịch sang tháng sau.' }],
     })
   })
   it('expiry is a system card in the middle', () => {

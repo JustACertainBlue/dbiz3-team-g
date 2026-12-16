@@ -61,9 +61,9 @@ describe('assertTransition (one guard for every status change)', () => {
     expect(check('provider', 'On hold', 'Cancelled')).toBe('VALIDATION_ERROR')
     expect(check('agency', 'On hold', 'Cancelled', '   ')).toBe('VALIDATION_ERROR')
   })
-  it('agency: cancels only while On hold; never Booked / Completed; no cancel once Booked', () => {
+  it('agency: cancels On hold and Booked; never confirms Booked / Completed', () => {
     expect(check('agency', 'On hold', 'Cancelled', 'Đổi lịch')).toBe('OK')
-    expect(check('agency', 'Booked', 'Cancelled', 'x')).toBe('FORBIDDEN')
+    expect(check('agency', 'Booked', 'Cancelled', 'Đổi lịch')).toBe('OK')
     expect(check('agency', 'On hold', 'Booked')).toBe('FORBIDDEN')
     expect(check('agency', 'Booked', 'Completed')).toBe('FORBIDDEN')
   })
@@ -82,11 +82,9 @@ describe('changeBookingStatus with the guard', () => {
     expect(updates(id).at(-1)).toMatchObject({ sender_user_id: agency.userId })
     expect(JSON.parse(updates(id).at(-1)!.text)).toMatchObject({ event: 'cancelled_agency', reason: 'Đổi lịch' })
   })
-  it('agency cannot cancel a Booked booking, nor confirm payment', async () => {
-    expect(await code(changeBookingStatus(agency, BOOKED, { target_status: 'Cancelled', cancellation_reason: 'x' }, options))).toBe('FORBIDDEN')
+  it('agency cannot confirm payment on On hold booking', async () => {
     const id = await onHold()
     expect(await code(changeBookingStatus(agency, id, { target_status: 'Booked' }, options))).toBe('FORBIDDEN')
-    expect(row(BOOKED).status).toBe('Booked')
     expect(row(id).status).toBe('On hold')
   })
   it('another agency cannot touch the booking', async () => {

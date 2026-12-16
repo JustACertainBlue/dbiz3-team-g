@@ -49,11 +49,11 @@ describe('T029 | getBookingDetail (F-SCHED-07)', () => {
     expect(detail).not.toHaveProperty('agreed_price_total')
   })
 
-  it('Agency view: provider_profile_link, no agency_contact, all actions false (AS-2)', async () => {
+  it('Agency view: provider_profile_link, no agency_contact, cancel enabled on Booked (AS-2)', async () => {
     const detail = await getBookingDetail(hongHa, BOOKED, options)
     expect(detail.provider_profile_link).toBe('/explore/providers/50f2c8fc-3f94-5c6e-b3e3-a1bfb13c5374')
     expect(detail).not.toHaveProperty('agency_contact')
-    expect(detail.actions).toEqual({ confirm: false, update: false, cancel: false, mark_arrival: false })
+    expect(detail.actions).toEqual({ confirm: false, update: false, cancel: true, mark_arrival: false })
     expect(typeof detail.group_size).toBe('number')
   })
 

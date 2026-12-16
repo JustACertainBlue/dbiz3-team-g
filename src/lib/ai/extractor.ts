@@ -157,7 +157,8 @@ export async function extractTourContext(
 export async function buildTourPreferenceProfile(
   tourContext: TourContext,
   exclusions?: { villages?: string[]; crafts?: string[] },
-  ranking?: { cheapest?: boolean; nearest?: boolean }
+  ranking?: { cheapest?: boolean; nearest?: boolean },
+  includedVillageIds?: string[],
 ): Promise<TourPreferenceProfile> {
   const hardConstraints: TourPreferenceProfile['hard_constraints'] = {
     group_size: tourContext.group_size,
@@ -166,6 +167,7 @@ export async function buildTourPreferenceProfile(
     origin: tourContext.origin_or_route,
     ...(exclusions?.villages?.length ? { excluded_village_ids: exclusions.villages } : {}),
     ...(exclusions?.crafts?.length ? { excluded_crafts: exclusions.crafts } : {}),
+    ...(includedVillageIds?.length ? { included_village_ids: includedVillageIds } : {}),
   }
 
   const matchingAttributes = (tourContext.experience_types || []).map(type => ({

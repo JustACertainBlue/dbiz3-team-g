@@ -14,6 +14,8 @@ export interface HardConstraintsInput {
   budget_per_person?: number
   /** Villages and crafts the Agency asked to leave out of the result (AIT conversation exclusions). */
   excluded_village_ids?: string[]
+  /** AI matching v2: only workshops of these villages (the Agency named the village). */
+  included_village_ids?: string[]
   excluded_crafts?: string[]
   craft_preferences?: string[]
   target_date_or_range?: {
@@ -104,6 +106,7 @@ export async function applyHardConstraints(
 
     // 2b. Villages and crafts the Agency excluded in the conversation
     if (constraints.excluded_village_ids?.includes(c.village_id)) continue
+    if (constraints.included_village_ids?.length && !constraints.included_village_ids.includes(c.village_id)) continue
     const candidateCraft = classifyCandidateCraft(c)
     if (candidateCraft && constraints.excluded_crafts?.some(craft => normalizeCraftPreference(craft) === candidateCraft)) continue
     if (!matchesCraftPreferences(c, constraints.craft_preferences ?? [])) continue

@@ -48,6 +48,16 @@ export interface AitConversationState {
   experience_types_defaulted?: boolean
   /** Reasons the page fetches after the cards are shown (one job at a time; a new matching run replaces it). */
   pending_reason_job?: { id: string; job: ReasonJob }
+  /** Why the latest search found nothing, in plain Vietnamese lines; cleared when cards are shown. */
+  last_no_match_reasons?: string[]
+  /** AI matching v2: villages the customer named (filter by village; their craft is in crafts too). */
+  villages?: string[]
+  /** AI matching v2: the criterion the last reply asked about, so a bare answer ("12", "ok") lands there. */
+  pending_field?: 'craft' | 'group_size' | 'date' | 'budget' | 'origin' | 'confirm_group_size'
+  /** AI matching v2: the group size was inferred ("2 xe 16 chỗ", "gia đình có 2 bé") and is confirmed once. */
+  group_size_guessed?: boolean
+  /** AI matching v2: each criterion's value before its last change, for "quay lại", "như cũ". */
+  previous_values?: { crafts?: string[]; villages?: string[]; group_size?: number; budget_per_person?: number; date?: string; origin?: string; audience?: Audience; ranking?: { nearest?: boolean; cheapest?: boolean } }
   turn_count: number
   slots: Partial<Record<ConversationSlotName, ConversationSlot>>
   turn_history: Array<{ turn: number; slots: Partial<Record<ConversationSlotName, ConversationSlot>> }>
@@ -309,6 +319,21 @@ export function normalizeConversationState(value: unknown): AitConversationState
   if (pending && typeof pending.id === 'string' && pending.job && Array.isArray(pending.job.experiences) && Array.isArray(pending.job.crafts)
     && Array.isArray(pending.job.criteria) && pending.job.requirements && typeof pending.job.requirements === 'object') {
     state.pending_reason_job = { id: pending.id, job: pending.job as ReasonJob }
+  }
+  if (Array.isArray(raw.last_no_match_reasons)) {
+    const lines = raw.last_no_match_reasons.filter((line): line is string => typeof line === 'string' && line.trim() !== '').slice(0, 5)
+    if (lines.length > 0) state.last_no_match_reasons = lines
+  }
+  if (Array.isArray(raw.villages)) {
+    const villages = raw.villages.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 10)
+    if (villages.length > 0) state.villages = villages
+  }
+  if (typeof raw.pending_field === 'string' && ['craft', 'group_size', 'date', 'budget', 'origin', 'confirm_group_size'].includes(raw.pending_field)) {
+    state.pending_field = raw.pending_field as AitConversationState['pending_field']
+  }
+  if (raw.group_size_guessed === true) state.group_size_guessed = true
+  if (raw.previous_values && typeof raw.previous_values === 'object' && !Array.isArray(raw.previous_values)) {
+    state.previous_values = JSON.parse(JSON.stringify(raw.previous_values)) as AitConversationState['previous_values']
   }
   if (typeof raw.audience === 'string' && (AUDIENCES as readonly string[]).includes(raw.audience)) state.audience = raw.audience as Audience
   if (typeof raw.purpose === 'string' && (PURPOSES as readonly string[]).includes(raw.purpose)) state.purpose = raw.purpose as Purpose

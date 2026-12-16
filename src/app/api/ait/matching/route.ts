@@ -24,7 +24,7 @@ import {
   requirementReason,
   buildRelaxationSuggestions,
 } from '@/lib/matching/recommendation-service'
-import { loadExperiences } from '@/lib/db/seed-loader'
+import { loadExperiences, loadVillages } from '@/lib/db/seed-loader'
 import { loadExploreRuntime } from '@/lib/explore/seed-repository'
 import { listableRows } from '@/lib/explore/v3-home'
 import { craftDisplay, matchingCardView, profileGuests } from '@/lib/matching/card-data'
@@ -36,7 +36,7 @@ import { buildTourPreferenceProfile } from '@/lib/ai/extractor'
 import { applyConversationState } from '@/lib/ait/conversation-state'
 import { evaluateSameDayCombination } from '@/lib/matching/same-day-availability'
 import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
-import { effectivePrice, groupDiscountRules } from '@/lib/matching/effective-price'
+import { candidatePrice, effectivePrice, groupDiscountRules } from '@/lib/matching/effective-price'
 import { completedToursByExperience, dateFitFor, isDateBlocked, type DateFit } from '@/lib/matching/date-availability'
 import { loadExperienceSlots } from '@/lib/explore/seed-repository'
 import { systemClock } from '@/lib/booking/clock'
@@ -84,7 +84,10 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json({ error: 'Invalid excluded experience list' }, { status: 400 })
     }
-    const excludedIds = new Set<string>([
+    // After the Agency changed a criterion (budget, date, group) the page sends include_shown: cards shown earlier may
+    // fit the new search and are shown again. Without it, cards already shown are left out ("còn chỗ nào khác?").
+    const includeShown = body.include_shown === true && !suggestionsOnly
+    const excludedIds = new Set<string>(includeShown ? [] : [
       ...(excludedIdsValue ?? []),
       ...(sessionState?.shown_experience_ids ?? []),
     ])
@@ -139,6 +142,8 @@ export async function POST(request: Request) {
 
     // Enrich candidates with village_name for display (look up from experience location)
     const expMap = new Map(allExperiences.map(e => [e.experience_id, e]))
+    // The card shows the village the workshop belongs to; the address split is only a fallback (it gave the district).
+    const villageNameById = new Map((await loadVillages()).map(v => [v.village_id, v.name]))
 
     const rawOrigin = profile.hard_constraints?.origin
     const originName = typeof rawOrigin?.origin_address === 'string'
@@ -161,7 +166,8 @@ export async function POST(request: Request) {
       // The price the group really pays (group discount reached), used by the budget filter, "rẻ nhất" and the reasons.
       const price = effectivePrice(Number(c.price_per_person), guests, groupDiscountRules(c.experience_id, exploreSeed.experience_discount_rules ?? []))
       // Derive village name from experience_location_address (last 2 segments before city)
-      const village_name = exp?.experience_location_address?.split(',')[1]?.trim() ?? ''
+      const village_name = (exp?.village_id ? villageNameById.get(exp.village_id) : undefined)
+        ?? exp?.experience_location_address?.split(',')[1]?.trim() ?? ''
       const card = matchingCardView(exploreSeed, c.experience_id, profileGuests(profile))
       const defaultDistanceText = card?.distance.match(/([\d.,]+)\s*km/i)?.[1]
       const defaultDistanceKm = defaultDistanceText
@@ -354,6 +360,23 @@ export async function POST(request: Request) {
       const dateSuggestion = nextOpen
         ? [{ criterion: 'Dates' as const, suggested_value: `${Number(nextOpen.slice(8, 10))}/${Number(nextOpen.slice(5, 7))}/${nextOpen.slice(0, 4)}` }]
         : []
+      // Remember why nothing matched, so "tại sao không có?" is answered from facts, not guessed.
+      if (body.session_id && sessionState && !suggestionsOnly) {
+        const budget = constraints.max_budget_per_person ?? constraints.budget_per_person
+        const groupSize = constraints.group_size ?? constraints.min_group_size
+        const cheapest = budgetFreeRanked.map(c => Math.ceil(candidatePrice(c))).filter(Number.isFinite).sort((a, b) => a - b)[0]
+        const reasons: string[] = []
+        if (missingCrafts.length) reasons.push(`chưa có xưởng nghề ${missingCrafts.map(craftLabelVi).join(', ')} đã xác minh`)
+        if (typeof groupSize === 'number' && largestGroup > 0 && groupSize > largestGroup) reasons.push(`xưởng phù hợp lớn nhất chỉ nhận ${largestGroup} khách/ca, ít hơn đoàn ${groupSize} người`)
+        if (typeof budget === 'number' && cheapest !== undefined && cheapest > budget) reasons.push(`giá thấp nhất của các xưởng còn lại là ${cheapest.toLocaleString('vi-VN')} ₫/người, cao hơn ngân sách ${budget.toLocaleString('vi-VN')} ₫`)
+        if (hasWantedDate && blockedMatches.length > 0) {
+          const day = `${Number(wantedDate.slice(8, 10))}/${Number(wantedDate.slice(5, 7))}`
+          const next = nextOpen ? `; ngày trống gần nhất là ${Number(nextOpen.slice(8, 10))}/${Number(nextOpen.slice(5, 7))}` : ''
+          reasons.push(`${blockedMatches.length} xưởng phù hợp đã kín lịch ngày ${day}${next}`)
+        }
+        if (reasons.length === 0) reasons.push('các xưởng còn lại chưa khớp đủ các yêu cầu cùng lúc (nghề, số khách, ngân sách, ngày)')
+        await saveConversationState(body.session_id, { ...sessionState, last_no_match_reasons: reasons, last_shown_experience_ids: [] })
+      }
       return NextResponse.json({
         top_matches: [],
         additional_suggestions: [],
@@ -495,8 +518,9 @@ export async function POST(request: Request) {
           topMatches.filter(item => item.craft_preference === craft).length < (craftQuotas[index] ?? 0),
         )
     if (body.session_id && sessionState && visibleItems.length > 0) {
+      const { last_no_match_reasons: _previousNoMatch, ...withoutNoMatch } = sessionState
       await saveConversationState(body.session_id, {
-        ...sessionState,
+        ...withoutNoMatch,
         shown_experience_ids: [...new Set([
           ...(sessionState.shown_experience_ids ?? []),
           ...visibleItems.map(item => item.experience_id),
@@ -535,6 +559,7 @@ export async function POST(request: Request) {
 function dateNotes(date: string, blocked: any[], shown: any[]) {
   const label = (item: any) => ({
     experience_name: String(item.experience_name || item.name || ''),
+    provider_name: String(item.provider_name || ''),
     village_name: String(item.village_name || ''),
     ...(item.date_next_open ? { next_open: item.date_next_open } : {}),
   })

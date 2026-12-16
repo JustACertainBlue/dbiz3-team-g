@@ -44,6 +44,8 @@ export const HardConstraintsSchema = z.object({
   max_budget_per_person: z.number().min(0, 'Budget cannot be negative').optional(),
   budget_per_person: z.number().min(0).optional(),
   excluded_village_ids: z.array(z.string()).optional(),
+  /** AI matching v2: the Agency named these villages ("đi Bát Tràng"); only their workshops are shown. */
+  included_village_ids: z.array(z.string()).optional(),
   excluded_crafts: z.array(z.string()).optional(),
   target_date_or_range: TargetDateOrRangeSchema,
   origin: OriginOrRouteSchema,

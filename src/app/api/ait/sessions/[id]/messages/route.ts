@@ -4,6 +4,7 @@ import { addMessage, getMatchingSession, getMessages, withMatchingSessionWriteLo
 import { extractTourContext, buildTourPreferenceProfile } from '@/lib/ai/extractor'
 import { AiServiceUnavailableError, ConversationalAiService, isVietnameseText, languageForConversation } from '@/lib/ai/llm-service'
 import { runLlmTurn } from '@/lib/ai/llm-turn'
+import { brainV2Enabled, runBrainV2 } from '@/lib/ait/v2/brain'
 import { isProductionRuntime } from '@/lib/ai/runtime-mode'
 import { sanitizeInput } from '@/lib/ai/guard'
 import { errorResponse } from '@/lib/ai/safe-error'
@@ -106,9 +107,11 @@ async function handlePost(
     // With AI credentials configured, every request goes through the language model and a failure is a
     // 503: there is no silent fallback to rules. In production, missing credentials are also a 503.
     // In development and test without credentials the route keeps the existing rule-based extractor.
+    // AIT_BRAIN=v2: the rule brain (src/lib/ait/v2) answers; it needs no model credentials to return cards.
+    const useV2 = brainV2Enabled() && !additionalContext
     const configured = ConversationalAiService.isConfigured()
     let text: string = body.text || ''
-    if (configured || isProductionRuntime()) {
+    if (configured || useV2 || isProductionRuntime()) {
       // Before the paid model is called: clean the text and limit the rate. Message content is never logged.
       if (!isRetry) {
         const cleaned = sanitizeInput(body.text)
@@ -142,11 +145,11 @@ async function handlePost(
     const message = isRetry ? null : await addMessage(params.id, body.sender || 'Agency', text)
     const allMessages = await getMessages(params.id)
 
-    if (!configured && isProductionRuntime()) {
+    if (!configured && !useV2 && isProductionRuntime()) {
       logger.error('[AIT] AI provider credentials are not configured; returning 503, production never falls back to rules')
       return NextResponse.json(AI_UNAVAILABLE_BODY, { status: 503 })
     }
-    if (configured) {
+    if (configured || useV2) {
       try {
         const turnStartedAt = performance.now()
         const configuredTimeout = Number(process.env.AIT_BACKEND_TIMEOUT_MS)
@@ -155,7 +158,7 @@ async function handlePost(
           : 22_000
         let timeoutId: ReturnType<typeof setTimeout> | undefined
         const turn = await Promise.race([
-          runLlmTurn(params.id, allMessages, { isRetry, additionalContext }),
+          useV2 ? runBrainV2(params.id, allMessages, { isRetry }) : runLlmTurn(params.id, allMessages, { isRetry, additionalContext }),
           new Promise<never>((_resolve, reject) => {
             timeoutId = setTimeout(() => {
               logger.warn('[AIT] backend state-update timeout', {

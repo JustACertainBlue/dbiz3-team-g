@@ -265,6 +265,10 @@ export default function AiMatchingScreen() {
         await fetchSuggestionsOnly(id, assistantId)
       } else if (outcome.kind === 'match') {
         const intro = [outcome.reply, dateLine].filter(Boolean).join(' ')
+        // Cards already shown are left out only when the Agency asks for more without changing anything; after a
+        // change (budget, date, group) they may fit again and are shown again.
+        const changed = 'body' in result ? result.body?.extraction?.changed_slots : undefined
+        const excludeShown = !Array.isArray(changed) || changed.length === 0
         // The intro is ready as soon as the message is understood: show it now, the cards follow under it.
         const introId = intro ? addAssistant({ text: intro }) : undefined
         const selectedExperienceId = typeof body.selected_experience_id === 'string'
@@ -278,9 +282,9 @@ export default function AiMatchingScreen() {
             addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
             return
           }
-          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId)
+          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
         } else {
-          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId)
+          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
         }
       } else if (outcome.kind === 'answer') {
         const assistantId = addAssistant({ text: outcome.text })
@@ -337,12 +341,14 @@ export default function AiMatchingScreen() {
     followUpText = '',
     selectedExperienceId?: string,
     introId?: string,
+    excludeShown = true,
   ) => {
     const epoch = epochRef.current
     const result = await postJsonWithTimeout('/api/ait/matching', {
       session_id: id,
       tour_preference_profile: profile,
-      exclude_experience_ids: [...shownExperienceIdsRef.current],
+      exclude_experience_ids: excludeShown ? [...shownExperienceIdsRef.current] : [],
+      ...(excludeShown ? {} : { include_shown: true }),
       ...(selectedExperienceId ? { selected_experience_id: selectedExperienceId } : {}),
       defer_reasons: true,
     })

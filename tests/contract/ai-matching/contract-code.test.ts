@@ -40,7 +40,9 @@ const runChat = vi.fn(async () => {
 })
 
 // Mỗi nguồn dữ liệu có baseline riêng: baseline-code.json (seed mock), baseline-code.snapshot.json (catalog thật).
-const BASELINE = path.resolve(__dirname, DATA_SOURCE === 'snapshot' ? 'baseline-code.snapshot.json' : 'baseline-code.json')
+// AIT_BRAIN=v2 (não mới) có baseline riêng: baseline-code[.snapshot].v2.json; baseline v1 giữ nguyên.
+const BRAIN = process.env.AIT_BRAIN === 'v2' ? 'v2' : 'v1'
+const BASELINE = path.resolve(__dirname, `baseline-code${DATA_SOURCE === 'snapshot' ? '.snapshot' : ''}${BRAIN === 'v2' ? '.v2' : ''}.json`)
 const results: CaseResult[] = []
 
 describe('AI matching contract — tầng code (AI giả lập)', () => {
@@ -60,9 +62,9 @@ describe('AI matching contract — tầng code (AI giả lập)', () => {
       }))
     }
     const summary = summarize(results)
-    const report = writeReport('code', results)
+    const report = writeReport(BRAIN === 'v2' ? 'code-v2' : 'code', results)
     const passing = results.filter(result => result.pass).map(result => result.id).sort()
-    console.log(`[contract:code] data=${DATA_SOURCE} Pass ${summary.pass}/${summary.total} — ${JSON.stringify(summary.groups)} — report ${report}`)
+    console.log(`[contract:code] brain=${BRAIN} data=${DATA_SOURCE} Pass ${summary.pass}/${summary.total} — ${JSON.stringify(summary.groups)} — report ${report}`)
 
     if (process.env.AIT_CONTRACT_UPDATE === '1' || !existsSync(BASELINE)) {
       writeFileSync(BASELINE, JSON.stringify({ pass: passing.length, total: summary.total, passing }, null, 1) + '\n')

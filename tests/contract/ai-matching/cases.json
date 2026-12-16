@@ -4001,13 +4001,7 @@
        "price_level": {
         "value": "moderate",
         "quote": "đừng đắt quá"
-       },
-       "kinds": [
-        {
-         "value": "hands_on",
-         "quote": "vui vui"
-        }
-       ]
+       }
       }
      }
     }
@@ -4132,6 +4126,42 @@
        "top_distinct_crafts": true
       },
       "follow_up_match": "nghề nào|bao nhiêu người"
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "R1712-01",
+   "group": "input",
+   "note": "AI thật 17/12: bỏ làng không được bỏ nghề, kể cả khi model trả remove_crafts",
+   "turns": [
+    {
+     "user": "Làm gốm cho 10 khách",
+     "expect": {
+      "crafts": [
+       "pottery"
+      ]
+     }
+    },
+    {
+     "user": "Không muốn đi Bát Tràng, chỗ khác được không?",
+     "expect": {
+      "crafts": [
+       "pottery"
+      ],
+      "excluded_villages": [
+       "Bát Tràng"
+      ]
+     },
+     "model": {
+      "remove_crafts": [
+       {
+        "value": "pottery",
+        "quote": "Bát Tràng"
+       }
+      ]
      }
     }
    ],

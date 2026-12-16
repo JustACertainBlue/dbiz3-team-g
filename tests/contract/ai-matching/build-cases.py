@@ -164,7 +164,7 @@ STEP1 = [
    T('có gì vui vui cho gia đình có con nhỏ cuối tuần, đừng đắt quá',
      {'audience': 'families_with_kids', 'cards': {'min': 3, 'top_max_price': 250000, 'top_categories': ['Workshop/Hands-on', 'Combo']},
       'text_match': 'liên hệ xưởng', 'follow_up_match': 'bao nhiêu người'},
-     {'soft': {'price_level': Q('moderate', 'đừng đắt quá'), 'kinds': [Q('hands_on', 'vui vui')]}})]},
+     {'soft': {'price_level': Q('moderate', 'đừng đắt quá')}})]},
  {'id': 'V8', 'group': 'soft', 'note': 'Bước 4 V8: chỉ xem, nghe kể chuyện nghề', 'turns': [
    T('muốn xem nghệ nhân thật làm nghề, nghe kể chuyện nghề, không cần tự làm',
      {'cards': {'min': 3, 'top_categories': ['Cultural Show', 'Sightseeing'], 'top_not_categories': ['Workshop/Hands-on']}, 'text_match': 'kể chuyện'},
@@ -180,6 +180,11 @@ STEP1 = [
  {'id': 'V11', 'group': 'soft', 'note': 'Bước 4 V11: không có ý cụ thể', 'turns': [
    T('cho t xem mấy cái hay hay',
      {'cards': {'min': 3, 'top_distinct_crafts': True}, 'follow_up_match': 'nghề nào|bao nhiêu người'})]},
+ # --- Lỗi tầng AI thật 17/12: Flash thật trả "bỏ gốm" với trích dẫn "Bát Tràng" ---
+ {'id': 'R1712-01', 'group': 'input', 'note': 'AI thật 17/12: bỏ làng không được bỏ nghề, kể cả khi model trả remove_crafts', 'turns': [
+   T('Làm gốm cho 10 khách', {'crafts': ['pottery']}),
+   T('Không muốn đi Bát Tràng, chỗ khác được không?', {'crafts': ['pottery'], 'excluded_villages': ['Bát Tràng']},
+     {'remove_crafts': [Q('pottery', 'Bát Tràng')]})]},
 ]
 for c in STEP1:
     c['source'] = 'bước 1 jade duyệt 16/12'; c['now'] = NOW; cases.append(c)

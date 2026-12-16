@@ -6,7 +6,7 @@ import { AUDIENCES, type Audience } from '../intent-profile'
 import type { AitConversationState } from '../conversation-state'
 import type { ParsedTurn } from './parse'
 import { parseTurn } from './parse'
-import { fold } from './normalize'
+import { fold, hasPhrase, normalize } from './normalize'
 import * as L from './lexicon'
 import { softFromModel, type SoftPrefs } from './soft'
 
@@ -61,6 +61,12 @@ function json(text: string): Record<string, unknown> | null {
   }
 }
 
+/** True when the quote says the craft itself (not only a village of it). */
+function namesCraft(quote: unknown, craft: string): boolean {
+  const phrases = L.CRAFT_PHRASES.find(entry => entry.craft === craft)?.phrases ?? []
+  return typeof quote === 'string' && hasPhrase(normalize(quote), phrases)
+}
+
 /** Adds the quoted values the model found to the rule result; rules win where they already found a value. */
 export function applyModelValues(p: ParsedTurn, raw: Record<string, unknown>, message: string): { parsed: ParsedTurn; accepted: number; dropped: number } {
   const next: ParsedTurn = { ...p, crafts: [...p.crafts], removeCrafts: [...p.removeCrafts], cues: { ...p.cues } }
@@ -77,7 +83,8 @@ export function applyModelValues(p: ParsedTurn, raw: Record<string, unknown>, me
     if (craft && !next.crafts.includes(craft)) next.crafts.push(craft)
   }
   for (const item of Array.isArray(raw.remove_crafts) ? raw.remove_crafts as Quoted<string>[] : []) {
-    const craft = take(item, value => typeof value === 'string' && CRAFTS.includes(value))
+    // Removing a craft needs the craft's own words: "không muốn đi Bát Tràng" leaves the village, not pottery.
+    const craft = take(item, value => typeof value === 'string' && CRAFTS.includes(value) && namesCraft(item.quote, value))
     if (craft && !next.removeCrafts.includes(craft)) next.removeCrafts.push(craft)
   }
   if (next.groupSize === undefined) {
@@ -119,7 +126,12 @@ export async function modelParse(
     group_size: state.group_size ?? null,
     date: state.date ?? null,
   }
-  const result = await ConversationalAiService.runJsonCall(SYSTEM, JSON.stringify({ known, message }), { timeout_ms: attempt, deadline_at: Date.now() + attempt, max_tokens: 600 }, 'parse')
+  // A hard cap for the whole chain (Gemini, then Cloudflare, Groq): past it the turn goes on with the rule result.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const result = await Promise.race([
+    ConversationalAiService.runJsonCall(SYSTEM, JSON.stringify({ known, message }), { timeout_ms: attempt, deadline_at: Date.now() + attempt, max_tokens: 600 }, 'parse'),
+    new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), attempt) }),
+  ]).finally(() => clearTimeout(timer))
   if (!result) return null
   const raw = json(result.text)
   if (!raw) return null

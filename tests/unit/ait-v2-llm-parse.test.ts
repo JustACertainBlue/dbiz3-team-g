@@ -31,3 +31,30 @@ describe('v2 model parse — values must be quoted from the message', () => {
     expect(out.parsed.crafts).toEqual([])
   })
 })
+
+describe('v2 model parse — real-tier fixes (17/12)', () => {
+  it('a village quote does not remove its craft', () => {
+    const message = 'Không muốn đi Bát Tràng, chỗ khác được không?'
+    const out = applyModelValues(parseTurn(message, NOW), { remove_crafts: [{ value: 'pottery', quote: 'Bát Tràng' }] }, message)
+    expect(out.parsed.removeCrafts).not.toContain('pottery')
+    const said = 'không làm gốm nữa'
+    expect(applyModelValues(parseTurn(said, NOW), { remove_crafts: [{ value: 'pottery', quote: 'gốm' }] }, said).parsed.removeCrafts).toContain('pottery')
+  })
+  it('the whole provider chain is capped: a model that never answers gives null on time', async () => {
+    const { ConversationalAiService } = await import('@/lib/ai/llm-service')
+    const { modelParse } = await import('@/lib/ait/v2/llm-parse')
+    const { emptyConversationState } = await import('@/lib/ait/conversation-state')
+    const { restoreRealClients } = await import('../helpers/ait-fake-clients')
+    ConversationalAiService.setClients(
+      { isConfigured: () => true, runChat: () => new Promise(() => {}), fallbackModel: 'x' } as any,
+      { isConfigured: () => false } as any,
+    )
+    const started = Date.now()
+    try {
+      expect(await modelParse('đoàn muốn đắm chìm văn hoá', emptyConversationState(), NOW, 200)).toBeNull()
+      expect(Date.now() - started).toBeLessThan(1500)
+    } finally {
+      restoreRealClients()
+    }
+  })
+})

@@ -312,7 +312,11 @@ export async function runBrainV2(
     }
     if (!profiles.length) profiles.push({ craft: '', label: '', profile: await buildTourPreferenceProfile(tourContext, exclusions, ranking, includeIds, BUDGET_TOLERANCE_PCT) })
     // Step 4: soft ideas order the cards; with no craft named the first three come from three crafts.
-    const softRank = softRanking(state.soft_prefs, caps, !state.crafts?.length && !state.villages?.length)
+    // With soft ideas but no wanted kind, the audience's usual kinds rank first (V7: family with kids → hands-on).
+    const audienceKinds = state.soft_prefs && !state.soft_prefs.kinds?.length && state.experience_types?.length
+      ? { ...state.soft_prefs, kinds: [...new Set(state.experience_types.flatMap(kind => kind === 'hands_on' ? ['hands_on', 'combo'] as const : kind === 'tour_only' ? ['sightseeing', 'show', 'combo'] as const : []))] }
+      : state.soft_prefs
+    const softRank = softRanking(audienceKinds, caps, !state.crafts?.length && !state.villages?.length)
     if (softRank) {
       for (const item of profiles) {
         const profile = item.profile as any

@@ -1,6 +1,6 @@
 {
- "pass": 126,
- "total": 126,
+ "pass": 127,
+ "total": 127,
  "passing": [
   "B1-Q3",
   "B1-Q4",
@@ -94,6 +94,7 @@
   "PARSE-multi-12",
   "PARSE-multi-13",
   "PARSE-multi-14",
+  "R1712-01",
   "REG-01",
   "REG-02",
   "REG-03",

@@ -20,8 +20,11 @@ import { parseTurn } from './parse'
 import { mergeTurn, nextAsk, villageIds, type AskField, type MergeResult } from './merge'
 import { fold } from './normalize'
 import { LLM_PARSE_PROMPT_VERSION, modelParse } from './llm-parse'
+import { combineSoft, hasSoft, isBrowse, priceCaps, softFromRules, softRanking, wantsModel, type SoftPrefs } from './soft'
+import { getMatchingSession } from '@/lib/matching/session-service'
+import { getAgencyPreferenceProfile } from '@/lib/preferences/preference-service'
 
-export const BRAIN_VERSION = 'v2.0-rules'
+export const BRAIN_VERSION = 'v2.1-soft'
 /** jade 16/12: when few workshops fit the budget, show ones at most 20% over it, with a note. */
 export const BUDGET_TOLERANCE_PCT = 20
 
@@ -51,6 +54,35 @@ export function summary(state: AitConversationState): string {
   if (state.ranking_preferences?.nearest) parts.push('ưu tiên xưởng gần')
   if (state.ranking_preferences?.cheapest) parts.push('ưu tiên giá thấp')
   return parts.join(', ')
+}
+
+const KIND_VI: Record<string, string> = { hands_on: 'tự tay làm', sightseeing: 'tham quan xưởng', combo: 'vừa tham quan vừa làm', show: 'xem nghệ nhân biểu diễn' }
+
+/** "chi phí vừa phải (dưới 250.000 ₫/người), thiên về văn hoá làng nghề, có phần nghe kể chuyện nghề". */
+export function softSummary(soft: SoftPrefs | undefined, caps: { cheap: number; moderate: number }): string {
+  if (!soft) return ''
+  const parts: string[] = []
+  if (soft.price_level) parts.push(`chi phí ${soft.price_level === 'cheap' ? 'tiết kiệm' : 'vừa phải'} (dưới ${money(caps[soft.price_level])}/người)`)
+  if (soft.culture) parts.push('thiên về văn hoá làng nghề')
+  if (soft.kinds?.length) parts.push(`ưu tiên ${soft.kinds.map(kind => KIND_VI[kind]).join(', ')}`)
+  if (soft.storytelling) parts.push('có phần nghe kể chuyện nghề')
+  if (soft.take_home) parts.push('có sản phẩm mang về')
+  if (soft.max_minutes) parts.push(`thời lượng ngắn (khoảng ${soft.max_minutes} phút trở xuống)`)
+  if (soft.photo) parts.push('có không gian xưởng để chụp ảnh')
+  return parts.join(', ')
+}
+
+/** The agency's usual per-person budget from its saved preference profile, if any (step 4 Q1). */
+async function usualBudget(sessionId: string, state: AitConversationState): Promise<number | undefined> {
+  try {
+    const session = await getMatchingSession(sessionId)
+    const profile = session?.agency_id ? await getAgencyPreferenceProfile(session.agency_id) : null
+    const saved = Number((profile?.tour_preference_profile as any)?.hard_constraints?.max_budget_per_person)
+    if (Number.isFinite(saved) && saved > 0) return saved
+  } catch {
+    // no saved profile: the defaults apply
+  }
+  return state.previous_values?.budget_per_person
 }
 
 const CHANGE_LABEL: Record<string, (s: AitConversationState) => string | undefined> = {
@@ -156,15 +188,38 @@ export async function runBrainV2(
     : mergeTurn(current, parsed, now, catalog)
   const parseMs = Math.round(performance.now() - parseStartedAt)
   // Milestone 5: only a message the rules did not understand goes to the model, and only its quoted values count.
+  // Step 4 (jade 16/12): a long message the rules read little of, or one that says what the customer wishes for, goes
+  // to the fast model too (cap 3 s); its soft ideas only re-order the cards.
   let model: { used: string; accepted: number; dropped: number; ms: number } | undefined
-  if (merged.kind === 'unclear' && latest.trim().split(/\s+/).length >= 2) {
+  const unclear = merged.kind === 'unclear' && latest.trim().split(/\s+/).length >= 2
+  const vagueRead = !options.isRetry && !unclear && !['blocked', 'question'].includes(merged.kind) && wantsModel(latest, parsed)
+  let modelSoft: SoftPrefs | undefined
+  if (unclear || vagueRead) {
     const modelStartedAt = performance.now()
-    const read = await modelParse(latest, current, now)
+    const read = await modelParse(latest, current, now, unclear ? 4000 : 3000)
     model = { used: read?.model ?? 'none', accepted: read?.accepted ?? 0, dropped: read?.dropped ?? 0, ms: Math.round(performance.now() - modelStartedAt) }
-    if (read && (read.accepted > 0 || read.parsed.cues.question || read.parsed.cues.outOfScope)) merged = mergeTurn(current, read.parsed, now, catalog)
+    modelSoft = read?.soft
+    if (read && (read.accepted > 0 || read.parsed.cues.question || read.parsed.cues.outOfScope)) {
+      const again = mergeTurn(current, read.parsed, now, catalog)
+      // A message the rules understood keeps its kind; the model only adds values.
+      if (unclear || again.kind !== 'unclear') merged = again
+    }
   }
   const state = merged.state
+  // Soft ideas: this message's (rules + model) join the saved ones; a new request starts over.
+  const turnSoft = ['blocked', 'question'].includes(merged.kind) ? undefined : combineSoft(softFromRules(latest), modelSoft)
+  const softChanged = hasSoft(turnSoft)
+  if (softChanged) state.soft_prefs = merged.kind === 'new_request' || !current.soft_prefs ? turnSoft : combineSoft(current.soft_prefs, turnSoft)
+  else if (merged.kind === 'new_request') delete state.soft_prefs
+  // A vague message ("cho t xem mấy cái hay hay", "đoàn muốn đắm chìm văn hoá") searches at once, with no craft.
+  const browse = !['blocked', 'question'].includes(merged.kind) && isBrowse(latest)
+  if ((softChanged || browse) && !merged.search && !state.craft_no_data) {
+    merged = { ...merged, state, kind: merged.kind === 'unclear' ? (hasPrevious(current) ? 'modify' : 'new_request') : merged.kind, search: true, changed: softChanged ? [...merged.changed, 'soft'] : merged.changed }
+  } else if (softChanged && merged.search && !merged.changed.includes('soft')) {
+    merged = { ...merged, changed: [...merged.changed, 'soft'] }
+  }
   state.turn_count = current.turn_count + (options.isRetry ? 0 : 1)
+  const caps = hasSoft(state.soft_prefs) && state.soft_prefs.price_level ? priceCaps(await usualBudget(sessionId, state)) : priceCaps()
 
   logger.info('[AIT] v2 turn', {
     brain: BRAIN_VERSION,
@@ -194,7 +249,11 @@ export async function runBrainV2(
     lines.push(`Hiện chưa có xưởng ${state.craft} đã xác minh trên nền tảng.`)
   } else if (merged.kind === 'new_request' || !hasPrevious(current)) {
     const what = summary(state)
-    if (what) lines.push(`Mình tìm xưởng ${what}.`)
+    const soft = softSummary(state.soft_prefs, caps)
+    if (what && soft) lines.push(`Mình tìm xưởng ${what}, ${soft}.`)
+    else if (what) lines.push(`Mình tìm xưởng ${what}.`)
+    else if (soft) lines.push(`Mình gợi ý vài xưởng ${soft}.`)
+    else if (browse) lines.push('Mình gợi ý vài xưởng ở các làng nghề khác nhau để bạn tham khảo.')
   } else if (merged.kind === 'more') {
     lines.push('Mình tìm thêm các xưởng khác cùng yêu cầu.')
   } else if (merged.changed.length) {
@@ -202,6 +261,17 @@ export async function runBrainV2(
     if (said.length) lines.push(`Mình đã cập nhật ${said.join(', ')}.`)
   }
   if (merged.dateMovedToNextMonth && state.date) lines.push(`Ngày ${Number(state.date.slice(8))} tháng này đã qua nên mình hiểu là ${dmy(state.date)}.`)
+  if (merged.kind !== 'new_request' && hasPrevious(current) && softChanged) {
+    const soft = softSummary(turnSoft, caps)
+    if (soft) lines.push(`Mình ưu tiên các xưởng ${soft}.`)
+  }
+  // A group larger than any hands-on session (V5): say so, the cards are the workshops that take the whole group.
+  if (state.group_size && (state.soft_prefs?.kinds?.includes('hands_on') || state.experience_types?.includes('hands_on'))) {
+    const handsOnMax = Math.max(0, ...(await loadExperiences()).filter(row => row.category === 'Workshop/Hands-on').map(row => Number(row.max_participants) || 0))
+    if (handsOnMax > 0 && state.group_size > handsOnMax) {
+      lines.push(`Xưởng tự tay làm nhận tối đa ${handsOnMax} khách mỗi ca, nên mình đưa các xưởng nhận đủ đoàn ${state.group_size} người; nếu muốn cả đoàn tự tay làm, bạn có thể chia đoàn thành ${Math.ceil(state.group_size / handsOnMax)} nhóm.`)
+    }
+  }
   if (state.audience === 'families_with_kids' && merged.changed.includes('audience')) {
     lines.push('Hoạt động cho bé tuỳ từng xưởng, bạn liên hệ xưởng để hỏi thêm chi tiết nhé.')
   }
@@ -216,7 +286,10 @@ export async function runBrainV2(
   } else {
     // A guessed group size is asked about once only.
     const confirmAsked = current.pending_field === 'confirm_group_size'
-    const ask = nextAsk(confirmAsked ? { ...state, group_size_guessed: false } : state, merged.skipped)
+    // Step 4 Q3: a vague message that names no craft is not asked for one; the group size comes first.
+    const vague = !state.crafts?.length && !state.villages?.length && (hasSoft(state.soft_prefs) || browse)
+    const asked = { ...state, ...(confirmAsked ? { group_size_guessed: false } : {}), ...(vague ? { dismissed_questions: [...state.dismissed_questions, 'craft' as const] } : {}) }
+    const ask = nextAsk(asked, merged.skipped)
     if (ask) {
       follow = askText(ask, state)
       pending = ask
@@ -240,6 +313,18 @@ export async function runBrainV2(
       profiles.push({ craft, label: craftLabelFor(craft, true), profile: await buildTourPreferenceProfile(context, exclusions, ranking, includeIds, BUDGET_TOLERANCE_PCT) })
     }
     if (!profiles.length) profiles.push({ craft: '', label: '', profile: await buildTourPreferenceProfile(tourContext, exclusions, ranking, includeIds, BUDGET_TOLERANCE_PCT) })
+    // Step 4: soft ideas order the cards; with no craft named the first three come from three crafts.
+    const softRank = softRanking(state.soft_prefs, caps, !state.crafts?.length && !state.villages?.length)
+    if (softRank) {
+      for (const item of profiles) {
+        const profile = item.profile as any
+        profile.ranking_preferences = { ...(profile.ranking_preferences ?? {}), soft: softRank }
+        // Kinds the words asked for replace the audience's usual kinds (seniors "không đứng lâu": hands-on, not a walk).
+        if (softRank.categories && state.experience_types_defaulted) {
+          profile.matching_attributes = (profile.matching_attributes ?? []).filter((attr: any) => attr.type !== 'experience_type')
+        }
+      }
+    }
   }
 
   logger.info('[AIT] stage completed', { stage: 'v2_turn', duration_ms: Math.round(performance.now() - startedAt), profile_count: profiles.length })

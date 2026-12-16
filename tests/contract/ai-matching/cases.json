@@ -3715,6 +3715,428 @@
    ],
    "source": "bước 1 jade duyệt 16/12",
    "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V1",
+   "group": "soft",
+   "note": "Bước 4 V1: đắm chìm văn hoá, chi phí sương sương",
+   "turns": [
+    {
+     "user": "cho t các hoạt động nào phù hợp với đoàn du lịch không quá giàu có nhu cầu muốn biết thêm văn hóa, muốn được đắm chìm vào văn hóa nếu được nhưng chi phí sương sương",
+     "expect": {
+      "cards": {
+       "min": 3,
+       "top_distinct_crafts": true,
+       "top_max_price": 250000,
+       "top_categories": [
+        "Combo",
+        "Cultural Show",
+        "Workshop/Hands-on"
+       ]
+      },
+      "text_match": "văn ho[áa].*vừa phải|vừa phải.*văn ho[áa]",
+      "follow_up_match": "bao nhiêu người",
+      "follow_up_not_contain": "nghề nào"
+     },
+     "model": {
+      "soft": {
+       "price_level": {
+        "value": "moderate",
+        "quote": "chi phí sương sương"
+       },
+       "kinds": [
+        {
+         "value": "combo",
+         "quote": "đắm chìm vào văn hóa"
+        },
+        {
+         "value": "show",
+         "quote": "đắm chìm vào văn hóa"
+        },
+        {
+         "value": "hands_on",
+         "quote": "đắm chìm vào văn hóa"
+        }
+       ],
+       "storytelling": {
+        "value": true,
+        "quote": "muốn biết thêm văn hóa"
+       },
+       "culture": {
+        "value": true,
+        "quote": "đắm chìm vào văn hóa"
+       }
+      }
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V2",
+   "group": "soft",
+   "note": "Bước 4 V2 (jade sửa): người lớn tuổi không đứng lâu → tự tay làm ngồi tại bàn hoặc xem biểu diễn, ngắn",
+   "turns": [
+    {
+     "user": "đoàn toàn người lớn tuổi, đi nhẹ nhàng thôi, không leo trèo hay đứng lâu",
+     "expect": {
+      "cards": {
+       "min": 3,
+       "top_categories": [
+        "Workshop/Hands-on",
+        "Cultural Show"
+       ],
+       "top_max_minutes": 90
+      },
+      "follow_up_match": "bao nhiêu người"
+     },
+     "model": {
+      "audience": {
+       "value": "seniors",
+       "quote": "người lớn tuổi"
+      },
+      "soft": {
+       "kinds": [
+        {
+         "value": "hands_on",
+         "quote": "không leo trèo hay đứng lâu"
+        },
+        {
+         "value": "show",
+         "quote": "không leo trèo hay đứng lâu"
+        }
+       ],
+       "avoid_kinds": [
+        {
+         "value": "sightseeing",
+         "quote": "không leo trèo hay đứng lâu"
+        }
+       ],
+       "max_minutes": {
+        "value": 90,
+        "quote": "nhẹ nhàng"
+       }
+      }
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V3",
+   "group": "soft",
+   "note": "Bước 4 V3: học sinh, có đồ mang về",
+   "turns": [
+    {
+     "user": "muốn cho học sinh vừa học vừa chơi, có gì mang về làm kỷ niệm thì càng tốt",
+     "expect": {
+      "cards": {
+       "min": 3,
+       "top_categories": [
+        "Workshop/Hands-on",
+        "Combo"
+       ]
+      },
+      "text_match": "mang về",
+      "follow_up_match": "bao nhiêu người"
+     },
+     "model": {
+      "soft": {
+       "take_home": {
+        "value": true,
+        "quote": "mang về làm kỷ niệm"
+       },
+       "kinds": [
+        {
+         "value": "hands_on",
+         "quote": "vừa học vừa chơi"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V4",
+   "group": "soft",
+   "note": "Bước 4 V4 (jade sửa): chụp ảnh → tham quan/combo lên trước, không khẳng định cảnh đẹp",
+   "turns": [
+    {
+     "user": "khách tây thích chụp ảnh, muốn chỗ nào đẹp đẹp có không khí làng quê",
+     "expect": {
+      "audience": "foreign_tourists",
+      "cards": {
+       "min": 3,
+       "top_categories": [
+        "Sightseeing",
+        "Combo"
+       ]
+      },
+      "text_match": "chụp ảnh",
+      "text_not_match": "cảnh đẹp|đẹp nhất"
+     },
+     "model": {
+      "soft": {
+       "photo": {
+        "value": true,
+        "quote": "thích chụp ảnh"
+       },
+       "kinds": [
+        {
+         "value": "sightseeing",
+         "quote": "không khí làng quê"
+        },
+        {
+         "value": "combo",
+         "quote": "không khí làng quê"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V5",
+   "group": "soft",
+   "note": "Bước 4 V5: 30 người, tự tay làm tối đa 20/ca",
+   "turns": [
+    {
+     "user": "team công ty 30 người cần hoạt động gắn kết, làm chung một sản phẩm",
+     "expect": {
+      "group_size": 30,
+      "cards": {
+       "min": 1,
+       "top": 10,
+       "top_categories": [
+        "Sightseeing",
+        "Cultural Show"
+       ]
+      },
+      "text_match": "tối đa 20 khách.*chia"
+     },
+     "model": {
+      "soft": {
+       "kinds": [
+        {
+         "value": "hands_on",
+         "quote": "làm chung một sản phẩm"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V6",
+   "group": "soft",
+   "note": "Bước 4 V6: độc lạ, không gốm lụa",
+   "turns": [
+    {
+     "user": "tìm gì đó độc lạ một chút, không phải gốm lụa phổ biến",
+     "expect": {
+      "excluded_crafts": [
+       "pottery",
+       "silk"
+      ],
+      "cards": {
+       "min": 3,
+       "top": 10,
+       "no_crafts": [
+        "pottery",
+        "silk"
+       ]
+      },
+      "text_not_match": "độc lạ nhất"
+     },
+     "model": {
+      "remove_crafts": [
+       {
+        "value": "pottery",
+        "quote": "gốm"
+       },
+       {
+        "value": "silk",
+        "quote": "lụa"
+       }
+      ]
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V7",
+   "group": "soft",
+   "note": "Bước 4 V7: gia đình có con nhỏ, cuối tuần, đừng đắt quá",
+   "turns": [
+    {
+     "user": "có gì vui vui cho gia đình có con nhỏ cuối tuần, đừng đắt quá",
+     "expect": {
+      "audience": "families_with_kids",
+      "cards": {
+       "min": 3,
+       "top_max_price": 250000,
+       "top_categories": [
+        "Workshop/Hands-on",
+        "Combo"
+       ]
+      },
+      "text_match": "liên hệ xưởng",
+      "follow_up_match": "bao nhiêu người"
+     },
+     "model": {
+      "soft": {
+       "price_level": {
+        "value": "moderate",
+        "quote": "đừng đắt quá"
+       },
+       "kinds": [
+        {
+         "value": "hands_on",
+         "quote": "vui vui"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V8",
+   "group": "soft",
+   "note": "Bước 4 V8: chỉ xem, nghe kể chuyện nghề",
+   "turns": [
+    {
+     "user": "muốn xem nghệ nhân thật làm nghề, nghe kể chuyện nghề, không cần tự làm",
+     "expect": {
+      "cards": {
+       "min": 3,
+       "top_categories": [
+        "Cultural Show",
+        "Sightseeing"
+       ],
+       "top_not_categories": [
+        "Workshop/Hands-on"
+       ]
+      },
+      "text_match": "kể chuyện"
+     },
+     "model": {
+      "soft": {
+       "kinds": [
+        {
+         "value": "show",
+         "quote": "xem nghệ nhân thật làm nghề"
+        },
+        {
+         "value": "sightseeing",
+         "quote": "xem nghệ nhân thật làm nghề"
+        }
+       ],
+       "avoid_kinds": [
+        {
+         "value": "hands_on",
+         "quote": "không cần tự làm"
+        }
+       ],
+       "storytelling": {
+        "value": true,
+        "quote": "nghe kể chuyện nghề"
+       }
+      }
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V9",
+   "group": "soft",
+   "note": "Bước 4 V9 (jade sửa): nửa ngày → xưởng ≤120 phút",
+   "turns": [
+    {
+     "user": "đi nửa ngày thôi, chiều phải về sớm",
+     "expect": {
+      "cards": {
+       "min": 3,
+       "top_max_minutes": 120
+      },
+      "follow_up_match": "bao nhiêu người|ngày nào|nghề nào"
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V10",
+   "group": "soft",
+   "note": "Bước 4 V10: ngân sách eo hẹp, tự tay làm",
+   "turns": [
+    {
+     "user": "ngân sách eo hẹp nhưng vẫn muốn trải nghiệm tự tay",
+     "expect": {
+      "cards": {
+       "min": 3,
+       "top_categories": [
+        "Workshop/Hands-on"
+       ],
+       "top_max_price": 200000
+      },
+      "text_match": "tiết kiệm"
+     },
+     "model": {
+      "soft": {
+       "price_level": {
+        "value": "cheap",
+        "quote": "ngân sách eo hẹp"
+       },
+       "kinds": [
+        {
+         "value": "hands_on",
+         "quote": "trải nghiệm tự tay"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
+  },
+  {
+   "id": "V11",
+   "group": "soft",
+   "note": "Bước 4 V11: không có ý cụ thể",
+   "turns": [
+    {
+     "user": "cho t xem mấy cái hay hay",
+     "expect": {
+      "cards": {
+       "min": 3,
+       "top_distinct_crafts": true
+      },
+      "follow_up_match": "nghề nào|bao nhiêu người"
+     }
+    }
+   ],
+   "source": "bước 1 jade duyệt 16/12",
+   "now": "2026-12-15T03:00:00Z"
   }
  ]
 }

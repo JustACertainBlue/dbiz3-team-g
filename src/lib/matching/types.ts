@@ -70,7 +70,19 @@ export const TourPreferenceProfileSchema = z.object({
   matching_attributes: z.array(z.any()).default([]),
   inferred_preferences: z.array(z.any()).optional().default([]),
   preference_weights: z.record(z.number()),
-  ranking_preferences: z.object({ cheapest: z.boolean().optional(), nearest: z.boolean().optional(), same_craft_only: z.boolean().optional() }).optional(),
+  ranking_preferences: z.object({ cheapest: z.boolean().optional(), nearest: z.boolean().optional(), same_craft_only: z.boolean().optional(),
+    // AI matching v2 step 4: soft ideas that only re-order the cards (src/lib/ait/v2/soft.ts).
+    soft: z.object({
+      max_price: z.number().optional(),
+      categories: z.array(z.string()).optional(),
+      avoid_categories: z.array(z.string()).optional(),
+      storytelling: z.boolean().optional(),
+      take_home: z.boolean().optional(),
+      max_minutes: z.number().optional(),
+      diverse_crafts: z.boolean().optional(),
+      cheap_first: z.boolean().optional(),
+    }).optional(),
+  }).optional(),
 })
 
 export type MessageText = z.infer<typeof MessageTextSchema>

@@ -60,3 +60,20 @@ describe('v2 parseTurn — cues', () => {
   it('lựa chọn is not silk', () => expect(p('có lựa chọn nào khác').crafts).toEqual([]))
   it('bao gồm is not pottery', () => expect(p('giá bao gồm gì').crafts).toEqual([]))
 })
+
+describe('v2 parseTurn — step 4 fixes', () => {
+  const at = new Date('2026-12-15T03:00:00Z')
+  it('"một" is not "mốt"', () => {
+    expect(parseTurn('team công ty 30 người, làm chung một sản phẩm', at).date).toBeUndefined()
+    expect(parseTurn('ngày mốt đi làm gốm', at).date).toBe('2026-12-17')
+  })
+  it('a list after a removal word is removed whole', () => {
+    expect(parseTurn('tìm gì đó độc lạ, không phải gốm lụa phổ biến', at)).toMatchObject({ crafts: [], removeCrafts: ['pottery', 'silk'] })
+    expect(parseTurn('không muốn gốm và lụa', at)).toMatchObject({ crafts: [], removeCrafts: ['pottery', 'silk'] })
+    expect(parseTurn('không phải gốm mà là lụa', at)).toMatchObject({ crafts: ['silk'], removeCrafts: ['pottery'] })
+  })
+  it('"nghe kể chuyện nghề" is not out of scope; "kể chuyện cười" still is', () => {
+    expect(parseTurn('muốn nghe kể chuyện nghề, không cần tự làm', at).cues.outOfScope).toBe(false)
+    expect(parseTurn('kể chuyện cười đi', at).cues.outOfScope).toBe(true)
+  })
+})

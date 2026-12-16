@@ -1,17 +1,30 @@
-// AI matching v2 — milestone 7: after the cards are on screen, the model rewrites the short template intro as one or two
-// natural sentences, from the same facts the reasons use (cards first, AI after). The text is checked before it is
-// shown: no booking claim or leak, no money amount, number or place that is not in the facts, no question (the follow-up
-// question stays the machine's), at most 280 characters. Anything that fails keeps the template intro.
+// AI matching v2 — milestone 7, widened in step 4 (jade 16/12, "Flash hiểu ý, Hydrogen viết"): after the cards are on
+// screen, the writing model (GEMINI_WRITE_MODEL, e.g. Hydrogen) rewrites the short template intro as one or two natural
+// sentences and adds one line after the cards. The facts are the cards, the catalog rows behind them and the customer's
+// soft ideas (with the words they came from). Step 4 Q2: while the machine still asks for the group size or the date,
+// the line after the cards is a suggestion, never a question; when every criterion is known it may be one open question.
+// Every text is checked before it is shown (no booking claim or leak, no amount, number or place outside the facts, no
+// superlative the data cannot back). Anything that fails keeps the template.
 import { ConversationalAiService } from '@/lib/ai/llm-service'
 import { postCheckReply, hasUnknownAmount } from '@/lib/ai/postcheck'
 import type { ReasonJob } from '@/lib/matching/recommendation-service'
 import { fold } from './normalize'
+import { loadExperiences } from '@/lib/db/seed-loader'
+import type { SoftPrefs } from './soft'
 
-export const INTRO_PROMPT_VERSION = 'v2-intro-2026-12-16'
+export const INTRO_PROMPT_VERSION = 'v2-write-2026-12-16'
 
-const SYSTEM = `Bạn là trợ lý tư vấn tour làng nghề Hà Nội cho công ty lữ hành. Viết 1-2 câu tiếng Việt tự nhiên, thân thiện, xưng "mình", gọi khách là "bạn", để giới thiệu các xưởng vừa được gợi ý.
-Chỉ dùng thông tin trong JSON. Không bịa tên, giá, con số, địa điểm. Không hỏi lại khách. Không nói đã đặt chỗ hay đã xác nhận.
-Trả về JSON: {"intro":"..."}`
+const SYSTEM = `Bạn là trợ lý tư vấn tour làng nghề Hà Nội cho công ty lữ hành. Xưng "mình", gọi khách là "bạn", tiếng Việt tự nhiên, thân thiện.
+Bạn nhận JSON gồm yêu cầu của khách, các mong muốn mềm (kèm câu chữ khách đã nói) và các xưởng vừa hiện trên thẻ (kèm mô tả).
+Viết:
+- "intro": 1-2 câu mở đầu nói mình đã hiểu khách muốn gì (nhắc các mong muốn mềm nếu có) và vì sao các xưởng này hợp. Không hỏi lại khách.
+- "note": 1 câu sau thẻ. Nếu "may_ask" = false thì là một gợi ý hữu ích, KHÔNG phải câu hỏi (vd gợi ý ghép thêm hoạt động có trong danh sách xưởng, chia nhóm khi đoàn đông hơn sức chứa, hỏi xưởng về chỗ ngồi hay độ tuổi phù hợp). Nếu "may_ask" = true thì là đúng một câu hỏi gợi mở dựa trên các xưởng này. Không có gì hữu ích thì để "".
+Chỉ dùng thông tin trong JSON. Không bịa tên, giá, con số, địa điểm, cảnh vật. Không dùng so sánh nhất (đẹp nhất, độc đáo nhất, duy nhất…) nếu dữ liệu không có.
+Nếu khách muốn chụp ảnh: không khẳng định "cảnh đẹp"; có thể nói không gian làng nghề khác cảnh thiên nhiên nhưng có nét riêng hợp để chụp ảnh, chỉ dựa trên mô tả xưởng (khu phơi, khung cửi, bàn xoay…).
+Không nói đã đặt chỗ hay đã xác nhận.
+Trả về JSON: {"intro":"...","note":"..."}`
+
+const SUPERLATIVE = /(?:đẹp|hay|độc đáo|độc lạ|lạ|nổi tiếng|tuyệt|đặc sắc|chuẩn|xịn) nhất|duy nhất|cảnh đẹp|view đẹp|tuyệt đẹp/iu
 
 /** Every number written anywhere in the facts and requirements (prices, group size, counts, dates). */
 function knownNumbers(value: unknown, out: number[] = []): number[] {
@@ -23,12 +36,28 @@ function knownNumbers(value: unknown, out: number[] = []): number[] {
 }
 
 /** Why an intro is refused, or undefined when it may be shown. */
-export function introProblem(intro: string, job: Pick<ReasonJob, 'requirements' | 'experiences'>, extraFacts: unknown = {}): string | undefined {
+export function introProblem(intro: string, job: Pick<ReasonJob, 'requirements' | 'experiences'>, extraFacts: unknown = {}, limit = 320): string | undefined {
   const text = intro.trim()
   if (text.length < 10) return 'empty'
-  if (text.length > 280) return 'too_long'
+  if (text.length > limit) return 'too_long'
   if (/[?？]/.test(text)) return 'question'
+  return factProblem(text, job, extraFacts)
+}
+
+/** Why the line after the cards is refused (step 4 Q2: a question only when the machine asks nothing). */
+export function noteProblem(note: string, mayAsk: boolean, job: Pick<ReasonJob, 'requirements' | 'experiences'>, extraFacts: unknown = {}): string | undefined {
+  const text = note.trim()
+  if (text.length < 10) return 'empty'
+  if (text.length > 240) return 'too_long'
+  const marks = (text.match(/[?？]/g) ?? []).length
+  if (!mayAsk && marks > 0) return 'question'
+  if (mayAsk && (marks > 1 || (marks === 1 && !/[?？]\s*$/.test(text)))) return 'two_questions'
+  return factProblem(text, job, extraFacts)
+}
+
+function factProblem(text: string, job: Pick<ReasonJob, 'requirements' | 'experiences'>, extraFacts: unknown): string | undefined {
   if (!postCheckReply(text).ok) return 'unsafe'
+  if (SUPERLATIVE.test(text)) return 'superlative'
   const known = knownNumbers([job.requirements, job.experiences, extraFacts, job.experiences.length])
   if (hasUnknownAmount(text, known)) return 'unknown_amount'
   const knownFolded = new Set(known.map(n => String(Math.round(n))))
@@ -44,25 +73,62 @@ export function introProblem(intro: string, job: Pick<ReasonJob, 'requirements' 
   return undefined
 }
 
-/** The natural intro, or undefined when the model is off, slow, or its text fails a check. */
-export async function writeIntro(job: ReasonJob, templateIntro: string): Promise<{ intro?: string; problem?: string; model?: string }> {
+export interface WriteContext {
+  /** The machine's follow-up question on screen ("Đoàn mình có bao nhiêu người?"); none = the writer may ask one. */
+  followUp?: string
+  soft?: SoftPrefs
+  groupSize?: number
+}
+
+const SOFT_LABEL: Record<string, string> = {
+  price_level: 'mức chi phí', kinds: 'kiểu trải nghiệm', avoid_kinds: 'kiểu không muốn', storytelling: 'muốn nghe kể chuyện nghề',
+  take_home: 'muốn có sản phẩm mang về', max_minutes: 'thời lượng tối đa (phút)', photo: 'muốn chụp ảnh', culture: 'muốn tìm hiểu văn hoá',
+}
+
+/** The natural intro and the line after the cards; each is undefined when the model is off, slow, or its text fails a check. */
+export async function writeIntro(job: ReasonJob, templateIntro: string, context: WriteContext = {}): Promise<{ intro?: string; note?: string; problem?: string; noteProblem?: string; model?: string }> {
   if (!ConversationalAiService.isConfigured() || job.experiences.length === 0) return { problem: 'no_model' }
-  const attempt = Number(process.env.AIT_V2_INTRO_MS) > 0 ? Number(process.env.AIT_V2_INTRO_MS) : 5000
+  const attempt = Number(process.env.AIT_V2_INTRO_MS) > 0 ? Number(process.env.AIT_V2_INTRO_MS) : 6000
+  const rows = new Map((await loadExperiences()).map(row => [row.experience_id, row]))
+  const cards = job.experiences.slice(0, 5).map(item => {
+    const row = rows.get(item.experience_id) as Record<string, any> | undefined
+    return { ...item.facts, ...(row ? { category: row.category, duration_minutes: row.duration_minutes, description: String(row.description ?? '').slice(0, 280) } : {}) }
+  })
+  const handsOnMax = Math.max(0, ...[...rows.values()].filter(row => row.category === 'Workshop/Hands-on').map(row => Number(row.max_participants) || 0))
+  const soft = context.soft
+    ? Object.fromEntries(Object.entries(context.soft).filter(([key]) => key !== 'quotes').map(([key, value]) => [SOFT_LABEL[key] ?? key, value]))
+    : undefined
+  const mayAsk = !context.followUp
   const input = {
     yeu_cau: job.requirements,
+    ...(context.groupSize ? { so_khach: context.groupSize } : {}),
+    ...(soft ? { mong_muon_mem: soft, cau_chu_cua_khach: context.soft?.quotes ?? [] } : {}),
     loi_dan_mau: templateIntro,
-    xuong: job.experiences.slice(0, 5).map(item => item.facts),
+    ...(context.followUp ? { cau_hoi_cua_may: context.followUp } : {}),
+    may_ask: mayAsk,
+    suc_chua_toi_da_xuong_tu_tay_lam: handsOnMax || undefined,
+    xuong: cards,
   }
-  const result = await ConversationalAiService.runJsonCall(SYSTEM, JSON.stringify(input), { timeout_ms: attempt, deadline_at: Date.now() + attempt, max_tokens: 220 })
+  const result = await ConversationalAiService.runJsonCall(SYSTEM, JSON.stringify(input), { timeout_ms: attempt, deadline_at: Date.now() + attempt, max_tokens: 400 }, 'write')
   if (!result) return { problem: 'no_answer' }
-  let intro: unknown
+  let parsed: { intro?: unknown; note?: unknown }
   try {
     const start = result.text.indexOf('{')
-    intro = JSON.parse(result.text.slice(start, result.text.lastIndexOf('}') + 1)).intro
+    parsed = JSON.parse(result.text.slice(start, result.text.lastIndexOf('}') + 1))
   } catch {
     return { problem: 'bad_json', model: result.modelUsed }
   }
-  if (typeof intro !== 'string') return { problem: 'bad_json', model: result.modelUsed }
-  const problem = introProblem(intro, job, { templateIntro })
-  return problem ? { problem, model: result.modelUsed } : { intro: intro.trim(), model: result.modelUsed }
+  const extra = { templateIntro, cards, handsOnMax, groupSize: context.groupSize, groups: context.groupSize && handsOnMax ? Math.ceil(context.groupSize / handsOnMax) : undefined }
+  const out: { intro?: string; note?: string; problem?: string; noteProblem?: string; model?: string } = { model: result.modelUsed }
+  if (typeof parsed.intro === 'string') {
+    const problem = introProblem(parsed.intro, job, extra)
+    if (problem) out.problem = problem
+    else out.intro = parsed.intro.trim()
+  } else out.problem = 'bad_json'
+  if (typeof parsed.note === 'string' && parsed.note.trim()) {
+    const problem = noteProblem(parsed.note, mayAsk, job, extra)
+    if (problem) out.noteProblem = problem
+    else out.note = parsed.note.trim()
+  }
+  return out
 }

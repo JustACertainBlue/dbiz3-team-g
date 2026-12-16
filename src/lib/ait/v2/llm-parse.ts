@@ -8,8 +8,9 @@ import type { ParsedTurn } from './parse'
 import { parseTurn } from './parse'
 import { fold } from './normalize'
 import * as L from './lexicon'
+import { softFromModel, type SoftPrefs } from './soft'
 
-export const LLM_PARSE_PROMPT_VERSION = 'v2-parse-2026-12-16'
+export const LLM_PARSE_PROMPT_VERSION = 'v2-parse-soft-2026-12-16'
 
 const CRAFTS = L.CRAFT_PHRASES.map(entry => entry.craft)
 const PICKUPS = L.PICKUP_ALIASES.map(entry => entry.name)
@@ -24,7 +25,21 @@ JSON:
  "budget":{"amount_vnd":0,"scope":"per_person|total","quote":"..."}|null,
  "date":{"iso":"YYYY-MM-DD","quote":"..."}|null,
  "pickup":{"value":"${PICKUPS.join('|')}","quote":"..."}|null,
- "audience":{"value":"${AUDIENCES.join('|')}","quote":"..."}|null}`
+ "audience":{"value":"${AUDIENCES.join('|')}","quote":"..."}|null,
+ "soft":{
+  "price_level":{"value":"cheap|moderate","quote":"..."}|null,
+  "kinds":[{"value":"hands_on|sightseeing|combo|show","quote":"..."}],
+  "avoid_kinds":[{"value":"hands_on|sightseeing|combo|show","quote":"..."}],
+  "storytelling":{"value":true,"quote":"..."}|null,
+  "take_home":{"value":true,"quote":"..."}|null,
+  "max_minutes":{"value":90,"quote":"..."}|null,
+  "photo":{"value":true,"quote":"..."}|null,
+  "culture":{"value":true,"quote":"..."}|null}}
+"soft" là mong muốn mềm (chỉ để xếp hạng): price_level cheap = tiết kiệm/eo hẹp, moderate = vừa phải/sương sương/không quá đắt;
+kinds: hands_on = tự tay làm, sightseeing = đi tham quan xưởng, combo = tham quan + làm, show = xem biểu diễn/nghe nghệ nhân kể;
+avoid_kinds: kiểu khách không muốn (vd "không cần tự làm" → hands_on; "không đứng lâu, không leo trèo" → sightseeing vì phải đi bộ nhiều);
+storytelling = muốn nghe kể chuyện nghề/hiểu văn hoá; take_home = muốn có sản phẩm mang về; max_minutes: "nửa ngày" = 120, "nhẹ nhàng/ngắn" = 90;
+photo = muốn chụp ảnh; culture = muốn tìm hiểu/đắm chìm văn hoá. Không có thì để null hoặc [].`
 
 interface Quoted<T> { value?: T; quote?: unknown }
 
@@ -93,18 +108,22 @@ export function applyModelValues(p: ParsedTurn, raw: Record<string, unknown>, me
 }
 
 /** Asks the model to read a message the rules did not understand. Null when the model is off, slow or wrong. */
-export async function modelParse(message: string, state: AitConversationState, now: Date): Promise<{ parsed: ParsedTurn; accepted: number; dropped: number; model: string } | null> {
+export async function modelParse(
+  message: string, state: AitConversationState, now: Date, capMs = 4000,
+): Promise<{ parsed: ParsedTurn; accepted: number; dropped: number; model: string; soft: SoftPrefs } | null> {
   if (!ConversationalAiService.isConfigured()) return null
-  const attempt = Number(process.env.AIT_V2_PARSE_MS) > 0 ? Number(process.env.AIT_V2_PARSE_MS) : 4000
+  const attempt = Number(process.env.AIT_V2_PARSE_MS) > 0 ? Number(process.env.AIT_V2_PARSE_MS) : capMs
   const known = {
     today: now.toISOString().slice(0, 10),
     crafts: state.crafts ?? [],
     group_size: state.group_size ?? null,
     date: state.date ?? null,
   }
-  const result = await ConversationalAiService.runJsonCall(SYSTEM, JSON.stringify({ known, message }), { timeout_ms: attempt, deadline_at: Date.now() + attempt, max_tokens: 400 })
+  const result = await ConversationalAiService.runJsonCall(SYSTEM, JSON.stringify({ known, message }), { timeout_ms: attempt, deadline_at: Date.now() + attempt, max_tokens: 600 }, 'parse')
   if (!result) return null
   const raw = json(result.text)
   if (!raw) return null
-  return { ...applyModelValues(parseTurn(message, now), raw, message), model: result.modelUsed }
+  const values = applyModelValues(parseTurn(message, now), raw, message)
+  const soft = softFromModel(raw.soft, message)
+  return { ...values, accepted: values.accepted + soft.accepted, dropped: values.dropped + soft.dropped, model: result.modelUsed, soft: soft.soft }
 }

@@ -5,6 +5,7 @@ import { craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
 import type { BudgetScope } from './budget'
 import { AUDIENCES, EXPERIENCE_KINDS, PURPOSES, categoriesForKinds, type Audience, type ExperienceKind, type Purpose } from './intent-profile'
 import { splitSentences } from '@/lib/ai/sentences'
+import { cleanSoft, hasSoft, type SoftPrefs } from './v2/soft'
 
 export interface AitConversationState {
   craft?: string
@@ -58,6 +59,8 @@ export interface AitConversationState {
   group_size_guessed?: boolean
   /** AI matching v2: each criterion's value before its last change, for "quay lại", "như cũ". */
   previous_values?: { crafts?: string[]; villages?: string[]; group_size?: number; budget_per_person?: number; date?: string; origin?: string; audience?: Audience; ranking?: { nearest?: boolean; cheapest?: boolean } }
+  /** AI matching v2 step 4: soft ideas from vague messages (rank only, never hide). See src/lib/ait/v2/soft.ts. */
+  soft_prefs?: SoftPrefs
   turn_count: number
   slots: Partial<Record<ConversationSlotName, ConversationSlot>>
   turn_history: Array<{ turn: number; slots: Partial<Record<ConversationSlotName, ConversationSlot>> }>
@@ -332,6 +335,10 @@ export function normalizeConversationState(value: unknown): AitConversationState
     state.pending_field = raw.pending_field as AitConversationState['pending_field']
   }
   if (raw.group_size_guessed === true) state.group_size_guessed = true
+  if (raw.soft_prefs && typeof raw.soft_prefs === 'object' && !Array.isArray(raw.soft_prefs)) {
+    const soft = cleanSoft(raw.soft_prefs)
+    if (hasSoft(soft)) state.soft_prefs = soft
+  }
   if (raw.previous_values && typeof raw.previous_values === 'object' && !Array.isArray(raw.previous_values)) {
     state.previous_values = JSON.parse(JSON.stringify(raw.previous_values)) as AitConversationState['previous_values']
   }

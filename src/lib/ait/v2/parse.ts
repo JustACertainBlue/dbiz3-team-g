@@ -102,7 +102,7 @@ function phraseHits(n: string, phrases: readonly string[]): Array<{ phrase: stri
   return hits
 }
 
-const NEGATED_BEFORE = /(?:(?:bo|khong can|khong muon|khong thich|khoi|tru|bot|loai)\s+(?:di\s+|lam\s+|xem\s+|nghe\s+|lang\s+|lua chon\s+)?|\bkhong\s+(?:(?:di|lam|xem|hoc)\s+)?(?:lang\s+)?)$/
+const NEGATED_BEFORE = /(?:(?:bo|khong can|khong muon|khong thich|khong phai|khoi|tru|bot|loai)\s+(?:di\s+|lam\s+|xem\s+|nghe\s+|lang\s+|lua chon\s+)?|\bkhong\s+(?:(?:di|lam|xem|hoc)\s+)?(?:lang\s+)?)$/
 
 /** Crafts named in the message, with their position, and those named right after a removal word. */
 function readCrafts(n: string, raw: string) {
@@ -120,7 +120,14 @@ function readCrafts(n: string, raw: string) {
     }
   }
   // Drop a short hit inside a longer one at the same place ("lua" inside "det lua").
-  return found.filter(a => !found.some(b => b !== a && b.index <= a.index && b.index + b.length >= a.index + a.length && b.length > a.length))
+  const kept = found.filter(a => !found.some(b => b !== a && b.index <= a.index && b.index + b.length >= a.index + a.length && b.length > a.length))
+  // A list after a removal word is removed whole ("không phải gốm lụa", "không muốn gốm và lụa") (step 4, V6).
+  kept.sort((a, b) => a.index - b.index)
+  for (let i = 1; i < kept.length; i += 1) {
+    const prev = kept[i - 1]
+    if (prev.removed && /^\s*(?:,\s*)?(?:va|hay|hoac|voi|lan|cung)?\s*$/.test(n.slice(prev.index + prev.length, kept[i].index))) kept[i].removed = true
+  }
+  return kept
 }
 
 function readVillages(n: string) {
@@ -179,7 +186,7 @@ function readBudget(n: string): ParsedTurn['budget'] | undefined {
 
 const WEEKDAY_INDEX: Record<string, number> = { 'thu 2': 1, 'thu 3': 2, 'thu 4': 3, 'thu 5': 4, 'thu 6': 5, 'thu 7': 6, 'chu nhat': 0 }
 
-function readDate(n: string, now: Date): { date?: string; shift?: number; vague?: string; any?: boolean } {
+function readDate(n: string, now: Date, raw = ''): { date?: string; shift?: number; vague?: string; any?: boolean } {
   const today = hanoiTodayInfo(now)
   const iso = today.isoDate
   const [ty, tm, td] = iso.split('-').map(Number)
@@ -212,7 +219,8 @@ function readDate(n: string, now: Date): { date?: string; shift?: number; vague?
   }
   if (/\b(?:hom nay)\b/.test(n)) return { date: iso }
   if (/\b(?:ngay mai|mai)\b/.test(n) && !/\bmai\s*(?:tre|chau)\b/.test(n)) return { date: addDays(iso, 1) }
-  if (/\b(?:ngay kia|mot)\b/.test(n)) return { date: addDays(iso, 2) }
+  // "mốt" (the day after tomorrow) only with its accent: "một" (one) folds to the same word ("làm chung một sản phẩm").
+  if (/\bngay kia\b/.test(n) || (/\bmot\b/.test(n) && /(?:^|[^\p{L}])mốt(?![\p{L}])/iu.test(raw))) return { date: addDays(iso, 2) }
   if (/\b(?:noel|giang sinh)\b/.test(n)) return { date: upcoming(24, 12) }
   if (/\b(?:tet duong|tet duong lich|nam moi|1 thang 1)\b/.test(n)) return { date: upcoming(1, 1) }
   const nextWeek = /\btuan (?:sau|toi)\b/.test(n)
@@ -281,7 +289,7 @@ export function parseTurn(text: string, now: Date): ParsedTurn {
 
   const group = readGroup(n)
   const budget = readBudget(n)
-  const date = readDate(n, now)
+  const date = readDate(n, now, raw)
   const origin = readOrigin(n)
   const who = readAudience(n)
   let kinds = who.kinds
@@ -333,7 +341,8 @@ export function parseTurn(text: string, now: Date): ParsedTurn {
       knowledge: /\b(?:co gi dac biet|dac biet|noi tieng|lich su|nguon goc|y nghia|la gi)\b/.test(n),
       cardQuestion: /\b(?:cai|xuong|cho|the) (?:thu (?:nhat|hai|ba|\d)|dau tien|do|nay|kia)\b/.test(n),
       platform: has(L.PLATFORM_TOPICS),
-      outOfScope: has(L.OUT_OF_SCOPE),
+      // "nghe kể chuyện nghề" is about the craft, not a request to tell a story (step 4, V8).
+      outOfScope: hasPhrase(n.replace(/\bke chuyen (?:ve )?(?:nghe|lang|lang nghe)\b/g, ' '), L.OUT_OF_SCOPE),
       injection: has(L.INJECTION),
       agree: /^(?:ok|duoc|u|uh|vang|dung roi|chuan|chot|ok luon|duoc roi)(?: nhe| nha| luon)?\.?$/.test(n),
       search: has(L.SEARCH_WORDS),

@@ -13,6 +13,9 @@ export interface CompatProviderSpec {
   keyEnv: string
   modelEnv: string
   defaultModel: string
+  /** Step 4 (jade 16/12): a model per job. "parse" reads vague messages fast (Flash); "write" writes the text after the
+   * cards (Hydrogen). Unset → parse keeps the default model, write uses modelEnv. */
+  roleModelEnv?: { parse: string; write: string }
   /** Extra body fields for reasoning models, so the JSON answer is not cut off by thinking tokens. */
   reasoning?: (model: string) => Record<string, unknown> | undefined
 }
@@ -24,9 +27,13 @@ export const COMPAT_PROVIDERS: CompatProviderSpec[] = [
     keyEnv: 'GEMINI_API_KEY',
     modelEnv: 'GEMINI_MODEL',
     defaultModel: 'gemini-3.8-flash',
+    roleModelEnv: { parse: 'GEMINI_PARSE_MODEL', write: 'GEMINI_WRITE_MODEL' },
     reasoning: () => ({ reasoning_effort: 'low' }),
   },
 ]
+
+export type ModelRole = 'parse' | 'write'
+type ChatOptions = { model?: string; temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat; role?: ModelRole } & CallBudget
 
 const clean = (value: string | undefined) => value?.trim().replace(/^["']|["']$/g, '').trim() || undefined
 
@@ -35,18 +42,24 @@ export class OpenAiCompatClient {
 
   get apiKey(): string | undefined { return clean(process.env[this.spec.keyEnv]) }
   get model(): string { return clean(process.env[this.spec.modelEnv]) ?? this.spec.defaultModel }
+  modelFor(role?: ModelRole): string {
+    if (role === 'parse' && this.spec.roleModelEnv) return clean(process.env[this.spec.roleModelEnv.parse]) ?? this.spec.defaultModel
+    if (role === 'write' && this.spec.roleModelEnv) return clean(process.env[this.spec.roleModelEnv.write]) ?? this.model
+    return this.model
+  }
   isConfigured(): boolean { return Boolean(this.apiKey) }
 
-  private async post(messages: CloudflareChatMessage[], options: ({ temperature?: number; max_tokens?: number } & CallBudget) | undefined, format: LlmResponseFormat | undefined) {
+  private async post(messages: CloudflareChatMessage[], options: ChatOptions | undefined, format: LlmResponseFormat | undefined) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), attemptTimeoutMs(this.timeoutDefaultMs, options))
-    const reasoning = this.spec.reasoning?.(this.model)
+    const model = this.modelFor(options?.role)
+    const reasoning = this.spec.reasoning?.(model)
     try {
       const response = await fetch(this.spec.url, {
         method: 'POST',
         headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: this.model,
+          model,
           messages,
           temperature: options?.temperature ?? 0.3,
           // Thinking tokens count against the limit: leave room for the JSON answer.
@@ -62,11 +75,9 @@ export class OpenAiCompatClient {
     }
   }
 
-  async runChat(
-    messages: CloudflareChatMessage[],
-    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat } & CallBudget,
-  ): Promise<CloudflareAiResponse> {
+  async runChat(messages: CloudflareChatMessage[], options?: ChatOptions): Promise<CloudflareAiResponse> {
     const name = this.spec.name
+    const model = this.modelFor(options?.role)
     if (!this.isConfigured()) return { success: false, isQuotaExhausted: false, isNetworkError: false, error: `${name} not configured` }
     if (budgetExhausted(this.timeoutDefaultMs, options)) return { success: false, isQuotaExhausted: false, isNetworkError: true, error: 'AIT call budget used up' }
     // Plain JSON mode everywhere (the prompts already describe the JSON); a strict schema is not portable across providers.
@@ -79,17 +90,17 @@ export class OpenAiCompatClient {
         result = await this.post(messages, options, format)
       }
       if (!result.ok) {
-        return { success: false, status: result.status, isQuotaExhausted: result.status === 429, isNetworkError: false, error: `${name} API error (${result.status})`, modelUsed: this.model }
+        return { success: false, status: result.status, isQuotaExhausted: result.status === 429, isNetworkError: false, error: `${name} API error (${result.status})`, modelUsed: model }
       }
       const parsed = JSON.parse(result.bodyText)
       const choice = parsed.choices?.[0]
       const text = typeof choice?.message?.content === 'string' ? choice.message.content : ''
       if (!text.trim() || choice?.finish_reason === 'length') {
-        return { success: false, isQuotaExhausted: false, isNetworkError: false, error: `${name} returned empty or truncated content`, modelUsed: this.model }
+        return { success: false, isQuotaExhausted: false, isNetworkError: false, error: `${name} returned empty or truncated content`, modelUsed: model }
       }
-      return { success: true, text, rawResponse: parsed, isQuotaExhausted: false, isNetworkError: false, modelUsed: `${name}:${parsed.model || this.model}` }
+      return { success: true, text, rawResponse: parsed, isQuotaExhausted: false, isNetworkError: false, modelUsed: `${name}:${parsed.model || model}` }
     } catch (error: any) {
-      return { success: false, isQuotaExhausted: false, isNetworkError: true, error: error?.name === 'AbortError' ? `${name} timed out` : `${name} network error`, modelUsed: this.model }
+      return { success: false, isQuotaExhausted: false, isNetworkError: true, error: error?.name === 'AbortError' ? `${name} timed out` : `${name} network error`, modelUsed: model }
     }
   }
 }
@@ -107,10 +118,7 @@ export class PriorityChainClient {
     return this.first.some(client => client.isConfigured()) || this.cloudflare.isConfigured()
   }
 
-  async runChat(
-    messages: CloudflareChatMessage[],
-    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat } & CallBudget,
-  ): Promise<CloudflareAiResponse> {
+  async runChat(messages: CloudflareChatMessage[], options?: ChatOptions): Promise<CloudflareAiResponse> {
     if (!options?.model) {
       for (const client of this.first) {
         if (!client.isConfigured()) continue
@@ -118,7 +126,7 @@ export class PriorityChainClient {
         const response = await client.runChat(messages, options)
         logger.info('[AIT] provider attempt completed', {
           provider: client.spec.name,
-          model: client.model,
+          model: client.modelFor(options?.role),
           status: response.status,
           duration_ms: Math.round(performance.now() - startedAt),
           outcome: response.success ? 'response' : response.isQuotaExhausted ? 'quota' : 'unusable',
@@ -127,7 +135,8 @@ export class PriorityChainClient {
       }
     }
     if (!this.cloudflare.isConfigured()) return { success: false, isQuotaExhausted: false, isNetworkError: false, error: 'no provider answered' }
-    return this.cloudflare.runChat(messages, options)
+    const { role: _role, ...cloudflareOptions } = options ?? {}
+    return this.cloudflare.runChat(messages, cloudflareOptions)
   }
 }
 

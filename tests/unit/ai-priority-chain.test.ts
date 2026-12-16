@@ -56,3 +56,28 @@ describe('free provider chain: Gemini → Cloudflare', () => {
     expect(bodies[1].response_format).toBeUndefined()
   })
 })
+
+describe('one model per job (step 4): Flash reads, Hydrogen writes', () => {
+  const ROLE_KEYS = ['GEMINI_MODEL', 'GEMINI_PARSE_MODEL', 'GEMINI_WRITE_MODEL'] as const
+  const kept = Object.fromEntries(ROLE_KEYS.map(key => [key, process.env[key]]))
+  afterEach(() => { for (const key of ROLE_KEYS) { if (kept[key] === undefined) delete process.env[key]; else process.env[key] = kept[key] } })
+
+  it('picks the model by role', async () => {
+    process.env.GEMINI_API_KEY = 'k'
+    process.env.GEMINI_MODEL = 'gemini-4-hydrogen'
+    delete process.env.GEMINI_PARSE_MODEL
+    delete process.env.GEMINI_WRITE_MODEL
+    const client = new OpenAiCompatClient(COMPAT_PROVIDERS[0])
+    expect(client.modelFor('parse')).toBe('gemini-3.8-flash')
+    expect(client.modelFor('write')).toBe('gemini-4-hydrogen')
+    process.env.GEMINI_PARSE_MODEL = 'flash-x'
+    process.env.GEMINI_WRITE_MODEL = 'hydro-y'
+    expect(client.modelFor('parse')).toBe('flash-x')
+    expect(client.modelFor('write')).toBe('hydro-y')
+    const bodies: any[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => { bodies.push(JSON.parse(init.body)); return ok('{}') }))
+    const cf = cloudflare()
+    await chain(cf).runChat(msgs, { role: 'write' } as any)
+    expect(bodies[0].model).toBe('hydro-y')
+  })
+})

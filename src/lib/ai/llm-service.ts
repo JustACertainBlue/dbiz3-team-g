@@ -1,7 +1,7 @@
 import { CloudflareAiClient, type CloudflareChatMessage } from './cloudflare-client'
 import { OpenRouterClient } from './openrouter-client'
 import { GroqClient } from './groq-client'
-import { priorityChain } from './openai-compat-client'
+import { priorityChain, type ModelRole } from './openai-compat-client'
 import { QuotaManager, type QuotaStatus } from './quota-manager'
 import {
   buildSystemPrompt,
@@ -239,12 +239,14 @@ export class ConversationalAiService {
     system: string,
     user: string,
     budget: CallBudget & { max_tokens?: number },
+    role?: ModelRole,
   ): Promise<{ text: string; modelUsed: string } | null> {
     const messages: CloudflareChatMessage[] = [{ role: 'system', content: system }, { role: 'user', content: user }]
     const options = { response_format: { type: 'json_object' as const }, ...budget }
     if (this.client.isConfigured()) {
       try {
-        const response = await this.client.runChat(messages, options)
+        // The role picks the Gemini model (Flash reads, Hydrogen writes); other providers ignore it.
+        const response = await this.client.runChat(messages, { ...options, ...(role ? { role } : {}) } as typeof options)
         if (response.success && response.text) return { text: response.text, modelUsed: `cloudflare:${response.modelUsed || 'default'}` }
       } catch {
         // falls through to the next provider
@@ -274,7 +276,9 @@ export class ConversationalAiService {
       let response: { success: boolean; text?: string } = { success: false }
       if (this.client.isConfigured()) {
         try {
-          response = await this.client.runChat(reasonMessages, jsonMode)
+          // AI matching v2 (step 4): "Vì sao hợp" is written by the writing model (GEMINI_WRITE_MODEL, e.g. Hydrogen).
+          const role = process.env.AIT_BRAIN === 'v2' ? { role: 'write' as ModelRole } : {}
+          response = await this.client.runChat(reasonMessages, { ...jsonMode, ...role } as typeof jsonMode)
         } catch {
           response = { success: false }
         }

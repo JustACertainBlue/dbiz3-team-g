@@ -39,14 +39,25 @@ export async function POST(request: Request) {
     }
     // AI matching v2: the natural intro is written in parallel with the reasons, from the same facts (milestone 7).
     const template = typeof body.intro === 'string' ? body.intro.slice(0, 400) : ''
+    // Step 4: the machine's follow-up question on screen decides whether the line after the cards may be a question.
+    const followUp = typeof body.follow_up === 'string' ? body.follow_up.slice(0, 300) : ''
     const [reasons, intro] = await Promise.all([
       runReasonJob(pending.job),
-      brainV2Enabled() && template ? writeIntro(pending.job, template) : Promise.resolve(undefined),
+      brainV2Enabled() && template
+        ? writeIntro(pending.job, template, { followUp: followUp || undefined, soft: state.soft_prefs, groupSize: state.group_size })
+        : Promise.resolve(undefined),
     ])
     const result = Object.fromEntries([...reasons.entries()].filter(([, text]) => text))
     outcome = Object.keys(result).length > 0 ? 'success' : 'empty'
-    if (intro) logger.info('[AIT] v2 intro', { prompt: INTRO_PROMPT_VERSION, model: intro.model ?? 'none', outcome: intro.intro ? 'shown' : intro.problem })
-    return NextResponse.json({ reasons: result, ...(intro?.intro ? { intro: intro.intro } : {}) })
+    if (intro) {
+      logger.info('[AIT] v2 intro', {
+        prompt: INTRO_PROMPT_VERSION,
+        model: intro.model ?? 'none',
+        outcome: intro.intro ? 'shown' : intro.problem,
+        note: intro.note ? 'shown' : intro.noteProblem ?? 'none',
+      })
+    }
+    return NextResponse.json({ reasons: result, ...(intro?.intro ? { intro: intro.intro } : {}), ...(intro?.note ? { follow_note: intro.note } : {}) })
   } catch (error) {
     return errorResponse(error, 'matching')
   } finally {

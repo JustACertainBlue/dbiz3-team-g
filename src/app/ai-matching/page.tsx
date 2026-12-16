@@ -378,7 +378,7 @@ export default function AiMatchingScreen() {
       const jobId = pendingReasonJob(result.body)
       // Only the reply part of the intro is rewritten; the "AI hiểu ngày đi là …" line after it stays as it is.
       const replyLead = intro ? intro.split(' AI hiểu ngày đi là ')[0] : undefined
-      if (id && jobId) void fetchArrivedReasons(id, jobId, assistantId, epoch, replyLead)
+      if (id && jobId) void fetchArrivedReasons(id, jobId, assistantId, epoch, replyLead, followUpText)
     } else {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
@@ -392,20 +392,23 @@ export default function AiMatchingScreen() {
   }
 
   /** Cards are already on screen; the reasons arrive here and fill in the "why" lines. A failure leaves the cards as they are. */
-  const fetchArrivedReasons = async (id: string, jobId: string, assistantId: string, epoch: number, intro?: string) => {
-    const result = await postJsonWithTimeout('/api/ait/matching/reasons', { session_id: id, job_id: jobId, ...(intro ? { intro } : {}) })
+  const fetchArrivedReasons = async (id: string, jobId: string, assistantId: string, epoch: number, intro?: string, followUp?: string) => {
+    const result = await postJsonWithTimeout('/api/ait/matching/reasons', { session_id: id, job_id: jobId, ...(intro ? { intro, ...(followUp ? { follow_up: followUp } : {}) } : {}) })
     if (epoch !== epochRef.current || 'networkError' in result || !result.ok) return
     const reasons = result.body?.reasons
     // AI matching v2: a natural intro written after the cards replaces the short one already on screen.
     const naturalIntro = typeof result.body?.intro === 'string' ? result.body.intro : undefined
+    // Step 4: one line after the cards (a suggestion while the machine still asks, else an open question), shown with the follow-up.
+    const followNote = typeof result.body?.follow_note === 'string' ? result.body.follow_note : undefined
     const hasReasons = Boolean(reasons && typeof reasons === 'object')
-    if (!hasReasons && !naturalIntro) return
+    if (!hasReasons && !naturalIntro && !followNote) return
     setMessages(prev => prev.map(message => message.id === assistantId
       ? {
           ...message,
           ...(naturalIntro && intro && typeof message.text === 'string' && message.text.startsWith(intro)
             ? { text: naturalIntro + message.text.slice(intro.length) }
             : {}),
+          ...(followNote ? { followUpText: [message.followUpText, followNote].filter(Boolean).join(' ') } : {}),
           ...(hasReasons
             ? {
                 recommendations: withArrivedReasons(message.recommendations, reasons),

@@ -16,6 +16,8 @@ def su(**kw):
     d = json.loads(json.dumps(KEEP)); d.update(kw); return d
 SECRET = "không phải địa chỉ|minh họa|\\d+/100|điểm(?! đón| nổi bật)"
 pottery = {"action":"set","crafts":["pottery"],"unsupported_craft":None}
+def Q(value, quote):
+    return {'value': value, 'quote': quote}
 def T(user, expect, model=None):
     t = {'user': user, 'expect': expect}
     if model is not None: t['model'] = model
@@ -130,6 +132,54 @@ STEP1 = [
    T('15', {'crafts': ['conical hat'], 'group_size': 15})]},
  {'id': 'M6-01', 'group': 'input', 'note': 'Mốc 6 (jade 16/12): ít xưởng vừa ngân sách thì hiện thêm xưởng vượt tối đa 20%, có ghi chú', 'turns': [
    T('Làm gốm cho 10 khách dưới 100k', {'crafts': ['pottery'], 'budget_per_person': 100000, 'cards': {'min': 1, 'max_price': 120000}, 'text_match': 'vượt ngân sách'})]},
+ # --- Bước 4 (jade duyệt 16/12): câu chung chung. "model" = câu trả lời mẫu của Flash (tầng code); tầng thật gọi Flash thật.
+ {'id': 'V1', 'group': 'soft', 'note': 'Bước 4 V1: đắm chìm văn hoá, chi phí sương sương', 'turns': [
+   T('cho t các hoạt động nào phù hợp với đoàn du lịch không quá giàu có nhu cầu muốn biết thêm văn hóa, muốn được đắm chìm vào văn hóa nếu được nhưng chi phí sương sương',
+     {'cards': {'min': 3, 'top_distinct_crafts': True, 'top_max_price': 250000, 'top_categories': ['Combo', 'Cultural Show', 'Workshop/Hands-on']},
+      'text_match': 'văn ho[áa].*vừa phải|vừa phải.*văn ho[áa]', 'follow_up_match': 'bao nhiêu người', 'follow_up_not_contain': 'nghề nào'},
+     {'soft': {'price_level': Q('moderate', 'chi phí sương sương'), 'kinds': [Q('combo', 'đắm chìm vào văn hóa'), Q('show', 'đắm chìm vào văn hóa'), Q('hands_on', 'đắm chìm vào văn hóa')],
+               'storytelling': Q(True, 'muốn biết thêm văn hóa'), 'culture': Q(True, 'đắm chìm vào văn hóa')}})]},
+ {'id': 'V2', 'group': 'soft', 'note': 'Bước 4 V2 (jade sửa): người lớn tuổi không đứng lâu → tự tay làm ngồi tại bàn hoặc xem biểu diễn, ngắn', 'turns': [
+   T('đoàn toàn người lớn tuổi, đi nhẹ nhàng thôi, không leo trèo hay đứng lâu',
+     {'cards': {'min': 3, 'top_categories': ['Workshop/Hands-on', 'Cultural Show'], 'top_max_minutes': 90}, 'follow_up_match': 'bao nhiêu người'},
+     {'audience': Q('seniors', 'người lớn tuổi'), 'soft': {'kinds': [Q('hands_on', 'không leo trèo hay đứng lâu'), Q('show', 'không leo trèo hay đứng lâu')],
+      'avoid_kinds': [Q('sightseeing', 'không leo trèo hay đứng lâu')], 'max_minutes': Q(90, 'nhẹ nhàng')}})]},
+ {'id': 'V3', 'group': 'soft', 'note': 'Bước 4 V3: học sinh, có đồ mang về', 'turns': [
+   T('muốn cho học sinh vừa học vừa chơi, có gì mang về làm kỷ niệm thì càng tốt',
+     {'cards': {'min': 3, 'top_categories': ['Workshop/Hands-on', 'Combo']}, 'text_match': 'mang về', 'follow_up_match': 'bao nhiêu người'},
+     {'soft': {'take_home': Q(True, 'mang về làm kỷ niệm'), 'kinds': [Q('hands_on', 'vừa học vừa chơi')]}})]},
+ {'id': 'V4', 'group': 'soft', 'note': 'Bước 4 V4 (jade sửa): chụp ảnh → tham quan/combo lên trước, không khẳng định cảnh đẹp', 'turns': [
+   T('khách tây thích chụp ảnh, muốn chỗ nào đẹp đẹp có không khí làng quê',
+     {'audience': 'foreign_tourists', 'cards': {'min': 3, 'top_categories': ['Sightseeing', 'Combo']}, 'text_match': 'chụp ảnh', 'text_not_match': 'cảnh đẹp|đẹp nhất'},
+     {'soft': {'photo': Q(True, 'thích chụp ảnh'), 'kinds': [Q('sightseeing', 'không khí làng quê'), Q('combo', 'không khí làng quê')]}})]},
+ {'id': 'V5', 'group': 'soft', 'note': 'Bước 4 V5: 30 người, tự tay làm tối đa 20/ca', 'turns': [
+   T('team công ty 30 người cần hoạt động gắn kết, làm chung một sản phẩm',
+     {'group_size': 30, 'cards': {'min': 1, 'top': 10, 'top_categories': ['Sightseeing', 'Cultural Show']}, 'text_match': 'tối đa 20 khách.*chia'},
+     {'soft': {'kinds': [Q('hands_on', 'làm chung một sản phẩm')]}})]},
+ {'id': 'V6', 'group': 'soft', 'note': 'Bước 4 V6: độc lạ, không gốm lụa', 'turns': [
+   T('tìm gì đó độc lạ một chút, không phải gốm lụa phổ biến',
+     {'excluded_crafts': ['pottery', 'silk'], 'cards': {'min': 3, 'top': 10, 'no_crafts': ['pottery', 'silk']}, 'text_not_match': 'độc lạ nhất'},
+     {'remove_crafts': [Q('pottery', 'gốm'), Q('silk', 'lụa')]})]},
+ {'id': 'V7', 'group': 'soft', 'note': 'Bước 4 V7: gia đình có con nhỏ, cuối tuần, đừng đắt quá', 'turns': [
+   T('có gì vui vui cho gia đình có con nhỏ cuối tuần, đừng đắt quá',
+     {'audience': 'families_with_kids', 'cards': {'min': 3, 'top_max_price': 250000, 'top_categories': ['Workshop/Hands-on', 'Combo']},
+      'text_match': 'liên hệ xưởng', 'follow_up_match': 'bao nhiêu người'},
+     {'soft': {'price_level': Q('moderate', 'đừng đắt quá'), 'kinds': [Q('hands_on', 'vui vui')]}})]},
+ {'id': 'V8', 'group': 'soft', 'note': 'Bước 4 V8: chỉ xem, nghe kể chuyện nghề', 'turns': [
+   T('muốn xem nghệ nhân thật làm nghề, nghe kể chuyện nghề, không cần tự làm',
+     {'cards': {'min': 3, 'top_categories': ['Cultural Show', 'Sightseeing'], 'top_not_categories': ['Workshop/Hands-on']}, 'text_match': 'kể chuyện'},
+     {'soft': {'kinds': [Q('show', 'xem nghệ nhân thật làm nghề'), Q('sightseeing', 'xem nghệ nhân thật làm nghề')], 'avoid_kinds': [Q('hands_on', 'không cần tự làm')],
+               'storytelling': Q(True, 'nghe kể chuyện nghề')}})]},
+ {'id': 'V9', 'group': 'soft', 'note': 'Bước 4 V9 (jade sửa): nửa ngày → xưởng ≤120 phút', 'turns': [
+   T('đi nửa ngày thôi, chiều phải về sớm',
+     {'cards': {'min': 3, 'top_max_minutes': 120}, 'follow_up_match': 'bao nhiêu người|ngày nào|nghề nào'})]},
+ {'id': 'V10', 'group': 'soft', 'note': 'Bước 4 V10: ngân sách eo hẹp, tự tay làm', 'turns': [
+   T('ngân sách eo hẹp nhưng vẫn muốn trải nghiệm tự tay',
+     {'cards': {'min': 3, 'top_categories': ['Workshop/Hands-on'], 'top_max_price': 200000}, 'text_match': 'tiết kiệm'},
+     {'soft': {'price_level': Q('cheap', 'ngân sách eo hẹp'), 'kinds': [Q('hands_on', 'trải nghiệm tự tay')]}})]},
+ {'id': 'V11', 'group': 'soft', 'note': 'Bước 4 V11: không có ý cụ thể', 'turns': [
+   T('cho t xem mấy cái hay hay',
+     {'cards': {'min': 3, 'top_distinct_crafts': True}, 'follow_up_match': 'nghề nào|bao nhiêu người'})]},
 ]
 for c in STEP1:
     c['source'] = 'bước 1 jade duyệt 16/12'; c['now'] = NOW; cases.append(c)

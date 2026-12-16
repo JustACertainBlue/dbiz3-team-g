@@ -27,3 +27,19 @@ describe('v2 intro checks', () => {
     expect(introProblem('Tour của bạn đã được xác nhận với xưởng Gốm Minh.', job)).toBe('unsafe')
   })
 })
+
+describe('step 4: the line after the cards (Q2)', () => {
+  it('is a suggestion while the machine still asks, one open question otherwise', async () => {
+    const { noteProblem } = await import('@/lib/ait/v2/intro')
+    expect(noteProblem('Nếu đoàn ở cả ngày, bạn có thể ghép thêm buổi vẽ gốm ở Bát Tràng.', false, job)).toBeUndefined()
+    expect(noteProblem('Đoàn có muốn ghép thêm buổi vẽ gốm không?', false, job)).toBe('question')
+    expect(noteProblem('Đoàn có muốn ghép thêm buổi vẽ gốm không?', true, job)).toBeUndefined()
+    expect(noteProblem('Đoàn muốn vẽ gốm? Hay nặn gốm?', true, job)).toBe('two_questions')
+  })
+  it('refuses superlatives and scenery claims the data cannot back (V4, V6)', async () => {
+    const { noteProblem } = await import('@/lib/ait/v2/intro')
+    expect(introProblem('Bát Tràng có cảnh đẹp để chụp ảnh cho khách.', job)).toBe('superlative')
+    expect(introProblem('Đây là xưởng gốm độc đáo nhất Hà Nội.', job)).toBe('superlative')
+    expect(noteProblem('Không gian làng nghề khác cảnh thiên nhiên nhưng khu phơi gốm có nét riêng hợp để chụp ảnh.', false, job)).toBeUndefined()
+  })
+})

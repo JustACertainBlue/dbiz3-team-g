@@ -1,6 +1,7 @@
 import { candidatePrice } from '@/lib/matching/effective-price'
 import { classifyCandidateCraft, craftLabel, craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
 import { activityTypesOf } from '@/lib/matching/activity-types'
+import { softScore, type SoftRanking } from '@/lib/ait/v2/soft'
 
 export interface MatchFactors {
   craft?: { preference: string; label: string; craft_type?: string; matched: boolean }
@@ -152,6 +153,15 @@ export async function rankCandidates(
   }
   scored.sort((a, b) => craftFirst(a) - craftFirst(b) || b.match_score - a.match_score || inexact(a) - inexact(b))
 
+  // AI matching v2 step 4 (jade 16/12): soft ideas from a vague message ("chi phí sương sương", "có gì mang về") order
+  // the list by how many ideas each workshop meets; nothing is hidden and the scores are not changed.
+  const soft = profile?.ranking_preferences?.soft as SoftRanking | undefined
+  if (soft) {
+    const points = new Map(scored.map(c => [c, softScore(c, soft)]))
+    const cheaper = (a: ScoredCandidate, b: ScoredCandidate) => (soft.cheap_first ? candidatePrice(a) - candidatePrice(b) : 0)
+    scored.sort((a, b) => craftFirst(a) - craftFirst(b) || points.get(b)! - points.get(a)! || cheaper(a, b))
+  }
+
   // "rẻ nhất": the Agency asked for the lowest price, so price orders the list and the fit score
   // breaks ties. The scores themselves are not changed.
   if (profile?.ranking_preferences?.cheapest === true) {
@@ -163,10 +173,24 @@ export async function rankCandidates(
     scored.sort((a, b) => distance(a) - distance(b) || b.match_score - a.match_score)
   }
 
+  // No craft named: the first three cards come from three different crafts (step 4), keeping the order otherwise.
+  if (soft?.diverse_crafts) diversifyTop(scored, 3)
+
   return scored.map((candidate, index) => ({
     ...candidate,
     rank: index + 1,
   }))
+}
+
+/** Moves the best workshop of a craft not yet in the first `count` places up, one craft per place. */
+export function diversifyTop<T>(list: T[], count: number): void {
+  const craftOf = (c: T) => classifyCandidateCraft(c as any) ?? `other:${(c as any).craft_type ?? ''}`
+  for (let place = 1; place < Math.min(count, list.length); place += 1) {
+    const used = new Set(list.slice(0, place).map(craftOf))
+    if (!used.has(craftOf(list[place]))) continue
+    const next = list.findIndex((c, index) => index > place && !used.has(craftOf(c)))
+    if (next > place) list.splice(place, 0, ...list.splice(next, 1))
+  }
 }
 
 export const scoreAndRankCandidates = rankCandidates

@@ -11,6 +11,8 @@ import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
 import { matchingNotices, noMatchText, understoodDateLine } from '@/app/ai-matching/matching-view'
+import { loadExperiences } from '@/lib/db/seed-loader'
+import { classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
 import suite from './cases.json'
 
 // Dữ liệu chạy: snapshot catalog thật của nhóm (npm run ait:snapshot) nếu có, nếu không thì seed mock.
@@ -67,6 +69,8 @@ export interface TurnObservation {
   text: string
   llmCalls: number
   ms: number
+  /** Experience rows by id, for the step 4 card checks (category, duration). */
+  catalog?: Map<string, Record<string, any>>
 }
 
 /** Failure messages for one turn; empty when it passes. */
@@ -133,6 +137,35 @@ export function checkTurn(expect: Record<string, any>, seen: TurnObservation): s
         const off = items.filter(item => !new RegExp(expect.cards.all_place_match, 'iu').test(`${item.village_name ?? ''} ${item.provider_name ?? ''} ${item.experience_location_address ?? ''}`))
         if (off.length) failures.push(`cards outside /${expect.cards.all_place_match}/: ${off.map(item => item.village_name || item.provider_name).join(', ')}`)
       }
+      // Step 4 (soft ideas): checks on the first `top` cards (default 3).
+      const top = items.slice(0, expect.cards.top ?? 3).map(item => ({ item, row: seen.catalog?.get(item.experience_id) ?? {} }))
+      const craftOf = ({ item, row }: { item: any; row: any }) => item.craft_preference || classifyCandidateCraft({ ...row, provider_name: item.provider_name }) || row.category
+      if (expect.cards.top_categories) {
+        const off = top.filter(({ row }) => !expect.cards.top_categories.includes(row.category))
+        if (off.length) failures.push(`top cards of other kinds: ${off.map(({ row }) => `${row.name} (${row.category})`).join(', ')}`)
+      }
+      if (expect.cards.top_not_categories) {
+        const off = top.filter(({ row }) => expect.cards.top_not_categories.includes(row.category))
+        if (off.length) failures.push(`top cards of unwanted kinds: ${off.map(({ row }) => `${row.name} (${row.category})`).join(', ')}`)
+      }
+      if (expect.cards.top_max_price !== undefined) {
+        const off = top.filter(({ item }) => Number(item.price_per_person) > expect.cards.top_max_price)
+        if (off.length) failures.push(`top cards over ${expect.cards.top_max_price}: ${off.map(({ item }) => item.price_per_person).join(', ')}`)
+      }
+      if (expect.cards.top_max_minutes !== undefined) {
+        const off = top.filter(({ row }) => Number(row.duration_minutes) > expect.cards.top_max_minutes)
+        if (off.length) failures.push(`top cards longer than ${expect.cards.top_max_minutes} min: ${off.map(({ row }) => row.duration_minutes).join(', ')}`)
+      }
+      if (expect.cards.top_distinct_crafts && new Set(top.map(craftOf)).size < top.length) {
+        failures.push(`top cards repeat a craft: ${top.map(craftOf).join(', ')}`)
+      }
+      if (expect.cards.no_crafts) {
+        const off = items.filter(item => expect.cards.no_crafts.includes(craftOf({ item, row: seen.catalog?.get(item.experience_id) ?? {} })))
+        if (off.length) failures.push(`cards of excluded crafts: ${off.map(item => item.experience_name ?? item.experience_id).join(', ')}`)
+      }
+      if (expect.cards.top_price_ascending && top.some(({ item }, index) => index > 0 && Number(item.price_per_person) < Number(top[index - 1].item.price_per_person))) {
+        failures.push(`top cards not cheapest first: ${top.map(({ item }) => item.price_per_person).join(', ')}`)
+      }
       if (expect.cards.max_price !== undefined) {
         const over = items.filter(item => Number(item.price_per_person) > expect.cards.max_price)
         if (over.length) failures.push(`cards over ${expect.cards.max_price}: ${over.map(item => item.price_per_person).join(', ')}`)
@@ -158,6 +191,7 @@ export async function runCase(testCase: ContractCase, beforeTurn: (turn: Contrac
     const sessionId = session.json.session_id as string
     const shown: string[] = []
     const turns: CaseResult['turns'] = []
+    const catalog = new Map((await loadExperiences()).map(row => [row.experience_id, row as unknown as Record<string, any>]))
     for (const turn of testCase.turns) {
       const calls = beforeTurn(turn)
       const started = performance.now()
@@ -187,7 +221,7 @@ export async function runCase(testCase: ContractCase, beforeTurn: (turn: Contrac
         ...((matching?.top_matches ?? []) as any[]).map(item => item.explanation),
       ].filter(Boolean).join(' ')
       const state = await loadConversationState(sessionId) as unknown as Record<string, any>
-      const seen: TurnObservation = { status: res.status, body: res.json, state, matching, text, llmCalls: calls(), ms }
+      const seen: TurnObservation = { status: res.status, body: res.json, state, matching, text, llmCalls: calls(), ms, catalog }
       const failures = checkTurn(turn.expect, seen)
       turns.push({ user: turn.user, pass: failures.length === 0, failures, ms: Math.round(ms), llm_calls: seen.llmCalls })
     }

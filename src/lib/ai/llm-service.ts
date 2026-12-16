@@ -244,17 +244,22 @@ export class ConversationalAiService {
   ): Promise<{ text: string; modelUsed: string } | null> {
     const messages: CloudflareChatMessage[] = [{ role: 'system', content: system }, { role: 'user', content: user }]
     const options = { response_format: { type: 'json_object' as const }, ...budget }
+    // Reading a message (role "parse") asks Groq first, then Gemini (jade's choice 17/12: in the full real run Groq
+    // answered 13/13 in 0.4-1.3 s, Gemini flash-lite failed 13/29 on time-outs and 503).
+    const parseFirst = role === 'parse' ? await this.runFallbackChain(messages, options) : null
+    if (parseFirst?.success && parseFirst.text) return { text: parseFirst.text, modelUsed: parseFirst.modelUsed ?? 'fallback' }
     if (this.client.isConfigured()) {
       try {
         // The role picks the Gemini model (Flash reads, Hydrogen writes); other providers ignore it.
-        // Reading a message (role "parse") asks Gemini, then Groq: in jade's real run (17/12) Cloudflare's chain took
-        // 5-9 s and its small model invented quotes.
+        // Reading a message skips Cloudflare: in jade's real run (17/12) its chain took 5-9 s and its small model
+        // invented quotes.
         const response = await this.client.runChat(messages, { ...options, ...(role ? { role } : {}), ...(role === 'parse' ? { skipCloudflare: true } : {}) } as typeof options)
         if (response.success && response.text) return { text: response.text, modelUsed: response.modelUsed || 'default' }
       } catch {
         // falls through to the next provider
       }
     }
+    if (role === 'parse') return null
     const fallback = await this.runFallbackChain(messages, options)
     if (fallback.success && fallback.text) return { text: fallback.text, modelUsed: fallback.modelUsed ?? 'fallback' }
     return null

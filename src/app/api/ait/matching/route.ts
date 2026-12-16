@@ -264,7 +264,9 @@ export async function POST(request: Request) {
     const constraintsStartedAt = performance.now()
     const filtered = await applyHardConstraints(candidatesForSearch, constraints)
     const nearestRequested = profile.ranking_preferences?.nearest === true
-    const nearestPool = nearestRequested && requestedCrafts.length > 0
+    // v1: "gần nhất" also brings nearer workshops of other crafts. v2 (jade, step 1 C10): only the wanted craft, nearest first.
+    const nearestOtherCrafts = nearestRequested && profile.ranking_preferences?.same_craft_only !== true
+    const nearestPool = nearestOtherCrafts && requestedCrafts.length > 0
       ? await applyHardConstraints(candidatesForSearch, { ...constraints, craft_preferences: [] })
       : filtered
     const eligible = nearestPool.eligible_candidates
@@ -360,7 +362,7 @@ export async function POST(request: Request) {
         (max, candidate) => Math.max(max, Number(candidate.max_participants) || 0),
         0,
       )
-      const relaxation = await buildRelaxationSuggestions(budgetFreeRanked, constraints, {
+      const relaxation = await buildRelaxationSuggestions(budgetFreeRanked, strictConstraints, {
         largest_group_size: largestGroup || undefined,
         language,
       })
@@ -523,7 +525,7 @@ export async function POST(request: Request) {
       : additionalSuggestions
     const visibleItems = suggestionsOnly ? suggestionItems : [...topMatches, ...additionalSuggestions]
     const craftQuotas = allocateCraftQuotas(requestedCrafts.length)
-    const craftShortfalls = nearestRequested
+    const craftShortfalls = nearestOtherCrafts
       ? []
       : requestedCrafts.filter((craft, index) =>
           topMatches.filter(item => item.craft_preference === craft).length < (craftQuotas[index] ?? 0),

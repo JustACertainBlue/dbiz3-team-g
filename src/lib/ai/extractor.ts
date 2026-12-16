@@ -157,7 +157,7 @@ export async function extractTourContext(
 export async function buildTourPreferenceProfile(
   tourContext: TourContext,
   exclusions?: { villages?: string[]; crafts?: string[] },
-  ranking?: { cheapest?: boolean; nearest?: boolean },
+  ranking?: { cheapest?: boolean; nearest?: boolean; same_craft_only?: boolean },
   includedVillageIds?: string[],
   budgetTolerancePct?: number,
 ): Promise<TourPreferenceProfile> {
@@ -193,6 +193,7 @@ export async function buildTourPreferenceProfile(
           ranking_preferences: {
             ...(ranking.cheapest ? { cheapest: true } : {}),
             ...(ranking.nearest ? { nearest: true } : {}),
+            ...(ranking.nearest && ranking.same_craft_only ? { same_craft_only: true } : {}),
           },
         }
       : {}),

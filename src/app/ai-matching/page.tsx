@@ -376,7 +376,9 @@ export default function AiMatchingScreen() {
         followUpText,
       })
       const jobId = pendingReasonJob(result.body)
-      if (id && jobId) void fetchArrivedReasons(id, jobId, assistantId, epoch)
+      // Only the reply part of the intro is rewritten; the "AI hiểu ngày đi là …" line after it stays as it is.
+      const replyLead = intro ? intro.split(' AI hiểu ngày đi là ')[0] : undefined
+      if (id && jobId) void fetchArrivedReasons(id, jobId, assistantId, epoch, replyLead)
     } else {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
@@ -390,16 +392,26 @@ export default function AiMatchingScreen() {
   }
 
   /** Cards are already on screen; the reasons arrive here and fill in the "why" lines. A failure leaves the cards as they are. */
-  const fetchArrivedReasons = async (id: string, jobId: string, assistantId: string, epoch: number) => {
-    const result = await postJsonWithTimeout('/api/ait/matching/reasons', { session_id: id, job_id: jobId })
+  const fetchArrivedReasons = async (id: string, jobId: string, assistantId: string, epoch: number, intro?: string) => {
+    const result = await postJsonWithTimeout('/api/ait/matching/reasons', { session_id: id, job_id: jobId, ...(intro ? { intro } : {}) })
     if (epoch !== epochRef.current || 'networkError' in result || !result.ok) return
     const reasons = result.body?.reasons
-    if (!reasons || typeof reasons !== 'object') return
+    // AI matching v2: a natural intro written after the cards replaces the short one already on screen.
+    const naturalIntro = typeof result.body?.intro === 'string' ? result.body.intro : undefined
+    const hasReasons = Boolean(reasons && typeof reasons === 'object')
+    if (!hasReasons && !naturalIntro) return
     setMessages(prev => prev.map(message => message.id === assistantId
       ? {
           ...message,
-          recommendations: withArrivedReasons(message.recommendations, reasons),
-          additionalSuggestions: withArrivedReasons(message.additionalSuggestions, reasons),
+          ...(naturalIntro && intro && typeof message.text === 'string' && message.text.startsWith(intro)
+            ? { text: naturalIntro + message.text.slice(intro.length) }
+            : {}),
+          ...(hasReasons
+            ? {
+                recommendations: withArrivedReasons(message.recommendations, reasons),
+                additionalSuggestions: withArrivedReasons(message.additionalSuggestions, reasons),
+              }
+            : {}),
         }
       : message))
   }

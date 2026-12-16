@@ -233,7 +233,7 @@ export async function runBrainV2(
   if (merged.search && !state.craft_no_data) {
     const includeIds = villageIds(state.villages ?? [], catalog)
     const exclusions = { villages: villageIds(state.exclusions.villages, catalog), crafts: state.exclusions.crafts }
-    const ranking = { cheapest: state.ranking_preferences?.cheapest === true, nearest: state.ranking_preferences?.nearest === true }
+    const ranking = { cheapest: state.ranking_preferences?.cheapest === true, nearest: state.ranking_preferences?.nearest === true, same_craft_only: true }
     for (const craft of craftSuggestionTargets(state)) {
       const context: TourContext = { ...tourContext, craft_preference: craft }
       delete context.craft_preferences

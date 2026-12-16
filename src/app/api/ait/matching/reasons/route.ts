@@ -13,6 +13,8 @@ import { getMatchingSession } from '@/lib/matching/session-service'
 import { loadConversationState } from '@/lib/ai/conversation-store'
 import { runReasonJob } from '@/lib/matching/recommendation-service'
 import { logger } from '@/lib/log'
+import { brainV2Enabled } from '@/lib/ait/v2/brain'
+import { INTRO_PROMPT_VERSION, writeIntro } from '@/lib/ait/v2/intro'
 
 export async function POST(request: Request) {
   const startedAt = performance.now()
@@ -35,10 +37,16 @@ export async function POST(request: Request) {
       outcome = 'stale'
       return NextResponse.json({ error: 'Reason job is no longer current' }, { status: 409 })
     }
-    const reasons = await runReasonJob(pending.job)
+    // AI matching v2: the natural intro is written in parallel with the reasons, from the same facts (milestone 7).
+    const template = typeof body.intro === 'string' ? body.intro.slice(0, 400) : ''
+    const [reasons, intro] = await Promise.all([
+      runReasonJob(pending.job),
+      brainV2Enabled() && template ? writeIntro(pending.job, template) : Promise.resolve(undefined),
+    ])
     const result = Object.fromEntries([...reasons.entries()].filter(([, text]) => text))
     outcome = Object.keys(result).length > 0 ? 'success' : 'empty'
-    return NextResponse.json({ reasons: result })
+    if (intro) logger.info('[AIT] v2 intro', { prompt: INTRO_PROMPT_VERSION, model: intro.model ?? 'none', outcome: intro.intro ? 'shown' : intro.problem })
+    return NextResponse.json({ reasons: result, ...(intro?.intro ? { intro: intro.intro } : {}) })
   } catch (error) {
     return errorResponse(error, 'matching')
   } finally {

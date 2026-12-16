@@ -134,27 +134,33 @@ describe('GroqClient', () => {
   })
 })
 
-describe('reading a message asks Groq first (jade 17/12)', () => {
+describe('reading a message asks Groq and Gemini at once (real runs 17/12)', () => {
   afterEach(() => restoreRealClients())
   const json = { success: true, text: '{"a":1}' }
+  const later = (answer: unknown, ms: number) => ({ isConfigured: () => true, runChat: vi.fn(() => new Promise(r => setTimeout(() => r(answer), ms))) })
 
-  it('parse: Groq answers, Gemini/Cloudflare chain is not called', async () => {
-    const chain = provider({ ...json, modelUsed: 'gemini:flash' }); const groq = provider({ ...json, modelUsed: 'openai/gpt-oss-20b' })
+  it('parse: both are asked, the faster usable answer wins', async () => {
+    const chain = later({ ...json, modelUsed: 'gemini:flash' }, 80); const groq = later({ ...json, modelUsed: 'openai/gpt-oss-20b' }, 5)
     ConversationalAiService.setClients(asCf(chain), asOr(provider(null, false)), asGroq(groq))
     const out = await ConversationalAiService.runJsonCall('s', 'u', { timeout_ms: 500 }, 'parse')
     expect(out?.modelUsed).toBe('groq:openai/gpt-oss-20b')
-    expect(chain.runChat).not.toHaveBeenCalled()
+    expect(chain.runChat).toHaveBeenCalledTimes(1)
   })
 
-  it('parse: Groq fails → Gemini answers, Groq is not asked twice', async () => {
-    const chain = provider({ ...json, modelUsed: 'gemini:flash' }); const groq = provider({ success: false, status: 503 })
+  it('parse: the faster one fails → the other answer is used', async () => {
+    const chain = later({ ...json, modelUsed: 'gemini:flash' }, 30); const groq = later({ success: false, status: 503 }, 5)
     ConversationalAiService.setClients(asCf(chain), asOr(provider(null, false)), asGroq(groq))
     const out = await ConversationalAiService.runJsonCall('s', 'u', { timeout_ms: 500 }, 'parse')
     expect(out?.modelUsed).toBe('gemini:flash')
     expect(groq.runChat).toHaveBeenCalledTimes(1)
   })
 
-  it('write: Gemini is still first', async () => {
+  it('parse: both fail → null', async () => {
+    ConversationalAiService.setClients(asCf(later({ success: false }, 5)), asOr(provider(null, false)), asGroq(later({ success: false }, 10)))
+    expect(await ConversationalAiService.runJsonCall('s', 'u', { timeout_ms: 500 }, 'parse')).toBeNull()
+  })
+
+  it('write: Gemini is still first and Groq is not asked', async () => {
     const chain = provider({ ...json, modelUsed: 'gemini:hydrogen' }); const groq = provider({ ...json, modelUsed: 'g' })
     ConversationalAiService.setClients(asCf(chain), asOr(provider(null, false)), asGroq(groq))
     const out = await ConversationalAiService.runJsonCall('s', 'u', { timeout_ms: 500 }, 'write')

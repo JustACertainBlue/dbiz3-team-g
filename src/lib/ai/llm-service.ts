@@ -232,6 +232,33 @@ export class ConversationalAiService {
     return { success: false }
   }
 
+  private static raceParse(
+    messages: CloudflareChatMessage[],
+    options: { response_format: { type: 'json_object' } } & CallBudget & { max_tokens?: number },
+  ): Promise<{ text: string; modelUsed: string } | null> {
+    const gemini = async () => {
+      if (!this.client.isConfigured()) return null
+      // Cloudflare is skipped: in jade's real run (17/12) its chain took 5-9 s and its small model invented quotes.
+      const response = await this.client.runChat(messages, { ...options, role: 'parse', skipCloudflare: true } as typeof options)
+      return response.success && response.text ? { text: response.text, modelUsed: response.modelUsed || 'default' } : null
+    }
+    const groq = async () => {
+      const response = await this.runFallbackChain(messages, options)
+      return response.success && response.text ? { text: response.text, modelUsed: response.modelUsed ?? 'fallback' } : null
+    }
+    const attempts = [gemini(), groq()].map(attempt => attempt.catch(() => null))
+    return new Promise(resolve => {
+      let pending = attempts.length
+      for (const attempt of attempts) {
+        void attempt.then(result => {
+          pending -= 1
+          if (result) resolve(result)
+          else if (pending === 0) resolve(null)
+        })
+      }
+    })
+  }
+
   /**
    * AI matching v2: one small JSON call through the free chain (Cloudflare, then Groq, then OpenRouter) inside the given
    * budget. Returns null on any failure; the caller keeps its rule result. Message text is never logged.
@@ -244,22 +271,19 @@ export class ConversationalAiService {
   ): Promise<{ text: string; modelUsed: string } | null> {
     const messages: CloudflareChatMessage[] = [{ role: 'system', content: system }, { role: 'user', content: user }]
     const options = { response_format: { type: 'json_object' as const }, ...budget }
-    // Reading a message (role "parse") asks Groq first, then Gemini (jade's choice 17/12: in the full real run Groq
-    // answered 13/13 in 0.4-1.3 s, Gemini flash-lite failed 13/29 on time-outs and 503).
-    const parseFirst = role === 'parse' ? await this.runFallbackChain(messages, options) : null
-    if (parseFirst?.success && parseFirst.text) return { text: parseFirst.text, modelUsed: parseFirst.modelUsed ?? 'fallback' }
+    // Reading a message (role "parse") asks Groq and Gemini at the same time and takes the first usable answer.
+    // Real runs 17/12: Gemini first left 1/29 turns without an answer, Groq first 14/29 (each times out about
+    // half the time, at different turns), so waiting on one before asking the other wastes the 3 s budget.
+    if (role === 'parse') return this.raceParse(messages, options)
     if (this.client.isConfigured()) {
       try {
-        // The role picks the Gemini model (Flash reads, Hydrogen writes); other providers ignore it.
-        // Reading a message skips Cloudflare: in jade's real run (17/12) its chain took 5-9 s and its small model
-        // invented quotes.
-        const response = await this.client.runChat(messages, { ...options, ...(role ? { role } : {}), ...(role === 'parse' ? { skipCloudflare: true } : {}) } as typeof options)
+        // The role picks the Gemini model (Hydrogen writes); other providers ignore it.
+        const response = await this.client.runChat(messages, { ...options, ...(role ? { role } : {}) } as typeof options)
         if (response.success && response.text) return { text: response.text, modelUsed: response.modelUsed || 'default' }
       } catch {
         // falls through to the next provider
       }
     }
-    if (role === 'parse') return null
     const fallback = await this.runFallbackChain(messages, options)
     if (fallback.success && fallback.text) return { text: fallback.text, modelUsed: fallback.modelUsed ?? 'fallback' }
     return null

@@ -36,7 +36,7 @@ export const COMPAT_PROVIDERS: CompatProviderSpec[] = [
 ]
 
 export type ModelRole = 'parse' | 'write'
-type ChatOptions = { model?: string; temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat; role?: ModelRole } & CallBudget
+type ChatOptions = { model?: string; temperature?: number; max_tokens?: number; response_format?: LlmResponseFormat; role?: ModelRole; skipCloudflare?: boolean } & CallBudget
 
 const clean = (value: string | undefined) => value?.trim().replace(/^["']|["']$/g, '').trim() || undefined
 
@@ -137,8 +137,8 @@ export class PriorityChainClient {
         if (response.success && response.text) return response
       }
     }
-    if (!this.cloudflare.isConfigured()) return { success: false, isQuotaExhausted: false, isNetworkError: false, error: 'no provider answered' }
-    const { role: _role, ...cloudflareOptions } = options ?? {}
+    if (!this.cloudflare.isConfigured() || options?.skipCloudflare) return { success: false, isQuotaExhausted: false, isNetworkError: false, error: 'no provider answered' }
+    const { role: _role, skipCloudflare: _skip, ...cloudflareOptions } = options ?? {}
     return this.cloudflare.runChat(messages, cloudflareOptions)
   }
 }

@@ -247,14 +247,17 @@ export class ConversationalAiService {
     if (this.client.isConfigured()) {
       try {
         // The role picks the Gemini model (Flash reads, Hydrogen writes); other providers ignore it.
-        const response = await this.client.runChat(messages, { ...options, ...(role ? { role } : {}) } as typeof options)
-        if (response.success && response.text) return { text: response.text, modelUsed: `cloudflare:${response.modelUsed || 'default'}` }
+        // Reading a message (role "parse") asks Gemini, then Groq: in jade's real run (17/12) Cloudflare's chain took
+        // 5-9 s and its small model invented quotes.
+        const response = await this.client.runChat(messages, { ...options, ...(role ? { role } : {}), ...(role === 'parse' ? { skipCloudflare: true } : {}) } as typeof options)
+        if (response.success && response.text) return { text: response.text, modelUsed: response.modelUsed || 'default' }
       } catch {
         // falls through to the next provider
       }
     }
     const fallback = await this.runFallbackChain(messages, options)
-    return fallback.success && fallback.text ? { text: fallback.text, modelUsed: fallback.modelUsed ?? 'fallback' } : null
+    if (fallback.success && fallback.text) return { text: fallback.text, modelUsed: fallback.modelUsed ?? 'fallback' }
+    return null
   }
 
   static async generateRecommendationReasons(input: {

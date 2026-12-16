@@ -81,3 +81,14 @@ describe('one model per job (step 4): Flash reads, Hydrogen writes', () => {
     expect(bodies[0].model).toBe('hydro-y')
   })
 })
+
+describe('reading a message skips Cloudflare (real run 17/12)', () => {
+  it('Gemini fails → no Cloudflare call when skipCloudflare is set', async () => {
+    process.env.GEMINI_API_KEY = 'k'
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })))
+    const cf = cloudflare()
+    const res = await chain(cf).runChat(msgs, { role: 'parse', skipCloudflare: true } as any)
+    expect(res.success).toBe(false)
+    expect(cf.runChat).not.toHaveBeenCalled()
+  })
+})

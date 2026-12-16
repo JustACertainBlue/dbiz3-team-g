@@ -20,7 +20,9 @@ function loadEnvLocal() {
 
 const RUNS = Number(process.env.AIT_CONTRACT_RUNS || '2')
 const ONLY = (process.env.AIT_CONTRACT_CASES ?? '').split(',').map(id => id.trim()).filter(Boolean)
-const MODEL_HOSTS = /api\.cloudflare\.com|api\.groq\.com|openrouter\.ai/
+const MODEL_HOSTS = /generativelanguage\.googleapis\.com|api\.cloudflare\.com|api\.groq\.com|openrouter\.ai/
+// Pause between cases so the free tiers' per-minute limits are not hit (Gemini first, then Cloudflare, Groq).
+const GAP_MS = Number(process.env.AIT_CONTRACT_GAP_MS || '0')
 const SLOW_MS = Number(process.env.AIT_CONTRACT_SLOW_MS || '5000')
 
 const percentile = (values: number[], p: number) => {
@@ -44,6 +46,7 @@ describe.skipIf(process.env.AIT_CONTRACT_REAL !== '1')('AI matching contract —
     const perCase: Record<string, { pass: number; runs: number }> = {}
     for (const testCase of cases) {
       for (let run = 0; run < RUNS; run++) {
+        if (GAP_MS > 0 && runs.length > 0) await new Promise(resolve => setTimeout(resolve, GAP_MS))
         const result = await runCase(testCase, () => { calls = 0; return () => calls })
         runs.push(result)
         perCase[testCase.id] ??= { pass: 0, runs: 0 }

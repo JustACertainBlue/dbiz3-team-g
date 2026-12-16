@@ -101,7 +101,10 @@ cases = [c for c in cases if c['id'] not in DROP]
 byid = {c['id']: c for c in cases}
 def turn(cid, i): return byid[cid]['turns'][i]['expect']
 turn('J1512-06', 1)['reply_match'] = '300\\.000.*người|300k.*người'                       # Q1
-turn('VN-14', 0)['cards'] = {'min': 1, 'top_place_match': 'Vạn Phúc'}                        # A12
+# Bước 2 (jade 16/12): tên làng = lọc theo làng và ghi luôn nghề của làng
+turn('VN-14', 0)['cards'] = {'min': 1, 'all_place_match': 'Vạn Phúc'}                        # A12
+turn('VN-03', 0)['cards'] = {'min': 1, 'all_place_match': 'Bát Tràng'}                       # A10
+turn('VN-07', 0)['cards'] = {'min': 1, 'all_place_match': 'Chuông'}
 turn('MANUAL-01', 0).update({'cards': {'min': 1, 'distinct_crafts_min': 2, 'max_price': 100000}, 'follow_up_match': 'nghề'})  # A15
 turn('VN-08', 0)['cards'] = {'min': 1, 'crafts_only': ['pottery']}                          # A17: không có thẻ "hợp trẻ" rõ ràng vẫn hiện gốm
 turn('PARSE-infer-01', 0)['cards'] = {'min': 1}                                             # A18

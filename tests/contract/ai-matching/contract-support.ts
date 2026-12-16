@@ -126,6 +126,10 @@ export function checkTurn(expect: Record<string, any>, seen: TurnObservation): s
       if (expect.cards.top_place_match && items.length && !new RegExp(expect.cards.top_place_match, 'iu').test(`${items[0].village_name ?? ''} ${items[0].provider_name ?? ''} ${items[0].experience_location_address ?? ''}`)) {
         failures.push(`first card is not in /${expect.cards.top_place_match}/: ${items[0].village_name ?? items[0].provider_name}`)
       }
+      if (expect.cards.all_place_match) {
+        const off = items.filter(item => !new RegExp(expect.cards.all_place_match, 'iu').test(`${item.village_name ?? ''} ${item.provider_name ?? ''} ${item.experience_location_address ?? ''}`))
+        if (off.length) failures.push(`cards outside /${expect.cards.all_place_match}/: ${off.map(item => item.village_name || item.provider_name).join(', ')}`)
+      }
       if (expect.cards.max_price !== undefined) {
         const over = items.filter(item => Number(item.price_per_person) > expect.cards.max_price)
         if (over.length) failures.push(`cards over ${expect.cards.max_price}: ${over.map(item => item.price_per_person).join(', ')}`)

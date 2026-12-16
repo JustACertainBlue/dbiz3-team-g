@@ -3340,7 +3340,11 @@
        "pottery"
       ],
       "group_size": 10,
-      "date": "2026-12-20"
+      "date": "2026-12-20",
+      "cards": {
+       "min": 1,
+       "all_place_match": "Bát Tràng"
+      }
      }
     }
    ],
@@ -3416,7 +3420,11 @@
       "crafts": [
        "conical hat"
       ],
-      "group_size": 16
+      "group_size": 16,
+      "cards": {
+       "min": 1,
+       "all_place_match": "Chuông"
+      }
      }
     }
    ],
@@ -3559,7 +3567,7 @@
       "budget_scope": "total",
       "cards": {
        "min": 1,
-       "top_place_match": "Vạn Phúc"
+       "all_place_match": "Vạn Phúc"
       }
      }
     }

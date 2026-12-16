@@ -168,7 +168,7 @@ function referencedCard(value: unknown, ids: readonly string[] | undefined): { r
 const openRouterEnabled = () => process.env.AIT_OPENROUTER === '1'
 
 export class ConversationalAiService {
-  // Gemini → Cerebras → Mistral, then Cloudflare (jade 16/12); Groq is the last fallback. OpenRouter is no longer called.
+  // Gemini, then Cloudflare (jade 16/12); Groq is the last fallback. OpenRouter is no longer called.
   private static client: CloudflareAiClient = priorityChain(new CloudflareAiClient())
   private static openRouterClient: OpenRouterClient = new OpenRouterClient()
   private static groqClient: GroqClient = new GroqClient()

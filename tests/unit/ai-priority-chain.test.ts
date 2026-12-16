@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { COMPAT_PROVIDERS, OpenAiCompatClient, PriorityChainClient } from '@/lib/ai/openai-compat-client'
 import type { CloudflareAiClient } from '@/lib/ai/cloudflare-client'
 
-const KEYS = ['GEMINI_API_KEY', 'CEREBRAS_API_KEY', 'MISTRAL_API_KEY'] as const
+const KEYS = ['GEMINI_API_KEY'] as const
 const saved = Object.fromEntries(KEYS.map(key => [key, process.env[key]]))
 afterEach(() => { for (const key of KEYS) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key] } vi.unstubAllGlobals() })
 
@@ -11,7 +11,7 @@ const cloudflare = (text = '{"from":"cloudflare"}') => ({ isConfigured: () => tr
 const chain = (cf: ReturnType<typeof cloudflare>) => new PriorityChainClient(COMPAT_PROVIDERS.map(spec => new OpenAiCompatClient(spec)), cf as unknown as CloudflareAiClient)
 const msgs = [{ role: 'user' as const, content: 'x' }]
 
-describe('free provider chain: Gemini → Cerebras → Mistral → Cloudflare', () => {
+describe('free provider chain: Gemini → Cloudflare', () => {
   it('asks Gemini first', async () => {
     for (const key of KEYS) process.env[key] = 'k'
     const fetchMock = vi.fn(async (url: string) => ok('{"from":"gemini"}'))
@@ -22,13 +22,19 @@ describe('free provider chain: Gemini → Cerebras → Mistral → Cloudflare', 
     expect(String(fetchMock.mock.calls[0][0])).toContain('generativelanguage.googleapis.com')
     expect(cf.runChat).not.toHaveBeenCalled()
   })
-  it('moves on when a provider is out of quota, and skips one without a key', async () => {
-    process.env.GEMINI_API_KEY = 'k'; delete process.env.CEREBRAS_API_KEY; process.env.MISTRAL_API_KEY = 'k'
-    const fetchMock = vi.fn(async (url: string) => (url.includes('googleapis') ? new Response('{}', { status: 429 }) : ok('{"from":"mistral"}')))
+  it('moves on to Cloudflare when Gemini is out of quota, and skips Gemini without a key', async () => {
+    process.env.GEMINI_API_KEY = 'k'
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 429 }))
     vi.stubGlobal('fetch', fetchMock)
-    const res = await chain(cloudflare()).runChat(msgs)
-    expect(res.text).toBe('{"from":"mistral"}')
-    expect(fetchMock.mock.calls.map(call => String(call[0])).some(url => url.includes('cerebras'))).toBe(false)
+    expect((await chain(cloudflare()).runChat(msgs)).text).toBe('{"from":"cloudflare"}')
+    expect(fetchMock).toHaveBeenCalled()
+    delete process.env.GEMINI_API_KEY
+    fetchMock.mockClear()
+    expect((await chain(cloudflare()).runChat(msgs)).text).toBe('{"from":"cloudflare"}')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+  it('has no Cerebras or Mistral provider (jade 16/12)', () => {
+    expect(COMPAT_PROVIDERS.map(spec => spec.name)).toEqual(['gemini'])
   })
   it('falls back to Cloudflare when no free provider answers; a named model goes to Cloudflare only', async () => {
     for (const key of KEYS) delete process.env[key]

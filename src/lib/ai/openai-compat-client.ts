@@ -1,6 +1,6 @@
 /**
- * Free providers with an OpenAI-compatible chat API: Google Gemini (AI Studio), Cerebras and Mistral (jade 16/12).
- * Chain order: Gemini → Cerebras → Mistral → Cloudflare Workers AI → Groq. A provider without its API key is not
+ * Free provider with an OpenAI-compatible chat API: Google Gemini (AI Studio). Cerebras and Mistral were removed (jade 16/12).
+ * Chain order: Gemini → Cloudflare Workers AI → Groq. A provider without its API key is not
  * configured and is skipped. Message text is never logged; only provider, model, status and duration.
  */
 import { attemptTimeoutMs, budgetExhausted, type CallBudget } from './call-budget'
@@ -8,7 +8,7 @@ import type { CloudflareAiClient, CloudflareAiResponse, CloudflareChatMessage, L
 import { logger } from '../log'
 
 export interface CompatProviderSpec {
-  name: 'gemini' | 'cerebras' | 'mistral'
+  name: 'gemini'
   url: string
   keyEnv: string
   modelEnv: string
@@ -25,21 +25,6 @@ export const COMPAT_PROVIDERS: CompatProviderSpec[] = [
     modelEnv: 'GEMINI_MODEL',
     defaultModel: 'gemini-3.8-flash',
     reasoning: () => ({ reasoning_effort: 'low' }),
-  },
-  {
-    name: 'cerebras',
-    url: 'https://api.cerebras.ai/v1/chat/completions',
-    keyEnv: 'CEREBRAS_API_KEY',
-    modelEnv: 'CEREBRAS_MODEL',
-    defaultModel: 'gpt-oss-120b',
-    reasoning: model => (model.startsWith('gpt-oss') ? { reasoning_effort: 'low' } : undefined),
-  },
-  {
-    name: 'mistral',
-    url: 'https://api.mistral.ai/v1/chat/completions',
-    keyEnv: 'MISTRAL_API_KEY',
-    modelEnv: 'MISTRAL_MODEL',
-    defaultModel: 'mistral-small-latest',
   },
 ]
 
@@ -110,7 +95,7 @@ export class OpenAiCompatClient {
 }
 
 /**
- * The primary "client" the AI service calls: tries Gemini, Cerebras, Mistral in order, then Cloudflare. A call that
+ * The primary "client" the AI service calls: tries Gemini, then Cloudflare. A call that
  * names a model (the anti-repetition retry) is a Cloudflare model and goes to Cloudflare only.
  */
 export class PriorityChainClient {

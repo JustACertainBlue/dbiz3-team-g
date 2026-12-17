@@ -1,7 +1,7 @@
 # ADR 0003 — AI Tour Matching v2: rules read first, free LLMs add meaning, every model output is checked
 
 - Status: Accepted (decided by the AIT owner, 2026-12-16); v2 is the default brain, v1 stays behind `AIT_BRAIN=v1`
-- Spec: [`docs/spec/specs/spec-AIT.md`](../spec/specs/spec-AIT.md) US-1, BR-004 – BR-008, BR-011, BR-017
+- Spec: [`docs/spec/specs/spec-AIT.md`](../spec/specs/spec-AIT.md) US-1, BR-004 – BR-008, BR-011, BR-017; the spec was aligned with this decision on 2026-12-18 (AC-AIT-FAIL, BR-004, BR-017, flows 4.1/4.2, clarifications #38 and #39, which replaces #29)
 - Code: `src/lib/ait/v2/*`, `src/lib/ait/brain-flag.ts`, `src/lib/ai/llm-service.ts` (`runJsonCall`, `raceParse`),
   `src/lib/ai/openai-compat-client.ts` (model roles), `src/lib/matching/scoring-engine.ts` (soft ranking)
 - Tests: `tests/contract/ai-matching/` (contract suite), `tests/unit/ait-v2-*.test.ts`, `tests/integration/ait-v2-*.test.ts`

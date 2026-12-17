@@ -83,8 +83,8 @@ There is no `/api/ait/decay` endpoint; time decay (FR-015, BR-021) is a library 
   only as a destination is not an origin (#35).
   `message` is `null` on retry. While any OQ #4 field (group size, date, origin, Experience preference
   #34) is missing: `is_complete: false`, one follow-up question per missing field, and
-  `tour_preference_profile: null`. No field is defaulted (#29).
-- **Response `503 Service Unavailable`** (AI processing failed, #27): the Agency message stays stored.
+  `tour_preference_profile: null`. No field is defaulted (#29; with the v2 brain, matching may already run on the stated criteria, #39).
+- **Response `503 Service Unavailable`** (the request could not be processed: server or network error, #27, #38; a slow or unavailable language model alone does not cause it): the Agency message stays stored.
   ```json
   {
     "error_code": "AI_SERVICE_UNAVAILABLE",

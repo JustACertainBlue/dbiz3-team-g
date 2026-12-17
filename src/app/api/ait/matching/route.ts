@@ -34,6 +34,7 @@ import { classifyCandidateCraft, normalizeCraftPreference } from '@/lib/matching
 import { loadConversationState, saveConversationState } from '@/lib/ai/conversation-store'
 import { buildTourPreferenceProfile } from '@/lib/ai/extractor'
 import { applyConversationState } from '@/lib/ait/conversation-state'
+import { learnFromMatchingTurn } from '@/lib/preferences/chat-learning'
 import { evaluateSameDayCombination } from '@/lib/matching/same-day-availability'
 import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 import { candidatePrice, effectivePrice, groupDiscountRules } from '@/lib/matching/effective-price'
@@ -601,6 +602,11 @@ export async function POST(request: Request) {
         last_shown_experience_ids: visibleItems.map(item => item.experience_id).slice(0, 20),
         ...(recs.reason_job && reasonJobId ? { pending_reason_job: { id: reasonJobId, job: recs.reason_job } } : {}),
       })
+    }
+    if (body.session_id && sessionState && visibleItems.length > 0) {
+      // Learning loop: keys and budget only, never the chat text. A failure here never blocks the results.
+      await learnFromMatchingTurn({ agencyId: actor.agencyId, sessionId: body.session_id, state: sessionState })
+        .catch(() => logger.warn('[AIT] preference learning skipped', { stage: 'chat_learning' }))
     }
     return NextResponse.json({
       top_matches: suggestionsOnly ? [] : topMatches,

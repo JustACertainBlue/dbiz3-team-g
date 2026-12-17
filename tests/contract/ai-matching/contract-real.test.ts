@@ -60,7 +60,16 @@ describe.skipIf(process.env.AIT_CONTRACT_REAL !== '1')('AI matching contract —
     const latency = { p50: percentile(turnMs, 0.5), p95: percentile(turnMs, 0.95), max: Math.max(0, ...turnMs), slow_turns: slow.length }
     // A case counts as passing on the real tier when it passes in every run.
     const stable = Object.entries(perCase).map(([id, value]) => ({ id, pass_rate: value.pass / value.runs }))
-    const report = writeReport(process.env.AIT_BRAIN === 'v1' ? 'real' : 'real-v2', runs, { runs_per_case: RUNS, latency, per_case: stable, slow })
+    const written = runs.flatMap(result => result.turns.flatMap(turn => turn.writer ? [turn.writer] : []))
+    const writer = written.length ? {
+      turns: written.length,
+      intro_shown: written.filter(item => item.intro).length,
+      note_shown: written.filter(item => item.note).length,
+      reasons_full: written.filter(item => item.reasons >= Math.min(item.cards, 3)).length,
+      p50: percentile(written.map(item => item.ms), 0.5), p95: percentile(written.map(item => item.ms), 0.95),
+    } : undefined
+    const report = writeReport(process.env.AIT_BRAIN === 'v1' ? 'real' : 'real-v2', runs, { runs_per_case: RUNS, latency, per_case: stable, slow, ...(writer ? { writer } : {}) })
     console.log(`[contract:real] ${stable.filter(item => item.pass_rate === 1).length}/${stable.length} case pass mọi lần; p50 ${latency.p50}ms, p95 ${latency.p95}ms, ${slow.length} lượt > ${SLOW_MS}ms — ${report}`)
+    if (writer) console.log(`[contract:real] writer ${JSON.stringify(writer)}`)
   }, 3_600_000)
 })

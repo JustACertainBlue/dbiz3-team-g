@@ -10,6 +10,7 @@ import { loadConversationState } from '@/lib/ai/conversation-store'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
+import * as reasonsRoute from '@/app/api/ait/matching/reasons/route'
 import { matchingNotices, noMatchText, understoodDateLine } from '@/app/ai-matching/matching-view'
 import { loadExperiences } from '@/lib/db/seed-loader'
 import { classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
@@ -29,6 +30,7 @@ type Handler = (request: never, context?: never) => Promise<Response>
 const POST_SESSIONS = (sessionsRoute as unknown as { POST: Handler }).POST
 const POST_MESSAGES = (messagesRoute as unknown as { POST: Handler }).POST
 const POST_MATCHING = (matchingRoute as unknown as { POST: Handler }).POST
+const POST_REASONS = (reasonsRoute as unknown as { POST: Handler }).POST
 
 async function post(handler: Handler, routePath: string, body: unknown, params?: Record<string, string>) {
   const request = new Request(`http://localhost:3000${routePath}`, {
@@ -175,7 +177,9 @@ export function checkTurn(expect: Record<string, any>, seen: TurnObservation): s
   return failures
 }
 
-export interface CaseResult { id: string; group: string; source: string; pass: boolean; turns: Array<{ user: string; pass: boolean; failures: string[]; ms: number; llm_calls: number }> }
+/** Real tier with AIT_CONTRACT_WRITER=1: what the writer (intro, line after the cards, reasons) did for one turn. Not a pass/fail check. */
+export interface WriterObservation { ms: number; status: number; intro: boolean; note: boolean; reasons: number; cards: number }
+export interface CaseResult { id: string; group: string; source: string; pass: boolean; turns: Array<{ user: string; pass: boolean; failures: string[]; ms: number; llm_calls: number; writer?: WriterObservation }> }
 
 /**
  * Plays one case. beforeTurn installs the model answer for that turn (code tier) and returns a call counter.
@@ -223,7 +227,22 @@ export async function runCase(testCase: ContractCase, beforeTurn: (turn: Contrac
       const state = await loadConversationState(sessionId) as unknown as Record<string, any>
       const seen: TurnObservation = { status: res.status, body: res.json, state, matching, text, llmCalls: calls(), ms, catalog }
       const failures = checkTurn(turn.expect, seen)
-      turns.push({ user: turn.user, pass: failures.length === 0, failures, ms: Math.round(ms), llm_calls: seen.llmCalls })
+      // Like the page: after the cards, ask for the reasons and the natural intro (only when asked: it costs model calls).
+      let writer: WriterObservation | undefined
+      if (process.env.AIT_CONTRACT_WRITER === '1' && typeof matching?.reason_job_id === 'string') {
+        const startedWriter = performance.now()
+        const r = await post(POST_REASONS, '/api/ait/matching/reasons', {
+          session_id: sessionId,
+          job_id: matching.reason_job_id,
+          ...(extraction.conversational_reply ? { intro: extraction.conversational_reply, ...(extraction.follow_up_text ? { follow_up: extraction.follow_up_text } : {}) } : {}),
+        })
+        writer = {
+          ms: Math.round(performance.now() - startedWriter), status: r.status,
+          intro: typeof r.json.intro === 'string', note: typeof r.json.follow_note === 'string',
+          reasons: Object.keys(r.json.reasons ?? {}).length, cards: (matching.top_matches ?? []).length,
+        }
+      }
+      turns.push({ user: turn.user, pass: failures.length === 0, failures, ms: Math.round(ms), llm_calls: seen.llmCalls, ...(writer ? { writer } : {}) })
     }
     return { id: testCase.id, group: testCase.group, source: testCase.source, pass: turns.every(turn => turn.pass), turns }
   } finally {

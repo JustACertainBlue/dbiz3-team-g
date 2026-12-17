@@ -23,13 +23,15 @@ const KEEP = {
   excluded_crafts: [],
 }
 
+// AIT_CONTRACT_MODEL=off: every model call fails, to measure what the rules alone get right (report only, no baseline).
+const MODEL_OFF = process.env.AIT_CONTRACT_MODEL === 'off'
 let current: ContractTurn['model']
 let calls = 0
 let replyNo = 0
 // One fake provider for every case; each turn sets what it answers. No turn model = a model that understood nothing.
 const runChat = vi.fn(async () => {
   calls += 1
-  if (current === 'fail') return { success: false, error: 'contract: model down' }
+  if (current === 'fail' || MODEL_OFF) return { success: false, error: 'contract: model down' }
   replyNo += 1
   const answer = current ?? {}
   return {
@@ -62,8 +64,12 @@ describe('AI matching contract — tầng code (AI giả lập)', () => {
       }))
     }
     const summary = summarize(results)
-    const report = writeReport(BRAIN === 'v2' ? 'code-v2' : 'code', results)
+    const report = writeReport(`${BRAIN === 'v2' ? 'code-v2' : 'code'}${MODEL_OFF ? '-model-off' : ''}`, results)
     const passing = results.filter(result => result.pass).map(result => result.id).sort()
+    if (MODEL_OFF) {
+      console.log(`[contract:code] model off: brain=${BRAIN} data=${DATA_SOURCE} Pass ${summary.pass}/${summary.total} — report ${report}`)
+      return
+    }
     console.log(`[contract:code] brain=${BRAIN} data=${DATA_SOURCE} Pass ${summary.pass}/${summary.total} — ${JSON.stringify(summary.groups)} — report ${report}`)
 
     if (process.env.AIT_CONTRACT_UPDATE === '1' || !existsSync(BASELINE)) {

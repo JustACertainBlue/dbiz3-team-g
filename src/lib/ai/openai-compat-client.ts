@@ -14,10 +14,12 @@ export interface CompatProviderSpec {
   modelEnv: string
   defaultModel: string
   /** Step 4 (jade 16/12): a model per job. "parse" reads vague messages fast (Flash); "write" writes the text after the
-   * cards (Hydrogen). Unset → parse keeps the default model, write uses modelEnv. */
+   * cards (since 17/12 Flash-lite too, raced with Groq). Unset → each role uses its default below, else modelEnv. */
   roleModelEnv?: { parse: string; write: string }
   /** Default model for reading messages: a fast one (jade's real run 17/12: gemini-3.8-flash timed out or gave 503). */
   parseModel?: string
+  /** Default model for writing (jade 17/12: gemini-4-hydrogen answered 0/22 in the real run, 15 time-outs and 6× 503). */
+  writeModel?: string
   /** Extra body fields for reasoning models, so the JSON answer is not cut off by thinking tokens. */
   reasoning?: (model: string) => Record<string, unknown> | undefined
 }
@@ -31,6 +33,7 @@ export const COMPAT_PROVIDERS: CompatProviderSpec[] = [
     defaultModel: 'gemini-3.8-flash',
     roleModelEnv: { parse: 'GEMINI_PARSE_MODEL', write: 'GEMINI_WRITE_MODEL' },
     parseModel: 'gemini-3.5-flash-lite',
+    writeModel: 'gemini-3.5-flash-lite',
     reasoning: () => ({ reasoning_effort: 'low' }),
   },
 ]
@@ -47,7 +50,7 @@ export class OpenAiCompatClient {
   get model(): string { return clean(process.env[this.spec.modelEnv]) ?? this.spec.defaultModel }
   modelFor(role?: ModelRole): string {
     if (role === 'parse' && this.spec.roleModelEnv) return clean(process.env[this.spec.roleModelEnv.parse]) ?? this.spec.parseModel ?? this.spec.defaultModel
-    if (role === 'write' && this.spec.roleModelEnv) return clean(process.env[this.spec.roleModelEnv.write]) ?? this.model
+    if (role === 'write' && this.spec.roleModelEnv) return clean(process.env[this.spec.roleModelEnv.write]) ?? this.spec.writeModel ?? this.model
     return this.model
   }
   isConfigured(): boolean { return Boolean(this.apiKey) }

@@ -232,19 +232,33 @@ export class ConversationalAiService {
     return { success: false }
   }
 
-  private static raceParse(
+  /**
+   * AI matching v2: asks Gemini (the role's model) and Groq at the same time and returns the first usable answer.
+   * Cloudflare is skipped: in jade's real runs (17/12) its chain took 5-9 s, its small model invented quotes, and
+   * its larger models answered 400 or nothing.
+   */
+  // An answer counts only when it holds a JSON object: a broken one must not win the race.
+  private static raceRole(
     messages: CloudflareChatMessage[],
     options: { response_format: { type: 'json_object' } } & CallBudget & { max_tokens?: number },
+    role: ModelRole,
   ): Promise<{ text: string; modelUsed: string } | null> {
     const gemini = async () => {
       if (!this.client.isConfigured()) return null
-      // Cloudflare is skipped: in jade's real run (17/12) its chain took 5-9 s and its small model invented quotes.
-      const response = await this.client.runChat(messages, { ...options, role: 'parse', skipCloudflare: true } as typeof options)
-      return response.success && response.text ? { text: response.text, modelUsed: response.modelUsed || 'default' } : null
+      const response = await this.client.runChat(messages, { ...options, role, skipCloudflare: true } as typeof options)
+      return response.success && response.text && isJsonObject(response.text) ? { text: response.text, modelUsed: response.modelUsed || 'default' } : null
     }
     const groq = async () => {
-      const response = await this.runFallbackChain(messages, options)
+      const response = await this.runFallbackChain(messages, options, [], isJsonObject)
       return response.success && response.text ? { text: response.text, modelUsed: response.modelUsed ?? 'fallback' } : null
+    }
+    const isJsonObject = (text: string) => {
+      try {
+        const value = this.cleanAndParseJson(text)
+        return !!value && typeof value === 'object' && !Array.isArray(value)
+      } catch {
+        return false
+      }
     }
     const attempts = [gemini(), groq()].map(attempt => attempt.catch(() => null))
     return new Promise(resolve => {
@@ -271,14 +285,13 @@ export class ConversationalAiService {
   ): Promise<{ text: string; modelUsed: string } | null> {
     const messages: CloudflareChatMessage[] = [{ role: 'system', content: system }, { role: 'user', content: user }]
     const options = { response_format: { type: 'json_object' as const }, ...budget }
-    // Reading a message (role "parse") asks Groq and Gemini at the same time and takes the first usable answer.
-    // Real runs 17/12: Gemini first left 1/29 turns without an answer, Groq first 14/29 (each times out about
-    // half the time, at different turns), so waiting on one before asking the other wastes the 3 s budget.
-    if (role === 'parse') return this.raceParse(messages, options)
+    // Reading and writing ask Groq and Gemini at the same time and take the first usable answer. Real runs 17/12:
+    // one after the other left 1/29 (Gemini first) or 14/29 (Groq first) turns without a model read; in parallel 0/29.
+    if (role) return this.raceRole(messages, options, role)
     if (this.client.isConfigured()) {
       try {
-        // The role picks the Gemini model (Hydrogen writes); other providers ignore it.
-        const response = await this.client.runChat(messages, { ...options, ...(role ? { role } : {}) } as typeof options)
+        // No role: the old chain (Gemini default model, then Cloudflare).
+        const response = await this.client.runChat(messages, options)
         if (response.success && response.text) return { text: response.text, modelUsed: response.modelUsed || 'default' }
       } catch {
         // falls through to the next provider
@@ -307,17 +320,22 @@ export class ConversationalAiService {
       ]
       const jsonMode = { response_format: { type: 'json_object' as const }, ...reasonsBudget() }
       let response: { success: boolean; text?: string } = { success: false }
-      if (this.client.isConfigured()) {
+      if (brainV2Enabled()) {
+        // AI matching v2: "Vì sao hợp" is written by the writing model and Groq at the same time (see raceRole).
+        const raced = await this.raceRole(reasonMessages, jsonMode, 'write')
+        if (raced) {
+          response = { success: true, text: raced.text }
+          provider = raced.modelUsed.split(':')[0]
+        }
+      } else if (this.client.isConfigured()) {
         try {
-          // AI matching v2 (step 4): "Vì sao hợp" is written by the writing model (GEMINI_WRITE_MODEL, e.g. Hydrogen).
-          const role = brainV2Enabled() ? { role: 'write' as ModelRole } : {}
-          response = await this.client.runChat(reasonMessages, { ...jsonMode, ...role } as typeof jsonMode)
+          response = await this.client.runChat(reasonMessages, jsonMode)
         } catch {
           response = { success: false }
         }
         if (response.success && response.text) provider = 'cloudflare'
       }
-      if (!response.success || !response.text) {
+      if (!brainV2Enabled() && (!response.success || !response.text)) {
         const fallback = await this.runFallbackChain(reasonMessages, jsonMode)
         response = fallback
         if (fallback.success && fallback.modelUsed) provider = fallback.modelUsed.split(':')[0]

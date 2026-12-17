@@ -109,6 +109,10 @@ export class GroqClient {
       if (!result.ok && result.status === 400 && format?.type === 'json_schema') {
         logger.warn('[AIT] Groq rejected JSON schema; retrying in JSON mode', { provider: 'groq', model })
         result = await this.request(model, messages, options, { type: 'json_object' })
+      } else if (!result.ok && result.status === 400 && format?.type === 'json_object') {
+        // JSON mode refused or its check failed (real run 17/12: 6 of 16 writing calls): once more without it;
+        // the prompt already asks for JSON and the caller checks the answer.
+        result = await this.request(model, messages, options, undefined)
       }
       if (!result.ok) {
         return {

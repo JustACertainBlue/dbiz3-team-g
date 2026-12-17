@@ -117,6 +117,20 @@ describe('GroqClient', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).response_format).toEqual({ type: 'json_object' })
   })
 
+  it('JSON mode refused (400) → once more without response_format (real run 17/12)', async () => {
+    const bodies: any[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+      bodies.push(JSON.parse(init.body))
+      return bodies.length === 1
+        ? new Response('{"error":{"code":"json_validate_failed"}}', { status: 400 })
+        : new Response(JSON.stringify({ choices: [{ message: { content: '{"a":1}' }, finish_reason: 'stop' }] }), { status: 200 })
+    }))
+    const result = await new GroqClient({ apiKey: 'k', primaryModel: 'openai/gpt-oss-20b' }).runChat([{ role: 'user', content: 'hi' }], { response_format: { type: 'json_object' } })
+    expect(bodies).toHaveLength(2)
+    expect(bodies[1].response_format).toBeUndefined()
+    expect(result).toMatchObject({ success: true, text: '{"a":1}' })
+  })
+
   it('empty or truncated content is a failure so the next provider answers', async () => {
     vi.stubGlobal('fetch', reply({ choices: [{ message: { content: '' }, finish_reason: 'length' }] }))
     expect((await new GroqClient({ apiKey: 'k' }).runChat([{ role: 'user', content: 'hi' }])).success).toBe(false)
@@ -160,11 +174,17 @@ describe('reading a message asks Groq and Gemini at once (real runs 17/12)', () 
     expect(await ConversationalAiService.runJsonCall('s', 'u', { timeout_ms: 500 }, 'parse')).toBeNull()
   })
 
-  it('write: Gemini is still first and Groq is not asked', async () => {
-    const chain = provider({ ...json, modelUsed: 'gemini:hydrogen' }); const groq = provider({ ...json, modelUsed: 'g' })
+  it('write: asked in parallel too, with the write role and without Cloudflare (Hydrogen 0/22 in the real run 17/12)', async () => {
+    const chain = later({ ...json, modelUsed: 'gemini:hydrogen' }, 60); const groq = later({ ...json, modelUsed: 'g' }, 5)
     ConversationalAiService.setClients(asCf(chain), asOr(provider(null, false)), asGroq(groq))
     const out = await ConversationalAiService.runJsonCall('s', 'u', { timeout_ms: 500 }, 'write')
-    expect(out?.modelUsed).toBe('gemini:hydrogen')
-    expect(groq.runChat).not.toHaveBeenCalled()
+    expect(out?.modelUsed).toBe('groq:g')
+    expect(chain.runChat).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ role: 'write', skipCloudflare: true }))
+  })
+
+  it('an answer that is not a JSON object does not win', async () => {
+    const chain = later({ success: true, text: 'xin chào', modelUsed: 'gemini:flash' }, 5); const groq = later({ ...json, modelUsed: 'g' }, 40)
+    ConversationalAiService.setClients(asCf(chain), asOr(provider(null, false)), asGroq(groq))
+    expect((await ConversationalAiService.runJsonCall('s', 'u', { timeout_ms: 500 }, 'parse'))?.modelUsed).toBe('groq:g')
   })
 })

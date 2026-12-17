@@ -57,7 +57,7 @@ describe('free provider chain: Gemini → Cloudflare', () => {
   })
 })
 
-describe('one model per job (step 4): Flash reads, Hydrogen writes', () => {
+describe('one model per job (step 4): a model for reading, one for writing', () => {
   const ROLE_KEYS = ['GEMINI_MODEL', 'GEMINI_PARSE_MODEL', 'GEMINI_WRITE_MODEL'] as const
   const kept = Object.fromEntries(ROLE_KEYS.map(key => [key, process.env[key]]))
   afterEach(() => { for (const key of ROLE_KEYS) { if (kept[key] === undefined) delete process.env[key]; else process.env[key] = kept[key] } })
@@ -69,7 +69,8 @@ describe('one model per job (step 4): Flash reads, Hydrogen writes', () => {
     delete process.env.GEMINI_WRITE_MODEL
     const client = new OpenAiCompatClient(COMPAT_PROVIDERS[0])
     expect(client.modelFor('parse')).toBe('gemini-3.5-flash-lite')
-    expect(client.modelFor('write')).toBe('gemini-4-hydrogen')
+    // jade 17/12: writing no longer follows GEMINI_MODEL (Hydrogen answered 0/22); its own default is Flash-lite.
+    expect(client.modelFor('write')).toBe('gemini-3.5-flash-lite')
     process.env.GEMINI_PARSE_MODEL = 'flash-x'
     process.env.GEMINI_WRITE_MODEL = 'hydro-y'
     expect(client.modelFor('parse')).toBe('flash-x')

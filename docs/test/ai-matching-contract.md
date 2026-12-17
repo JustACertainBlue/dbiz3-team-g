@@ -35,7 +35,7 @@ Options: `AIT_BRAIN=v1` (old brain, own baseline), `HAB_SEED_OVERLAY_DIR` (set: 
 snapshot in `tests/fixtures/catalog-snapshot/`, git-ignored; unset: the mock seed), `AIT_CONTRACT_UPDATE=1` (rewrite the baseline, only when nothing broke), `AIT_CONTRACT_RUNS`,
 `AIT_CONTRACT_CASES=ID,ID`, `AIT_CONTRACT_GAP_MS` (pause between cases, to stay inside free rate limits),
 `AIT_CONTRACT_WRITER=1` (real tier: also call the writer and report how often the natural intro, the line after
-the cards and the reasons were shown). Reports go to `.demo-data/ai-contract/` (git-ignored).
+the cards and the reasons were shown; report `latest-real-v2-writer`). Reports go to `.demo-data/ai-contract/` (git-ignored).
 
 A full real run makes about 60 reading requests (29 model turns, two providers each) and, with the writer, about
 2 requests per searched turn; with `AIT_CONTRACT_GAP_MS=2000` it takes about 5 minutes.
@@ -50,3 +50,5 @@ A full real run makes about 60 reading requests (29 model turns, two providers e
 | 2026-12-16 | Code | v1 / snapshot | 11/127 | the old brain, for comparison |
 | 2026-12-17 | Real, Gemini then Groq | v2 / snapshot | 125/125 | p50 27 ms, p95 2.1 s; 28/29 model turns read |
 | 2026-12-17 | Real, Groq then Gemini | v2 / snapshot | 125/125 | p50 40 ms, p95 3.0 s; 15/29 model turns read |
+| 2026-12-17 | Real, in parallel | v2 / snapshot | 123/125 | p50 27 ms, p95 0.9 s; 29/29 model turns read |
+| 2026-12-17 | Real + writer, Hydrogen | v2 / snapshot, V1–V11 | 11/11 | writer p50 22.9 s; intro 9/11, reasons for every card 3/11 |

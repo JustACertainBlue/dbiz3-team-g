@@ -68,7 +68,7 @@ describe.skipIf(process.env.AIT_CONTRACT_REAL !== '1')('AI matching contract —
       reasons_full: written.filter(item => item.reasons >= Math.min(item.cards, 3)).length,
       p50: percentile(written.map(item => item.ms), 0.5), p95: percentile(written.map(item => item.ms), 0.95),
     } : undefined
-    const report = writeReport(process.env.AIT_BRAIN === 'v1' ? 'real' : 'real-v2', runs, { runs_per_case: RUNS, latency, per_case: stable, slow, ...(writer ? { writer } : {}) })
+    const report = writeReport(`${process.env.AIT_BRAIN === 'v1' ? 'real' : 'real-v2'}${process.env.AIT_CONTRACT_WRITER === '1' ? '-writer' : ''}`, runs, { runs_per_case: RUNS, latency, per_case: stable, slow, ...(writer ? { writer } : {}) })
     console.log(`[contract:real] ${stable.filter(item => item.pass_rate === 1).length}/${stable.length} case pass mọi lần; p50 ${latency.p50}ms, p95 ${latency.p95}ms, ${slow.length} lượt > ${SLOW_MS}ms — ${report}`)
     if (writer) console.log(`[contract:real] writer ${JSON.stringify(writer)}`)
   }, 3_600_000)

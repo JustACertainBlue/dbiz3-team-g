@@ -1,5 +1,5 @@
 // AI matching v2 — milestone 7, widened in step 4 (jade 16/12, "Flash hiểu ý, Hydrogen viết"): after the cards are on
-// screen, the writing model (GEMINI_WRITE_MODEL, e.g. Hydrogen) rewrites the short template intro as one or two natural
+// screen, the writing model (GEMINI_WRITE_MODEL, default gemini-3.5-flash-lite since 17/12, raced with Groq) rewrites the short template intro as one or two natural
 // sentences and adds one line after the cards. The facts are the cards, the catalog rows behind them and the customer's
 // soft ideas (with the words they came from). Step 4 Q2: while the machine still asks for the group size or the date,
 // the line after the cards is a suggestion, never a question; when every criterion is known it may be one open question.

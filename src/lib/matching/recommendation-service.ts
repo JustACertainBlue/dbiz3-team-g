@@ -340,6 +340,42 @@ export interface ReasonIntent {
   audience?: Audience
   purpose?: Purpose
   experience_kinds?: ExperienceKind[]
+  /** The group's soft wishes from the conversation (v2 step 4): the reasons answer them first (TC-UI-19, TC-UI-23). */
+  wishes?: { kinds?: string[]; take_home?: boolean; storytelling?: boolean; photo?: boolean; max_minutes?: number; culture?: boolean }
+}
+
+const WISH_LABELS_VI: Record<string, string> = { hands_on: 'khách tự tay làm', sightseeing: 'tham quan xưởng', combo: 'vừa tham quan vừa làm', show: 'xem biểu diễn' }
+
+/** The group's wishes, in words for the writer (never a filter). */
+function wishLines(wishes: ReasonIntent['wishes']): string[] {
+  if (!wishes) return []
+  return [
+    ...(wishes.kinds ?? []).map(kind => WISH_LABELS_VI[kind]).filter(Boolean),
+    ...(wishes.take_home ? ['có sản phẩm mang về'] : []),
+    ...(wishes.storytelling ? ['nghe nghệ nhân kể chuyện nghề'] : []),
+    ...(wishes.photo ? ['có không gian để chụp ảnh'] : []),
+    ...(wishes.culture ? ['thiên về văn hoá làng nghề'] : []),
+    ...(wishes.max_minutes ? [`thời lượng khoảng ${wishes.max_minutes} phút trở xuống`] : []),
+  ]
+}
+
+const CATEGORY_KIND: Record<string, string> = { 'Workshop/Hands-on': 'hands_on', Sightseeing: 'sightseeing', Combo: 'combo', 'Cultural Show': 'show' }
+
+/** What this experience offers for each wish, from its own facts only (category, description, highlights, duration). */
+function wishParts(item: any, wishes: ReasonIntent['wishes']): string[] {
+  if (!wishes) return []
+  const kinds = activityTypesOf(item).map(type => CATEGORY_KIND[type]).filter(Boolean)
+  const text = [item.description, item.name, item.experience_name, ...(Array.isArray(item.highlights) ? item.highlights : []), ...(Array.isArray(item.recommendation_facts?.highlights) ? item.recommendation_facts.highlights : [])]
+    .filter((value): value is string => typeof value === 'string').join(' ').toLowerCase()
+  const parts: string[] = []
+  const wanted = (wishes.kinds ?? []).find(kind => kinds.includes(kind))
+  if (wanted) parts.push(WISH_LABELS_VI[wanted])
+  if (wishes.photo && kinds.some(kind => kind === 'sightseeing' || kind === 'combo')) parts.push('có phần tham quan không gian xưởng, hợp với ý muốn chụp ảnh của đoàn')
+  if (wishes.take_home && text.includes('mang về')) parts.push('có sản phẩm mang về')
+  if (wishes.storytelling && /kể|câu chuyện/.test(text)) parts.push('có phần nghe nghệ nhân kể')
+  const minutes = Number(item.duration_minutes)
+  if (wishes.max_minutes && Number.isFinite(minutes) && minutes > 0 && minutes <= wishes.max_minutes) parts.push(`chỉ ${minutes} phút`)
+  return parts
 }
 
 export function prepareReasonJob(items: any[], profile: any, intent: ReasonIntent = {}): ReasonJob {
@@ -351,6 +387,7 @@ export function prepareReasonJob(items: any[], profile: any, intent: ReasonInten
     ...(audience ? { audience: audience.label_vi, worth_mentioning_for_audience: audience.mention } : {}),
     ...(purpose ? { purpose: purpose.vi } : {}),
     ...(intent.experience_kinds?.length ? { wanted_activity: intent.experience_kinds.map(kind => KIND_LABELS_VI[kind]) } : {}),
+    ...(wishLines(intent.wishes).length ? { group_wishes: wishLines(intent.wishes) } : {}),
   }
   const criteria: CriterionEntry[] = [
     ...(typeof requirements.group_size === 'number' ? [{ id: 'group_size', label: `số khách ${requirements.group_size}` }] : []),
@@ -376,6 +413,7 @@ export function requirementReason(item: any, profile: any, intent: ReasonIntent 
   const craft = classifyCandidateCraft(item)?.toLowerCase()
   const matched = craft && crafts.includes(craft) ? craft : crafts.find(wanted => matchesCraftPreferences(item, [wanted]))
   if (matched) parts.push(`Đúng nghề ${craftLabelVi(matched).toLowerCase()} bạn tìm`)
+  parts.push(...wishParts(item, intent.wishes))
   const price = candidatePrice(item)
   const budget = typeof req.budget_per_person === 'number' ? req.budget_per_person : undefined
   if (budget !== undefined && Number.isFinite(price) && price <= budget) {
@@ -383,8 +421,10 @@ export function requirementReason(item: any, profile: any, intent: ReasonIntent 
   }
   const capacity = Number(item.max_participants ?? item.max_capacity)
   const group = typeof req.group_size === 'number' ? req.group_size : undefined
-  if (group !== undefined && Number.isFinite(capacity) && capacity >= group) {
-    parts.push(`nhận tối đa ${capacity} khách, đủ cho đoàn ${group} người`)
+  // The head count only when it says something (TC-UI-23: the same "nhận tối đa" line on every card reads like a form):
+  // a group of 15 or more, or nothing else to say yet.
+  if (group !== undefined && Number.isFinite(capacity) && capacity >= group && (group >= 15 || parts.length === 0)) {
+    parts.push(`đủ cho đoàn ${group} người (tối đa ${capacity} khách)`)
   }
   const minutes = Number(item.duration_minutes)
   const audience = intent.audience && intent.audience !== 'general' ? INTENT_NEEDS[intent.audience] : undefined
@@ -523,18 +563,24 @@ export async function buildRelaxationSuggestions(
     })
   }
 
-  suggestions.push({
-    criterion: 'Distance',
-    suggested_value: 'Expand radius by 15km to include outer craft villages',
-  })
-
-  suggestions.push({
-    criterion: 'Dates',
-    suggested_value: 'Consider flexible dates (+/- 2 days)',
-  })
-
   const groupSize = criteria?.group_size
   const largest = options.largest_group_size
+  // Only criteria the Agency set can be loosened, and none when the group size is what blocks (#23, #24, TC-UI-20).
+  const capacityBlocks = groupSize !== undefined && largest !== undefined && groupSize > largest
+  const hasOrigin = Boolean(criteria?.origin?.origin_address || criteria?.origin_or_route?.origin_address || criteria?.origin?.lat !== undefined)
+  const hasDate = Boolean(criteria?.target_date_or_range?.start_date)
+  if (!capacityBlocks && hasOrigin) {
+    suggestions.push({
+      criterion: 'Distance',
+      suggested_value: 'Expand radius by 15km to include outer craft villages',
+    })
+  }
+  if (!capacityBlocks && hasDate) {
+    suggestions.push({
+      criterion: 'Dates',
+      suggested_value: 'Consider flexible dates (+/- 2 days)',
+    })
+  }
   const en = options.language === 'English'
   let conversation_prompt = en
     ? 'No verified workshop fits all of these requirements yet. You can loosen the budget, the date or the travel distance, or change the group size to see more options.'

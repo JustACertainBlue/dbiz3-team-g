@@ -51,7 +51,8 @@ function requireAgency(session: SessionContext): asserts session is SessionConte
 
 async function experienceContext(experienceId: string): Promise<{ experience: DemoRow; provider: DemoRow; providerUserId: string }> {
   const repository = demoRepository()
-  const experience = (await repository.find('experiences', row => row.experience_id === experienceId && !row.archived_at))
+  // One keyed row, not the whole experiences table (TC-UI-33: Request Quote was slow on Supabase).
+  const experience = (await repository.where('experiences', { experience_id: experienceId })).find(row => !row.archived_at)
   if (!experience) throw new HandoffError('Experience not found', 404)
   const provider = (await repository.where('provider_profiles', { provider_id: experience.provider_id }))[0]
   if (!provider || provider.verification_status !== 'Verified') throw new HandoffError('Provider is not available', 409)
@@ -94,10 +95,15 @@ export async function createQuoteHandoff(session: SessionContext, experienceId: 
   const { agencyId, userId } = session
   const result = await withChatWriteLock({ agencyId, providerId: provider.provider_id }, async () => {
     const repository = demoRepository()
-    const bookingsBefore = (await repository.where('bookings', { agency_id: agencyId })).length
+    // Both reads are independent: one round trip instead of two.
+    const [bookingRows, quoteRows] = await Promise.all([
+      repository.where('bookings', { agency_id: agencyId }),
+      repository.where('quote_requests', { agency_id: agencyId, experience_id: experienceId }),
+    ])
+    const bookingsBefore = bookingRows.length
     const at = new Date().toISOString()
     const operations: BatchOperation[] = []
-    let quote = (await repository.where('quote_requests', { agency_id: agencyId, experience_id: experienceId }))[0]
+    let quote = quoteRows[0]
     const isNewRequest = !quote
     if (!quote) {
       // quote_source_chk: Matching (+ matching_session_id) from AI Tour Matching, otherwise Explore (analyze M5).

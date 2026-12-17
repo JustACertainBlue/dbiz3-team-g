@@ -75,7 +75,9 @@ describe('T031 | Matching Scenarios — Seed-Data Assertions (AS-5/6/8/9)', () =
   it('AS-9/BR-020: when no candidate qualifies, buildRelaxationSuggestions returns suggestions with conversation_prompt', async () => {
     const criteria = { group_size: 200, max_budget_per_person: 20000 }
     const relaxation = await buildRelaxationSuggestions([], criteria)
-    expect(relaxation.relaxation_suggestions.length).toBeGreaterThan(0)
+    // FR-012 "suggest relaxation … or prompt to continue". Since 18/12 (jade's manual sheet, TC-UI-20) no Distance or
+    // Dates suggestion for a criterion the Agency never set (#23): the prompt carries the continuation.
+    expect(relaxation.relaxation_suggestions.every(s => s.criterion === 'Budget')).toBe(true)
     expect(relaxation.conversation_prompt).toBeTruthy()
     // Score threshold note: spec uses 60/100, not "60%"
     expect(relaxation.conversation_prompt).not.toMatch(/60%/)

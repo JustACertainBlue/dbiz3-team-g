@@ -39,13 +39,18 @@ export function hasSoft(soft: SoftPrefs | undefined): soft is SoftPrefs {
 }
 
 /** Price caps for this agency: its usual budget (from earlier searches) becomes "moderate", and "cheap" stays below it. */
-export function priceCaps(usualBudget?: number): { cheap: number; moderate: number } {
-  if (typeof usualBudget !== 'number' || !Number.isFinite(usualBudget) || usualBudget < 80_000 || usualBudget > 2_000_000) return { ...PRICE_CAPS }
-  return { moderate: Math.round(usualBudget), cheap: Math.min(PRICE_CAPS.cheap, Math.round(usualBudget * 0.7)) }
+export function priceCaps(usualBudget?: number, cheapBudget?: number): { cheap: number; moderate: number } {
+  const usable = (value?: number): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 80_000 && value <= 2_000_000
+  const caps = usable(usualBudget)
+    ? { moderate: Math.round(usualBudget), cheap: Math.min(PRICE_CAPS.cheap, Math.round(usualBudget * 0.7)) }
+    : { ...PRICE_CAPS }
+  // TC-UI-44: what this agency accepted before when it asked for "rẻ" (learning loop) is its own "rẻ".
+  if (usable(cheapBudget)) return { cheap: Math.round(cheapBudget), moderate: Math.max(caps.moderate, Math.round(cheapBudget)) }
+  return caps
 }
 
 // Fallback phrases (folded) for when no model answers. The model reads everything else.
-const CHEAP = ['tiet kiem', 'eo hep', 'gia re', 're re', 'it tien', 'binh dan', 'khong co nhieu tien', 'khong giau']
+const CHEAP = ['tiet kiem', 'eo hep', 'gia re', 're re', 'it tien', 'binh dan', 'khong co nhieu tien', 'khong giau', 're di', 're thoi', 're mot chut', 're 1 chut', 'cho re']
 const MODERATE = ['suong suong', 'dung dat qua', 'khong qua dat', 'vua phai', 'vua tui tien', 'khong dat lam', 'khong qua giau', 'chi phi vua']
 const HANDS_ON = ['tu tay', 'tu lam', 'thuc hanh', 'lam chung', 'hoc lam', 'trai nghiem tu tay']
 const WATCH_ONLY = ['khong can tu lam', 'chi xem', 'chi muon xem', 'xem thoi', 'ngoi xem']

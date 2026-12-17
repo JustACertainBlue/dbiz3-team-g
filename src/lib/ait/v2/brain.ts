@@ -70,17 +70,23 @@ export function softSummary(soft: SoftPrefs | undefined, caps: { cheap: number; 
   return parts.join(', ')
 }
 
-/** The agency's usual per-person budget from its saved preference profile, if any (step 4 Q1). */
-async function usualBudget(sessionId: string, state: AitConversationState): Promise<number | undefined> {
+/** The agency's usual per-person budget from its saved preference profile, if any (step 4 Q1), and the budget it accepted
+ * before when it asked for "rẻ" (written by the learning loop, TC-UI-44). */
+async function savedBudgets(sessionId: string, state: AitConversationState): Promise<{ usual?: number; cheap?: number }> {
   try {
     const session = await getMatchingSession(sessionId)
     const profile = session?.agency_id ? await getAgencyPreferenceProfile(session.agency_id) : null
-    const saved = Number((profile?.tour_preference_profile as any)?.hard_constraints?.max_budget_per_person)
-    if (Number.isFinite(saved) && saved > 0) return saved
+    const hard = (profile?.tour_preference_profile as any)?.hard_constraints
+    const saved = Number(hard?.max_budget_per_person)
+    const cheap = Number(hard?.cheap_budget_per_person)
+    return {
+      usual: Number.isFinite(saved) && saved > 0 ? saved : state.previous_values?.budget_per_person,
+      ...(Number.isFinite(cheap) && cheap > 0 ? { cheap } : {}),
+    }
   } catch {
     // no saved profile: the defaults apply
   }
-  return state.previous_values?.budget_per_person
+  return { usual: state.previous_values?.budget_per_person }
 }
 
 const CHANGE_LABEL: Record<string, (s: AitConversationState) => string | undefined> = {
@@ -91,6 +97,10 @@ const CHANGE_LABEL: Record<string, (s: AitConversationState) => string | undefin
   date: s => (s.date ? `ngày ${weekday(s.date)} ${dmy(s.date)}` : 'chưa chốt ngày'),
   origin: s => (s.origin ? `đón ở ${s.origin}` : 'không cần đón'),
   ranking: s => (s.ranking_preferences?.nearest ? 'xưởng gần lên trước' : s.ranking_preferences?.cheapest ? 'giá thấp lên trước' : undefined),
+  exclusions: s => {
+    const left = [...s.exclusions.villages.map(name => `làng ${name}`), ...s.exclusions.crafts.map(craft => `nghề ${craftLabelVi(craft)}`)]
+    return left.length ? `không đi ${left.join(', ')}` : undefined
+  },
 }
 
 function askText(field: AskField | 'confirm_group_size', state: AitConversationState): string {
@@ -217,7 +227,8 @@ export async function runBrainV2(
     merged = { ...merged, changed: [...merged.changed, 'soft'] }
   }
   state.turn_count = current.turn_count + (options.isRetry ? 0 : 1)
-  const caps = hasSoft(state.soft_prefs) && state.soft_prefs.price_level ? priceCaps(await usualBudget(sessionId, state)) : priceCaps()
+  const budgets = hasSoft(state.soft_prefs) && state.soft_prefs.price_level ? await savedBudgets(sessionId, state) : {}
+  const caps = priceCaps(budgets.usual, budgets.cheap)
 
   logger.info('[AIT] v2 turn', {
     brain: BRAIN_VERSION,
@@ -265,8 +276,11 @@ export async function runBrainV2(
   }
   // A group larger than any hands-on session (V5): say so, the cards are the workshops that take the whole group.
   if (state.group_size && (state.soft_prefs?.kinds?.includes('hands_on') || state.experience_types?.includes('hands_on'))) {
-    const handsOnMax = Math.max(0, ...(await loadExperiences()).filter(row => row.category === 'Workshop/Hands-on').map(row => Number(row.max_participants) || 0))
-    if (handsOnMax > 0 && state.group_size > handsOnMax) {
+    const experiences = await loadExperiences()
+    const handsOnMax = Math.max(0, ...experiences.filter(row => row.category === 'Workshop/Hands-on').map(row => Number(row.max_participants) || 0))
+    // Only when some workshop takes the whole group; otherwise the no-match reply says the group is too large (TC-UI-20).
+    const anyTakesGroup = experiences.some(row => (Number(row.max_participants) || 0) >= (state.group_size ?? 0))
+    if (handsOnMax > 0 && state.group_size > handsOnMax && anyTakesGroup) {
       lines.push(`Xưởng tự tay làm nhận tối đa ${handsOnMax} khách mỗi ca, nên mình đưa các xưởng nhận đủ đoàn ${state.group_size} người; nếu muốn cả đoàn tự tay làm, bạn có thể chia đoàn thành ${Math.ceil(state.group_size / handsOnMax)} nhóm.`)
     }
   }

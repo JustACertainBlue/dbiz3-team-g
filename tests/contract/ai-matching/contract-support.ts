@@ -226,6 +226,12 @@ export async function runCase(testCase: ContractCase, beforeTurn: (turn: Contrac
       ].filter(Boolean).join(' ')
       const state = await loadConversationState(sessionId) as unknown as Record<string, any>
       const seen: TurnObservation = { status: res.status, body: res.json, state, matching, text, llmCalls: calls(), ms, catalog }
+      if (process.env.AIT_CONTRACT_DEBUG === '1') {
+        // Local debugging only: prints what the Agency would see for this turn (never in CI or reports).
+        const cards = ((matching?.top_matches ?? []) as any[]).map(item => `${item.experience_name ?? item.experience_id} · ${item.craft_type ?? ''} · ${item.price_per_person ?? ''}`)
+        const extra = ((matching?.additional_suggestions ?? []) as any[]).map(item => item.experience_name ?? item.experience_id)
+        console.log(JSON.stringify({ user: turn.user, text, cards, extra, relax: matching?.relaxation_suggestions, state: { crafts: state.crafts, villages: state.villages, excl: state.exclusions, g: state.group_size, d: state.date, b: state.budget_per_person, o: state.origin, soft: state.soft_prefs } }, null, 1))
+      }
       const failures = checkTurn(turn.expect, seen)
       // Like the page: after the cards, ask for the reasons and the natural intro (only when asked: it costs model calls).
       let writer: WriterObservation | undefined

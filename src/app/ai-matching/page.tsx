@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, matchingNotices, messageOutcome, noMatchText, noMatchView, pendingReasonJob, understoodDateLine, withArrivedReasons } from './matching-view'
+import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, matchingNotices, messageOutcome, nextOptionsView, noMatchText, noMatchView, pendingReasonJob, type NextOptionView, understoodDateLine, withArrivedReasons } from './matching-view'
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
@@ -32,6 +32,7 @@ interface Message {
   recommendations?: any[]
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
   relaxationLines?: string[]
+  nextOptions?: NextOptionView[] // TC-UI-32: another craft or a left-out village, tapped instead of typed
   recomputed?: boolean // answer rebuilt by re-running the analysis (no memory of the original on this browser)
   retry?: 'reanalyze' | 'resend'
   retryText?: string
@@ -74,6 +75,8 @@ export default function AiMatchingScreen() {
     setAwayFromEnd(Boolean(stream && stream.scrollHeight - stream.scrollTop - stream.clientHeight > 120))
   }
   useEffect(() => { updateAwayFromEnd() }, [messages, loading])
+  // Request Quote and Chat open Messages: load that page ahead so the switch is quick (TC-UI-33; production builds only).
+  useEffect(() => { router.prefetch?.('/messages') }, [router])
   const scrollToEnd = () => {
     const stream = chatStreamRef.current
     if (stream) stream.scrollTo({ top: stream.scrollHeight, behavior: 'smooth' })
@@ -302,7 +305,7 @@ export default function AiMatchingScreen() {
     }
   }
 
-  const handleSendMessage = async (customPrompt?: ReturnType<typeof additionalSuggestionPrompt>) => {
+  const handleSendMessage = async (customPrompt?: Pick<ReturnType<typeof additionalSuggestionPrompt>, 'displayText'> & Partial<ReturnType<typeof additionalSuggestionPrompt>>) => {
     const textToSend = customPrompt?.displayText || inputText
     if (!textToSend.trim() || loading) return
 
@@ -316,12 +319,13 @@ export default function AiMatchingScreen() {
         ),
       })))
     }
-    setMessages(prev => [...prev, { id: messageId, sender: 'Agency', text: textToSend, sent_at: new Date().toLocaleTimeString() }])
+    // Tap options answer the latest reply only; once the Agency writes again they are gone.
+    setMessages(prev => [...prev.map(message => message.nextOptions ? { ...message, nextOptions: undefined } : message), { id: messageId, sender: 'Agency', text: textToSend, sent_at: new Date().toLocaleTimeString() }])
     if (!customPrompt) setInputText('')
     await analyze({
       sender: 'Agency',
       text: textToSend,
-      ...(customPrompt ? {
+      ...(customPrompt?.selectedExperienceId ? {
         selected_experience_id: customPrompt.selectedExperienceId,
         additional_context: customPrompt.hiddenInstruction,
       } : {}),
@@ -386,6 +390,7 @@ export default function AiMatchingScreen() {
         // The intro already on screen stays; the no-match explanation follows it.
         text: [introId ? intro : '', noMatchText(result.body, introId ? '' : intro), ...notices].filter(Boolean).join(' '),
         relaxationLines: view.lines,
+        nextOptions: nextOptionsView(result.body),
         additionalSuggestions: [],
       })
     }
@@ -436,6 +441,7 @@ export default function AiMatchingScreen() {
       ? {
           ...message,
           additionalSuggestions: additional,
+          nextOptions: nextOptionsView(result.body),
         }
       : message))
   }
@@ -657,6 +663,26 @@ export default function AiMatchingScreen() {
                                 disabled={loading}
                               >
                                 <span>{rec.experience_name || 'Trải nghiệm được gợi ý'} · {rec.provider_name || 'Xưởng đã xác minh'}</span>
+                                <ChevronRight aria-hidden="true" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                    {(msg.nextOptions?.length ?? 0) > 0 && (
+                      <section className="aim__suggestions" aria-label="Bạn có thể chọn">
+                        <h4>Bạn có thể chọn</h4>
+                        <ul>
+                          {msg.nextOptions?.map(option => (
+                            <li key={option.label}>
+                              <button
+                                type="button"
+                                className="aim__suggestion"
+                                onClick={() => handleSendMessage({ displayText: option.message })}
+                                disabled={loading}
+                              >
+                                <span>{option.label}</span>
                                 <ChevronRight aria-hidden="true" />
                               </button>
                             </li>

@@ -138,6 +138,15 @@ There is no `/api/ait/decay` endpoint; time decay (FR-015, BR-021) is a library 
   `criterion` ∈ {Budget, Distance, Dates}. The Budget value is the lowest price among candidates that
   pass every non-budget constraint and score ≥ 60 (#23, #30); it is omitted when there is none. When
   capacity is the reason, `conversation_prompt` names it with the largest accepted group (#24).
+  Since 2026-12-18 (manual test sheet, TC-UI-09/11/20/32) only suggestions that can bring a match back are
+  returned (#23): Distance only when a pickup origin is set, Dates only when matching workshops are full on the
+  wanted day, neither when the group size or a village condition blocks; the list may then be empty and
+  `conversation_prompt` carries the continuation (FR-012 "or prompt to continue"). The prompt names the blocking
+  condition, even one kept from an earlier turn: a left-out village that holds every fitting workshop, a chosen
+  village with no fitting workshop, or "every fitting workshop is already shown above".
+  Optional `next_options` (Array<{label, message}>, at most 4): crafts that still fit the group's other
+  conditions, and "Vẫn đi <làng>" for a left-out village; the page shows them as buttons and sends `message` as
+  if typed. It replaces the sentence listing every craft on the platform (`available_crafts` stays as data).
 - **Errors**: `400` missing `tour_preference_profile`; `401`; `403`.
 
 ---

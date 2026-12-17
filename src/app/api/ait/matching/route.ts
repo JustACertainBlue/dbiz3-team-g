@@ -320,10 +320,18 @@ export async function POST(request: Request) {
           .filter((craft): craft is string => Boolean(craft))
       )]
       const availableCrafts = availableCraftKeys.map(craft => craftLabelFor(craft, isVi))
-      const availableCraftsText = availableCrafts.length > 0
-        ? (isVi
-          ? `Hiện hệ thống đang có các nghề: ${availableCrafts.join(', ')}.`
-          : `The platform currently has these crafts: ${availableCrafts.join(', ')}.`)
+      // Instead of listing every craft on the platform (the list grows), at most four crafts that still fit the group's
+      // other conditions are offered as options the Agency can tap (TC-UI-32). None when another craft would not help.
+      const rankedWithoutCraft = await stillMatching(candidatesForSearch, { ...constraints, craft_preferences: [] }, profile)
+      const craftCounts = new Map<string, number>()
+      for (const candidate of rankedWithoutCraft) {
+        const craft = classifyCandidateCraft(candidate)
+        if (craft && !requestedCrafts.includes(craft)) craftCounts.set(craft, (craftCounts.get(craft) ?? 0) + 1)
+      }
+      const craftOptions = [...craftCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([craft]) => craftLabelFor(craft, isVi))
+      const nextOptions: NextOption[] = craftOptions.map(label => ({ label, message: isVi ? `Đổi sang nghề ${label}` : `Switch to ${label}` }))
+      const availableCraftsText = craftOptions.length > 0
+        ? (isVi ? 'Bạn có thể chọn một nghề khác bên dưới để mình tìm lại.' : 'You can pick another craft below and I will search again.')
         : ''
 
       if (suggestionsOnly) {
@@ -332,6 +340,7 @@ export async function POST(request: Request) {
           additional_suggestions: [],
           suggestions_exhausted: true,
           missing_crafts: missingCrafts.map(craftLabelVi),
+          ...(nextOptions.length ? { next_options: nextOptions } : {}),
         })
       }
       if (requestedCrafts.length > 0 && craftCandidates.length === 0) {
@@ -341,6 +350,7 @@ export async function POST(request: Request) {
           additional_suggestions: [],
           available_crafts: availableCrafts,
           available_crafts_text: availableCraftsText,
+          ...(nextOptions.length ? { next_options: nextOptions } : {}),
           missing_crafts: missingCrafts.map(craftLabelVi),
           relaxation_suggestions: {
             relaxation_suggestions: [],
@@ -373,6 +383,50 @@ export async function POST(request: Request) {
       const dateSuggestion = nextOpen
         ? [{ criterion: 'Dates' as const, suggested_value: `${Number(nextOpen.slice(8, 10))}/${Number(nextOpen.slice(5, 7))}/${nextOpen.slice(0, 4)}` }]
         : []
+      // Which condition the Agency set (maybe turns ago) blocks every match: each village condition is dropped alone and the
+      // search re-run, so the reply names it instead of a generic "loosen something" (TC-UI-09, TC-UI-11).
+      const craftText = requestedCrafts.map(craftLabelVi).join(' / ')
+      const excludedVillageIds: string[] = Array.isArray(constraints.excluded_village_ids) ? constraints.excluded_village_ids : []
+      const includedVillageIds: string[] = Array.isArray(constraints.included_village_ids) ? constraints.included_village_ids : []
+      const villageNames = (ids: string[]) => [...new Set(enrichedCandidates.filter(c => ids.includes(c.village_id)).map(c => String(c.village_name || '').trim()).filter(Boolean))]
+      const onlyInExcluded = excludedVillageIds.length
+        ? villageNames((await stillMatching(candidatesForSearch, { ...constraints, excluded_village_ids: [] }, profile)).map(c => c.village_id).filter(id => excludedVillageIds.includes(id)))
+        : []
+      const outsideIncluded = includedVillageIds.length
+        ? (await stillMatching(candidatesForSearch, { ...constraints, included_village_ids: [] }, profile)).length > 0
+        : false
+      let villagePrompt = ''
+      if (onlyInExcluded.length) {
+        villagePrompt = isVi
+          ? `Các xưởng ${craftText ? `${craftText} ` : ''}phù hợp với đoàn đều ở ${onlyInExcluded.join(', ')}, nơi đoàn đã chọn không đi. Bạn có thể vẫn đi ${onlyInExcluded.join(', ')}${nextOptions.length ? ' hoặc chọn nghề khác bên dưới' : ''}.`
+          : `Every ${craftText ? `${craftText} ` : ''}workshop that fits the group is in ${onlyInExcluded.join(', ')}, which the group left out. You can include ${onlyInExcluded.join(', ')} again${nextOptions.length ? ' or pick another craft below' : ''}.`
+        nextOptions.unshift(...onlyInExcluded.slice(0, 2).map(name => ({ label: isVi ? `Vẫn đi ${name}` : `Include ${name}`, message: isVi ? `Vẫn đi ${name} cũng được` : `${name} is fine` })))
+      } else if (outsideIncluded) {
+        const names = villageNames(includedVillageIds)
+        villagePrompt = isVi
+          ? `Ở ${names.join(', ') || 'làng đoàn chọn'} chưa có xưởng ${craftText ? `${craftText} ` : ''}nào đáp ứng yêu cầu của đoàn, nhưng ở làng khác thì có. Bạn có thể bỏ điều kiện làng để mình tìm rộng hơn.`
+          : `No ${craftText ? `${craftText} ` : ''}workshop in ${names.join(', ') || 'the chosen village'} fits the group, but other villages have some. You can drop the village condition to search wider.`
+      }
+      const capacityBlocks = typeof (constraints.group_size ?? constraints.min_group_size) === 'number' && largestGroup > 0 && (constraints.group_size ?? constraints.min_group_size) > largestGroup
+      const budgetBlocks = relaxation.relaxation_suggestions.some(item => item.criterion === 'Budget')
+      // Every fitting workshop was already shown in this chat ("còn chỗ nào khác?"): say so, not "no workshop fits".
+      const allShown = !villagePrompt && excludedIds.size > 0
+        && (await stillMatching(enrichedCandidates.filter(c => !isDateBlocked(c.date_state)), constraints, profile)).length > 0
+      const shownPrompt = allShown
+        ? (isVi ? 'Mình đã đưa hết các xưởng phù hợp với yêu cầu này ở trên. Bạn có thể đổi một điều kiện (nghề, ngân sách, ngày) để xem thêm lựa chọn khác.' : 'Every workshop that fits these requirements is already shown above. Change one condition (craft, budget, date) to see other options.')
+        : ''
+      // Nothing single to name: say which conditions the search held at the same time, kept from earlier turns too.
+      let heldPrompt = ''
+      if (!villagePrompt && !allShown && !capacityBlocks && !budgetBlocks && isVi) {
+        const held = [
+          craftText ? `nghề ${craftText}` : '',
+          typeof constraints.group_size === 'number' ? `${constraints.group_size} khách` : '',
+          typeof wantedBudget === 'number' ? `ngân sách dưới ${wantedBudget.toLocaleString('vi-VN')} ₫/người` : '',
+          hasWantedDate ? `ngày ${Number(wantedDate.slice(8, 10))}/${Number(wantedDate.slice(5, 7))}` : '',
+          excludedVillageIds.length ? `không đi ${villageNames(excludedVillageIds).join(', ') || 'làng đã loại'}` : '',
+        ].filter(Boolean)
+        if (held.length > 1) heldPrompt = `Chưa có xưởng nào đáp ứng cùng lúc: ${held.join(', ')}. Bạn bỏ bớt một điều kiện để mình tìm lại nhé.`
+      }
       // Remember why nothing matched, so "tại sao không có?" is answered from facts, not guessed.
       if (body.session_id && sessionState && !suggestionsOnly) {
         const budget = wantedBudget
@@ -387,6 +441,8 @@ export async function POST(request: Request) {
           const next = nextOpen ? `; ngày trống gần nhất là ${Number(nextOpen.slice(8, 10))}/${Number(nextOpen.slice(5, 7))}` : ''
           reasons.push(`${blockedMatches.length} xưởng phù hợp đã kín lịch ngày ${day}${next}`)
         }
+        if (onlyInExcluded.length) reasons.push(`các xưởng ${craftText ? `${craftText} ` : ''}phù hợp đều ở ${onlyInExcluded.join(', ')}, nơi đoàn đã chọn không đi`)
+        else if (outsideIncluded) reasons.push(`ở làng đoàn chọn chưa có xưởng ${craftText ? `${craftText} ` : ''}phù hợp`)
         if (reasons.length === 0) reasons.push('các xưởng còn lại chưa khớp đủ các yêu cầu cùng lúc (nghề, số khách, ngân sách, ngày)')
         await saveConversationState(body.session_id, { ...sessionState, last_no_match_reasons: reasons, last_shown_experience_ids: [] })
       }
@@ -395,12 +451,16 @@ export async function POST(request: Request) {
         additional_suggestions: [],
         missing_crafts: missingCrafts.map(craftLabelVi),
         available_crafts: availableCrafts,
-        available_crafts_text: availableCraftsText,
+        available_crafts_text: villagePrompt && onlyInExcluded.length ? '' : availableCraftsText,
+        ...(nextOptions.length ? { next_options: nextOptions } : {}),
         relaxation_suggestions: {
-          relaxation_suggestions: dateSuggestion.length
-            ? [...relaxation.relaxation_suggestions.filter(item => item.criterion !== 'Dates'), ...dateSuggestion]
-            : relaxation.relaxation_suggestions,
-          conversation_prompt: relaxation.conversation_prompt,
+          // Only suggestions that can bring a match back (#23, #24): a date change only when matching workshops are full
+          // that day, nothing about date or distance when the group size or a village condition is what blocks.
+          relaxation_suggestions: [
+            ...relaxation.relaxation_suggestions.filter(item => item.criterion !== 'Dates' && !(item.criterion === 'Distance' && (capacityBlocks || villagePrompt))),
+            ...(capacityBlocks || villagePrompt || !blockedMatches.length ? [] : dateSuggestion.length ? dateSuggestion : relaxation.relaxation_suggestions.filter(item => item.criterion === 'Dates')),
+          ],
+          conversation_prompt: villagePrompt || shownPrompt || heldPrompt || relaxation.conversation_prompt,
         },
         ...(hasWantedDate ? dateNotes(wantedDate, blockedMatches, []) : {}),
       })
@@ -474,7 +534,7 @@ export async function POST(request: Request) {
       }
       return { ...m, card }
     }
-    const reasonIntent = { audience: sessionState?.audience, purpose: sessionState?.purpose, experience_kinds: sessionState?.experience_types }
+    const reasonIntent = { audience: sessionState?.audience, purpose: sessionState?.purpose, experience_kinds: sessionState?.experience_types, wishes: sessionState?.soft_prefs }
     // The instant "why it fits" from the customer's own criteria; the card shows it until a model reason arrives.
     const withFitReason = <T extends { experience_id: string }>(item: T) => {
       const fit = requirementReason(lookup(item.experience_id) ?? {}, profile, reasonIntent)
@@ -553,7 +613,8 @@ export async function POST(request: Request) {
         Boolean(item.craft_preference && !requestedCrafts.includes(item.craft_preference)),
       ),
       ...(sameDayCombination ? { same_day_combination: sameDayCombination } : {}),
-      ...(typeof wantedBudget === 'number' && budgetTolerance > 0 ? overBudgetNotes(visibleItems.map(item => lookup(item.experience_id) ?? item), wantedBudget) : {}),
+      // Only the cards of the wanted craft are named: "Gợi ý thêm" of another craft is not what the budget was asked for (TC-UI-22).
+      ...(typeof wantedBudget === 'number' && budgetTolerance > 0 ? overBudgetNotes((suggestionsOnly ? suggestionItems : topMatches).map(item => lookup(item.experience_id) ?? item), wantedBudget) : {}),
       ...(recs.reason_job && reasonJobId && visibleItems.length > 0 ? { reasons_pending: true, reason_job_id: reasonJobId } : {}),
       ...(hasWantedDate ? dateNotes(wantedDate, dateBlocked.filter(c => matchesCraftPreferences(c, requestedCrafts)), visibleItems.map(item => lookup(item.experience_id) ?? item)) : {}),
     })
@@ -566,6 +627,15 @@ export async function POST(request: Request) {
       duration_ms: Math.round(performance.now() - requestStartedAt),
     })
   }
+}
+
+/** One option the Agency can tap under a no-match reply: the label shown, and the message sent as if typed. */
+type NextOption = { label: string; message: string }
+
+/** The candidates that pass these constraints and reach the 60/100 threshold (the same test the search itself uses). */
+async function stillMatching(candidates: any[], constraints: any, profile: any): Promise<any[]> {
+  const result = await applyHardConstraints(candidates, constraints)
+  return applyScoreThreshold(await rankCandidates(result.eligible_candidates, profile))
 }
 
 /** Shown workshops that cost more than the budget (only possible with the v2 tolerance), with how much more per person. */

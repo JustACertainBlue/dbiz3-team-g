@@ -232,6 +232,17 @@ export function dateNotices(body: any): string[] {
   return notices
 }
 
+/** Options the Agency can tap under a no-match reply (another craft, or a village it left out); at most four, each sent
+ * as if typed (TC-UI-32). Anything malformed is dropped. */
+export type NextOptionView = { label: string; message: string }
+export function nextOptionsView(body: any): NextOptionView[] {
+  const items = Array.isArray(body?.next_options) ? body.next_options : []
+  return items
+    .filter((item: any) => typeof item?.label === 'string' && item.label.trim() && typeof item?.message === 'string' && item.message.trim())
+    .slice(0, 4)
+    .map((item: any) => ({ label: item.label.trim(), message: item.message.trim() }))
+}
+
 export function noMatchView(body: any): { prompt: string; lines: string[] } {
   const relaxation = body?.relaxation_suggestions ?? {}
   const lines = (relaxation.relaxation_suggestions ?? []).map((s: { criterion: string; suggested_value: string | number }) =>

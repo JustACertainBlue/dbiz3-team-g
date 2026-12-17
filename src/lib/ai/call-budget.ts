@@ -32,5 +32,5 @@ export function parseBudget(now = Date.now()): CallBudget & { max_tokens: number
 
 /** Reason call (LLM #2): runs after the cards are on screen; one attempt at most 8 s, chain at most 15 s. */
 export function reasonsBudget(now = Date.now()): CallBudget & { max_tokens: number } {
-  return { timeout_ms: envMs('AIT_REASONS_ATTEMPT_MS', 8000), deadline_at: now + envMs('AIT_REASONS_BUDGET_MS', 15000), max_tokens: envMs('AIT_REASONS_MAX_TOKENS', 1500) }
+  return { timeout_ms: envMs('AIT_REASONS_ATTEMPT_MS', 8000), deadline_at: now + envMs('AIT_REASONS_BUDGET_MS', 15000), max_tokens: envMs('AIT_REASONS_MAX_TOKENS', 2000) }
 }

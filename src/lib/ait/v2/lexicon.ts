@@ -21,6 +21,14 @@ export const CRAFT_PHRASES: Array<{ craft: string; phrases: string[] }> = [
 export const UNSUPPORTED_CRAFT_PHRASES: Array<{ label: string; phrases: string[] }> = [
   { label: 'tò he', phrases: ['to he'] },
   { label: 'lặn biển', phrases: ['lan bien'] },
+  // TC-UI-32 (jade 18/12): crafts of Hanoi villages with no workshop on the platform yet, answered "chưa có", never a random list.
+  { label: 'đèn lồng', phrases: ['den long', 'long den'] },
+  { label: 'khảm trai', phrases: ['kham trai'] },
+  { label: 'giấy dó', phrases: ['giay do'] },
+  { label: 'tranh Đông Hồ', phrases: ['tranh dong ho'] },
+  { label: 'làm hương', phrases: ['lam huong', 'lam nhang'] },
+  { label: 'làm quạt', phrases: ['lam quat', 'quat giay'] },
+  { label: 'thổ cẩm', phrases: ['tho cam'] },
 ]
 
 /** Village names: filter by the village and record its craft (decision 16/12, option B). */

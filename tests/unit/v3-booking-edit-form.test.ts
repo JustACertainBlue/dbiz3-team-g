@@ -21,6 +21,9 @@ describe('EditBookingForm', () => {
   })
   it('Ngày + Ca: date input and a select of the experience slots, current slot selected (Hanoi time)', () => {
     const markup = html()
+    expect(markup).toMatch(/<input[^>]*data-date-part="day"[^>]*value="23"|<input[^>]*value="23"[^>]*data-date-part="day"/)
+    expect(markup).toMatch(/<input[^>]*data-date-part="month"[^>]*value="11"|<input[^>]*value="11"[^>]*data-date-part="month"/)
+    expect(markup).toMatch(/<input[^>]*data-date-part="year"[^>]*value="2026"|<input[^>]*value="2026"[^>]*data-date-part="year"/)
     expect(markup).toMatch(/<input[^>]*type="date"[^>]*value="2026-11-23"|<input[^>]*value="2026-11-23"[^>]*type="date"/)
     const select = markup.match(/<select[^>]*id="tm"[\s\S]*?<\/select>/)?.[0] ?? ''
     expect(select).toContain('value="09:00"'); expect(select).toContain('value="14:00"')

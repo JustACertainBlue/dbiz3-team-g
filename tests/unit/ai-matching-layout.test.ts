@@ -138,12 +138,17 @@ describe('assistant turn layout', () => {
 })
 
 describe('reply, cards, suggestions, question: shown together in reading order (jade 18/12)', () => {
-  it('nothing is shown before the answer is ready, and a late written reply never replaces the one being read', () => {
+  it('the reply is typed out first, then the cards; a late written reply never replaces the one being read', () => {
     const src = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
     expect(src).not.toContain('const introId = intro ? addAssistant({ text: intro }) : undefined')
-    expect(src).toContain('await Promise.race([reasonsRequest, wait(REASONS_WAIT_MS)')
-    const late = src.slice(src.indexOf("if (early === 'late' && reasonsRequest)"))
-    expect(late.slice(0, late.indexOf('} else {'))).not.toContain('naturalIntro')
+    // The short written reply is asked for on its own and typed out first; the cards come after it, the reasons fill in.
+    expect(src).toContain("requestReasons(id, jobId, replyLead, followUpText, 'intro')")
+    expect(src).toContain("requestReasons(id, jobId, undefined, undefined, 'reasons')")
+    const branch = src.slice(src.indexOf("const introRequest = id && jobId"), src.indexOf('// No candidate reaches the constraints'))
+    expect(branch.indexOf('await typeOut(')).toBeGreaterThan(0)
+    expect(branch.indexOf('recommendations: topMatches')).toBeGreaterThan(branch.indexOf('await typeOut('))
+    const late = branch.slice(branch.indexOf('void reasonsRequest?.then'))
+    expect(late).not.toContain('naturalIntro')
     // Order inside one answer: text, cards, "Gợi ý thêm", then the question.
     const view = src.slice(src.indexOf('<p>{msg.text}</p>'))
     const at = (needle: string) => view.indexOf(needle)

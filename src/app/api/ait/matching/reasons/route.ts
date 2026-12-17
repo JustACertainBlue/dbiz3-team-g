@@ -41,14 +41,17 @@ export async function POST(request: Request) {
     const template = typeof body.intro === 'string' ? body.intro.slice(0, 400) : ''
     // Step 4: the machine's follow-up question on screen decides whether the line after the cards may be a question.
     const followUp = typeof body.follow_up === 'string' ? body.follow_up.slice(0, 300) : ''
+    // part "intro" or "reasons" (jade 18/12): the page asks for the short written reply on its own so it can show it
+    // first, while the reasons are still being written. Without part both come in one answer, as before.
+    const part = body.part === 'intro' || body.part === 'reasons' ? body.part : 'both'
     const [reasons, intro] = await Promise.all([
-      runReasonJob(pending.job),
-      brainV2Enabled() && template
+      part === 'intro' ? Promise.resolve(new Map<string, string>()) : runReasonJob(pending.job),
+      part !== 'reasons' && brainV2Enabled() && template
         ? writeIntro(pending.job, template, { followUp: followUp || undefined, soft: state.soft_prefs, groupSize: state.group_size })
         : Promise.resolve(undefined),
     ])
     const result = Object.fromEntries([...reasons.entries()].filter(([, text]) => text))
-    outcome = Object.keys(result).length > 0 ? 'success' : 'empty'
+    outcome = part === 'intro' ? (intro?.intro ? 'intro' : 'empty') : Object.keys(result).length > 0 ? 'success' : 'empty'
     if (intro) {
       logger.info('[AIT] v2 intro', {
         prompt: INTRO_PROMPT_VERSION,

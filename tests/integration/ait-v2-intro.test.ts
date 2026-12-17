@@ -26,7 +26,7 @@ async function call(handler: Handler, path: string, body?: unknown) {
 const SILK_PROFILE = { hard_constraints: {}, matching_attributes: [{ type: 'craft_preference', value: 'silk' }] }
 const TEMPLATE = 'Mình tìm xưởng dệt lụa.'
 
-async function cardsThenReasons(intro: string, note?: string, followUp?: string) {
+async function cardsThenReasons(intro: string, note?: string, followUp?: string, part?: 'intro' | 'reasons') {
   installFakeModel(messages => {
     const system = messages[0].content
     if (system.includes('"intro"')) return { intro, ...(note ? { note } : {}) }
@@ -36,7 +36,7 @@ async function cardsThenReasons(intro: string, note?: string, followUp?: string)
   const sessionId = (await call(POST_SESSIONS, '/api/ait/sessions', {})).json.session_id as string
   await saveConversationState(sessionId, { ...(await loadConversationState(sessionId)), crafts: ['silk'], craft: 'silk' })
   const matching = await call(POST_MATCHING, '/api/ait/matching', { session_id: sessionId, tour_preference_profile: SILK_PROFILE, defer_reasons: true })
-  return call(POST_REASONS, '/api/ait/matching/reasons', { session_id: sessionId, job_id: matching.json.reason_job_id, intro: TEMPLATE, ...(followUp ? { follow_up: followUp } : {}) })
+  return call(POST_REASONS, '/api/ait/matching/reasons', { session_id: sessionId, job_id: matching.json.reason_job_id, intro: TEMPLATE, ...(followUp ? { follow_up: followUp } : {}), ...(part ? { part } : {}) })
 }
 
 describe('AIT v2 natural intro', () => {
@@ -66,6 +66,15 @@ describe('AIT v2 natural intro', () => {
     expect(open.json.follow_note).toBe(question)
     const tip = await cardsThenReasons('Đây là các xưởng dệt lụa mình thấy hợp với đoàn của bạn.', 'Bạn nên hỏi xưởng về chỗ ngồi cho các cụ.', 'Đoàn mình có bao nhiêu người?')
     expect(tip.json.follow_note).toBe('Bạn nên hỏi xưởng về chỗ ngồi cho các cụ.')
+  })
+
+  it('jade 18/12: the page asks for the reply and the reasons separately, so the reply is shown first', async () => {
+    const reply = await cardsThenReasons('Đây là các xưởng dệt lụa mình thấy hợp với đoàn của bạn.', undefined, undefined, 'intro')
+    expect(reply.json.intro).toBe('Đây là các xưởng dệt lụa mình thấy hợp với đoàn của bạn.')
+    expect(reply.json.reasons).toEqual({})
+    const reasons = await cardsThenReasons('Đây là các xưởng dệt lụa mình thấy hợp với đoàn của bạn.', undefined, undefined, 'reasons')
+    expect(reasons.json.intro).toBeUndefined()
+    expect(Object.keys(reasons.json.reasons).length).toBeGreaterThan(0)
   })
 
   it('v1 never asks for an intro', async () => {

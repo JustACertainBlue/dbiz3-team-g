@@ -40,8 +40,12 @@ interface Message {
   retryBody?: Record<string, unknown>
 }
 
-/** How long the page waits for the written reply and reasons before showing the cards without them (p50 3.6 s, 17/12). */
-const REASONS_WAIT_MS = 4500
+/** How long the page waits for the written reply before showing the short one (writer p50 3.6 s with reasons, 17/12;
+ * the reply alone is shorter). */
+const INTRO_WAIT_MS = 3000
+/** A reply appears a few words at a time: 3 words every 45 ms (about 65 words a second). */
+const TYPE_WORDS_PER_STEP = 3
+const TYPE_STEP_MS = 45
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 
 const browserStorage = (): StorageLike | null => { try { return window.localStorage } catch { return null } }
@@ -71,6 +75,7 @@ export default function AiMatchingScreen() {
   // Cards of the last two answers only (jade 18/12): "còn chỗ khác không" skips what was just shown, but a craft asked about
   // again later shows its workshops again instead of running out after 5–6 questions.
   const shownTurnsRef = useRef<string[][]>([])
+  const [typingId, setTypingId] = useState<string | null>(null)
   const rememberShown = (items: Array<{ experience_id?: unknown }>) => {
     const ids = items.map(item => item.experience_id).filter((id): id is string => typeof id === 'string')
     shownTurnsRef.current = [...shownTurnsRef.current, ids].slice(-RECENT_SHOWN_TURNS)
@@ -246,6 +251,24 @@ export default function AiMatchingScreen() {
     return id
   }
 
+  /** Shows a reply a few words at a time, like a written answer arriving (jade 18/12). Resolves when it is all shown;
+   * a new conversation (epoch) stops it. */
+  const typeOut = async (id: string, text: string, epoch: number) => {
+    const words = text.split(/(\s+)/)
+    setTypingId(id)
+    try {
+      for (let shown = 0; shown < words.length;) {
+        if (epoch !== epochRef.current) return
+        shown = Math.min(words.length, shown + TYPE_WORDS_PER_STEP * 2)
+        const part = words.slice(0, shown).join('')
+        setMessages(prev => prev.map(message => message.id === id ? { ...message, text: part } : message))
+        if (shown < words.length) await wait(TYPE_STEP_MS)
+      }
+    } finally {
+      setTypingId(current => current === id ? null : current)
+    }
+  }
+
   // Analyze a new Agency message, or on Retry the stored conversation without adding a message (#33).
   const analyze = async (body: Record<string, unknown>, idArg: string | null = null) => {
     const epoch = epochRef.current
@@ -270,12 +293,13 @@ export default function AiMatchingScreen() {
       // #156: show the date understood so the Agency can correct it.
       const dateLine = 'body' in result ? understoodDateLine(result.body) ?? undefined : undefined
       if (outcome.kind === 'clarify') {
-        const assistantId = addAssistant({
-          text: outcome.reply ?? 'Mình sẽ tìm trải nghiệm phù hợp với yêu cầu hiện tại của đoàn.',
-          followUpText: outcome.followUpText,
-          dateLine,
-        })
-        await fetchSuggestionsOnly(id, assistantId)
+        // Suggestions are asked for at once; the reply appears first, then the date line and the question.
+        const assistantId = addAssistant({ text: '' })
+        const typing = typeOut(assistantId, outcome.reply ?? 'Mình sẽ tìm trải nghiệm phù hợp với yêu cầu hiện tại của đoàn.', epoch)
+        const suggestions = fetchSuggestionsOnly(id, assistantId, typing)
+        await typing
+        setMessages(prev => prev.map(message => message.id === assistantId ? { ...message, followUpText: outcome.followUpText, dateLine } : message))
+        await suggestions
       } else if (outcome.kind === 'match') {
         const intro = [outcome.reply, dateLine].filter(Boolean).join(' ')
         // Cards already shown are left out only when the Agency asks for more without changing anything; after a
@@ -301,8 +325,11 @@ export default function AiMatchingScreen() {
           await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
         }
       } else if (outcome.kind === 'answer') {
-        const assistantId = addAssistant({ text: outcome.text })
-        await fetchSuggestionsOnly(id, assistantId)
+        const assistantId = addAssistant({ text: '' })
+        const typing = typeOut(assistantId, outcome.text, epoch)
+        const suggestions = fetchSuggestionsOnly(id, assistantId, typing)
+        await typing
+        await suggestions
       } else {
         addAssistant({
           text: outcome.text,
@@ -380,53 +407,58 @@ export default function AiMatchingScreen() {
       const jobId = pendingReasonJob(result.body)
       // Only the reply part of the intro is rewritten; the "AI hiểu ngày đi là …" line after it stays as it is.
       const replyLead = intro ? intro.split(' AI hiểu ngày đi là ')[0] : undefined
-      // Wait a little for the written reply and the reasons, so everything appears at once and in reading order.
-      const reasonsRequest = id && jobId ? requestReasons(id, jobId, replyLead, followUpText) : undefined
-      const early = reasonsRequest ? await Promise.race([reasonsRequest, wait(REASONS_WAIT_MS).then(() => 'late' as const)]) : undefined
+      // jade 18/12: the written reply comes first and appears a few words at a time; then the cards, with the reasons
+      // written meanwhile (the Agency reads the reply before opening "Vì sao hợp"); then "Gợi ý thêm" and the question.
+      // The short reply and the reasons are asked for separately, so the reply does not wait for the reasons.
+      const introRequest = id && jobId && replyLead ? requestReasons(id, jobId, replyLead, followUpText, 'intro') : undefined
+      const reasonsRequest = id && jobId ? requestReasons(id, jobId, undefined, undefined, 'reasons') : undefined
+      const early = introRequest ? await Promise.race([introRequest, wait(INTRO_WAIT_MS).then(() => 'late' as const)]) : undefined
       if (epoch !== epochRef.current) return
-      const arrived = early && early !== 'late' ? early : undefined
+      const written = early && early !== 'late' ? early : undefined
       const baseIntro = intro || (craftLabel
         ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
         : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:')
-      const shownIntro = arrived?.naturalIntro && replyLead && baseIntro.startsWith(replyLead)
-        ? arrived.naturalIntro + baseIntro.slice(replyLead.length)
+      const shownIntro = written?.naturalIntro && replyLead && baseIntro.startsWith(replyLead)
+        ? written.naturalIntro + baseIntro.slice(replyLead.length)
         : baseIntro
-      const assistantId = settleAssistant(introId, {
-        text: [shownIntro, ...notices].filter(Boolean).join(' '),
-        recommendations: arrived?.reasons ? withArrivedReasons(topMatches, arrived.reasons) : topMatches,
-        additionalSuggestions: arrived?.reasons ? withArrivedReasons(additional, arrived.reasons) : additional,
-        followUpText: [followUpText, arrived?.followNote].filter(Boolean).join(' '),
+      const assistantId = settleAssistant(introId, { text: '' })
+      await typeOut(assistantId, [shownIntro, ...notices].filter(Boolean).join(' '), epoch)
+      if (epoch !== epochRef.current) return
+      setMessages(prev => prev.map(message => message.id === assistantId
+        ? { ...message, recommendations: topMatches, additionalSuggestions: additional, followUpText: [followUpText, written?.followNote].filter(Boolean).join(' ') }
+        : message))
+      // The reasons fill the "why" lines when they come; the reply on top never changes after it was shown.
+      void reasonsRequest?.then(arrived => {
+        if (!arrived?.reasons || epoch !== epochRef.current) return
+        setMessages(prev => prev.map(message => message.id === assistantId
+          ? { ...message, recommendations: withArrivedReasons(message.recommendations, arrived.reasons!), additionalSuggestions: withArrivedReasons(message.additionalSuggestions, arrived.reasons!) }
+          : message))
       })
-      // Too slow: the cards are shown with the instant reasons; the late ones fill the "why" lines and the last line,
-      // but the reply on top stays as it is (it is already being read).
-      if (early === 'late' && reasonsRequest) {
-        void reasonsRequest.then(late => {
-          if (!late || epoch !== epochRef.current) return
+      // A reply written too late still brings its last line (after the question).
+      if (early === 'late') {
+        void introRequest?.then(late => {
+          if (!late?.followNote || epoch !== epochRef.current) return
           setMessages(prev => prev.map(message => message.id === assistantId
-            ? {
-                ...message,
-                ...(late.followNote ? { followUpText: [message.followUpText, late.followNote].filter(Boolean).join(' ') } : {}),
-                ...(late.reasons ? { recommendations: withArrivedReasons(message.recommendations, late.reasons), additionalSuggestions: withArrivedReasons(message.additionalSuggestions, late.reasons) } : {}),
-              }
+            ? { ...message, followUpText: [message.followUpText, late.followNote].filter(Boolean).join(' ') }
             : message))
         })
       }
     } else {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
-      settleAssistant(introId, {
-        // The reply first, then the no-match explanation.
-        text: [intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '),
-        relaxationLines: view.lines,
-        nextOptions: nextOptionsView(result.body),
-        additionalSuggestions: [],
-      })
+      // The reply first (a few words at a time), then the no-match explanation's options.
+      const assistantId = settleAssistant(introId, { text: '' })
+      await typeOut(assistantId, [intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '), epoch)
+      if (epoch !== epochRef.current) return
+      setMessages(prev => prev.map(message => message.id === assistantId
+        ? { ...message, relaxationLines: view.lines, nextOptions: nextOptionsView(result.body), additionalSuggestions: [] }
+        : message))
     }
   }
 
   /** The written reply, the reasons and the line after the cards (null on failure: the instant ones stay). */
-  const requestReasons = async (id: string, jobId: string, intro?: string, followUp?: string): Promise<{ reasons?: Record<string, unknown>; naturalIntro?: string; followNote?: string } | null> => {
-    const result = await postJsonWithTimeout('/api/ait/matching/reasons', { session_id: id, job_id: jobId, ...(intro ? { intro, ...(followUp ? { follow_up: followUp } : {}) } : {}) })
+  const requestReasons = async (id: string, jobId: string, intro?: string, followUp?: string, part?: 'intro' | 'reasons'): Promise<{ reasons?: Record<string, unknown>; naturalIntro?: string; followNote?: string } | null> => {
+    const result = await postJsonWithTimeout('/api/ait/matching/reasons', { session_id: id, job_id: jobId, ...(part ? { part } : {}), ...(intro ? { intro, ...(followUp ? { follow_up: followUp } : {}) } : {}) })
     if ('networkError' in result || !result.ok) return null
     const reasons = result.body?.reasons
     return {
@@ -438,7 +470,7 @@ export default function AiMatchingScreen() {
     }
   }
 
-  const fetchSuggestionsOnly = async (id: string, assistantId: string) => {
+  const fetchSuggestionsOnly = async (id: string, assistantId: string, afterReply?: Promise<unknown>) => {
     const epoch = epochRef.current
     const result = await postJsonWithTimeout('/api/ait/matching', {
       session_id: id,
@@ -449,6 +481,9 @@ export default function AiMatchingScreen() {
     if ('networkError' in result || !result.ok) return
     const { additional } = matchResultsView(result.body)
     rememberShown(additional)
+    // Shown under the reply once the reply is all there.
+    if (afterReply) await afterReply
+    if (epoch !== epochRef.current) return
     setMessages(prev => prev.map(message => message.id === assistantId
       ? {
           ...message,
@@ -707,7 +742,7 @@ export default function AiMatchingScreen() {
                 </div>
               ))}
 
-              {loading && <div ref={pendingLoadingRef} className="aim__loading"><span className="aim__dot" />{reloading ? 'Đang tải lại gợi ý…' : 'AI đang phân tích yêu cầu và đối chiếu các trải nghiệm đã xác minh…'}</div>}
+              {loading && !typingId && <div ref={pendingLoadingRef} className="aim__loading"><span className="aim__dot" />{reloading ? 'Đang tải lại gợi ý…' : 'AI đang phân tích yêu cầu và đối chiếu các trải nghiệm đã xác minh…'}</div>}
               <div className="aim__scroll-spacer" aria-hidden="true" />
             </section>
           </>

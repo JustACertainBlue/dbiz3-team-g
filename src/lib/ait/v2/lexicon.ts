@@ -102,6 +102,8 @@ export const CHANGE = ['doi', 'doi sang', 'chuyen qua', 'chuyen sang', 'thay ban
 export const ADD = ['them', 'ca', 'nua', 'va ca', 'kem']
 export const REMOVE = ['bo', 'bo loc', 'khong can', 'khoi', 'khong muon', 'tru', 'khong thich']
 export const BACK = ['quay lai', 'nhu cu', 'luc nay', 'quay ve']
+/** "Bỏ hết đi": forget every earlier criterion (jade 18/12). Not when the message names what to drop ("bỏ hết Bát Tràng"). */
+export const RESET = ['bo het', 'xoa het', 'bo tat ca', 'xoa tat ca', 'quen het', 'reset', 'bo het yeu cau', 'khong can gi ca']
 export const NEW_REQUEST = ['lam lai tu dau', 'lam lai', 'bat dau lai', 'doan khac', 'doan moi', 'nhom khac', 'yeu cau moi', 'yeu cau khac', 'tim cai khac hoan toan', 'tour khac']
 export const SELF_CORRECT = ['a quen', 'a khong', 'nham', 'y la', 'khong phai']
 export const MORE_OPTIONS = ['cho khac', 'them cho', 'con gi nua', 'con cho nao khac', 'goi y khac', 'xuong khac']

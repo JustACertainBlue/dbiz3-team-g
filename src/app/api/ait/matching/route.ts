@@ -47,6 +47,7 @@ import {
   findPickupLocationByName,
 } from '@/lib/ai/pickup-locations'
 import { logger } from '@/lib/log'
+import { recentShownIds, withShownTurn } from '@/lib/ait/recent-shown'
 
 export async function POST(request: Request) {
   const requestStartedAt = performance.now()
@@ -88,9 +89,10 @@ export async function POST(request: Request) {
     // After the Agency changed a criterion (budget, date, group) the page sends include_shown: cards shown earlier may
     // fit the new search and are shown again. Without it, cards already shown are left out ("còn chỗ nào khác?").
     const includeShown = body.include_shown === true && !suggestionsOnly
+    // Only the cards of the last two answers are skipped (jade 18/12); a chat saved before keeps its last answer's cards.
     const excludedIds = new Set<string>(includeShown ? [] : [
       ...(excludedIdsValue ?? []),
-      ...(sessionState?.shown_experience_ids ?? []),
+      ...recentShownIds(sessionState?.shown_turns ?? (sessionState?.last_shown_experience_ids ? [sessionState.last_shown_experience_ids] : [])),
     ])
     const selectedExperienceId = body.selected_experience_id
     if (selectedExperienceId !== undefined && (typeof selectedExperienceId !== 'string' || selectedExperienceId.length < 1 || selectedExperienceId.length > 100)) {
@@ -445,7 +447,7 @@ export async function POST(request: Request) {
         if (onlyInExcluded.length) reasons.push(`các xưởng ${craftText ? `${craftText} ` : ''}phù hợp đều ở ${onlyInExcluded.join(', ')}, nơi đoàn đã chọn không đi`)
         else if (outsideIncluded) reasons.push(`ở làng đoàn chọn chưa có xưởng ${craftText ? `${craftText} ` : ''}phù hợp`)
         if (reasons.length === 0) reasons.push('các xưởng còn lại chưa khớp đủ các yêu cầu cùng lúc (nghề, số khách, ngân sách, ngày)')
-        await saveConversationState(body.session_id, { ...sessionState, last_no_match_reasons: reasons, last_shown_experience_ids: [] })
+        await saveConversationState(body.session_id, { ...sessionState, last_no_match_reasons: reasons, last_shown_experience_ids: [], ...(sessionState.shown_turns ? { shown_turns: withShownTurn(sessionState.shown_turns, []) } : {}) })
       }
       return NextResponse.json({
         top_matches: [],
@@ -600,6 +602,7 @@ export async function POST(request: Request) {
           ...visibleItems.map(item => item.experience_id),
         ])].slice(-500),
         last_shown_experience_ids: visibleItems.map(item => item.experience_id).slice(0, 20),
+        shown_turns: withShownTurn(sessionState.shown_turns, visibleItems.map(item => item.experience_id)),
         ...(recs.reason_job && reasonJobId ? { pending_reason_job: { id: reasonJobId, job: recs.reason_job } } : {}),
       })
     }

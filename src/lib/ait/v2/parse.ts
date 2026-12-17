@@ -328,7 +328,7 @@ export function parseTurn(text: string, now: Date): ParsedTurn {
     nearest: has(L.NEAREST),
     cheapest: has(L.CHEAPEST) && !/\bkhong re\b/.test(n),
     cues: {
-      newRequest: has(L.NEW_REQUEST),
+      newRequest: has(L.NEW_REQUEST) || (has(L.RESET) && !removeCrafts.length && !removeVillages.length && !crafts.length && !villages.length),
       change: has(L.CHANGE),
       add: has(L.ADD) && !/\b(?:ca doan|ca ngay|ca hai)\b/.test(n),
       remove: has(L.REMOVE),

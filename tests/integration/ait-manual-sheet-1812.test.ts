@@ -11,6 +11,7 @@ import { priceCaps } from '@/lib/ait/v2/soft'
 import { buildRelaxationSuggestions, requirementReason } from '@/lib/matching/recommendation-service'
 import { loadExperiences } from '@/lib/db/seed-loader'
 import { restoreRealClients } from '../helpers/ait-fake-clients'
+import { resetAiRateLimiter } from '@/lib/ai/ai-rate-limit'
 import { addVillageCovers } from '../helpers/village-covers'
 
 type Handler = (request: never, context?: never) => Promise<Response>
@@ -48,6 +49,8 @@ async function chat(...texts: string[]) {
 }
 
 beforeEach(() => {
+  // Many turns from one Agency in one file: the per-Agency AI rate limit is not what is tested here.
+  resetAiRateLimiter()
   demoRepository().reset()
   addVillageCovers(demoRepository())
   // No model answers: the rules alone must give these replies (AC-AIT-FAIL, #38).
@@ -175,5 +178,43 @@ describe('TC-UI-41: no chat text in the logs', () => {
     expect(lines.length).toBeGreaterThan(0)
     expect(lines.join('\n')).not.toContain(marker)
     expect(lines.join('\n')).not.toContain('0912345678')
+  })
+})
+
+describe('jade 18/12, after the sheet: "Bỏ hết đi" and cards shown again after two answers', () => {
+  it('"Bỏ hết đi, cho t xem mấy cái hay hay" forgets pottery and suggests workshops of several crafts', async () => {
+    const result = await chat('Đoàn 10 người muốn làm gốm', 'Bỏ hết đi, cho t xem mấy cái hay hay')
+    expect(result.message.extraction.new_request).toBe(true)
+    const crafts = new Set((result.matching.top_matches as Json[]).map(card => card.craft_preference))
+    expect(crafts.size).toBeGreaterThan(1)
+  })
+  it('"Bỏ hết đi" alone says the earlier requirements are dropped', async () => {
+    const result = await chat('Đoàn 10 người muốn làm gốm', 'Bỏ hết đi')
+    expect(result.reply).toContain('Mình đã bỏ hết các yêu cầu trước')
+  })
+  it('only the cards of the last two answers are skipped by "còn chỗ nào khác"', async () => {
+    const id = await openSession()
+    const first = await turn(id, 'Đoàn 10 người muốn làm gốm')
+    const firstIds = (first.matching.top_matches as Json[]).map(card => card.experience_id)
+    expect(firstIds.length).toBeGreaterThan(0)
+    const more = async () => {
+      const message = (await call(POST_MESSAGES, `/api/ait/sessions/${id}/messages`, { sender: 'Agency', text: 'còn chỗ nào khác' }, { id })).json
+      return (await call(POST_MATCHING, '/api/ait/matching', { session_id: id, tour_preference_profile: message.tour_preference_profile })).json
+    }
+    const second = await more()
+    expect(second.top_matches as Json[]).toEqual([])
+    for (const card of second.top_matches as Json[]) expect(firstIds).not.toContain(card.experience_id)
+    await more()
+    // The 4th answer: the 1st is no longer one of the last two, so its cards may come back.
+    const fourth = await more()
+    expect((fourth.top_matches as Json[]).map(card => card.experience_id)).toContain(firstIds[0])
+  })
+  it('withShownTurn keeps two answers, an answer without cards included', async () => {
+    const { withShownTurn, recentShownIds } = await import('@/lib/ait/recent-shown')
+    let turns = withShownTurn(undefined, ['a', 'b'])
+    turns = withShownTurn(turns, [])
+    expect(recentShownIds(turns)).toEqual(['a', 'b'])
+    turns = withShownTurn(turns, ['c'])
+    expect(recentShownIds(turns)).toEqual(['c'])
   })
 })

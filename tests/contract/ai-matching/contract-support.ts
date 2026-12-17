@@ -1,6 +1,7 @@
 // Shared runner of the AI matching contract suite (tests/contract/ai-matching/cases.json).
 // One case = one conversation, played through the real routes the page uses: messages, then matching when the page
 // would search. Checks state, intent, reply text, cards and timing. Pure of any model: the caller installs one.
+import { recentShownIds, withShownTurn } from '@/lib/ait/recent-shown'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { vi } from 'vitest'
@@ -193,7 +194,8 @@ export async function runCase(testCase: ContractCase, beforeTurn: (turn: Contrac
   try {
     const session = await post(POST_SESSIONS, '/api/ait/sessions', {})
     const sessionId = session.json.session_id as string
-    const shown: string[] = []
+    // Like the page: the cards of the last two answers (jade 18/12).
+    let shownTurns: string[][] = []
     const turns: CaseResult['turns'] = []
     const catalog = new Map((await loadExperiences()).map(row => [row.experience_id, row as unknown as Record<string, any>]))
     for (const turn of testCase.turns) {
@@ -205,18 +207,18 @@ export async function runCase(testCase: ContractCase, beforeTurn: (turn: Contrac
       let matching: Record<string, any> | undefined
       const answersOnly = ['platform_guidance', 'out_of_scope', 'sensitive_or_unavailable'].includes(extraction.intent) && extraction.conversational_reply
       if (res.status < 300 && !answersOnly && res.json.tour_preference_profile) {
-        if (extraction.new_request) shown.length = 0
+        if (extraction.new_request) shownTurns = []
         const changed = extraction.changed_slots
         const excludeShown = !Array.isArray(changed) || changed.length === 0
         const m = await post(POST_MATCHING, '/api/ait/matching', {
           session_id: sessionId,
           tour_preference_profile: res.json.tour_preference_profile,
-          exclude_experience_ids: excludeShown ? shown : [],
+          exclude_experience_ids: excludeShown ? recentShownIds(shownTurns) : [],
           ...(excludeShown ? {} : { include_shown: true }),
           defer_reasons: true,
         })
         matching = m.json
-        shown.push(...(m.json.top_matches ?? []).map((item: any) => item.experience_id))
+        shownTurns = withShownTurn(shownTurns, [...(m.json.top_matches ?? []), ...(m.json.additional_suggestions ?? [])].map((item: any) => item.experience_id))
       }
       const text = [
         extraction.conversational_reply, extraction.follow_up_text,

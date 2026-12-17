@@ -82,8 +82,10 @@ describe('T034 | D8 AIT journey through the route handlers (FR-009, BR-008, AS-8
     const fifteen = await turn(id, 'Change to 15 pax')
     expect(villages(fifteen.matching)).toEqual([])
 
+    // jade 18/12: only the cards of the last two answers are skipped; the silk card was shown three answers ago and takes
+    // 13 guests, so it is shown again.
     const thirteen = await turn(id, 'Change to 13 pax')
-    expect(thirteen.matching?.top_matches).toEqual([])
+    expect(villages(thirteen.matching)).toEqual(['Vạn Phúc'])
 
     const twoHundred = await turn(id, 'Change to 200 pax')
     expect(twoHundred.matching?.top_matches).toEqual([])

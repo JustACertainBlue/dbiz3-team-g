@@ -11,6 +11,7 @@ import { hasRecommendationDetails, recommendationCardView, recommendationPriceSu
 import { additionalSuggestionPrompt } from './suggestion-prompt'
 import { resizeChatComposer } from './composer-sizing'
 import { postJsonWithTimeout } from './request'
+import { RECENT_SHOWN_TURNS } from '@/lib/ait/recent-shown'
 import { useAgencySession } from './agency-name'
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles } from 'lucide-react'
 import CoverImage from '../explore/v3/CoverImage'
@@ -39,6 +40,10 @@ interface Message {
   retryBody?: Record<string, unknown>
 }
 
+/** How long the page waits for the written reply and reasons before showing the cards without them (p50 3.6 s, 17/12). */
+const REASONS_WAIT_MS = 4500
+const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+
 const browserStorage = (): StorageLike | null => { try { return window.localStorage } catch { return null } }
 
 export default function AiMatchingScreen() {
@@ -63,7 +68,14 @@ export default function AiMatchingScreen() {
   const chatStreamRef = useRef<HTMLElement>(null)
   const pendingUserRef = useRef<HTMLDivElement>(null)
   const pendingLoadingRef = useRef<HTMLDivElement>(null)
-  const shownExperienceIdsRef = useRef<Set<string>>(new Set())
+  // Cards of the last two answers only (jade 18/12): "còn chỗ khác không" skips what was just shown, but a craft asked about
+  // again later shows its workshops again instead of running out after 5–6 questions.
+  const shownTurnsRef = useRef<string[][]>([])
+  const rememberShown = (items: Array<{ experience_id?: unknown }>) => {
+    const ids = items.map(item => item.experience_id).filter((id): id is string => typeof id === 'string')
+    shownTurnsRef.current = [...shownTurnsRef.current, ids].slice(-RECENT_SHOWN_TURNS)
+  }
+  const recentShown = () => [...new Set(shownTurnsRef.current.flat())]
   const [pendingScrollMessageId, setPendingScrollMessageId] = useState<string | null>(null)
   const epochRef = useRef(0) // bumps when another conversation is opened: late answers of the old one are dropped
   const shownRef = useRef<string | null | undefined>(undefined) // session id of the URL the screen shows (null = new)
@@ -140,7 +152,7 @@ export default function AiMatchingScreen() {
 
   const resetConversation = () => {
     epochRef.current += 1
-    shownExperienceIdsRef.current.clear()
+    shownTurnsRef.current = []
     setMessages([]); setSessionId(null); setChatStatus({}); setInputText('')
     setLoading(false); setReloading(false)
   }
@@ -172,10 +184,8 @@ export default function AiMatchingScreen() {
     if (remembered) {
       setSessionId(id)
       setMessages(remembered.messages as unknown as Message[])
-      for (const message of remembered.messages as unknown as Message[]) {
-        for (const item of [...(message.recommendations ?? []), ...(message.additionalSuggestions ?? [])]) {
-          if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
-        }
+      for (const message of (remembered.messages as unknown as Message[]).filter(item => item.sender === 'Assistant')) {
+        rememberShown([...(message.recommendations ?? []), ...(message.additionalSuggestions ?? [])])
       }
     }
     try {
@@ -256,7 +266,7 @@ export default function AiMatchingScreen() {
       if (epoch !== epochRef.current) return
       const outcome = messageOutcome(result)
       // A different group: cards shown for the previous one may suit this one too.
-      if ('body' in result && result.body?.extraction?.new_request === true) shownExperienceIdsRef.current.clear()
+      if ('body' in result && result.body?.extraction?.new_request === true) shownTurnsRef.current = []
       // #156: show the date understood so the Agency can correct it.
       const dateLine = 'body' in result ? understoodDateLine(result.body) ?? undefined : undefined
       if (outcome.kind === 'clarify') {
@@ -272,8 +282,9 @@ export default function AiMatchingScreen() {
         // change (budget, date, group) they may fit again and are shown again.
         const changed = 'body' in result ? result.body?.extraction?.changed_slots : undefined
         const excludeShown = !Array.isArray(changed) || changed.length === 0
-        // The intro is ready as soon as the message is understood: show it now, the cards follow under it.
-        const introId = intro ? addAssistant({ text: intro }) : undefined
+        // jade 18/12: nothing is shown before the answer is ready, so the reply on top never changes while the Agency
+        // already reads the cards below it (order: reply → cards with "Vì sao hợp" → Gợi ý thêm → next question).
+        const introId: string | undefined = undefined
         const selectedExperienceId = typeof body.selected_experience_id === 'string'
           ? body.selected_experience_id
           : undefined
@@ -351,7 +362,7 @@ export default function AiMatchingScreen() {
     const result = await postJsonWithTimeout('/api/ait/matching', {
       session_id: id,
       tour_preference_profile: profile,
-      exclude_experience_ids: excludeShown ? [...shownExperienceIdsRef.current] : [],
+      exclude_experience_ids: excludeShown ? recentShown() : [],
       ...(excludeShown ? {} : { include_shown: true }),
       ...(selectedExperienceId ? { selected_experience_id: selectedExperienceId } : {}),
       defer_reasons: true,
@@ -363,32 +374,49 @@ export default function AiMatchingScreen() {
     }
     const { top: rawTopMatches, additional } = matchResultsView(result.body)
     const topMatches = groupRecommendationsByCraft(rawTopMatches)
-    for (const item of [...topMatches, ...additional]) {
-      if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
-    }
+    rememberShown([...topMatches, ...additional])
     const notices = matchingNotices(result.body, topMatches, { selectedExperience: Boolean(selectedExperienceId) })
     if (topMatches.length > 0) {
-      const assistantId = settleAssistant(introId, {
-        text: [
-          intro || (craftLabel
-          ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
-          : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:'),
-          ...notices,
-        ].filter(Boolean).join(' '),
-        recommendations: topMatches,
-        additionalSuggestions: additional,
-        followUpText,
-      })
       const jobId = pendingReasonJob(result.body)
       // Only the reply part of the intro is rewritten; the "AI hiểu ngày đi là …" line after it stays as it is.
       const replyLead = intro ? intro.split(' AI hiểu ngày đi là ')[0] : undefined
-      if (id && jobId) void fetchArrivedReasons(id, jobId, assistantId, epoch, replyLead, followUpText)
+      // Wait a little for the written reply and the reasons, so everything appears at once and in reading order.
+      const reasonsRequest = id && jobId ? requestReasons(id, jobId, replyLead, followUpText) : undefined
+      const early = reasonsRequest ? await Promise.race([reasonsRequest, wait(REASONS_WAIT_MS).then(() => 'late' as const)]) : undefined
+      if (epoch !== epochRef.current) return
+      const arrived = early && early !== 'late' ? early : undefined
+      const baseIntro = intro || (craftLabel
+        ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
+        : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:')
+      const shownIntro = arrived?.naturalIntro && replyLead && baseIntro.startsWith(replyLead)
+        ? arrived.naturalIntro + baseIntro.slice(replyLead.length)
+        : baseIntro
+      const assistantId = settleAssistant(introId, {
+        text: [shownIntro, ...notices].filter(Boolean).join(' '),
+        recommendations: arrived?.reasons ? withArrivedReasons(topMatches, arrived.reasons) : topMatches,
+        additionalSuggestions: arrived?.reasons ? withArrivedReasons(additional, arrived.reasons) : additional,
+        followUpText: [followUpText, arrived?.followNote].filter(Boolean).join(' '),
+      })
+      // Too slow: the cards are shown with the instant reasons; the late ones fill the "why" lines and the last line,
+      // but the reply on top stays as it is (it is already being read).
+      if (early === 'late' && reasonsRequest) {
+        void reasonsRequest.then(late => {
+          if (!late || epoch !== epochRef.current) return
+          setMessages(prev => prev.map(message => message.id === assistantId
+            ? {
+                ...message,
+                ...(late.followNote ? { followUpText: [message.followUpText, late.followNote].filter(Boolean).join(' ') } : {}),
+                ...(late.reasons ? { recommendations: withArrivedReasons(message.recommendations, late.reasons), additionalSuggestions: withArrivedReasons(message.additionalSuggestions, late.reasons) } : {}),
+              }
+            : message))
+        })
+      }
     } else {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
       settleAssistant(introId, {
-        // The intro already on screen stays; the no-match explanation follows it.
-        text: [introId ? intro : '', noMatchText(result.body, introId ? '' : intro), ...notices].filter(Boolean).join(' '),
+        // The reply first, then the no-match explanation.
+        text: [intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '),
         relaxationLines: view.lines,
         nextOptions: nextOptionsView(result.body),
         additionalSuggestions: [],
@@ -396,32 +424,18 @@ export default function AiMatchingScreen() {
     }
   }
 
-  /** Cards are already on screen; the reasons arrive here and fill in the "why" lines. A failure leaves the cards as they are. */
-  const fetchArrivedReasons = async (id: string, jobId: string, assistantId: string, epoch: number, intro?: string, followUp?: string) => {
+  /** The written reply, the reasons and the line after the cards (null on failure: the instant ones stay). */
+  const requestReasons = async (id: string, jobId: string, intro?: string, followUp?: string): Promise<{ reasons?: Record<string, unknown>; naturalIntro?: string; followNote?: string } | null> => {
     const result = await postJsonWithTimeout('/api/ait/matching/reasons', { session_id: id, job_id: jobId, ...(intro ? { intro, ...(followUp ? { follow_up: followUp } : {}) } : {}) })
-    if (epoch !== epochRef.current || 'networkError' in result || !result.ok) return
+    if ('networkError' in result || !result.ok) return null
     const reasons = result.body?.reasons
-    // AI matching v2: a natural intro written after the cards replaces the short one already on screen.
-    const naturalIntro = typeof result.body?.intro === 'string' ? result.body.intro : undefined
-    // Step 4: one line after the cards (a suggestion while the machine still asks, else an open question), shown with the follow-up.
-    const followNote = typeof result.body?.follow_note === 'string' ? result.body.follow_note : undefined
-    const hasReasons = Boolean(reasons && typeof reasons === 'object')
-    if (!hasReasons && !naturalIntro && !followNote) return
-    setMessages(prev => prev.map(message => message.id === assistantId
-      ? {
-          ...message,
-          ...(naturalIntro && intro && typeof message.text === 'string' && message.text.startsWith(intro)
-            ? { text: naturalIntro + message.text.slice(intro.length) }
-            : {}),
-          ...(followNote ? { followUpText: [message.followUpText, followNote].filter(Boolean).join(' ') } : {}),
-          ...(hasReasons
-            ? {
-                recommendations: withArrivedReasons(message.recommendations, reasons),
-                additionalSuggestions: withArrivedReasons(message.additionalSuggestions, reasons),
-              }
-            : {}),
-        }
-      : message))
+    return {
+      ...(reasons && typeof reasons === 'object' ? { reasons: reasons as Record<string, unknown> } : {}),
+      // AI matching v2: a natural reply written with the reasons replaces the short one.
+      ...(typeof result.body?.intro === 'string' ? { naturalIntro: result.body.intro } : {}),
+      // Step 4: one line after the cards (a suggestion while the machine still asks, else an open question).
+      ...(typeof result.body?.follow_note === 'string' ? { followNote: result.body.follow_note } : {}),
+    }
   }
 
   const fetchSuggestionsOnly = async (id: string, assistantId: string) => {
@@ -429,14 +443,12 @@ export default function AiMatchingScreen() {
     const result = await postJsonWithTimeout('/api/ait/matching', {
       session_id: id,
       suggestions_only: true,
-      exclude_experience_ids: [...shownExperienceIdsRef.current],
+      exclude_experience_ids: recentShown(),
     })
     if (epoch !== epochRef.current) return
     if ('networkError' in result || !result.ok) return
     const { additional } = matchResultsView(result.body)
-    for (const item of additional) {
-      if (typeof item.experience_id === 'string') shownExperienceIdsRef.current.add(item.experience_id)
-    }
+    rememberShown(additional)
     setMessages(prev => prev.map(message => message.id === assistantId
       ? {
           ...message,

@@ -38,6 +38,8 @@ export interface AitConversationState {
   }
   radius_km?: number
   shown_experience_ids?: string[]
+  /** Card ids of the last two answers (newest last): only these are skipped by "còn chỗ khác không" (jade 18/12). */
+  shown_turns?: string[][]
   /** The cards of the latest matching response, in display order, so "the second one" can be resolved. */
   last_shown_experience_ids?: string[]
   /** The card the latest turn pointed at ("cái thứ hai", "xưởng đó"), if any. */
@@ -313,6 +315,13 @@ export function normalizeConversationState(value: unknown): AitConversationState
   state.shown_experience_ids = Array.isArray(raw.shown_experience_ids)
     ? [...new Set(raw.shown_experience_ids.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(-500)
     : []
+  if (Array.isArray(raw.shown_turns)) {
+    const turns = raw.shown_turns
+      .filter((turn): turn is unknown[] => Array.isArray(turn))
+      .map(turn => [...new Set(turn.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(0, 20))
+      .slice(-2)
+    if (turns.some(turn => turn.length > 0)) state.shown_turns = turns
+  }
   if (Array.isArray(raw.last_shown_experience_ids)) {
     const ids = [...new Set(raw.last_shown_experience_ids.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(0, 20)
     if (ids.length > 0) state.last_shown_experience_ids = ids

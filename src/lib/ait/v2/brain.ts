@@ -263,6 +263,7 @@ export async function runBrainV2(
     else if (what) lines.push(`Mình tìm xưởng ${what}.`)
     else if (soft) lines.push(`Mình gợi ý vài xưởng ${soft}.`)
     else if (browse) lines.push('Mình gợi ý vài xưởng ở các làng nghề khác nhau để bạn tham khảo.')
+    else if (merged.kind === 'new_request' && hasPrevious(current)) lines.push('Mình đã bỏ hết các yêu cầu trước, mình bắt đầu lại nhé.')
   } else if (merged.kind === 'more') {
     lines.push('Mình tìm thêm các xưởng khác cùng yêu cầu.')
   } else if (merged.changed.length) {

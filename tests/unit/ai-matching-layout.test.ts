@@ -137,14 +137,18 @@ describe('assistant turn layout', () => {
   })
 })
 
-describe('intro before cards', () => {
-  it('shows the understood intro as soon as the message is parsed, then fills the same message with the cards', () => {
+describe('reply, cards, suggestions, question: shown together in reading order (jade 18/12)', () => {
+  it('nothing is shown before the answer is ready, and a late written reply never replaces the one being read', () => {
     const src = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
-    const introAt = src.indexOf('const introId = intro ? addAssistant({ text: intro }) : undefined')
-    const matchAt = src.indexOf('await fetchMatchingResults(outcome.profile')
-    expect(introAt).toBeGreaterThan(0)
-    expect(matchAt).toBeGreaterThan(introAt)
-    expect(src).toContain('const assistantId = settleAssistant(introId, {')
-    expect(src).toMatch(/settleAssistant\(introId, \{\s*\/\/ The intro already on screen stays/)
+    expect(src).not.toContain('const introId = intro ? addAssistant({ text: intro }) : undefined')
+    expect(src).toContain('await Promise.race([reasonsRequest, wait(REASONS_WAIT_MS)')
+    const late = src.slice(src.indexOf("if (early === 'late' && reasonsRequest)"))
+    expect(late.slice(0, late.indexOf('} else {'))).not.toContain('naturalIntro')
+    // Order inside one answer: text, cards, "Gợi ý thêm", then the question.
+    const view = src.slice(src.indexOf('<p>{msg.text}</p>'))
+    const at = (needle: string) => view.indexOf(needle)
+    expect(at('id="recommendations-container"')).toBeGreaterThan(0)
+    expect(at('aria-label="Gợi ý thêm"')).toBeGreaterThan(at('id="recommendations-container"'))
+    expect(at('aim__followup-text')).toBeGreaterThan(at('aria-label="Gợi ý thêm"'))
   })
 })

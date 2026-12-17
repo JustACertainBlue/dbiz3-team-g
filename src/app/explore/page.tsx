@@ -80,7 +80,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
         <Link className="v3x-hero__btn" href="/villages">Khám phá làng nghề</Link>
       </div>
     </section>
-    <div className="hab-band v3x-search"><SearchBar agency={isAgency} /></div>
+    <div className="hab-band v3x-search"><SearchBar /></div>
 
     <ExploreTracker demoAgencyId={agencyId ?? undefined} />
 

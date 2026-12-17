@@ -7,6 +7,9 @@ import { emptyConversationState } from '@/lib/ait/conversation-state'
 import { ALL_CATALOG_CRAFT_ENUMS } from '@/lib/matching/craft-taxonomy'
 import { hanoiDate } from '@/lib/booking/clock'
 
+// OpenRouter is off by default since 16/12 (jade); these tests cover it as the opt-in last fallback.
+process.env.AIT_OPENROUTER = '1'
+
 const response = (text: string) => ({ success: true, text, isQuotaExhausted: false, isNetworkError: false })
 const valid = JSON.stringify({
   intent: 'tour_matching',

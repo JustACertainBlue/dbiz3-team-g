@@ -15,9 +15,28 @@ function createFromSeed(root: string): DemoDatabase {
       bom: true,
     }) as DemoRow[]
   }
+  const overlay = process.env.HAB_SEED_OVERLAY_DIR
+  if (overlay) applySeedOverlay(tables, overlay.startsWith('/') || /^[A-Za-z]:/.test(overlay) ? overlay : join(root, overlay))
   return {
     meta: { format: 'hab-demo-json-v1', seeded_at: new Date().toISOString(), source: 'data/seed/*.csv' },
     tables,
+  }
+}
+
+// Tables that the overlay merges into the seed (by their first column; seed rows win) instead of replacing,
+// so the seed's test accounts and agency media keep working next to a catalog snapshot.
+const MERGED_OVERLAY_TABLES = new Set(['user_accounts', 'stored_files'])
+
+/** HAB_SEED_OVERLAY_DIR: a folder of CSVs (e.g. tests/fixtures/catalog-snapshot) that replace same-named seed tables. */
+function applySeedOverlay(tables: Record<string, DemoRow[]>, directory: string): void {
+  if (!existsSync(directory)) throw new Error(`HAB_SEED_OVERLAY_DIR not found: ${directory}`)
+  for (const file of readdirSync(directory).filter(name => name.endsWith('.csv')).sort()) {
+    const name = file.slice(0, -4)
+    const rows = parse(readFileSync(join(directory, file), 'utf8'), { columns: true, skip_empty_lines: true, bom: true }) as DemoRow[]
+    if (!MERGED_OVERLAY_TABLES.has(name) || !tables[name]?.length) { tables[name] = rows; continue }
+    const key = Object.keys(tables[name][0])[0]
+    const known = new Set(tables[name].map(row => row[key]))
+    tables[name] = [...tables[name], ...rows.filter(row => !known.has(row[key]))]
   }
 }
 

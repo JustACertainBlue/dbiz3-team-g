@@ -90,7 +90,8 @@ export function extractTourDate(text: string, now: Date): string | undefined {
   if (/(?<![a-z0-9])(?:hom nay|today)(?![a-z0-9])/.test(relative)) {
     return today
   }
-  if (/(?<![\p{L}\d])(?:ngày\s+mai|mai|tomorrow)(?![\p{L}\d])/iu.test(lower)) {
+  // A bare "mai" is also a name ("Mai Khê"), so it counts only as "ngày/sáng/chiều/tối mai", at the start, or before "đi/nhé/được".
+  if (/(?<![\p{L}\d])(?:(?:ngày|sáng|chiều|tối)\s+mai|tomorrow)(?![\p{L}\d])|^\s*mai(?![\p{L}\d])|(?<![\p{L}\d])mai\s+(?:đi|nhé|nha|được)(?![\p{L}\d])/iu.test(lower)) {
     return addDays(today, 1)
   }
   if (/(?<![\p{L}\d])(?:ngày\s+(?:kia|mốt))(?![\p{L}\d])/iu.test(lower)) {
@@ -100,14 +101,14 @@ export function extractTourDate(text: string, now: Date): string | undefined {
   const todayMonIdx = (todayInfo.weekdayIndex + 6) % 7
 
   const viWeekday = relative.match(
-    /(?<![a-z0-9])(?:thu\s+(hai|ba|tu|nam|sau|bay|[2-7])|chu\s+nhat)(?![a-z0-9])(?:\s+(tuan\s+nay|tuan\s+sau|nay|toi|sau)(?![a-z0-9]))?/,
+    /(?<![a-z0-9])(?:thu\s+(hai|ba|tu|nam|sau|bay|[2-7])|chu\s+nhat)(?![a-z0-9])(?:\s+(tuan\s+nay|tuan\s+sau|tuan\s+toi|nay|toi|sau)(?![a-z0-9]))?/,
   )
   if (viWeekday) {
     const targetWeekday = viWeekday[1] ? VI_WEEKDAY_MAP[viWeekday[1]] : 0
     const modifier = viWeekday[2]?.replace(/\s+/g, ' ')
     const delta = (targetWeekday - todayInfo.weekdayIndex + 7) % 7
     let offset = delta
-    if (modifier === 'tuan sau') {
+    if (modifier === 'tuan sau' || modifier === 'tuan toi') {
       const targetMonIdx = (targetWeekday + 6) % 7
       offset = (7 - todayMonIdx) + targetMonIdx
     } else if (modifier === 'toi') {
@@ -133,7 +134,7 @@ export function extractTourDate(text: string, now: Date): string | undefined {
     return addDays(today, offset)
   }
 
-  if (/(?<![a-z0-9])(?:cuoi tuan sau|next weekend)(?![a-z0-9])/.test(relative)) {
+  if (/(?<![a-z0-9])(?:cuoi tuan (?:sau|toi)|next weekend)(?![a-z0-9])/.test(relative)) {
     return addDays(today, (7 - todayMonIdx) + 5)
   }
   if (/(?<![a-z0-9])(?:cuoi tuan(?:\s+nay)?|(?:this\s+)?weekend)(?![a-z0-9])/.test(relative)) {

@@ -32,3 +32,9 @@ CLAUDE.local.md
 
 # Local screenshots (scripts/local)
 .local-shots/
+
+# AIT parse eval reports
+tests/eval/out/
+
+# Snapshot catalog thật của nhóm, chỉ dùng chạy test local (npm run ait:snapshot)
+tests/fixtures/catalog-snapshot/

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { readCategories } from '../prf/experience-categories';
 import type { DemoRow } from '../demo/types';
 import { resolveViewer, type ExploreSeed, type Viewer } from './catalog';
-import { listableRows } from './v3-home';
+import { listableRows, rankableRow } from './v3-home';
+import { chatWeightsFromContext, withChatWeights } from '../preferences/chat-learning';
 import { analyzeSession, rankCatalog, updatePreferenceWeights, type ExploreAction, type ExploreEvent, type RankingVersion } from './learning';
 
 type TrackingScope = 'Personalized' | 'Anonymous Analytics' | 'No Non-essential Tracking';
@@ -102,10 +102,7 @@ export class ExploreRuntime {
   }
 
   private catalog() {
-    return listableRows(this.seed).map(({ experience, provider }) => ({
-      id: experience.experience_id, provider_id: provider.provider_id, type: readCategories(experience)[0] ?? experience.category, types: readCategories(experience),
-      price: Number(experience.price_per_person), name: experience.name
-    }));
+    return listableRows(this.seed).map(rankableRow);
   }
 
   startSession(viewer: Viewer, analyticsConsent: boolean) {
@@ -137,6 +134,18 @@ export class ExploreRuntime {
     return session.ranked_results.at(-1)?.results ?? this.snapshot(session);
   }
 
+  /** The ranking shown now: a new snapshot when the agency's weights (e.g. learned in AI matching) changed the order
+   *  since the last one, so Explore reflects the chat without waiting for an explore event. */
+  currentResultsFor(id: string) {
+    const session = this.sessions.get(id);
+    if (!session) throw new ExploreSessionError();
+    const last = session.ranked_results.at(-1)?.results;
+    if (!last || session.tracking_scope === 'No Non-essential Tracking') return this.resultsFor(id);
+    const ranked = rankCatalog(this.catalog(), session.agency_id ? this.agencyWeights.get(session.agency_id) ?? {} : {}, this.historicalQuality, this.activeVersion);
+    if (ranked.map(row => row.experience_id).join() === last.map(row => row.experience_id).join()) return last;
+    return this.snapshot(session);
+  }
+
   recordEvent(sessionId: string, input: { event_id: string; action_type: ExploreAction; experience_id?: string; provider_id?: string; filter_values?: Record<string, string>; duration_on_previous_screen?: number }) {
     const session = this.sessions.get(sessionId);
     if (!session) throw new ExploreSessionError();
@@ -162,7 +171,8 @@ export class ExploreRuntime {
       if (patterns.some(pattern => pattern.signals.length)) {
         // Recalculate from the shared initial profile plus all Agency sessions, avoiding duplicate event application.
         const initial = this.seed.agency_preference_profiles.find(row => row.agency_id === session.agency_id);
-        const baseline = parseObject(initial?.baseline_preference_weights || initial?.preference_weights);
+        // Learning loop: what the agency asked for in AI matching (matching_context.chat_learning) stays on top of the baseline.
+        const baseline = withChatWeights(parseObject(initial?.baseline_preference_weights || initial?.preference_weights), chatWeightsFromContext(initial?.matching_context));
         const next = updatePreferenceWeights(baseline, patterns.flatMap(pattern => pattern.signals));
         if (JSON.stringify(next) !== JSON.stringify(this.agencyWeights.get(session.agency_id) ?? {})) {
           this.agencyWeights.set(session.agency_id, next);

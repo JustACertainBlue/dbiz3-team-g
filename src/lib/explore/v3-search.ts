@@ -7,6 +7,7 @@ import { calculateAvailability } from './availability'
 import { cardFallbackImage, cardImage, durationLabel, listableRows, placeLine } from './v3-home'
 import type { ImageRef } from '../prf/media-urls'
 import { craftLabel, parseDistance, parseHighlights, parseInclusions, parseStringList, rowCraft } from './vocabulary'
+import { effectivePrice, groupDiscountRules, reachedGroupDiscount } from '../matching/effective-price'
 
 type Row = ReturnType<typeof eligibleRows>[number]
 export const PAGE_SIZE = 7
@@ -76,11 +77,10 @@ export function priceFor(seed: ExploreSeed, experience: CsvRow, guests: number |
   const perPerson = Number(experience.price_per_person)
   if (!guests) return { kind: 'from', perPerson }
   if (!isAgency) return { kind: 'locked', perPerson }
-  const rules = (seed.experience_discount_rules ?? []).filter(rule => rule.experience_id === experience.experience_id && rule.rule_kind === 'Group Discount')
-    .map(rule => ({ pax: Number(rule.pax_threshold), pct: Number(rule.discount_percentage) })).sort((a, b) => a.pax - b.pax)
+  const rules = groupDiscountRules(experience.experience_id, seed.experience_discount_rules ?? [])
   const full = perPerson * guests
-  const reached = rules.filter(rule => guests >= rule.pax).sort((a, b) => b.pct - a.pct)[0]
-  if (reached) return { kind: 'group', guests, total: Math.round(full * (100 - reached.pct) / 100), old: full, note: `Giảm ${reached.pct}% giá đoàn` }
+  const reached = reachedGroupDiscount(rules, guests)
+  if (reached) return { kind: 'group', guests, total: effectivePrice(perPerson, guests, rules).total ?? full, old: full, note: `Giảm ${reached.pct}% giá đoàn` }
   const next = rules.find(rule => guests < rule.pax)
   return { kind: 'group', guests, total: full, old: null, note: next ? `Đoàn từ ${next.pax} khách giảm ${next.pct}%` : '' }
 }

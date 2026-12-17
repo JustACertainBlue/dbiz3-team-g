@@ -33,10 +33,14 @@ export function recommendationCardView(rec: Partial<RecommendationView> & Pick<R
     booking,
     extraTags: tags.filter(tag => !excludedTags.has(tag)),
     included: card?.included ?? false,
-    highlights: (card?.highlights ?? []).map(text => text.trim()).filter(Boolean),
+    // A line with no letter or digit ("-", "•") would show as an empty bullet.
+    highlights: (card?.highlights ?? []).map(text => text.replace(/^[\s\-–•*·]+/u, '').trim()).filter(text => /[\p{L}\d]/u.test(text)),
     price: card?.price ?? null,
     pricePerPerson: typeof rec.price_per_person === 'number' ? rec.price_per_person : null,
-    why: rec.explanation ?? '',
+    // A model reason wins; until it arrives the criteria reason shows, with the "gần nhất" distance note after it.
+    why: rec.explanation && !/^Được ưu tiên theo khoảng cách/.test(rec.explanation.trim())
+      ? rec.explanation
+      : [rec.fit_reason, rec.explanation].filter(Boolean).join(' '),
   }
 }
 

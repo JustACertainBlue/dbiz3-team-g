@@ -178,10 +178,14 @@ sequenceDiagram
     Note over Agency,UI: UC-DIS-05#59; authenticated Agency only
     Agency->>UI: Natural-language requirements
     UI->>API: analyzeRequirements (F-MATCH-02/03)
-    API->>AI: Extract tour context and constraints
-    alt AI unavailable
-        API-->>UI: Temporary AI Failure with Retry#59; no fallback matching result
-    else Extraction succeeds
+    API->>API: Rule parser reads stated values (craft, group size, date, budget, pickup, removals)
+    opt Message unclear or states wishes the rules cannot read
+        API->>AI: Read quoted values and soft preferences (Groq and Gemini in parallel, at most 3 s)
+        Note over API,AI: A model value is kept only when quoted from the message#59; on time-out or error the rule result is used
+    end
+    alt Request cannot be processed (server or network error)
+        API-->>UI: Temporary AI Failure with Retry#59; no recommendation cards
+    else Requirements read
         loop Missing critical fields until sufficient input or user cancels
             API-->>UI: Clarification question
             Agency->>UI: Additional context

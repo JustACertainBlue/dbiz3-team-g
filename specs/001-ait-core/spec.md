@@ -1,4 +1,4 @@
-<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-AIT.md sha256=8be455f99f04bb7b142ce8639ebd686d5d4308dd1326da35a8d0a3735e25a7fe taken=2026-11-04T09:23Z -->
+<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-AIT.md sha256=296366d83d55d9a17f17f8959ec7f34ad5cd9d1c3f5f98aa8d46989a7d072a34 taken=2026-12-17T22:18Z -->
 <!-- Read-only copy for Spec Kit. Do not edit here. Edit docs/spec/specs/spec-AIT.md, then run:
      uv run tools/start_feature.py --refresh -->
 
@@ -161,7 +161,7 @@ The Screen List describes AIT121 as a single chat-based matching screen where re
 | AC ID | Given / When | Expected result |
 |---|---|---|
 | AC-AIT-ORDER | Agency supplies complete critical tour fields | Build current profile before retrieval/ranking; no use of undefined profile. |
-| AC-AIT-FAIL | AI extraction unavailable | Show Temporary AI Failure and Retry; no fabricated rule-based match. |
+| AC-AIT-FAIL | The language model is unavailable or does not answer within 3 s | Values the Agency stated explicitly are still read by the deterministic rule parser and matching proceeds from them; nothing is inferred or invented. Show Temporary AI Failure and Retry, with no recommendation cards, only when the request itself cannot be processed (server or network error). |
 | AC-AIT-CLARIFY | Agency omits group_size | Ask clarification and reanalyze added context before final results. |
 
 **4. Flows (mandatory)**
@@ -170,10 +170,10 @@ The Screen List describes AIT121 as a single chat-based matching screen where re
 
 ```mermaid
 graph TD
-  A["Agency AIT121: requirements"] --> E{"AI available?"}
-  E -->|No| F["Temporary AI Failure / Retry"]
+  A["Agency AIT121: requirements"] --> E{"Request processed?"}
+  E -->|"No: server or network error"| F["Temporary AI Failure / Retry"]
   F --> A
-  E -->|Yes| C{"Critical fields sufficient?"}
+  E -->|"Yes: rules read stated values; model adds quoted values when it answers"| C{"Critical fields sufficient?"}
   C -->|No| Q["Clarify or cancel"]
   Q -->|Additional context| A
   C -->|Yes| P["Build Tour Preference Profile"]
@@ -197,10 +197,14 @@ sequenceDiagram
     Note over Agency,UI: UC-DIS-05#59; authenticated Agency only
     Agency->>UI: Natural-language requirements
     UI->>API: analyzeRequirements (F-MATCH-02/03)
-    API->>AI: Extract tour context and constraints
-    alt AI unavailable
-        API-->>UI: Temporary AI Failure with Retry#59; no fallback matching result
-    else Extraction succeeds
+    API->>API: Rule parser reads stated values (craft, group size, date, budget, pickup, removals)
+    opt Message unclear or states wishes the rules cannot read
+        API->>AI: Read quoted values and soft preferences (Groq and Gemini in parallel, at most 3 s)
+        Note over API,AI: A model value is kept only when quoted from the message#59; on time-out or error the rule result is used
+    end
+    alt Request cannot be processed (server or network error)
+        API-->>UI: Temporary AI Failure with Retry#59; no recommendation cards
+    else Requirements read
         loop Missing critical fields until sufficient input or user cancels
             API-->>UI: Clarification question
             Agency->>UI: Additional context
@@ -278,7 +282,7 @@ sequenceDiagram
 | **BR-001**  | AI Tour Matching is available only to authenticated Tour Agencies.                                               | Prevents public/unauthorized use.                                   |
 | **BR-002**  | Guest must not see the AI Matching interface; direct access redirects to Login.                                  | Enforces feature access consistently.                               |
 | **BR-003**  | Only Experiences belonging to eligible Verified Local Providers with a currently published Verified profile version may enter AI Matching candidate retrieval. | Prevents unverified or unpublished Provider content from being recommended. |
-| **BR-004**  | Missing critical requirements must trigger clarification before final matching proceeds.                         | Avoids recommendations based on materially incomplete requirements. |
+| **BR-004**  | Missing critical requirements must trigger a clarification question. Results shown before every critical field is known are computed only from the criteria the Agency stated and are refined as each answer arrives. | Avoids recommendations based on invented requirements while letting the Agency see options from the first message. |
 | **BR-005**  | Hard constraints are evaluated before final scoring/ranking.                                                     | Prevents high-scoring but infeasible recommendations.               |
 | **BR-006**  | Ranking must be based on the Tour Preference Profile and configured matching factors.                            | Keeps recommendations tied to Agency requirements.                  |
 | **BR-007**  | Recommendation explanations must state why an Experience matches the Agency requirements.                        | Provides interpretable results.                                     |
@@ -291,7 +295,7 @@ sequenceDiagram
 | **BR-014**  | F-MATCH-16 personalizes results for the **same Agency**, not the global Explore ranking algorithm.               | Separates per-Agency learning from global Explore optimization.     |
 | **BR-015**  | Tour Agency cannot directly inspect raw internal interaction-signal logs.                                        | Keeps internal learning metadata separate from user-facing data.    |
 | **BR-016**  | A Matching Session is created when an authorized Tour Agency successfully opens the AI Matching interface. | Provides a stable conversation context before the first message. |
-| **BR-017**  | If AI processing is temporarily unavailable or critical requirements remain incomplete, the conversation is preserved and candidate scoring must not proceed from incomplete AI output. | Prevents fabricated or invalid recommendations. |
+| **BR-017**  | If the request cannot be processed, the conversation is preserved and no candidate scoring runs. Scoring uses only values the Agency stated (read by the rule parser) or values the language model quoted word for word from the Agency's message; when the model is unavailable, scoring proceeds from the stated values alone. | Prevents fabricated or invalid recommendations while keeping matching available when free model tiers are slow or down. |
 | **BR-018**  | Quote Request uniqueness is enforced per Agency–Experience pair. The first Request Quote creates the record; subsequent Request Quote actions for the same pair reuse it, including after a Booking is created or cancelled. | Prevents duplicate Quote Requests for the same commercial context. |
 | **BR-019**  | At most one Active Chat exists per Agency–Local Provider pair. Experience and Quote Request references provide context but do not create separate Chat threads; Closed Chats remain history and are not reopened. | Keeps communication continuity across multiple Experiences and Quote Requests. |
 | **BR-020**  | The default no-match threshold is 60/100. | Keeps fallback behavior deterministic. |
@@ -363,7 +367,7 @@ sequenceDiagram
 - 2026-10-30 #26: Craft preference is matched against the Provider's published `craft_type` enum; no hard-coded village or Experience names.
 - 2026-10-30 #27: Failure shows "Temporary AI Failure — we couldn't process your request right now. Your conversation is saved." + "Retry"; Quote/Chat failure shows "Could not complete the request. Nothing was created." + "Retry"; no fabricated results.
 - 2026-10-30 #28: Guest is redirected to Login; an authenticated non-Agency actor sees an access-restricted page.
-- 2026-10-30 #29: All OQ #4 critical fields are required before matching; none is defaulted.
+- 2026-10-30 #29: All OQ #4 critical fields are required before matching; none is defaulted. Superseded by #39 (2026-12-18).
 - 2026-10-30 #30: Candidates below 60/100 are not shown; if none reaches 60, the no-match response is returned.
 - 2026-10-30 #31: After a successful Request Quote or Chat, the Agency is taken to COM048 with that Chat selected.
 - 2026-10-30 #32: Full craft preference → `craft_type` mapping; Providers with `craft_type` Other match hat/bamboo preferences equally (known limitation).
@@ -372,6 +376,8 @@ sequenceDiagram
 - 2026-11-04 #35: "from X", "near X" or a named Hanoi district/city is a stated origin; a craft village named only as a destination is not.
 - 2026-11-04 #36: After a network error Retry resends the unsent message; after a 503 Retry only re-analyzes (#33).
 - 2026-11-04 #37: Metalwork matches "đúc đồng", "đồ đồng", "metal", "bronze", "đúc"; "đồng" alone (currency) matches no craft.
+- 2026-12-18 #38: The language model is an aid, not a gate. When it is slow or down, explicitly stated values are still read by the rule parser and matching proceeds; Temporary AI Failure is shown only when the request cannot be processed. Decision record: docs/adr/0003-ai-matching-v2-brain.md.
+- 2026-12-18 #39 (replaces #29): Matching runs as soon as the Agency has stated at least one criterion (an Experience preference, a village, group size, date, budget, pickup or audience) or asks to browse. Hard constraints apply only to values the Agency stated; none is defaulted or invented. The same reply asks for the next missing OQ #4 field, one question per turn, in the order Experience preference, group size, date, budget, pickup.
 
 **10. Open questions**
 

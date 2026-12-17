@@ -4,7 +4,9 @@ import { cookies } from 'next/headers';
 import { eligibleRows, resolveViewer } from '../../lib/explore/catalog';
 import { demoRuntime } from '../../lib/explore/demo-runtime';
 import { loadExploreRuntime } from '../../lib/explore/seed-repository';
-import { applyQuickFilter, cardView, holdBanner, listableRows, preferenceKeys, QUICK_FILTERS, villageTiles } from '../../lib/explore/v3-home';
+import { personalScore } from '../../lib/explore/learning';
+import { agencyWeights, applyQuickFilter, rankableRow, cardView, discoveryRow, discoveryWhy, holdBanner, listableRows, preferenceKeys, QUICK_FILTERS, villageTiles } from '../../lib/explore/v3-home';
+import { hanoiDate } from '../../lib/time/hanoi-time';
 import ExploreTracker from './ExploreTracker';
 import { currentServerSession } from '../../lib/auth/server-session';
 import AppFooter from '../components/footer/AppFooter';
@@ -34,7 +36,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
   const agencyId = viewer.kind === 'agency' ? viewer.agencyId : null;
   const engine = await demoRuntime(seed);
   const tracked = await engine.sessionFor(cookies().get('explore_session')?.value ?? '');
-  const rankOrder = tracked && tracked.agency_id === agencyId ? (await engine.resultsFor(tracked.session_id)).map(row => row.experience_id) : undefined;
+  const rankOrder = tracked && tracked.agency_id === agencyId ? (await engine.currentResultsFor(tracked.session_id)).map(row => row.experience_id) : undefined;
 
   const quick = QUICK_FILTERS.some(item => item.key === searchParams.loc) ? searchParams.loc : undefined;
   let rows = applyQuickFilter(listableRows(seed), quick);
@@ -42,9 +44,16 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
     const positions = new Map(rankOrder.map((id, index) => [id, index]));
     rows = [...rows].sort((a, b) => (positions.get(a.experience.experience_id) ?? Number.MAX_SAFE_INTEGER) - (positions.get(b.experience.experience_id) ?? Number.MAX_SAFE_INTEGER));
   }
+  const weights = agencyWeights(seed, agencyId);
+  // No tracked Explore session yet: the agency's own weights still order the list (learning loop).
+  if (!rankOrder && agencyId) rows = [...rows].sort((a, b) => personalScore(rankableRow(b), weights) - personalScore(rankableRow(a), weights));
   const keys = preferenceKeys(seed, agencyId);
-  const cards = rows.slice(0, 4).map(row => cardView(seed, row, keys));
-  const tiles = villageTiles(seed);
+  // Learning loop: 3 cards the agency's preferences rank first, then one "khám phá mới" card (discoveryRow), if any.
+  const discovery = agencyId ? discoveryRow(rows, rows.slice(0, 3), weights, agencyId, hanoiDate(new Date())) : null;
+  const cards = discovery
+    ? [...rows.slice(0, 3).map(row => cardView(seed, row, keys)), { ...cardView(seed, discovery, keys), why: discoveryWhy(discovery) }]
+    : rows.slice(0, 4).map(row => cardView(seed, row, keys));
+  const tiles = villageTiles(seed, weights);
   const agency = agencyId ? seed.agency_profiles.find(row => row.agency_id === agencyId) : undefined;
   const person = session.userId ? seed.user_accounts.find(row => row.user_id === session.userId)?.full_name : '';
   const banner = agencyId ? holdBanner(seed, agencyId, new Date()) : null;

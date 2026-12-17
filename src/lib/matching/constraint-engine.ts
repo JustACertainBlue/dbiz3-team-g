@@ -1,4 +1,5 @@
 import { classifyCandidateCraft, normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
+import { candidatePrice } from '@/lib/matching/effective-price'
 export interface LocationCoord {
   lat: number
   lng: number
@@ -13,6 +14,9 @@ export interface HardConstraintsInput {
   budget_per_person?: number
   /** Villages and crafts the Agency asked to leave out of the result (AIT conversation exclusions). */
   excluded_village_ids?: string[]
+  /** AI matching v2: only workshops of these villages (the Agency named the village). */
+  included_village_ids?: string[]
+  budget_tolerance_pct?: number
   excluded_crafts?: string[]
   craft_preferences?: string[]
   target_date_or_range?: {
@@ -96,13 +100,14 @@ export async function applyHardConstraints(
       continue
     }
 
-    // 2. Budget constraint
-    if (maxBudget !== undefined && c.price_per_person > maxBudget) {
+    // 2. Budget constraint, on the price the group really pays (group discount included)
+    if (maxBudget !== undefined && candidatePrice(c) > maxBudget) {
       continue
     }
 
     // 2b. Villages and crafts the Agency excluded in the conversation
     if (constraints.excluded_village_ids?.includes(c.village_id)) continue
+    if (constraints.included_village_ids?.length && !constraints.included_village_ids.includes(c.village_id)) continue
     const candidateCraft = classifyCandidateCraft(c)
     if (candidateCraft && constraints.excluded_crafts?.some(craft => normalizeCraftPreference(craft) === candidateCraft)) continue
     if (!matchesCraftPreferences(c, constraints.craft_preferences ?? [])) continue

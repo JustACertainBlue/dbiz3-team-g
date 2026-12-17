@@ -4,6 +4,9 @@ import { detectLeak, hasAffirmativeBookingClaim, postCheckReply, SAFE_REPLY } fr
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import { installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 describe('detectLeak', () => {
   it.each([

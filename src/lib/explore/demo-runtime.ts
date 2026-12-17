@@ -37,6 +37,12 @@ class PersistentExploreRuntime {
   async sessionFor(id:string){return this.read().sessionFor(id)}
   async eventsFor(id:string){return this.read().eventsFor(id)}
   async resultsFor(id:string){return this.read().resultsFor(id)}
+  /** Learning loop: re-ranks when the agency's weights changed since the last snapshot (writes only then). */
+  async currentResultsFor(id:string){
+    const engine=this.read(),last=engine.sessionFor(id)?.ranked_results.at(-1)?.results
+    const now=engine.currentResultsFor(id)
+    return now===last?now:this.write({sessionId:id},fresh=>fresh.currentResultsFor(id))
+  }
   async startSession(viewer:Viewer,consent:boolean){return (await this.write({agencyId:(viewer as {agencyId?:string}).agencyId},engine=>engine.startSession(viewer,consent)))}
   async recordEvent(id:string,input:Parameters<ExploreRuntime['recordEvent']>[1]){return (await this.write({sessionId:id},engine=>engine.recordEvent(id,input)))}
 }

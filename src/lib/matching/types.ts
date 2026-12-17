@@ -44,6 +44,10 @@ export const HardConstraintsSchema = z.object({
   max_budget_per_person: z.number().min(0, 'Budget cannot be negative').optional(),
   budget_per_person: z.number().min(0).optional(),
   excluded_village_ids: z.array(z.string()).optional(),
+  /** AI matching v2: the Agency named these villages ("đi Bát Tràng"); only their workshops are shown. */
+  included_village_ids: z.array(z.string()).optional(),
+  /** AI matching v2: workshops up to this % over budget may be shown (with a note) when few fit the budget. */
+  budget_tolerance_pct: z.number().min(0).max(50).optional(),
   excluded_crafts: z.array(z.string()).optional(),
   target_date_or_range: TargetDateOrRangeSchema,
   origin: OriginOrRouteSchema,
@@ -66,7 +70,19 @@ export const TourPreferenceProfileSchema = z.object({
   matching_attributes: z.array(z.any()).default([]),
   inferred_preferences: z.array(z.any()).optional().default([]),
   preference_weights: z.record(z.number()),
-  ranking_preferences: z.object({ cheapest: z.boolean().optional(), nearest: z.boolean().optional() }).optional(),
+  ranking_preferences: z.object({ cheapest: z.boolean().optional(), nearest: z.boolean().optional(), same_craft_only: z.boolean().optional(),
+    // AI matching v2 step 4: soft ideas that only re-order the cards (src/lib/ait/v2/soft.ts).
+    soft: z.object({
+      max_price: z.number().optional(),
+      categories: z.array(z.string()).optional(),
+      avoid_categories: z.array(z.string()).optional(),
+      storytelling: z.boolean().optional(),
+      take_home: z.boolean().optional(),
+      max_minutes: z.number().optional(),
+      diverse_crafts: z.boolean().optional(),
+      cheap_first: z.boolean().optional(),
+    }).optional(),
+  }).optional(),
 })
 
 export type MessageText = z.infer<typeof MessageTextSchema>

@@ -5,6 +5,9 @@ import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
 import { EMPTY_STATE_UPDATE, installFailingModel, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 import { addVillageCovers } from '../helpers/village-covers'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 type Handler = (request: never, context?: never) => Promise<Response>
 const POST_SESSIONS = (sessionsRoute as unknown as { POST: Handler }).POST
@@ -175,7 +178,7 @@ describe('messages route with the language model (fake providers only)', () => {
     const id = await newSession()
     const answers = [
       { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'set', crafts: ['bamboo'], unsupported_craft: null } } },
-      { state_update: { ...EMPTY_STATE_UPDATE, group_size: { action: 'set', value: 12 } } },
+      // "Đoàn 12 khách" changes only the group size, so it is read in code without a model answer.
       { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'set', crafts: ['silk'], unsupported_craft: null } } },
       { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'set', crafts: ['silk', 'embroidery'], unsupported_craft: null } } },
       { state_update: { ...EMPTY_STATE_UPDATE, craft: { action: 'remove', crafts: [], unsupported_craft: null } } },

@@ -138,17 +138,18 @@ describe('assistant turn layout', () => {
 })
 
 describe('reply, cards, suggestions, question: shown together in reading order (jade 18/12)', () => {
-  it('the reply is typed out first, then the cards; a late written reply never replaces the one being read', () => {
+  it('the reply is typed out as it is written, then the cards; a late written reply never replaces the one being read', () => {
     const src = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
     expect(src).not.toContain('const introId = intro ? addAssistant({ text: intro }) : undefined')
-    // The short written reply is asked for on its own and typed out first; the cards come after it, the reasons fill in.
-    expect(src).toContain("requestReasons(id, jobId, replyLead, followUpText, 'intro')")
-    expect(src).toContain("requestReasons(id, jobId, undefined, undefined, 'reasons')")
-    const branch = src.slice(src.indexOf("const introRequest = id && jobId"), src.indexOf('// No candidate reaches the constraints'))
-    expect(branch.indexOf('await typeOut(')).toBeGreaterThan(0)
-    expect(branch.indexOf('recommendations: topMatches')).toBeGreaterThan(branch.indexOf('await typeOut('))
-    const late = branch.slice(branch.indexOf('void reasonsRequest?.then'))
-    expect(late).not.toContain('naturalIntro')
+    // jade 18/12 "stream thật": the reply sentences are typed as they arrive; the cards come after the reply; each
+    // card's reason is filled as it arrives; a late first sentence leaves the short reply in place.
+    expect(src).toContain("fetch('/api/ait/matching/reasons/stream'")
+    expect(src).toContain('FIRST_SENTENCE_WAIT_MS')
+    const branch = src.slice(src.indexOf('const finishIntro = (written: boolean)'), src.indexOf('// No candidate reaches the constraints'))
+    expect(branch.indexOf("if (!written && introState === 'waiting') say(lead)")).toBeGreaterThan(0)
+    expect(branch.indexOf('recommendations: withArrivedReasons(topMatches, arrived)')).toBeGreaterThan(branch.indexOf('say([afterLead, ...notices]'))
+    expect(branch).toContain("event.type === 'intro' && introState !== 'done'")
+    expect(branch).toContain("requestReasons(id, jobId, undefined, undefined, 'reasons')")
     // Order inside one answer: text, cards, "Gợi ý thêm", then the question.
     const view = src.slice(src.indexOf('<p>{msg.text}</p>'))
     const at = (needle: string) => view.indexOf(needle)

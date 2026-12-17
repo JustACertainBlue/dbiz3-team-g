@@ -20,6 +20,7 @@ first, then validates the body, then reads or writes; a denied or invalid reques
 | `POST` | `/api/ait/sessions/:id/messages` | Store an Agency message and analyze the conversation; or re-analyze (`retry`) | FR-002..FR-004, FR-009, BR-004, BR-008, BR-017, #27, #29, #33, #34 |
 | `GET` | `/api/ait/sessions/:id/messages` | Conversation history | FR-002 |
 | `POST` | `/api/ait/matching` | Retrieve, filter, rank and explain candidates for a Tour Preference Profile; no-match relaxation | FR-005..FR-008, FR-012, BR-003, BR-005..BR-007, BR-011, BR-020, #23..#26, #30, #32 |
+| `POST` | `/api/ait/matching/reasons/stream` | Stream the written reply and each card's reason, each checked before it is sent (NDJSON) | BR-005, BR-017, AC-AIT-FAIL |
 | `POST` | `/api/ait/sessions/:id/quote` | Request Quote handoff | FR-011, BR-009, BR-010, BR-018, #31 |
 | `POST` | `/api/ait/sessions/:id/chat` | Direct Chat handoff | FR-011, BR-019, #31 |
 | `GET` | `/api/ait/preferences/:agencyId` | Agency preference profile and personalized ranking | FR-010, FR-016, BR-022 |
@@ -148,6 +149,21 @@ There is no `/api/ait/decay` endpoint; time decay (FR-015, BR-021) is a library 
   conditions, and "Vẫn đi <làng>" for a left-out village; the page shows them as buttons and sends `message` as
   if typed. It replaces the sentence listing every craft on the platform (`available_crafts` stays as data).
 - **Errors**: `400` missing `tour_preference_profile`; `401`; `403`.
+
+---
+
+### 3b. `POST /api/ait/matching/reasons/stream`
+
+Added 2026-12-18 (jade: "stream thật, kiểm từng câu"). Body `{ session_id, job_id, intro?, follow_up? }`, the
+`job_id` being the `reason_job_id` returned by `/api/ait/matching` with `defer_reasons`. Same authorization and the
+same stale-job check as `/api/ait/matching/reasons` (`409` when the job is no longer current; `400`; `401`; `403`).
+The answer is `application/x-ndjson`, one event per line, each sent as soon as it is ready:
+`{type:"intro",text}` (one sentence of the written reply, checked on its own: no invented amount, number or place,
+no superlative, no question, at most three sentences), `{type:"intro_done",written}`, `{type:"note",text}` (the
+line after the cards), `{type:"reason",experience_id,text}` (one card's "Vì sao hợp", checked as before) and
+`{type:"reasons_done"}`. A sentence or reason that fails a check is not sent; when no free provider streams, the
+whole-answer writers run and their checked results are sent as events. The page shows its own short reply when
+the first sentence takes longer than 4.5 s. Only outcomes, counts and durations are logged.
 
 ---
 

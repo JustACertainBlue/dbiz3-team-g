@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, matchingNotices, messageOutcome, nextOptionsView, noMatchText, noMatchView, pendingReasonJob, type NextOptionView, understoodDateLine, withArrivedReasons } from './matching-view'
+import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, matchingNotices, messageOutcome, nextOptionsView, noMatchText, noMatchView, pendingReasonJob, type NextOptionView, understoodDateLine, withArrivedReasons, writerStreamEvent, type WriterStreamEvent } from './matching-view'
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
@@ -42,7 +42,9 @@ interface Message {
 
 /** How long the page waits for the written reply before showing the short one (writer p50 3.6 s with reasons, 17/12;
  * the reply alone is shorter). */
-const INTRO_WAIT_MS = 3000
+// A streamed reply whose first sentence is later than this is not shown; the short reply is shown instead.
+const FIRST_SENTENCE_WAIT_MS = 4500
+const STREAM_TIMEOUT_MS = 30_000
 /** A reply appears a few words at a time: 3 words every 45 ms (about 65 words a second). */
 const TYPE_WORDS_PER_STEP = 3
 const TYPE_STEP_MS = 45
@@ -252,12 +254,14 @@ export default function AiMatchingScreen() {
   }
 
   /** Shows a reply a few words at a time, like a written answer arriving (jade 18/12). Resolves when it is all shown;
-   * a new conversation (epoch) stops it. */
-  const typeOut = async (id: string, text: string, epoch: number) => {
+   * a new conversation (epoch) stops it. With `from`, the text already on screen stays and only the rest is typed; with
+   * `hold`, the caller keeps the loading line hidden between pieces (a streamed reply). */
+  const typeOut = async (id: string, text: string, epoch: number, options: { from?: string; hold?: boolean } = {}) => {
     const words = text.split(/(\s+)/)
+    const start = options.from ? Math.min(words.length, options.from.split(/(\s+)/).length) : 0
     setTypingId(id)
     try {
-      for (let shown = 0; shown < words.length;) {
+      for (let shown = start; shown < words.length;) {
         if (epoch !== epochRef.current) return
         shown = Math.min(words.length, shown + TYPE_WORDS_PER_STEP * 2)
         const part = words.slice(0, shown).join('')
@@ -265,7 +269,7 @@ export default function AiMatchingScreen() {
         if (shown < words.length) await wait(TYPE_STEP_MS)
       }
     } finally {
-      setTypingId(current => current === id ? null : current)
+      if (!options.hold) setTypingId(current => current === id ? null : current)
     }
   }
 
@@ -407,42 +411,102 @@ export default function AiMatchingScreen() {
       const jobId = pendingReasonJob(result.body)
       // Only the reply part of the intro is rewritten; the "AI hiểu ngày đi là …" line after it stays as it is.
       const replyLead = intro ? intro.split(' AI hiểu ngày đi là ')[0] : undefined
-      // jade 18/12: the written reply comes first and appears a few words at a time; then the cards, with the reasons
-      // written meanwhile (the Agency reads the reply before opening "Vì sao hợp"); then "Gợi ý thêm" and the question.
-      // The short reply and the reasons are asked for separately, so the reply does not wait for the reasons.
-      const introRequest = id && jobId && replyLead ? requestReasons(id, jobId, replyLead, followUpText, 'intro') : undefined
-      const reasonsRequest = id && jobId ? requestReasons(id, jobId, undefined, undefined, 'reasons') : undefined
-      const early = introRequest ? await Promise.race([introRequest, wait(INTRO_WAIT_MS).then(() => 'late' as const)]) : undefined
-      if (epoch !== epochRef.current) return
-      const written = early && early !== 'late' ? early : undefined
       const baseIntro = intro || (craftLabel
         ? `Gợi ý riêng cho ${craftLabel}, đối chiếu với các xưởng đã xác minh:`
         : 'Mình đã đối chiếu yêu cầu của đoàn với các xưởng đã xác minh. Đây là các trải nghiệm gợi ý:')
-      const shownIntro = written?.naturalIntro && replyLead && baseIntro.startsWith(replyLead)
-        ? written.naturalIntro + baseIntro.slice(replyLead.length)
-        : baseIntro
-      const assistantId = settleAssistant(introId, { text: '' })
-      await typeOut(assistantId, [shownIntro, ...notices].filter(Boolean).join(' '), epoch)
-      if (epoch !== epochRef.current) return
-      setMessages(prev => prev.map(message => message.id === assistantId
-        ? { ...message, recommendations: topMatches, additionalSuggestions: additional, followUpText: [followUpText, written?.followNote].filter(Boolean).join(' ') }
-        : message))
-      // The reasons fill the "why" lines when they come; the reply on top never changes after it was shown.
-      void reasonsRequest?.then(arrived => {
-        if (!arrived?.reasons || epoch !== epochRef.current) return
-        setMessages(prev => prev.map(message => message.id === assistantId
-          ? { ...message, recommendations: withArrivedReasons(message.recommendations, arrived.reasons!), additionalSuggestions: withArrivedReasons(message.additionalSuggestions, arrived.reasons!) }
-          : message))
-      })
-      // A reply written too late still brings its last line (after the question).
-      if (early === 'late') {
-        void introRequest?.then(late => {
-          if (!late?.followNote || epoch !== epochRef.current) return
-          setMessages(prev => prev.map(message => message.id === assistantId
-            ? { ...message, followUpText: [message.followUpText, late.followNote].filter(Boolean).join(' ') }
-            : message))
+      const lead = replyLead && baseIntro.startsWith(replyLead) ? replyLead : baseIntro
+      const afterLead = lead === baseIntro ? '' : baseIntro.slice(lead.length)
+      // jade 18/12, "stream thật, kiểm từng câu": the written reply arrives sentence by sentence as the model writes it,
+      // each sentence checked on the server, and is typed out as it comes; then the cards; each card's "Vì sao hợp" is
+      // filled as soon as its line is written; then "Gợi ý thêm" and the question. When the first sentence is late, or
+      // nothing passes the checks, the short reply is shown instead and later sentences are not added.
+      let assistantId: string | undefined
+      let typed = ''
+      let chain: Promise<void> = Promise.resolve()
+      let introState: 'waiting' | 'streaming' | 'done' = 'waiting'
+      let cardsShown = false
+      let note = ''
+      const arrived: Record<string, string> = {}
+      const say = (piece: string) => {
+        const text = piece.trim()
+        if (!text) return
+        chain = chain.then(async () => {
+          if (epoch !== epochRef.current) return
+          if (!assistantId) assistantId = settleAssistant(introId, { text: '' })
+          const before = typed
+          typed = before ? `${before} ${text}` : text
+          await typeOut(assistantId, typed, epoch, { from: before, hold: true })
         })
       }
+      let cardsReady!: () => void
+      const cardsDone = new Promise<void>(resolve => { cardsReady = resolve })
+      const finishIntro = (written: boolean) => {
+        if (introState === 'done') return
+        if (!written && introState === 'waiting') say(lead)
+        introState = 'done'
+        say([afterLead, ...notices].filter(Boolean).join(' '))
+        chain = chain.then(() => {
+          if (epoch !== epochRef.current) return
+          if (!assistantId) assistantId = settleAssistant(introId, { text: '' })
+          const shownId = assistantId
+          setMessages(prev => prev.map(message => message.id === shownId
+            ? {
+                ...message,
+                recommendations: withArrivedReasons(topMatches, arrived),
+                additionalSuggestions: withArrivedReasons(additional, arrived),
+                followUpText: [followUpText, note].filter(Boolean).join(' '),
+              }
+            : message))
+          cardsShown = true
+        }).finally(() => {
+          if (assistantId) setTypingId(current => current === assistantId ? null : current)
+          cardsReady()
+        })
+      }
+      const onEvent = (event: WriterStreamEvent) => {
+        if (epoch !== epochRef.current) return
+        if (event.type === 'intro' && introState !== 'done') {
+          introState = 'streaming'
+          say(event.text)
+        } else if (event.type === 'intro_done') {
+          finishIntro(event.written)
+        } else if (event.type === 'note') {
+          note = event.text
+          if (cardsShown && assistantId) {
+            const shownId = assistantId
+            setMessages(prev => prev.map(message => message.id === shownId
+              ? { ...message, followUpText: [message.followUpText, event.text].filter(Boolean).join(' ') }
+              : message))
+          }
+        } else if (event.type === 'reason') {
+          arrived[event.experience_id] = event.text
+          if (cardsShown && assistantId) {
+            const shownId = assistantId
+            const one = { [event.experience_id]: event.text }
+            setMessages(prev => prev.map(message => message.id === shownId
+              ? { ...message, recommendations: withArrivedReasons(message.recommendations, one), additionalSuggestions: withArrivedReasons(message.additionalSuggestions, one) }
+              : message))
+          }
+        }
+      }
+      if (id && jobId) {
+        if (!replyLead) finishIntro(false)
+        const late = setTimeout(() => { if (introState === 'waiting' && epoch === epochRef.current) finishIntro(false) }, FIRST_SENTENCE_WAIT_MS)
+        void streamWriter(id, jobId, replyLead, followUpText, onEvent).then(async streamed => {
+          clearTimeout(late)
+          if (epoch !== epochRef.current) return
+          finishIntro(false)
+          if (streamed) return
+          // The stream could not be opened: the reasons are asked for in one answer, as before.
+          const whole = await requestReasons(id, jobId, undefined, undefined, 'reasons')
+          for (const [experienceId, text] of Object.entries(whole?.reasons ?? {})) {
+            if (typeof text === 'string' && text) onEvent({ type: 'reason', experience_id: experienceId, text })
+          }
+        })
+      } else {
+        finishIntro(false)
+      }
+      await cardsDone
     } else {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
@@ -467,6 +531,44 @@ export default function AiMatchingScreen() {
       ...(typeof result.body?.intro === 'string' ? { naturalIntro: result.body.intro } : {}),
       // Step 4: one line after the cards (a suggestion while the machine still asks, else an open question).
       ...(typeof result.body?.follow_note === 'string' ? { followNote: result.body.follow_note } : {}),
+    }
+  }
+
+  /** Reads the streamed reply and reasons (NDJSON, one event per line). False when the stream could not be opened. */
+  const streamWriter = async (id: string, jobId: string, intro: string | undefined, followUp: string, onEvent: (event: WriterStreamEvent) => void): Promise<boolean> => {
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), STREAM_TIMEOUT_MS)
+    try {
+      const response = await fetch('/api/ait/matching/reasons/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: id, job_id: jobId, ...(intro ? { intro, ...(followUp ? { follow_up: followUp } : {}) } : {}) }),
+        signal: controller.signal,
+      })
+      if (!response.ok || !response.body) return false
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      const handle = (line: string) => {
+        const event = writerStreamEvent(line)
+        if (event) onEvent(event)
+      }
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        let newline: number
+        while ((newline = buffer.indexOf('\n')) >= 0) {
+          handle(buffer.slice(0, newline))
+          buffer = buffer.slice(newline + 1)
+        }
+      }
+      handle(buffer)
+      return true
+    } catch {
+      return false
+    } finally {
+      clearTimeout(timeoutId)
     }
   }
 

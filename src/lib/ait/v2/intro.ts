@@ -85,10 +85,8 @@ const SOFT_LABEL: Record<string, string> = {
   take_home: 'muốn có sản phẩm mang về', max_minutes: 'thời lượng tối đa (phút)', photo: 'muốn chụp ảnh', culture: 'muốn tìm hiểu văn hoá',
 }
 
-/** The natural intro and the line after the cards; each is undefined when the model is off, slow, or its text fails a check. */
-export async function writeIntro(job: ReasonJob, templateIntro: string, context: WriteContext = {}): Promise<{ intro?: string; note?: string; problem?: string; noteProblem?: string; model?: string }> {
-  if (!ConversationalAiService.isConfigured() || job.experiences.length === 0) return { problem: 'no_model' }
-  const attempt = Number(process.env.AIT_V2_INTRO_MS) > 0 ? Number(process.env.AIT_V2_INTRO_MS) : 6000
+/** What the writer is given (cards with their catalog rows, wishes, template) and the facts its text is checked against. */
+export async function introInput(job: ReasonJob, templateIntro: string, context: WriteContext = {}) {
   const rows = new Map((await loadExperiences()).map(row => [row.experience_id, row]))
   const cards = job.experiences.slice(0, 5).map(item => {
     const row = rows.get(item.experience_id) as Record<string, any> | undefined
@@ -109,6 +107,20 @@ export async function writeIntro(job: ReasonJob, templateIntro: string, context:
     suc_chua_toi_da_xuong_tu_tay_lam: handsOnMax || undefined,
     xuong: cards,
   }
+  const extra = { templateIntro, cards, handsOnMax, groupSize: context.groupSize, groups: context.groupSize && handsOnMax ? Math.ceil(context.groupSize / handsOnMax) : undefined }
+  return { input, extra, mayAsk }
+}
+
+/** The same writer, for streaming (jade 18/12): plain text so each sentence can be checked and shown as it arrives. */
+export const STREAM_SYSTEM = SYSTEM.replace(/Trả về JSON:[^\n]*$/, `Trả về văn bản thuần, KHÔNG JSON, không markdown:
+- Trước hết là phần intro: 2-3 câu, mỗi câu kết thúc bằng dấu chấm. Nói mình hiểu đoàn muốn gì và vì sao các xưởng này hợp (kiểu hoạt động, thời lượng, sản phẩm mang về… lấy từ JSON).
+- Nếu có note: xuống dòng, viết "GỢI Ý:" rồi đến câu note trên cùng một dòng.`)
+
+/** The natural intro and the line after the cards; each is undefined when the model is off, slow, or its text fails a check. */
+export async function writeIntro(job: ReasonJob, templateIntro: string, context: WriteContext = {}): Promise<{ intro?: string; note?: string; problem?: string; noteProblem?: string; model?: string }> {
+  if (!ConversationalAiService.isConfigured() || job.experiences.length === 0) return { problem: 'no_model' }
+  const attempt = Number(process.env.AIT_V2_INTRO_MS) > 0 ? Number(process.env.AIT_V2_INTRO_MS) : 6000
+  const { input, extra, mayAsk } = await introInput(job, templateIntro, context)
   const result = await ConversationalAiService.runJsonCall(SYSTEM, JSON.stringify(input), { timeout_ms: attempt, deadline_at: Date.now() + attempt, max_tokens: 400 }, 'write')
   if (!result) return { problem: 'no_answer' }
   let parsed: { intro?: unknown; note?: unknown }
@@ -118,7 +130,6 @@ export async function writeIntro(job: ReasonJob, templateIntro: string, context:
   } catch {
     return { problem: 'bad_json', model: result.modelUsed }
   }
-  const extra = { templateIntro, cards, handsOnMax, groupSize: context.groupSize, groups: context.groupSize && handsOnMax ? Math.ceil(context.groupSize / handsOnMax) : undefined }
   const out: { intro?: string; note?: string; problem?: string; noteProblem?: string; model?: string } = { model: result.modelUsed }
   if (typeof parsed.intro === 'string') {
     const problem = introProblem(parsed.intro, job, extra)

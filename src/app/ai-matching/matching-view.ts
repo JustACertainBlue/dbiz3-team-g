@@ -297,3 +297,34 @@ export function withArrivedReasons<T extends { experience_id: string; explanatio
     return { ...item, explanation }
   })
 }
+
+/** One event of the streamed reply and reasons (/api/ait/matching/reasons/stream). */
+export type WriterStreamEvent =
+  | { type: 'intro'; text: string }
+  | { type: 'intro_done'; written: boolean }
+  | { type: 'note'; text: string }
+  | { type: 'reason'; experience_id: string; text: string }
+  | { type: 'reasons_done' }
+
+/** Reads one NDJSON line of the stream; anything malformed or unknown is ignored (null). */
+export function writerStreamEvent(line: string): WriterStreamEvent | null {
+  const trimmed = line.trim()
+  if (!trimmed) return null
+  let value: any
+  try { value = JSON.parse(trimmed) } catch { return null }
+  if (!value || typeof value !== 'object') return null
+  const text = typeof value.text === 'string' ? value.text.trim() : ''
+  switch (value.type) {
+    case 'intro':
+    case 'note':
+      return text ? { type: value.type, text } : null
+    case 'intro_done':
+      return { type: 'intro_done', written: value.written === true }
+    case 'reason':
+      return text && typeof value.experience_id === 'string' && value.experience_id ? { type: 'reason', experience_id: value.experience_id, text } : null
+    case 'reasons_done':
+      return { type: 'reasons_done' }
+    default:
+      return null
+  }
+}

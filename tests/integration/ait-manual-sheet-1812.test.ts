@@ -218,3 +218,19 @@ describe('jade 18/12, after the sheet: "Bỏ hết đi" and cards shown again af
     expect(recentShownIds(turns)).toEqual(['c'])
   })
 })
+
+describe('jade 18/12, "đổi cho t hoạt động nào vui vui đi": the reply says what is looked for, never a bare stock line', () => {
+  it('a vague change after a group gives a reply that names the group', async () => {
+    const result = await chat('Đoàn 20 người đi làng nghề', 'đổi cho t hoạt động nào vui vui đi')
+    const reply = result.message.extraction.conversational_reply as string
+    expect(reply).not.toBe('Mình tìm theo yêu cầu của đoàn.')
+    expect(reply.length).toBeGreaterThan(30)
+  })
+  it('searchFallback names what was asked, or offers a few easy workshops', async () => {
+    const { searchFallback } = await import('@/lib/ait/v2/brain')
+    const { loadConversationState } = await import('@/lib/ai/conversation-store')
+    const empty = await loadConversationState('none-' + Date.now())
+    expect(searchFallback({ ...empty, group_size: 20 })).toBe('Mình tìm các trải nghiệm cho 20 khách nhé.')
+    expect(searchFallback(empty)).toBe('Mình gợi ý vài trải nghiệm làng nghề dễ tham gia để bạn xem thử nhé.')
+  })
+})

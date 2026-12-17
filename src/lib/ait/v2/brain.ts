@@ -54,6 +54,13 @@ export function summary(state: AitConversationState): string {
   return parts.join(', ')
 }
 
+/** The reply when nothing else was said (jade 18/12, "vui vui"): what is being looked for, never a bare stock line. */
+export function searchFallback(state: AitConversationState): string {
+  const said = summary(state)
+  if (said) return `Mình tìm các trải nghiệm ${said} nhé.`
+  return 'Mình gợi ý vài trải nghiệm làng nghề dễ tham gia để bạn xem thử nhé.'
+}
+
 const KIND_VI: Record<string, string> = { hands_on: 'tự tay làm', sightseeing: 'tham quan xưởng', combo: 'vừa tham quan vừa làm', show: 'xem nghệ nhân biểu diễn' }
 
 /** "chi phí vừa phải (dưới 250.000 ₫/người), thiên về văn hoá làng nghề, có phần nghe kể chuyện nghề". */
@@ -353,7 +360,7 @@ export async function runBrainV2(
       follow_up_questions: [],
       follow_up_text: follow,
       tour_context: tourContext,
-      conversational_reply: postCheckReply(lines.join(' ') || (merged.search ? 'Mình tìm theo yêu cầu của đoàn.' : 'Mình chưa rõ yêu cầu, bạn nói thêm giúp mình nhé.')).message,
+      conversational_reply: postCheckReply(lines.join(' ') || (merged.search ? searchFallback(state) : 'Mình chưa rõ yêu cầu, bạn nói thêm giúp mình nhé.')).message,
       intent: 'tour_matching',
       missing_primary: [],
       ...(merged.kind === 'new_request' ? { new_request: true } : {}),

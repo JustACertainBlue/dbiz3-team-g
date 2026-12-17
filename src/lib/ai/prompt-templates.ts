@@ -172,6 +172,14 @@ STATE_UPDATE RULES:
   * Write in the user's language (warm, concise Vietnamese for Vietnamese users). Never put the English taxonomy keys (pottery, silk, bamboo) in the reply text. For "tour_matching", write ONE short, warm sentence (say "mình") without "?", numbers the user did not give, or re-asking.${kb ? `\nKnowledge: ${kb}` : ''}${options.antiRepetition ? '\nDo not repeat earlier replies.' : ''}`
 }
 
+/** The same rules, for streaming (jade 18/12): one JSON object per line, so each card's reason is shown when ready. */
+export function buildRecommendationReasonsStreamPrompt(): string {
+  return buildRecommendationReasonsPrompt().replace(
+    /Return \{"reasons":[^\n]*\n/,
+    'Return JSON Lines: one line per experience, in the order given, each line a complete JSON object {"experience_id":"<id>","claims":[{"text":"...","fact_id":"<experience_id>#<key>"}],"criteria":[{"criterion_id":"<id>","fact_id":"<experience_id>#<key>" or null}]}, with no wrapper object, no markdown and nothing between lines. Use null when no supplied fact confirms a criterion.\n',
+  )
+}
+
 export function buildRecommendationReasonsPrompt(): string {
   return `Write short, natural Vietnamese reasons for supplied experiences using only supplied facts.
 

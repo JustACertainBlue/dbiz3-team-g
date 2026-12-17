@@ -438,6 +438,18 @@ export function requirementReason(item: any, profile: any, intent: ReasonIntent 
 
 const KIND_LABELS_VI: Record<ExperienceKind, string> = { hands_on: 'khách tự tay làm', tour_only: 'tham quan, xem nghệ nhân làm', tasting: 'thưởng thức ẩm thực' }
 
+/** One model reason, kept only when grounded in that experience's facts and checked ('' otherwise). Used by the whole
+ * answer and by the streamed one (one experience at a time). */
+export function reasonFromRaw(job: ReasonJob, experienceId: string, raw: Parameters<typeof composeGroundedReason>[0], usedReasons: Set<string>): string {
+  const experience = job.experiences.find(item => item.experience_id === experienceId)
+  if (!experience) return ''
+  const item = { experience_id: experience.experience_id, recommendation_facts: experience.facts }
+  const composed = composeGroundedReason(raw, validFactIds(experience.experience_id, experience.facts), job.criteria)
+  if (composed.claims.length === 0) return ''
+  const sentence = [composed.claims.join(' '), unconfirmedSentence(composed.unconfirmed)].filter(Boolean).join(' ')
+  return sentence ? acceptedReason(sentence, item, job.crafts, usedReasons) : ''
+}
+
 /** Runs LLM #2 for a prepared job and keeps only grounded, checked sentences. An unavailable model gives no reasons. */
 export async function runReasonJob(job: ReasonJob): Promise<Map<string, string>> {
   const reasons = new Map<string, string>()
@@ -453,11 +465,8 @@ export async function runReasonJob(job: ReasonJob): Promise<Map<string, string>>
     for (const experience of job.experiences) {
       const raw = generated[experience.experience_id]
       if (!raw) continue
-      const item = { experience_id: experience.experience_id, recommendation_facts: experience.facts }
-      const composed = composeGroundedReason(raw, validFactIds(experience.experience_id, experience.facts), job.criteria)
-      if (composed.claims.length === 0) continue
-      const sentence = [composed.claims.join(' '), unconfirmedSentence(composed.unconfirmed)].filter(Boolean).join(' ')
-      if (sentence) reasons.set(experience.experience_id, acceptedReason(sentence, item, job.crafts, usedReasons))
+      const text = reasonFromRaw(job, experience.experience_id, raw, usedReasons)
+      if (text) reasons.set(experience.experience_id, text)
     }
   } catch (error) {
     if (!(error instanceof AiServiceUnavailableError)) throw error

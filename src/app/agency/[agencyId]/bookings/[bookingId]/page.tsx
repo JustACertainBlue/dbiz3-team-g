@@ -10,6 +10,8 @@ import { bookingView } from '@/lib/booking/booking-view'
 import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { isPastTourDate } from '@/lib/booking/list-tabs'
+import AgencyCancel from './AgencyCancel'
+import AgencyRefundConfirm from './AgencyRefundConfirm'
 import BookerForm from './BookerForm'
 import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import ExperienceCard from './ExperienceCard'
@@ -50,6 +52,9 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
   const pastBooked = view.status === 'Booked' && isPastTourDate(booking.start_at, now)
   const history = (await repository.all('booking_status_history')).filter(row => row.booking_id === booking.booking_id).sort((a, b) => Date.parse(b.changed_at) - Date.parse(a.changed_at))
   const cancelled = history.find(row => row.to_status === 'Cancelled')
+  const refundStatus = booking.refund_status || ''
+  const refundAmount = Number(booking.refund_amount ?? 0)
+  const refundPercent = Number(booking.refund_percentage ?? 0)
 
   return <main className="v3a">
     <AutoRefresh />
@@ -102,6 +107,19 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
             {view.note && <p className="v3a-cap">Yêu cầu riêng: {view.note}</p>}
             {booking.agreed_conditions && <p className="v3a-cap" style={{ whiteSpace: 'pre-line' }}>Điều kiện đã thống nhất: {booking.agreed_conditions}</p>}</div>
           {view.cancelLine && <div className="v3a-card"><p className="v3a-ct">{view.experienceName} · {view.period}</p><p className="v3a-row">{view.cancelLine}</p></div>}
+          {view.status === 'Cancelled' && refundStatus && refundStatus !== 'none' && refundAmount > 0 && (
+            <div className="v3a-card" aria-label="Thông tin hoàn tiền">
+              <p className="v3a-ct">Thông tin hoàn tiền</p>
+              <div className="v3a-sp"><span>Tỷ lệ hoàn tiền</span><span>{refundPercent}%</span></div>
+              <div className="v3a-sp"><span>Số tiền được hoàn lại</span><b className="v3a-money">{vnd(refundAmount)}</b></div>
+              <p className="v3a-sm" style={{ marginTop: 8 }}>
+                {refundStatus === 'pending' && 'Đang chờ xưởng xác nhận hoàn tiền.'}
+                {refundStatus === 'sent' && 'Xưởng đã xác nhận hoàn tiền. Vui lòng kiểm tra tài khoản và xác nhận khi đã nhận được.'}
+                {refundStatus === 'received' && 'Bạn đã xác nhận nhận được tiền hoàn lại. Quy trình hoàn tiền đã hoàn tất.'}
+              </p>
+              {refundStatus === 'sent' && <div className="v3a-actions" style={{ marginTop: 10 }}><AgencyRefundConfirm bookingId={booking.booking_id} /></div>}
+            </div>
+          )}
           {view.status === 'Booked' && <div className="v3a-card v3a-ask">
             <div>
               <p className="v3a-ct" style={{ marginBottom: 4 }}>Cần hỏi gì thêm?</p>
@@ -111,7 +129,11 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
               <MessageCircle size={20} aria-hidden="true" />
             </ChatOpenButton>
           </div>}
-          <div className="v3a-actions"><Link className="v3a-btn v3a-btn--p" href="/explore">Tìm trải nghiệm cho đoàn khác</Link><Link className="v3a-btn v3a-btn--s" href={`/agency/${params.agencyId}/bookings`}>Về lịch sử đặt chỗ</Link></div>
+          <div className="v3a-actions">
+            {view.status === 'Booked' && <AgencyCancel bookingId={booking.booking_id} status={booking.status} experienceName={view.experienceName} dateLabel={`${view.dateLong} · ${view.range}`} />}
+            <Link className="v3a-btn v3a-btn--p" href="/explore">Tìm trải nghiệm cho đoàn khác</Link>
+            <Link className="v3a-btn v3a-btn--s" href={`/agency/${params.agencyId}/bookings`}>Về lịch sử đặt chỗ</Link>
+          </div>
         </div>}
     </div>
   </main>

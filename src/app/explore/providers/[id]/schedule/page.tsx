@@ -5,6 +5,7 @@ import { addDays, hanoiDate } from '@/lib/booking/clock'
 import { BookingError } from '@/lib/booking/create-booking'
 import { getProviderSchedule, scheduleEntryFor } from '@/lib/booking/provider-schedule'
 import CalendarGrid, { calendarStyles } from '@/app/schedule-calendar/CalendarGrid'
+import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 import { bookingDetailStyles } from '@/app/provider/[providerId]/bookings/[bookingId]/BookingDetailView'
 
 export const dynamic = 'force-dynamic'
@@ -32,6 +33,7 @@ export default async function AgencyProviderSchedulePage({ params, searchParams 
     return <main className="bkg-page bkg-state"><h1>Provider Schedule – Agency View</h1><p className="bkg-error" role="alert">{message}</p><Link href={base}>Về hôm nay</Link><style>{styles}</style></main>
   }
   const days = Array.from({ length: 30 }, (_, index) => addDays(dateFrom, index))
+  const selectedDay = searchParams.day && days.includes(searchParams.day) ? searchParams.day : ''
 
   return <main className="bkg-page bkg-list">
     <header><p>HANOI ARTISAN BRIDGE · SCH140</p><h1>Provider Schedule – Agency View</h1><span>Khung giờ trống và khung giờ đã có đoàn (ẩn thông tin Agency khác)</span></header>
@@ -43,15 +45,12 @@ export default async function AgencyProviderSchedulePage({ params, searchParams 
     <form className="bkg-filters" method="get" action={base}>
       <input type="hidden" name="date_from" value={dateFrom} />
       <label>Chọn ngày
-        <select name="day" defaultValue={searchParams.day ?? ''}>
-          <option value="">—</option>
-          {days.map(day => <option key={day} value={day}>{day}</option>)}
-        </select>
+        <LocalizedDateInput name="day" defaultValue={selectedDay} min={days[0]} max={days[days.length - 1]} />
       </label>
       <div className="bkg-actions"><button type="submit">Select day</button></div>
     </form>
-    <CalendarGrid days={days} blocks={schedule.calendar_blocks} selectedDate={searchParams.day} />
+    <CalendarGrid days={days} blocks={schedule.calendar_blocks} selectedDate={selectedDay || undefined} />
     <p className="bkg-actions"><Link className="bkg-link-btn" href={`/explore/providers/${params.id}`}>Request Quote</Link></p>
-    <style>{styles + '.bkg-list{max-width:1080px}.bkg-filters{display:flex;gap:12px;align-items:end;margin-top:12px}.bkg-filters label{display:grid;gap:4px;font-weight:700;font-size:13px}.bkg-filters select{padding:8px 10px;border:1px solid #ddd6ca;border-radius:10px;font:inherit}'}</style>
+    <style>{styles + '.bkg-list{max-width:1080px}.bkg-filters{display:flex;gap:12px;align-items:end;margin-top:12px}.bkg-filters label{display:grid;gap:4px;font-weight:700;font-size:13px}'}</style>
   </main>
 }

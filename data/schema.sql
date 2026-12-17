@@ -1155,4 +1155,22 @@ ALTER TABLE bookings
 CREATE UNIQUE INDEX bookings_source_request_uq
     ON bookings (source_request_message_id) WHERE source_request_message_id IS NOT NULL;
 
+-- 20261216100000_hab_booking_refund_and_policy_agreement: booking cancellation refund lifecycle and policy agreement metadata.
+ALTER TABLE bookings
+    ADD COLUMN refund_status varchar(16),
+    ADD COLUMN refund_percentage numeric(5,2),
+    ADD COLUMN refund_amount numeric(18,2),
+    ADD COLUMN refund_sent_at timestamptz,
+    ADD COLUMN refund_sent_by uuid REFERENCES user_accounts(user_id) ON DELETE RESTRICT,
+    ADD COLUMN refund_received_at timestamptz,
+    ADD COLUMN refund_received_by uuid REFERENCES user_accounts(user_id) ON DELETE RESTRICT,
+    ADD COLUMN policy_agreed_at timestamptz,
+    ADD COLUMN policy_agreed_by uuid REFERENCES user_accounts(user_id) ON DELETE RESTRICT;
+
+ALTER TABLE bookings
+    ADD CONSTRAINT booking_refund_status_chk
+        CHECK (refund_status IS NULL OR refund_status IN ('none', 'pending', 'sent', 'received')),
+    ADD CONSTRAINT booking_refund_amount_chk
+        CHECK (refund_amount IS NULL OR refund_amount >= 0);
+
 COMMIT;

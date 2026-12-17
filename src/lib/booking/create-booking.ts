@@ -265,6 +265,8 @@ export async function createBooking(
       hold_expires_at: holdExpiresAt,
       end_at: endAt,
       arrival_at: '',
+      policy_agreed_at: createdAt,
+      policy_agreed_by: userId,
       ...(requestNote ? { note: requestNote } : {}),
       ...(request.agreed_conditions ? { agreed_conditions: request.agreed_conditions } : {}),
       ...(request.request_message_id ? { source_request_message_id: request.request_message_id } : {}), // H19 C

@@ -50,7 +50,8 @@ Requirements that follow from the spec and from that experience:
    first and dropped on 17/12: 0 of 22 writing calls answered (15 time-outs, 6× 503), so the text came from the
    last fallback after ~23 s. `v2/intro.ts` rejects a text that states a number or place not in the facts, uses
    superlatives ("đẹp nhất", "duy nhất"), or asks a second question; the template stays then. A provider whose
-   answer is not a JSON object cannot win the race.
+   answer is not a JSON object cannot win the race; one refused at once with 503 or 429 is asked once more after
+   0.6 s when time is left.
 8. **One flag, two brains.** `brainV2Enabled()` is true unless `AIT_BRAIN=v1`; the 17 legacy test files pin v1.
 
 ## Consequences
@@ -71,6 +72,6 @@ Requirements that follow from the spec and from that experience:
 | Code (fake model) | v1 | snapshot | 11/127 | 2026-12-16 |
 | Real free models, Gemini then Groq | v2 | snapshot | 125/125, p50 27 ms, p95 2.1 s, 28/29 model turns read | 2026-12-17 |
 | Real free models, Groq then Gemini | v2 | snapshot | 125/125, p50 40 ms, p95 3.0 s, 15/29 model turns read | 2026-12-17 |
-| Real free models, Groq and Gemini in parallel | v2 | snapshot | 123/125, p50 27 ms, p95 0.9 s, 29/29 model turns read | 2026-12-17 |
+| Real free models, Groq and Gemini in parallel | v2 | snapshot | 123/125 and 124/125, p95 0.85–0.9 s, 29/29 model turns read | 2026-12-17 |
 
 How to run: see [`docs/test/ai-matching-contract.md`](../test/ai-matching-contract.md).

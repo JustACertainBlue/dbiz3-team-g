@@ -68,6 +68,15 @@ function namesCraft(quote: unknown, craft: string): boolean {
   return typeof quote === 'string' && hasPhrase(normalize(quote), phrases)
 }
 
+/** True when the quoted place follows words that say the group goes there ("ăn trưa ở", "về kịp", "quay về"). */
+function placeIsNotOrigin(message: string, quote: unknown): boolean {
+  if (typeof quote !== 'string') return false
+  const n = normalize(message)
+  const at = n.indexOf(normalize(quote))
+  if (at < 0) return false
+  return hasPhrase(n.slice(Math.max(0, at - 22), at), L.NOT_ORIGIN_BEFORE)
+}
+
 /** Adds the quoted values the model found to the rule result; rules win where they already found a value. */
 export function applyModelValues(p: ParsedTurn, raw: Record<string, unknown>, message: string): { parsed: ParsedTurn; accepted: number; dropped: number } {
   const next: ParsedTurn = { ...p, crafts: [...p.crafts], removeCrafts: [...p.removeCrafts], cues: { ...p.cues } }
@@ -103,7 +112,10 @@ export function applyModelValues(p: ParsedTurn, raw: Record<string, unknown>, me
     if (iso) next.date = iso
   }
   if (!next.origin) {
-    const pickup = take(raw.pickup as Quoted<string>, value => typeof value === 'string' && PICKUPS.includes(value))
+    // Same guard as the rules: a place after "ăn trưa ở", "về kịp" is where the group goes, not where it is picked up
+    // (real run 17/12, PARSE-infer-11: "về kịp ăn trưa ở phố cổ" became pickup Phố cổ).
+    const pickupItem = raw.pickup as Quoted<string> | null | undefined
+    const pickup = take(pickupItem, value => typeof value === 'string' && PICKUPS.includes(value) && !placeIsNotOrigin(message, pickupItem?.quote))
     if (pickup) next.origin = pickup
   }
   if (!next.audience) {

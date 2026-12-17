@@ -133,6 +133,10 @@ export function detectWaivers(text: string): WaiverFlags {
   return result
 }
 
+const RETRY_IF_FAILED_WITHIN_MS = 1500
+const RETRY_PAUSE_MS = 600
+const RETRY_MIN_LEFT_MS = 1200
+
 export class AiServiceUnavailableError extends Error {
   constructor(message = 'All AI providers are unavailable or exhausted.') {
     super(message)
@@ -203,7 +207,8 @@ export class ConversationalAiService {
     options: { response_format: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } } & CallBudget & { max_tokens?: number },
     skip: ReadonlyArray<string> = [],
     validate?: (text: string) => boolean,
-  ): Promise<{ success: boolean; text?: string; modelUsed?: string }> {
+  ): Promise<{ success: boolean; text?: string; modelUsed?: string; status?: number }> {
+    let status: number | undefined
     for (const provider of this.fallbackProviders()) {
       if (skip.includes(provider.name)) continue
       const startedAt = performance.now()
@@ -217,6 +222,7 @@ export class ConversationalAiService {
         })
         continue
       }
+      status = response.status
       logger.info('[AIT] fallback provider attempt completed', {
         provider: provider.name,
         model: response.modelUsed,
@@ -229,7 +235,7 @@ export class ConversationalAiService {
       }
       logger.warn('AIT fallback provider returned unusable output', { provider: provider.name })
     }
-    return { success: false }
+    return { success: false, status }
   }
 
   /**
@@ -243,15 +249,20 @@ export class ConversationalAiService {
     options: { response_format: { type: 'json_object' } } & CallBudget & { max_tokens?: number },
     role: ModelRole,
   ): Promise<{ text: string; modelUsed: string } | null> {
-    const gemini = async () => {
-      if (!this.client.isConfigured()) return null
+    type Answer = { text: string; modelUsed: string } | null
+    // busy: refused at once with 503 (overloaded) or 429 (per-minute limit), worth one more try.
+    const gemini = async (): Promise<{ answer: Answer; busy: boolean }> => {
+      if (!this.client.isConfigured()) return { answer: null, busy: false }
       const response = await this.client.runChat(messages, { ...options, role, skipCloudflare: true } as typeof options)
-      return response.success && response.text && isJsonObject(response.text) ? { text: response.text, modelUsed: response.modelUsed || 'default' } : null
+      const answer = response.success && response.text && isJsonObject(response.text) ? { text: response.text, modelUsed: response.modelUsed || 'default' } : null
+      return { answer, busy: isBusy(response.status) }
     }
-    const groq = async () => {
+    const groq = async (): Promise<{ answer: Answer; busy: boolean }> => {
       const response = await this.runFallbackChain(messages, options, [], isJsonObject)
-      return response.success && response.text ? { text: response.text, modelUsed: response.modelUsed ?? 'fallback' } : null
+      const answer = response.success && response.text ? { text: response.text, modelUsed: response.modelUsed ?? 'fallback' } : null
+      return { answer, busy: isBusy(response.status) }
     }
+    const isBusy = (status?: number) => status === 503 || status === 429
     const isJsonObject = (text: string) => {
       try {
         const value = this.cleanAndParseJson(text)
@@ -260,7 +271,18 @@ export class ConversationalAiService {
         return false
       }
     }
-    const attempts = [gemini(), groq()].map(attempt => attempt.catch(() => null))
+    // A fast refusal (503 busy, 429 per-minute limit) is tried once more after a short pause when time is left
+    // (real writer run 17/12: 21 Groq 429 and 6 Gemini 503, most within 0.5 s, left 4 of 11 intros unwritten).
+    const withRetry = async (ask: () => Promise<{ answer: Answer; busy: boolean }>): Promise<Answer> => {
+      const startedAt = Date.now()
+      const first = await ask().catch(() => ({ answer: null, busy: false }))
+      if (first.answer || !first.busy) return first.answer
+      const left = (options.deadline_at ?? startedAt + (options.timeout_ms ?? 0)) - Date.now()
+      if (Date.now() - startedAt > RETRY_IF_FAILED_WITHIN_MS || left < RETRY_PAUSE_MS + RETRY_MIN_LEFT_MS) return null
+      await new Promise(resolve => setTimeout(resolve, RETRY_PAUSE_MS))
+      return (await ask().catch(() => ({ answer: null, busy: false }))).answer
+    }
+    const attempts = [withRetry(gemini), withRetry(groq)]
     return new Promise(resolve => {
       let pending = attempts.length
       for (const attempt of attempts) {

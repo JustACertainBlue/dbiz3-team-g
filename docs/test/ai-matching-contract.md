@@ -52,3 +52,5 @@ A full real run makes about 60 reading requests (29 model turns, two providers e
 | 2026-12-17 | Real, Groq then Gemini | v2 / snapshot | 125/125 | p50 40 ms, p95 3.0 s; 15/29 model turns read |
 | 2026-12-17 | Real, in parallel | v2 / snapshot | 123/125 | p50 27 ms, p95 0.9 s; 29/29 model turns read |
 | 2026-12-17 | Real + writer, Hydrogen | v2 / snapshot, V1–V11 | 11/11 | writer p50 22.9 s; intro 9/11, reasons for every card 3/11 |
+| 2026-12-17 | Real, in parallel (2nd run) | v2 / snapshot | 124/125 | p95 0.85 s; 29/29 read; PARSE-infer-11 (lunch place read as pickup) fixed after |
+| 2026-12-17 | Real + writer, Flash-lite and Groq | v2 / snapshot, V1–V11 | 11/11 | writer p50 3.6 s; intro 6/11, reasons 8/11 (21 Groq 429); one retry on 429/503 added after |

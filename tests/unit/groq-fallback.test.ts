@@ -182,6 +182,25 @@ describe('reading a message asks Groq and Gemini at once (real runs 17/12)', () 
     expect(chain.runChat).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ role: 'write', skipCloudflare: true }))
   })
 
+  it('a fast refusal is tried once more when time is left; a slow failure is not', async () => {
+    const chain = { isConfigured: () => true, runChat: vi.fn().mockResolvedValueOnce({ success: false, status: 503 }).mockResolvedValue({ ...json, modelUsed: 'gemini:flash' }) }
+    ConversationalAiService.setClients(asCf(chain), asOr(provider(null, false)), asGroq(provider(null, false)))
+    expect((await ConversationalAiService.runJsonCall('s', 'u', { timeout_ms: 3000, deadline_at: Date.now() + 3000 }, 'write'))?.modelUsed).toBe('gemini:flash')
+    expect(chain.runChat).toHaveBeenCalledTimes(2)
+
+    const slow = later({ success: false, status: 503 }, 1600)
+    ConversationalAiService.setClients(asCf(slow), asOr(provider(null, false)), asGroq(provider(null, false)))
+    expect(await ConversationalAiService.runJsonCall('s', 'u', { timeout_ms: 5000, deadline_at: Date.now() + 5000 }, 'write')).toBeNull()
+    expect(slow.runChat).toHaveBeenCalledTimes(1)
+  })
+
+  it('no retry when too little time is left', async () => {
+    const chain = provider({ success: false, status: 429 })
+    ConversationalAiService.setClients(asCf(chain), asOr(provider(null, false)), asGroq(provider(null, false)))
+    expect(await ConversationalAiService.runJsonCall('s', 'u', { timeout_ms: 1000, deadline_at: Date.now() + 1000 }, 'parse')).toBeNull()
+    expect(chain.runChat).toHaveBeenCalledTimes(1)
+  })
+
   it('an answer that is not a JSON object does not win', async () => {
     const chain = later({ success: true, text: 'xin chào', modelUsed: 'gemini:flash' }, 5); const groq = later({ ...json, modelUsed: 'g' }, 40)
     ConversationalAiService.setClients(asCf(chain), asOr(provider(null, false)), asGroq(groq))

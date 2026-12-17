@@ -84,3 +84,12 @@ describe('v2 model parse — cache for repeated messages', () => {
     }
   })
 })
+
+describe('v2 model parse — a place the group goes to is not a pickup (PARSE-infer-11, real run 17/12)', () => {
+  it('"về kịp ăn trưa ở phố cổ" does not set the pickup; "đón ở phố cổ" does', () => {
+    const lunch = 'Đi buổi sáng rồi về kịp ăn trưa ở phố cổ'
+    expect(applyModelValues(parseTurn(lunch, NOW), { pickup: { value: 'Phố cổ', quote: 'phố cổ' } }, lunch).parsed.origin).toBeUndefined()
+    const pick = 'nhờ bên mình đón ở phố cổ'
+    expect(applyModelValues(parseTurn(pick, NOW), { pickup: { value: 'Phố cổ', quote: 'phố cổ' } }, pick).parsed.origin).toBe('Phố cổ')
+  })
+})

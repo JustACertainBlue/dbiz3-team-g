@@ -1,6 +1,7 @@
 // AI matching v2 — milestone 5: the model reads only the messages the rules could not (cap 4 s). Every value it returns
 // must quote words from the message; a value whose quote is not in the message is dropped, so the model can never add a
 // criterion the customer did not say. On any failure the caller keeps its rule result (keep state and ask).
+import { createHash } from 'node:crypto'
 import { ConversationalAiService } from '@/lib/ai/llm-service'
 import { AUDIENCES, type Audience } from '../intent-profile'
 import type { AitConversationState } from '../conversation-state'
@@ -114,6 +115,32 @@ export function applyModelValues(p: ParsedTurn, raw: Record<string, unknown>, me
   return { parsed: next, accepted, dropped }
 }
 
+/**
+ * The same message with the same known state reads the same way: a usable model answer is kept for 30 minutes
+ * (at most 500, in memory only, keyed by a hash so the text itself is not a key). Saves a call and its latency on
+ * repeated messages, which demos and graders send often.
+ */
+const PARSE_CACHE_TTL_MS = 30 * 60_000
+const PARSE_CACHE_MAX = 500
+const parseCache = new Map<string, { at: number; value: { text: string; modelUsed: string } }>()
+// Off in tests (each test fakes its own model answer) unless a test turns it on with AIT_V2_PARSE_CACHE=1; off anywhere with 0.
+const cacheOn = () => process.env.AIT_V2_PARSE_CACHE === '1' || (process.env.AIT_V2_PARSE_CACHE !== '0' && process.env.NODE_ENV !== 'test')
+const cacheKey = (input: string) => createHash('sha256').update(`${LLM_PARSE_PROMPT_VERSION}\n${input}`).digest('hex')
+function cachedParse(key: string): { text: string; modelUsed: string } | null {
+  if (!cacheOn()) return null
+  const hit = parseCache.get(key)
+  if (!hit) return null
+  if (Date.now() - hit.at > PARSE_CACHE_TTL_MS) { parseCache.delete(key); return null }
+  return { text: hit.value.text, modelUsed: `${hit.value.modelUsed} (cache)` }
+}
+function rememberParse(key: string, value: { text: string; modelUsed: string }) {
+  if (!cacheOn() || value.modelUsed.endsWith('(cache)')) return
+  if (parseCache.size >= PARSE_CACHE_MAX) parseCache.delete(parseCache.keys().next().value as string)
+  parseCache.set(key, { at: Date.now(), value })
+}
+/** Tests only. */
+export function clearParseCache() { parseCache.clear() }
+
 /** Asks the model to read a message the rules did not understand. Null when the model is off, slow or wrong. */
 export async function modelParse(
   message: string, state: AitConversationState, now: Date, capMs = 4000,
@@ -126,16 +153,22 @@ export async function modelParse(
     group_size: state.group_size ?? null,
     date: state.date ?? null,
   }
-  // A hard cap for the whole chain (Gemini, then Cloudflare, Groq): past it the turn goes on with the rule result.
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const result = await Promise.race([
-    // Each provider gets at most 60% of the cap, so a slow Gemini leaves time for Groq (real run 17/12: Gemini used it all).
-    ConversationalAiService.runJsonCall(SYSTEM, JSON.stringify({ known, message }), { timeout_ms: Math.round(attempt * 0.6), deadline_at: Date.now() + attempt, max_tokens: 600 }, 'parse'),
-    new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), attempt) }),
-  ]).finally(() => clearTimeout(timer))
-  if (!result) return null
+  const input = JSON.stringify({ known, message })
+  const key = cacheKey(input)
+  let result = cachedParse(key)
+  if (!result) {
+    // A hard cap for the whole call: past it the turn goes on with the rule result.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    result = await Promise.race([
+      // Groq and Gemini are asked at the same time, so each may use almost the whole cap.
+      ConversationalAiService.runJsonCall(SYSTEM, input, { timeout_ms: Math.round(attempt * 0.95), deadline_at: Date.now() + attempt, max_tokens: 600 }, 'parse'),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), attempt) }),
+    ]).finally(() => clearTimeout(timer))
+    if (!result) return null
+  }
   const raw = json(result.text)
   if (!raw) return null
+  rememberParse(key, result)
   const values = applyModelValues(parseTurn(message, now), raw, message)
   const soft = softFromModel(raw.soft, message)
   return { ...values, accepted: values.accepted + soft.accepted, dropped: values.dropped + soft.dropped, model: result.modelUsed, soft: soft.soft }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { applyModelValues, quoted } from '@/lib/ait/v2/llm-parse'
 import { parseTurn } from '@/lib/ait/v2/parse'
 
@@ -54,6 +54,32 @@ describe('v2 model parse — real-tier fixes (17/12)', () => {
       expect(await modelParse('đoàn muốn đắm chìm văn hoá', emptyConversationState(), NOW, 200)).toBeNull()
       expect(Date.now() - started).toBeLessThan(1500)
     } finally {
+      restoreRealClients()
+    }
+  })
+})
+
+describe('v2 model parse — cache for repeated messages', () => {
+  it('the same message and state is read by the model once', async () => {
+    const { ConversationalAiService } = await import('@/lib/ai/llm-service')
+    const { modelParse, clearParseCache } = await import('@/lib/ait/v2/llm-parse')
+    const { emptyConversationState } = await import('@/lib/ait/conversation-state')
+    const { restoreRealClients } = await import('../helpers/ait-fake-clients')
+    const runChat = vi.fn(async () => ({ success: true, text: '{"intent":"tour_matching","soft":{}}', modelUsed: 'fake' }))
+    ConversationalAiService.setClients({ isConfigured: () => true, runChat, fallbackModel: 'x' } as any, { isConfigured: () => false } as any)
+    process.env.AIT_V2_PARSE_CACHE = '1'
+    clearParseCache()
+    try {
+      const first = await modelParse('đoàn muốn trải nghiệm nhẹ nhàng', emptyConversationState(), NOW, 500)
+      const second = await modelParse('đoàn muốn trải nghiệm nhẹ nhàng', emptyConversationState(), NOW, 500)
+      expect(first?.model).toBe('fake')
+      expect(second?.model).toBe('fake (cache)')
+      expect(runChat).toHaveBeenCalledTimes(1)
+      await modelParse('đoàn muốn trải nghiệm khác', emptyConversationState(), NOW, 500)
+      expect(runChat).toHaveBeenCalledTimes(2)
+    } finally {
+      delete process.env.AIT_V2_PARSE_CACHE
+      clearParseCache()
       restoreRealClients()
     }
   })

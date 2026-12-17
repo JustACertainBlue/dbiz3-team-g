@@ -1,4 +1,4 @@
-<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-AIT.md sha256=8be455f99f04bb7b142ce8639ebd686d5d4308dd1326da35a8d0a3735e25a7fe taken=2026-11-04T09:23Z -->
+<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-AIT.md sha256=296366d83d55d9a17f17f8959ec7f34ad5cd9d1c3f5f98aa8d46989a7d072a34 taken=2026-12-17T22:18Z -->
 <!-- Read-only copy for Spec Kit. Do not edit here. Edit docs/spec/specs/spec-AIT.md, then run:
      uv run tools/start_feature.py --refresh -->
 

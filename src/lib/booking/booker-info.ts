@@ -7,22 +7,22 @@ import { expireDueHoldsLocked } from './expire-holds'
 import { withBookingLocks } from './write-lock'
 import { bookingEventOperations } from './booking-events'
 
-// Screen 06 "Hoàn tất đặt chỗ" (UI v3, Part B step 3): the Tour Agency saves who is booking and reports the payment.
+// Screen 06 "Hoàn tất thanh toán" (UI v3, Part B step 3): the Tour Agency saves who is booking and reports the payment.
+// bookings.note is the request note copied when the Provider created the Booking: read-only here, never written.
 // H6b: the report is the column bookings.paid_reported_at (first press only), no chat message. No payment gateway
 // exists, so the status does not change; the Provider presses "Đã nhận tiền" (On hold → Booked).
 const PHONE = /^[0-9+().\s-]{6,32}$/
 
-export interface BookerInfo { contact_name: string; contact_phone: string; note?: string }
+export interface BookerInfo { contact_name: string; contact_phone: string }
 
 export async function confirmBookerInfo(session: SessionLike, bookingId: string, input: Record<string, unknown>, options: { now?: Clock } = {}): Promise<void> {
   const actor = await toSessionContext(session)
   if (!actor.authenticated || actor.role !== 'Tour_Agency' || !actor.agencyId) throw new BookingError('FORBIDDEN', 'Only the Tour Agency of this Booking can save booker information')
   const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
-  const name = text(input.contact_name), phone = text(input.contact_phone), note = text(input.note)
+  const name = text(input.contact_name), phone = text(input.contact_phone)
   if (!name) invalid('contact_name is required')
   if ([...name].length > 120) invalid('contact_name is longer than 120 characters')
   if (!PHONE.test(phone)) invalid('contact_phone is not a valid phone number')
-  if ([...note].length > 1000) invalid('note is longer than 1000 characters')
   const now = (options.now ?? systemClock)()
   const repository = demoRepository()
   await withBookingLocks({ bookingId, dueAt: now }, async () => {
@@ -33,7 +33,7 @@ export async function confirmBookerInfo(session: SessionLike, bookingId: string,
     const booking = (await repository.where('bookings', { booking_id: bookingId }))[0]!
     if (booking.status !== 'On hold') throw new BookingError(booking.status === 'Cancelled' || booking.status === 'Completed' ? 'BOOKING_TERMINAL' : 'INVALID_TRANSITION', `Booker information is saved while the Booking is On hold, not ${booking.status}`)
     const at = hanoiTimestamp(now.getTime())
-    const changes = { contact_name: name, contact_phone: phone, note, updated_at: at }
+    const changes = { contact_name: name, contact_phone: phone, updated_at: at }
     // The report time is written only while it is still empty (conditional update, under the booking lock):
     // a repeat press still saves the info but keeps the first time.
     // H19 B: the first report also writes "Công ty đã báo hoàn tất thanh toán" (one message: a repeat finds paid_reported_at set,

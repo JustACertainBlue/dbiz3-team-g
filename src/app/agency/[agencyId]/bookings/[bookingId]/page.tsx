@@ -89,7 +89,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
         </div>
       </aside>
       {view.status === 'On hold'
-        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} conditions={booking.agreed_conditions ?? ''} />
+        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} conditions={booking.agreed_conditions ?? ''} amount={view.price.total} code={view.code} />
         : <div className="v3a-right">
           {view.status === 'Booked' && <div className="v3a-banner"><b>Đặt chỗ của đoàn đã được xác nhận!</b>
             <p className="v3a-sm">{pastBooked ? <><b className="v3a-warn">Chờ xưởng xác nhận</b> — Ngày tour ({view.dateLong}) đã qua; đang chờ {view.providerName} xác nhận đoàn đã đến.</> : <>{view.providerName} đã nhận {vnd(view.price.total)} và đang chờ đón đoàn {view.price.guests} khách lúc {view.range.slice(0, 5)}, {view.dateLong}.</>}</p></div>}

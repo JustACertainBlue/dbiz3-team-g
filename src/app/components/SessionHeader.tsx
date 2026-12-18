@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
 import type { SessionContext } from '@/lib/auth/session'
 import AppHeader, { type HeaderAccount } from './header/AppHeader'
+import { forgetLoggedOutHistory, leaveLoggedOutHistory } from './header/logout-history'
 import SimpleAuthBar, { usesSimpleAuthBar } from './header/SimpleAuthBar'
 
 export default function SessionHeader() {
@@ -13,6 +14,16 @@ export default function SessionHeader() {
   const [account, setAccount] = useState<HeaderAccount>({})
   const [unread, setUnread] = useState(0)
   const pathname = usePathname()
+
+  // Back after a logout: a page load, a page restored from memory (pageshow) or a client-side step (popstate).
+  useEffect(() => {
+    const check = () => { leaveLoggedOutHistory(window) }
+    check()
+    window.addEventListener('pageshow', check)
+    window.addEventListener('popstate', check)
+    return () => { window.removeEventListener('pageshow', check); window.removeEventListener('popstate', check) }
+  }, [])
+  useEffect(() => { if (session?.authenticated) forgetLoggedOutHistory(window) }, [session])
 
   useEffect(() => {
     let alive = true

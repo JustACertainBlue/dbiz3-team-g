@@ -43,6 +43,14 @@ describe('tab bar CSS', () => {
     expect(rule('.v3d-tabs--agency')).toMatch(/z-index:\s*100/)
     expect(rule('.v3d-tabs')).toMatch(/border-bottom: 1px solid var\(--c-border\)/)
   })
+  it('keeps the booking request popup and its overlay above the sticky tab bar and the sticky nav', () => {
+    const request = readFileSync('src/app/explore/v3/request-v3.css', 'utf8')
+    const shell = readFileSync('src/app/shell.css', 'utf8')
+    const z = (source: string, selector: string) => Number(source.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{[^}]*z-index:\\s*(\\d+)`))?.[1])
+    const popup = z(request, '.v3rq')
+    expect(popup).toBeGreaterThan(z(css, '.v3d-tabs--agency'))
+    expect(popup).toBeGreaterThan(z(shell, '.hab-nav--sticky'))
+  })
   it('shares the width equally with centred text; the chosen tab has a --c-primary-dark underline', () => {
     expect(rule('.v3d-tabs__in')).toMatch(/display: flex/)
     expect(rule('.v3d-tabs a')).toMatch(/flex: 1 1 0/)

@@ -57,9 +57,9 @@ describe('screen 05 → screen 27', () => {
     expect(html).toContain('Hoạt động trong tháng')
     expect(html).toContain('Sắp tới')
   })
-  it('keeps the "‹ Lịch sử đặt chỗ" link above the title (spec #68)', async () => {
+  it('has no "‹ Lịch sử đặt chỗ" back link above the title (screen 27 is a standalone calendar)', async () => {
     const html = renderToStaticMarkup(await AgencySchedulePage({ params: { agencyId: TRANG_AN }, searchParams: {} }))
-    expect(html.indexOf('‹ Lịch sử đặt chỗ')).toBeGreaterThan(-1)
-    expect(html.indexOf('‹ Lịch sử đặt chỗ')).toBeLessThan(html.indexOf('Lịch Công ty'))
+    expect(html).not.toContain('Lịch sử đặt chỗ')
+    expect(html).not.toContain(`href="/agency/${TRANG_AN}/bookings"`)
   })
 })

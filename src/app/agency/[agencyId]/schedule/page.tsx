@@ -42,7 +42,6 @@ export default async function AgencySchedulePage({ params, searchParams }: { par
 
   return <main className="v3l">
     <AutoRefresh />
-    <Link className="v3l-link" href={`/agency/${params.agencyId}/bookings`}>‹ Lịch sử đặt chỗ</Link>
     <div className="v3l-head" style={{ marginBottom: 20 }}><h1 className="v3l-h1">Lịch Công ty</h1></div>
     <div className="v3s-grid">
       <section className="v3s-cal" aria-label="Lịch tháng">

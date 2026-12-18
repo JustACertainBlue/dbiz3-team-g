@@ -12,6 +12,10 @@ import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 export interface FreeSlotOption { start: string; end: string; label: string }
 export interface RequestExperience { id: string; name: string; /** guests per slot */ max?: number }
 
+/** Longest note the Agency can type; shown as the counter under the field. */
+const NOTE_MAX = 500
+const Required = () => <span className="v3rq__req" aria-hidden="true">*</span>
+
 const clock = (text: string) => text.match(/\d{2}:\d{2}/g) ?? []
 
 export default function RequestButton({ experiences, date = '', guests = null, slotTime = '', className = 'hab-btn hab-btn--primary', label = 'Gửi yêu cầu đặt chỗ', initialOpen = false, initialSlots }: {
@@ -62,18 +66,20 @@ export default function RequestButton({ experiences, date = '', guests = null, s
       <form className="v3rq__box" method="post" onSubmit={submit}>
         <h2 id="v3rq-t" className="v3rq__t">Gửi yêu cầu đặt chỗ</h2>
         <p className="v3rq__cap">Gửi yêu cầu chưa mất phí. Xưởng nhận lời thì giữ chỗ {HOLD_HOURS} giờ.</p>
-        {experiences.length > 1 && <label className="v3rq__f"><span>Trải nghiệm</span>
+        {experiences.length > 1 && <label className="v3rq__f"><span>Trải nghiệm<Required /></span>
           <select value={experienceId} onChange={event => setExperienceId(event.target.value)}>{experiences.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-        <label className="v3rq__f"><span>Ngày</span><LocalizedDateInput required value={day} onChange={setDay} /></label>
+        <label className="v3rq__f"><span>Ngày<Required /></span><LocalizedDateInput required value={day} onChange={setDay} /></label>
         {noSlots
           ? <p className="v3rq__err" role="alert">Ngày này xưởng không có ca trống</p>
-          : <label className="v3rq__f" htmlFor="v3rq-slot"><span>Ca</span>
+          : <label className="v3rq__f" htmlFor="v3rq-slot"><span>Ca<Required /></span>
             <select id="v3rq-slot" required value={chosen ? chosen.start : ''} onChange={event => setSlotStart(event.target.value)} disabled={slots === null}>
               <option value="">{!day ? 'Chọn ngày trước' : slots === null ? 'Đang tải ca…' : 'Chọn ca'}</option>
               {(slots ?? []).map(slot => <option key={slot.start} value={slot.start}>{slot.label} {slot.start}–{slot.end}</option>)}
             </select></label>}
-        <label className="v3rq__f" htmlFor="v3rq-g"><span>Số khách</span><GuestsInput id="v3rq-g" value={size} max={max} onChange={setSize} /></label>
-        <label className="v3rq__f"><span>Ghi chú (không bắt buộc)</span><textarea rows={3} maxLength={500} value={note} onChange={event => setNote(event.target.value)} /></label>
+        <label className="v3rq__f" htmlFor="v3rq-g"><span>Số khách<Required /></span><GuestsInput id="v3rq-g" value={size} max={max} onChange={setSize} /></label>
+        <div className="v3rq__f"><label htmlFor="v3rq-note">Ghi chú (không bắt buộc)</label>
+          <textarea id="v3rq-note" aria-describedby="v3rq-note-count" rows={3} maxLength={NOTE_MAX} value={note} onChange={event => setNote(event.target.value)} />
+          <span id="v3rq-note-count" className="v3rq__count" aria-live="polite">{note.length}/{NOTE_MAX}</span></div>
         {error && <p role="alert" className="v3rq__err">{error}</p>}
         <div className="v3rq__row">
           <button type="button" className="hab-btn hab-btn--secondary" onClick={() => setOpen(false)} disabled={busy}>Đóng</button>

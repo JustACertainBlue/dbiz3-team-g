@@ -9,7 +9,7 @@ import { changeBookingStatus } from '@/lib/booking/change-status'
 import { addSlots } from '../helpers/slots'
 
 // Part B step 1: price shown (not edited) in 35, request note copied to the booking, agreed conditions go into
-// bookings.agreed_conditions (H6b; H19: no message of their own, only the one "created" card), and the contact columns are written by the agency on 06 ("Hoàn tất đặt chỗ").
+// bookings.agreed_conditions (H6b; H19: no message of their own, only the one "created" card), and the contact columns are written by the agency on 06 ("Hoàn tất thanh toán").
 const provider = DEMO_IDENTITIES.provider
 const agency = DEMO_IDENTITIES.agency
 const EXPERIENCE = 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69'
@@ -71,23 +71,26 @@ describe('createBooking price, request note, conditions', () => {
   })
 })
 
-describe('confirmBookerInfo (06 "Hoàn tất đặt chỗ")', () => {
+describe('confirmBookerInfo (06 "Hoàn tất thanh toán")', () => {
   beforeEach(() => demoRepository().reset())
   const info = { contact_name: 'Lý Gia Hân', contact_phone: '0932 000 002', note: 'Cần hoá đơn sớm' }
   const hold = async () => (await createBooking(provider, base(), { now })).booking_id
 
-  it('saves the three columns, records paid_reported_at, posts one "paid" message, keeps the status (H19)', async () => {
-    const id = await hold(); const before = updates(id).length
+  it('saves name and phone, keeps the request note, records paid_reported_at, posts one "paid" message, keeps the status (H19)', async () => {
+    addSlots()
+    const request = await createBookingRequest(agency, { experience_id: EXPERIENCE, date: '2026-11-23', slot_start: '09:00', slot_end: '10:00', group_size: 10, note: 'Cần ghế thấp' }, { now })
+    const id = (await createBooking(provider, base({ request_message_id: request.message_id }), { now })).booking_id
+    const before = updates(id).length
+    // info.note differs from the request note: the Agency cannot change bookings.note here.
     await confirmBookerInfo(agency, id, info, { now })
-    expect(bookingRow(id)).toMatchObject({ ...info, status: 'On hold' })
+    expect(bookingRow(id)).toMatchObject({ contact_name: info.contact_name, contact_phone: info.contact_phone, note: 'Cần ghế thấp', status: 'On hold' })
     expect(events(id).slice(before)).toEqual(['paid'])
     expect(bookingRow(id).paid_reported_at).toBeTruthy()
   })
-  it('name and phone are required; phone must look like a phone; note ≤ 1000', async () => {
+  it('name and phone are required; phone must look like a phone', async () => {
     const id = await hold()
     expect(await code(confirmBookerInfo(agency, id, { ...info, contact_name: ' ' }, { now }))).toBe('VALIDATION_ERROR')
     expect(await code(confirmBookerInfo(agency, id, { ...info, contact_phone: 'abc' }, { now }))).toBe('VALIDATION_ERROR')
-    expect(await code(confirmBookerInfo(agency, id, { ...info, note: 'x'.repeat(1001) }, { now }))).toBe('VALIDATION_ERROR')
     expect('contact_name' in bookingRow(id)).toBe(false)
   })
   it('called twice: the info is saved both times, paid_reported_at keeps the first time, one "paid" message only (H19)', async () => {

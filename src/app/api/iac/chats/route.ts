@@ -2,14 +2,21 @@ import { NextResponse } from 'next/server'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { ChatError } from '@/lib/iac/chat-access'
 import { chatErrorResponse } from '@/lib/iac/chat-http'
-import { listChats, openChat } from '@/lib/iac/chat-service'
+import { chatSummary, listChatChanges, listChats, openChat, serverCursor } from '@/lib/iac/chat-service'
 
 export const dynamic = 'force-dynamic'
 
-// F-CHAT-03 Chat list (contracts/chat-api.md).
+// F-CHAT-03 Chat list (contracts/chat-api.md). Egress round 5: ?view=summary (header badge: status and unread per Chat) and
+// ?since=<poll_cursor> (a /messages poll: the summary + entries of the Chats changed since). Every answer carries poll_cursor.
 export async function GET(request: Request) {
   try {
-    return NextResponse.json({ data: { chat_list: (await listChats((await sessionContextFromRequest(request)))) } })
+    const at = new Date()
+    const params = new URL(request.url).searchParams
+    const session = await sessionContextFromRequest(request)
+    const since = params.get('since')
+    if (since !== null) return NextResponse.json({ data: await listChatChanges(session, since) })
+    if (params.get('view') === 'summary') return NextResponse.json({ data: { chat_summary: await chatSummary(session), poll_cursor: serverCursor(at) } })
+    return NextResponse.json({ data: { chat_list: (await listChats(session)), poll_cursor: serverCursor(at) } })
   } catch (error) {
     return chatErrorResponse(error)
   }

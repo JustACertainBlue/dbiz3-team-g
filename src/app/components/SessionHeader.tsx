@@ -36,8 +36,9 @@ export default function SessionHeader() {
     let alive = true
     fetch('/api/auth/account', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(p => { if (alive && p?.data) setAccount(p.data) }).catch(() => {})
     if (session.role === 'Tour_Agency' || session.role === 'Local_Provider') {
-      fetch('/api/iac/chats', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
-        .then(p => { if (alive && p?.data?.chat_list) setUnread((p.data.chat_list as Array<{ unread_count?: number }>).reduce((sum, chat) => sum + Number(chat.unread_count || 0), 0)) })
+      // Egress round 5: the summary (status, unread per Chat) instead of the whole list with previews and names.
+      fetch('/api/iac/chats?view=summary', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+        .then(p => { if (alive && p?.data?.chat_summary) setUnread((p.data.chat_summary as Array<{ unread_count?: number }>).reduce((sum, chat) => sum + Number(chat.unread_count || 0), 0)) })
         .catch(() => {})
     }
     return () => { alive = false }

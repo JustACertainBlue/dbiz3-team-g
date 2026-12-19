@@ -6,6 +6,7 @@ import { invalidateReadCache } from './read-cache'
 import { isLegacyLockKey,orderLockKeys } from './lock-keys'
 import { EMPTY,assertScope,lockOrderOf,scopeColumn,scopeList,type RowScope,type TableScope,type TxScope } from './scope'
 import { logger } from '../log'
+import { checkRecentQuery,type RecentChatMessagesQuery } from './recent-messages'
 import { recordDbRead,type DbReadOp } from '../observability/metrics'
 import { containsPattern,PROVIDER_LIST_COLUMNS,type ProviderBookingFilter,type ProviderBookingPageQuery } from './booking-list-query'
 
@@ -207,6 +208,18 @@ export class AsyncPostgresStore {
       FROM ${qualified(interactions)} i JOIN ${qualified(sessions)} s ON s.session_id=i.session_id
       WHERE i.experience_id IS NOT NULL AND (s.tracking_scope='Personalized' OR (s.tracking_scope='Anonymous Analytics' AND s.analytics_consent::text='true'))
       GROUP BY i.experience_id`)
+  }
+  /** Egress round 5: newest messages per Chat (row_number() per chat_session_id) and/or those sent after a time; only those rows
+   *  leave the database. Index: chat_messages (chat_session_id, sent_at) if present, else the chat_session_id lookup. */
+  async recentChatMessages(query:RecentChatMessagesQuery):Promise<DemoRow[]> {
+    checkRecentQuery(query)
+    const table=await this.table('chat_messages'),values:unknown[]=[[...query.chatIds]]
+    let where='chat_session_id = ANY($1::uuid[])'
+    if(query.after!==undefined){values.push(new Date(query.after).toISOString());where+=` AND sent_at > $${values.length}`}
+    let sql=`SELECT * FROM ${qualified(table)} WHERE ${where}`
+    if(query.limit!==undefined){values.push(query.limit);sql=`SELECT * FROM (SELECT m.*,row_number() OVER (PARTITION BY chat_session_id ORDER BY sent_at DESC, message_id DESC) AS rn FROM ${qualified(table)} m WHERE ${where}) ranked WHERE rn <= $${values.length}`}
+    try{return (await this.read('list','chat_messages',sql,values)).map(({rn:_rank,...row})=>row as DemoRow)}
+    catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid from a request matches nothing
   }
   /** Sweeper query: only the due On hold rows leave the database (optionally one Provider's). Index: bookings_status_hold_expires_idx when the optional migration is applied. */
   async dueHolds(at:Date,providerId?:string):Promise<DemoRow[]> {

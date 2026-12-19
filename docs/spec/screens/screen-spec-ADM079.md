@@ -25,7 +25,7 @@ The controls and decisions below define the current screen specification.
 | # | Element | Type | Content / data source | Required | Validation |
 |---|---|---|---|---|---|
 | 1 | Admin Dashboard | Heading | Admin Dashboard | No | Static screen title |
-| 2 | Period preset | Select | `period_preset` — F-ADMIN-04 | Yes | period_preset (Enum[Last 7 days, Last 30 days, Last 90 days, Last year, Custom]; Required — default Last 30 days) |
+| 2 | Period preset | Select | `period_preset` — F-ADMIN-04 | Yes | period_preset (Enum[Last 7 days, Last 30 days, Custom]; Required — default Last 30 days); a range over 31 days is not applied (spec-ADM FR-004) |
 | 3 | Start date | Input | `start_date` — F-ADMIN-04 | No | start_date (Date; Optional — Custom only) |
 | 4 | End date | Input | `end_date` — F-ADMIN-04 | No | end_date (Date; Optional — Custom only) |
 | 5 | Total Agencies | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |

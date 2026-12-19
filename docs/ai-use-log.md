@@ -160,6 +160,7 @@ by the person who actually checked the change; an agent never fills it in for a 
 | 2026-12-19 | `member/ai-process-evidence` | `docs/ai-native-process.md` (new) | Claude Code (Claude Opus 5.5) | Collected existing evidence of the Spec Kit chain, human decisions and pull request reviews into one page for reviewers; counts taken from the repository and GitHub | | |
 | 2026-12-19 | `member/ai-process-evidence` | `docs/test/test-report.md` (new), `docs/test/manual/*.csv` (new) | Claude Code (Claude Opus 5.5) | Wrote the test report from the team's bug log and two manual test sheets, matched bug entries to merged pull requests, and exported the sheets unchanged to CSV | | |
 | 2026-12-19 | `member/ai-process-evidence` | `docs/test/test-report.md`, `docs/test/manual/*.csv` | Claude Code (Claude Opus 5.5) | Added the 18 December AI Tour Matching sheet to the test report, kept only manual cases that were run, and drafted the cases for the cross-test round of 20 December | | |
+| 2026-12-19 | `member/ai-process-evidence` | `docs/test/test-report.md`, `docs/test/manual/ai-tour-matching*.csv` | Claude Code (Claude Opus 5.5) | Recorded the AI Tour Matching retest results as reported by Ng Thư; first-run results kept | | |
 
 ## Backfilled on 2026-12-19: merged PRs #264 to #399
 

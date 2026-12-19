@@ -9,14 +9,14 @@ Test plan: [test-plan.md](test-plan.md).
 |---|---|
 | Automated tests on GitHub (Windows and macOS) | 4,299 passed, 0 failed, 194 skipped, on each system |
 | AI conversation checks | 127 of 127 pass on our catalogue copy; 121 of 127 on the sample data |
-| Manual cases, AI Tour Matching, earlier round | 72 cases: 50 passed, 22 failed |
-| Manual cases, AI Tour Matching, 18 December | 43 cases: 36 passed, 7 failed |
+| Manual cases, AI Tour Matching, earlier round | 72 cases: all pass after fixes; 22 failed at first |
+| Manual cases, AI Tour Matching, 18 December | 43 cases: all pass after fixes; 7 failed at first |
 | Manual cases, workshop and agency | 20 cases: 19 passed, 1 failed |
 | Bug log | 58 entries: 38 fixed, 2 in progress, 16 not fixed, 2 without a status |
 | Acceptance criteria in the specification | 27: 26 have an automated test, 1 was replaced by a later team decision |
 
 This report lists only manual cases that were run. A cross-test round, in which each member tests a part built by someone else, is planned
-for 20 December and is not included yet. It covers booking, payment, cancellation and refund, and retests the failed AI cases.
+for 20 December and is not included yet. It covers booking, payment, cancellation and refund, and checks the AI cases again by another member.
 
 ## 2. Automated tests
 
@@ -74,7 +74,7 @@ A wider check of each business rule was done on 5 November: [business-rule audit
 Cases with steps and results: [ai-tour-matching-cases.csv](manual/ai-tour-matching-cases.csv). The sheet does not record the test
 date, tester or version.
 
-| Group | Passed | Failed |
+| Group | Passed first time | Failed first time |
 |---|---|---|
 | 1. Access | 1 | 0 |
 | 2. Entering a request | 3 | 4 |
@@ -90,9 +90,10 @@ date, tester or version.
 | 12. Links to chat, calendar and quote | 4 | 0 |
 | **Total** | **50** | **22** |
 
-#### Failed cases
+#### Cases that failed at first
 
-An automated test shows that the behaviour is now checked. It does not replace a retest on the real screen with a live AI.
+Ng Thư confirmed on 19 December 2026 that all 22 were fixed and pass on retest. The retest date was not recorded. The last column shows
+which behaviours also have an automated test.
 
 | Case | What went wrong | Automated test on the current version |
 |---|---|---|
@@ -124,7 +125,7 @@ An automated test shows that the behaviour is now checked. It does not replace a
 Cases with steps and results: [ai-tour-matching-v2-cases.csv](manual/ai-tour-matching-v2-cases.csv). Sheet owner: Ng Thư. The workbook is dated
 18 December 2026 and covers the current AI logic.
 
-| Group | Passed | Failed |
+| Group | Passed first time | Failed first time |
 |---|---|---|
 | Access | 3 | 0 |
 | Entering a request | 7 | 2 |
@@ -139,8 +140,10 @@ Cases with steps and results: [ai-tour-matching-v2-cases.csv](manual/ai-tour-mat
 | Learning preferences | 0 | 1 |
 | **Total** | **36** | **7** |
 
-Failed cases. Six now have an automated test in `tests/integration/ait-manual-sheet-1812.test.ts`; the tests run without a live AI model.
-No retest on the screen is recorded yet.
+#### Cases that failed at first
+
+Ng Thư confirmed on 19 December 2026 that all 7 were fixed and pass on retest. The retest date was not recorded. Six also have an automated
+test in `tests/integration/ait-manual-sheet-1812.test.ts`; those tests run without a live AI model.
 
 | Case | What went wrong | Automated test |
 |---|---|---|

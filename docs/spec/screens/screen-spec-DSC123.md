@@ -26,7 +26,7 @@ The controls and decisions below define the current screen specification.
 |---|---|---|---|---|---|
 | 1 | Public Provider Profile | Heading | Public Provider Profile | No | Static screen title |
 | 2 | Provider public information and gallery | Read-only panel | F-EXPLORE-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 3 | Public Experience cards, capacity and availability summary | Read-only panel | F-EXPLORE-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 3 | Public Experience cards and capacity | Read-only panel | F-EXPLORE-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 4 | Experience | Button / navigation | Guest visibility | No | Enabled only when the linked permission/validation guard succeeds |
 | 5 | Login | Button / navigation | Required for contact/quote/chat | No | Enabled only when the linked permission/validation guard succeeds |
 
@@ -47,7 +47,7 @@ The controls and decisions below define the current screen specification.
 | 1 | Experience | Select | Guest visibility | DSC124 |
 | 2 | Login | Select | Required for contact/quote/chat | AUT009 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 
@@ -55,7 +55,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | Guest may see public participant capacity and public availability summary. The starting price per guest is visible. The group price, contact details and authenticated schedule interactions are restricted. | Function List and shared consistency contract |
+| SR-003 | Guest may see public participant capacity; availability is on the Experience page. The starting price per guest is visible. The group price, contact details and authenticated schedule interactions are restricted. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 

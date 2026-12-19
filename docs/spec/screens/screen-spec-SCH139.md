@@ -20,6 +20,8 @@ The controls and decisions below define the current screen specification.
 
 ![SCH139](img/SCH139.png)
 
+> Since 2026-11-30 this calendar is a block on the Local Provider Dashboard (DSH018). The old address `/provider/{providerId}/schedule` redirects there. Selecting a booking opens BKG135, where its actions are.
+
 ## 3. Element inventory
 
 | # | Element | Type | Content / data source | Required | Validation |
@@ -53,7 +55,7 @@ The controls and decisions below define the current screen specification.
 | 4 | Confirm / Cancel | Select | F-SCHED-05 guard; same permissions as detail | stay |
 | 5 | Operating hours | Select | No manual availability editor | PRF128 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 

@@ -27,7 +27,7 @@ The controls and decisions below define the current screen specification.
 | 1 | Booking History | Heading | Booking History | No | Static screen title |
 | 2 | Own Agency bookings: On hold, Booked, Completed, Cancelled | Read-only panel | F-SCHED-02 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 3 | Status/date filters | Read-only panel | F-SCHED-02 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 4 | Booking detail | Button / navigation | Own Agency read-only record | No | Enabled only when the linked permission/validation guard succeeds |
+| 4 | Booking detail | Button / navigation | Own Agency booking | No | Enabled only when the linked permission/validation guard succeeds |
 | 5 | Schedule | Button / navigation | Own schedule | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States
@@ -44,10 +44,10 @@ The controls and decisions below define the current screen specification.
 
 | # | Element | User action | System response | Goes to screen |
 |---|---|---|---|---|
-| 1 | Booking detail | Select | Own Agency read-only record | BKG138 |
+| 1 | Booking detail | Select | Own Agency booking | BKG138 |
 | 2 | Schedule | Select | Own schedule | SCH141 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 

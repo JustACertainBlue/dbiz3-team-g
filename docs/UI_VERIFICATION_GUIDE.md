@@ -1,4 +1,7 @@
 # Sổ tay Hướng dẫn Kiểm tra Giao diện (UI Verification Guide)
+
+> **Tài liệu cũ, chỉ giữ để tham khảo.** Hướng dẫn hiện hành: [user-guide.md](user-guide.md).
+
 **Hanoi Artisan Bridge — Nhóm G (Course DBIZ3)**
 
 Server phát triển đang chạy trực tiếp tại: **`http://localhost:3000`**

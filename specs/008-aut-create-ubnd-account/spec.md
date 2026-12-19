@@ -1,4 +1,4 @@
-<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-AUT.md sha256=2b69ecac17bf45aeccfbbbd6ee9cce56a9a5382a12f6e8948ab94e9e1038b902 taken=2026-12-19T17:07Z -->
+<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-AUT.md sha256=7afb77f92e95fdba5e05c8e25adcd7377e3ee735b8536c9b544816843083646a taken=2026-12-19T17:24Z -->
 <!-- Read-only copy for Spec Kit. Do not edit here. Edit docs/spec/specs/spec-AUT.md, then run:
      uv run tools/start_feature.py --refresh -->
 
@@ -540,6 +540,7 @@ sequenceDiagram
 | 21 | Should ACC130 Edit My Account be removed from the Screen List or supported by a new Function List requirement? | No | BA | Closed | ACC129/130 are in scope under F-AUTH-24/25 and UC-ACC-10. |
 | 22 | Every seeded village already has a UBND, so F-AUTH-19 cannot assign a village to a new UBND (issue #64, PR #242). How does HDT choose the village? | Yes (US-7) | BA / Data | **Closed** | HDT enters a village **name**; suggestions list only the active villages that have no UBND, and free text is allowed for a new name. A name that matches (trimmed, case-insensitive) an existing active village without a UBND assigns that village. A name that matches no village creates a new **active** village with only its name (system-generated source_code "HDT-xxxxxxxx", city_province "Hà Nội"), then assigns it. A name that matches a village that already has a UBND is refused ("Village already has an assigned UBND"), so one UBND per village stays (BR-008). A name that matches an inactive village is refused ("Village is inactive"). In the MVP a village created this way has only a name: no description or media. F-AUTH-20 is unchanged: a Provider is still created only in its UBND's active assigned village. Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-10. |
 | 23 | What does the create-account popup ask for, and who sets the first password (F-AUTH-19/20)? | No | BA | **Closed** | Name, email and a password typed by the Admin; HDT also gives the village name, because every UBND has one village. Phone, address and contact are optional and are completed later by the account owner. The account is saved first and then the credentials are emailed; the first login still requires a password change. Supersedes the generated password and the Required phone, address and contact. Decided by Ng Thu, 2026-12-20. |
+| 24 | Does the Login screen ask for a role? | No | BA | **Closed** | No. One form with email and password; the role comes from the account. Decision of Vũ Khánh Linh, 2026-12-09. Written into the spec by Ng Thu, 2026-12-20. |
 
 **11. Traceability to DBIZ2**
 

@@ -13,6 +13,8 @@ The site runs on Render's free plan, so the first page can take up to a minute w
 
 Use synthetic data only and start anything you create with `[T-<your name>]`.
 
+On the live site, workshop names and business contacts come from public web pages. Prices, schedules, bookings and accounts are synthetic.
+
 Email: when the Brevo variables below are set, creating a UBND or workshop account sends an email. Agency registration (OTP) and "Quên mật khẩu" have no email provider and show "Email chưa được cấu hình" on the live site; both flows can be tested locally with `HAB_EMAIL_MODE=dev-outbox`.
 
 ## Run from a clean clone

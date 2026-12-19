@@ -18,8 +18,8 @@ The product addresses this by maintaining a verified Provider and Experience cat
 | --- | --- | --- |
 | Tour Agency | Find suitable, trustworthy experience suppliers and coordinate a group visit | Register, browse, use AI matching, view schedules, chat and view its own bookings |
 | Local Provider | Publish local craft-village experiences and manage agreed bookings | Maintain own profile and Experiences, manage Booking lifecycle, participate in Chat |
-| UBND Admin | Verify and monitor Providers in one assigned village | Verify Provider profiles within assigned village, view scoped accounts and dashboard data |
-| HDT Admin | Govern the platform and oversee cross-village operation | Approve Agencies, manage account status and view platform-wide dashboard data |
+| UBND Admin | Verify and monitor Providers in one assigned village | Create Local Provider accounts, verify Provider profiles within assigned village, view scoped dashboard data |
+| HDT Admin | Govern the platform and oversee cross-village operation | Approve Agencies, create UBND accounts, manage account status and view platform-wide dashboard data |
 | Guest | Explore public verified information | Browse public Explore, Provider and Experience views; no Booking or private data access |
 
 ## 4. Product objectives
@@ -35,7 +35,7 @@ The product addresses this by maintaining a verified Provider and Experience cat
 
 | Capability | Included outcome | Authoritative function IDs | Specification |
 | --- | --- | --- | --- |
-| Authentication, account lifecycle and access control | Agency registration with OTP and HDT approval; login/logout; password recovery; RBAC; HDT/UBND account list and status management; personal account management | `F-AUTH-01` to `F-AUTH-18`, `F-AUTH-21` to `F-AUTH-26` | [AUT](spec/specs/spec-AUT.md) |
+| Authentication, account lifecycle and access control | Agency registration with OTP and HDT approval; login/logout; password recovery; RBAC; HDT/UBND account administration; personal account management | `F-AUTH-01` to `F-AUTH-26` | [AUT](spec/specs/spec-AUT.md) |
 | Agency, Provider and Experience profiles | Agency and Provider profile viewing/editing; Provider profile verification by assigned UBND; Experience management with verified publication controls | `F-PROFILE-01` to `F-PROFILE-06` | [PRF](spec/specs/spec-PRF.md) |
 | AI Tour Matching | Agency enters tour requirements; system clarifies, models preferences, retrieves eligible candidates, applies hard constraints, ranks and presents recommendations or fallback options | `F-MATCH-01` to `F-MATCH-09`, `F-MATCH-12` | [AIT](spec/specs/spec-AIT.md) |
 | Public and authenticated Explore | Browse verified Experience cards and view Experience/Provider details | `F-EXPLORE-01` to `F-EXPLORE-03` | [EXP](spec/specs/spec-EXP.md) |
@@ -67,7 +67,7 @@ The product addresses this by maintaining a verified Provider and Experience cat
 ## 6. Key business rules
 
 - `ADMIN` is one role with `admin_type = HDT` or `UBND`; permissions and data scope depend on subtype.
-- UBND and Local Provider accounts are issued by the project team. UBND may verify Provider profiles only within its assigned village. HDT approves Agency registration and manages platform-wide administration.
+- UBND may create and verify Local Provider accounts/profiles only within its assigned village. HDT approves Agency registration and manages platform-wide administration.
 - A Provider profile must be currently Verified before its Experiences can be eligible for public discovery and AI matching.
 - A Booking has one operating time slot in MVP. Its canonical lifecycle is `On hold → Booked → Completed` or `Cancelled`; a new Booking begins `On hold`, which expires after 72 hours if not resolved.
 - Chat is contextual and access-controlled. At most one Active chat exists for an Agency-Provider pair; Closed chats remain immutable historical records.
@@ -79,7 +79,7 @@ The product addresses this by maintaining a verified Provider and Experience cat
 The MVP is ready to build when the following can be demonstrated without manual interpretation:
 
 1. An Agency can register, be approved, sign in and receive only authorized access.
-2. A UBND Admin can review a complete submitted profile in its village and publish a Verified version.
+2. A UBND Admin can create a Local Provider account, review a complete submitted profile in its village and publish a Verified version.
 3. An Agency can obtain matching recommendations from eligible Provider/Experience data, inspect details and begin a permitted conversation.
 4. A Local Provider can create a Booking, manage allowed status changes and have both Provider and Agency schedules reflect the result.
 5. HDT and UBND dashboards show the same metric definition within their different permitted scopes.
@@ -92,7 +92,7 @@ The MVP is ready to build when the following can be demonstrated without manual 
 | In-app Chat was Should | Core open/send/view Chat is Must; file attachment remains Should | Current Function List priorities and IAC spec |
 | Explore learning loop was described as Must | Core Explore browsing is Must; behavior learning, re-ranking and KPI optimization are Should | Current Function List priorities |
 | Village profile CRUD/verification was implied | Village is a seeded read-only catalogue; Provider profile verification is the governed workflow | Consistency Contract and `F-PROFILE-05` |
-| HDT and UBND both verify all Provider information | UBND verifies Provider profiles only in its assigned village; HDT approves Agencies and monitors platform-wide | `F-PROFILE-05`, `F-AUTH-18` |
+| HDT and UBND both verify all Provider information | UBND verifies Provider profiles only in its assigned village; HDT approves Agencies and monitors platform-wide | `F-PROFILE-05`, `F-AUTH-18`, `F-AUTH-20` |
 | Standalone notifications were Could | Supporting notification records may exist, but no standalone notification feature is committed | Current Function List and data model |
 
 ## 9. Repository traceability

@@ -109,10 +109,10 @@ Natural key: surrogate history_id
 
 | Column | Type (as declared) | Required | Key | Citation |
 |---|---|---|---|---|
-| ubnd_user_id | uuid | Yes | PK FK→user_accounts | F-AUTH-16 |
-| village_id | uuid | Yes | FK→villages | F-AUTH-16 |
-| assigned_by | uuid | Yes | FK→user_accounts | F-AUTH-16 |
-| assigned_at | datetime | Yes | — | F-AUTH-16 |
+| ubnd_user_id | uuid | Yes | PK FK→user_accounts | F-AUTH-19/16 |
+| village_id | uuid | Yes | FK→villages | F-AUTH-19/16 |
+| assigned_by | uuid | Yes | FK→user_accounts | F-AUTH-19/16 |
+| assigned_at | datetime | Yes | — | F-AUTH-19/16 |
 
 Natural key: surrogate ubnd_user_id
 
@@ -292,14 +292,14 @@ Natural key: surrogate review_id
 
 | Column | Type (as declared) | Required | Key | Citation |
 |---|---|---|---|---|
-| provider_id | uuid | Yes | PK | F-PROFILE-03/04/05 |
-| user_id | uuid | Yes | FK→user_accounts UK | F-PROFILE-03/04/05 |
-| village_id | uuid | Yes | FK→villages | F-PROFILE-03/04/05 |
-| current_version_no | int | No | — | F-PROFILE-03/04/05 |
-| published_version_no | int | No | — | F-PROFILE-03/04/05 |
-| verification_status | enum[Draft, Pending Verification, Verified, Revision Required] | Yes | — | F-PROFILE-03/04/05 |
-| created_at | datetime | Yes | — | F-PROFILE-03/04/05 |
-| updated_at | datetime | Yes | — | F-PROFILE-03/04/05 |
+| provider_id | uuid | Yes | PK | F-AUTH-20; F-PROFILE-03/04/05 |
+| user_id | uuid | Yes | FK→user_accounts UK | F-AUTH-20; F-PROFILE-03/04/05 |
+| village_id | uuid | Yes | FK→villages | F-AUTH-20; F-PROFILE-03/04/05 |
+| current_version_no | int | No | — | F-AUTH-20; F-PROFILE-03/04/05 |
+| published_version_no | int | No | — | F-AUTH-20; F-PROFILE-03/04/05 |
+| verification_status | enum[Draft, Pending Verification, Verified, Revision Required] | Yes | — | F-AUTH-20; F-PROFILE-03/04/05 |
+| created_at | datetime | Yes | — | F-AUTH-20; F-PROFILE-03/04/05 |
+| updated_at | datetime | Yes | — | F-AUTH-20; F-PROFILE-03/04/05 |
 
 Natural key: user_id
 
@@ -727,7 +727,7 @@ Natural key: surrogate audit_id
 | (ii) Row deletable while referenced | `experiences` hard delete | On-delete of dependents | **Fixed (D1)**: owned children (`experience_discount_rules`, `profile_media`, `ai_description_drafts`) `ON DELETE CASCADE`; quote/chat/analytics/booking references stay `RESTRICT`, so an Experience with any such history is archived (`archived_at`), not hard-deleted. |
 | (ii) Row deletable while referenced | accounts, villages, files | Retention / on-delete | Q-06: no cascade erasure of evidence; RESTRICT/archive until a retention policy is approved. |
 | (iii) Status value reachability | `provider_profile_versions.version_status = 'Superseded'` | Which function sets it? | Q2: set on F-PROFILE-05 approve of a newer version (spec-side). |
-| Draft insertability | `provider_profile_versions` required fields | Empty Draft at account creation | **Fixed (A1)**: required-for-submission fields are nullable while `Draft`, enforced NOT NULL otherwise by `provider_version_required_chk`. |
+| Draft insertability | `provider_profile_versions` required fields | Empty Draft at account creation (F-AUTH-20) | **Fixed (A1)**: required-for-submission fields are nullable while `Draft`, enforced NOT NULL otherwise by `provider_version_required_chk`. |
 
 ## Diagram
 

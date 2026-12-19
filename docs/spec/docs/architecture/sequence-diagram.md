@@ -63,6 +63,20 @@ sequenceDiagram
     UI->>API: changePassword (F-AUTH-14)
     API->>DB: Verify current hash and persist valid replacement with audit
     API-->>UI: Defined failure or password_updated_at#59; clear required-change guard on success
+    Note over Admin,UI: UC-ACC-07/08 ADM117#59; Admin actor with HDT/UBND subtype
+    Admin->>UI: Create account
+    UI->>API: createUBND(HDT) or createProvider(UBND)
+    API->>API: Check subtype and village scope (F-AUTH-16)
+    alt Forbidden subtype/scope or invalid input
+        API-->>UI: Error#59; no account created
+    else Allowed
+        API->>DB: Create Active account, must_change_password=true
+        opt Provider target
+            API->>DB: Create empty Draft Provider profile in assigned village
+        end
+        API->>Mail: Temporary credentials
+        API-->>UI: Created record and separate credential delivery status
+    end
     Note over Admin,UI: UC-ACC-09 ADM095/ADM118
     Admin->>UI: Disable/enable/reset password
     UI->>API: accountAction (F-AUTH-22)

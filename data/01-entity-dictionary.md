@@ -14,7 +14,7 @@ by different module authors into one canonical set; it does not re-examine the b
 
 ```
 INPUT MAP
-  FUNCTIONS = Function List, 84 stable IDs (docs/spec/docs/function-list.md)
+  FUNCTIONS = Function List, 86 stable IDs (docs/spec/docs/function-list.md)
   FIELDS    = Function List Input/Output columns + §5.1 IO tables of the 7 module specs
   ENTITIES  = §6 "Key entities" of AUT, PRF, AIT, EXP, BKG, IAC, ADM
   RULES     = module §5.2 BR tables + docs/spec/docs/consistency-contract.md
@@ -44,7 +44,7 @@ with a design guess.
 | Agency Registration Request | Agency registration and its current HDT review state, before an account exists. | THING | AUT | pending registration | F-AUTH-01–04/18/26 |
 | Registration Submission Version | Immutable snapshot of one submitted or resubmitted registration. | EVENT | AUT | submission snapshot | F-AUTH-02/04/26 |
 | Agency Review Record | One HDT decision and comments against a submitted registration or major change. | EVENT | AUT | HDT decision | F-AUTH-18/26 |
-| UBND Village Assignment | Scope link between one UBND admin account and its one assigned village. | THING | AUT | village scope | F-AUTH-16 |
+| UBND Village Assignment | Scope link between one UBND admin account and its one assigned village. | THING | AUT | village scope | F-AUTH-19/16 |
 | Village | Seeded read-only locality catalog item. | THING (reference) | PRF | craft village, locality | F-PROFILE-03/04; contract §Village |
 | Agency Profile | Approved Tour Agency business and profile data. | THING | PRF | agency, company profile | F-PROFILE-01/02 |
 | Agency Major Change Request | Proposed Company Name / Tax ID change held separate from approved Agency data until HDT review. | EVENT | PRF/AUT | major legal change | F-PROFILE-02; F-AUTH-18 |

@@ -34,6 +34,10 @@ graph TD
   A5{"5. Switch/Case:\nSelect HDT Action\n[F-AUTH-16]"}
   A6[/"6a. Input Agency Decision\n[F-AUTH-18]"/]
   A7["7a. Approve/Reject Agency\n[F-AUTH-18]"]
+  A8[/"6b. Input PC Information\n[F-AUTH-19]"/]
+  A9["7b. Create PC Account\n[F-AUTH-19]"]
+  A10[/"6c. Input Provider Information\n[F-AUTH-20]"/]
+  A11["7c. Create Local Provider Account\n[F-AUTH-20]"]
   A12["8. View all Profiles\n(Read-only Mode)\n[F-PROFILE-01\nF-PROFILE-03]"]
   A13["9. View all Booking Statuses\n[F-ADMIN-09]"]
   A_End(["10. End: Logout\n[F-AUTH-09]"])
@@ -41,10 +45,14 @@ graph TD
   %% HDT Branch
   A4 -- "Yes (HDT)" --> A5
   A5 -- "Action: Manage Agency" --> A6 --> A7
+  A5 -- "Action: Create PC" --> A8 --> A9
+  A5 -- "Action: Create LP" --> A10 --> A11
   %% UBND Branch
-  A4 -- "No (UBND)" --> A12
+  A4 -- "No (UBND)" --> A10
   %% Convergence
   A7 --> A12
+  A9 --> A12
+  A11 --> A12
   A3 --> A12 --> A13 --> A_End
   class A_Start,A_End startend;
 ```

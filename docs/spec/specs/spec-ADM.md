@@ -9,7 +9,7 @@
 | Date | 28/09/2026 |
 | Status | Revised — pending human approval |
 | Approved by (Client role) | Pending human approval |
-| DBIZ2 source              | Function List rows **F-ADMIN-01 .. F-ADMIN-04, F-ADMIN-07 .. F-ADMIN-10**; Use Case **UC-ADM-01**; Screen ADM095, ADM118, VER146, VER119, ADM079 |
+| DBIZ2 source              | Function List rows **F-ADMIN-01 .. F-ADMIN-04, F-ADMIN-07 .. F-ADMIN-10**; Use Case **UC-ADM-01**; Screen ADM095, ADM117, ADM118, VER146, VER119, ADM079 |
 
 Shared actor/state/field definitions: [Consistency Contract](../docs/consistency-contract.md). Exact current Function contracts are in §5/5.1. Technical choices and unresolved field-design questions are explicitly separated there.
 
@@ -260,7 +260,7 @@ sequenceDiagram
 
 - The current Usage Flow is broader than this module and includes Account Management/Profile/Booking monitoring steps belonging partly to other modules.
 
-- ADM095, ADM118, VER146 and VER119 are included as related screens in the Admin journey, but their account-management and verification business logic remains owned by Authentication / Profile Management rather than F-ADMIN-01 .. F-ADMIN-04, F-ADMIN-07 .. F-ADMIN-10.
+- ADM095, ADM117, ADM118, VER146 and VER119 are included as related screens in the Admin journey, but their account-management and verification business logic remains owned by Authentication / Profile Management rather than F-ADMIN-01 .. F-ADMIN-04, F-ADMIN-07 .. F-ADMIN-10.
 
 ## Clarifications
 
@@ -298,4 +298,4 @@ sequenceDiagram
 | **4.1 Usage flow**             | Usage Flow figure          | **sheet Schematic2, Admin flow: “View Admin Dashboard” → “Role == HDT?” → Admin actions → “View all Profiles (Read-only Mode)” → “View all Booking Statuses”** |
 | **4.2 Sequence**               | Sequence Diagram figure    | **sheet Schematic2, Module 6: Admin Dashboard – UC-ADM-01 View Dashboard**                                                                                     |
 | **5. Functional requirements** | Function List              | **sheet FL&Cost1, F-ADMIN-01 .. F-ADMIN-04, F-ADMIN-07 .. F-ADMIN-10**                                                                                                                   |
-| **7. Screens**                 | Screen List                | sheet ST, ADM095, ADM118, VER146, VER119, ADM079                                                                                                       |
+| **7. Screens**                 | Screen List                | sheet ST, ADM095, ADM117, ADM118, VER146, VER119, ADM079                                                                                                       |

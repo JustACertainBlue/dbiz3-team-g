@@ -14,8 +14,8 @@
 %% USER_ACCOUNT PASSWORD_RESET_TOKEN | A user account receives zero or more reset tokens. | Each reset token belongs to exactly one user account. | many | F-AUTH-11/12
 %% USER_ACCOUNT ACCOUNT_STATUS_HISTORY | A user account accrues zero or more status-history events. | Each status-history event belongs to one user account. | many | F-AUTH-18/22; Q-08
 %% USER_ACCOUNT AUDIT_LOG | A user account performs zero or more audited actions. | Each audit entry names at most one actor account. | many | AUT §6
-%% VILLAGE UBND_VILLAGE_ASSIGNMENT | A village scopes zero or more UBND assignments. | Each UBND assignment names exactly one village. | many | F-AUTH-16
-%% USER_ACCOUNT UBND_VILLAGE_ASSIGNMENT | A user account (UBND) holds at most one village assignment. | Each assignment belongs to exactly one UBND account. | child optional (only UBND admins hold one) | F-AUTH-16
+%% VILLAGE UBND_VILLAGE_ASSIGNMENT | A village scopes zero or more UBND assignments. | Each UBND assignment names exactly one village. | many | F-AUTH-19
+%% USER_ACCOUNT UBND_VILLAGE_ASSIGNMENT | A user account (UBND) holds at most one village assignment. | Each assignment belongs to exactly one UBND account. | child optional (only UBND admins hold one) | F-AUTH-19/16
 %% AGENCY_REGISTRATION_REQUEST REGISTRATION_OTP_CHALLENGE | A registration request is verified by zero or more OTP challenges. | Each OTP challenge belongs to one registration request. | many | F-AUTH-23
 %% AGENCY_REGISTRATION_REQUEST REGISTRATION_RESUBMISSION_TOKEN | A registration request may issue zero or more resubmission tokens. | Each resubmission token belongs to one registration request. | many | F-AUTH-18/26; Q-02
 %% AGENCY_REGISTRATION_REQUEST REGISTRATION_SUBMISSION_VERSION | A registration request contains one or more submission versions. | Each submission version belongs to one registration request. | at least one | F-AUTH-02/04/26
@@ -27,7 +27,7 @@
 %% AGENCY_REGISTRATION_REQUEST AGENCY_PROFILE | A registration request becomes at most one approved Agency profile. | Each Agency profile originates from one registration request. | child optional (only approved requests become a profile) | F-AUTH-04; F-PROFILE-01
 %% USER_ACCOUNT AGENCY_PROFILE | A user account represents at most one Agency profile. | Each Agency profile is owned by one user account. | child optional | F-PROFILE-01/02
 %% AGENCY_PROFILE AGENCY_MAJOR_CHANGE_REQUEST | An Agency profile proposes zero or more major-change requests. | Each major-change request belongs to one Agency profile. | many | F-PROFILE-02
-%% USER_ACCOUNT PROVIDER_PROFILE | A user account represents at most one Provider profile. | Each Provider profile is owned by one user account. | child optional | F-PROFILE-03
+%% USER_ACCOUNT PROVIDER_PROFILE | A user account represents at most one Provider profile. | Each Provider profile is owned by one user account. | child optional | F-AUTH-20; F-PROFILE-03
 %% VILLAGE PROVIDER_PROFILE | A village includes zero or more Provider profiles. | Each Provider profile belongs to exactly one village. | many (a village may have no providers) | F-PROFILE-03/04
 %% PROVIDER_PROFILE PROVIDER_PROFILE_VERSION | A Provider profile has one or more content versions. | Each version belongs to one Provider profile. | at least one | F-PROFILE-04/05; Q-04
 %% PROVIDER_PROFILE_VERSION PROVIDER_VERIFICATION_REVIEW | A Provider version is reviewed in zero or more UBND decisions. | Each verification review judges one Provider version. | many | F-PROFILE-05

@@ -1,4 +1,4 @@
-<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-PRF.md sha256=8fe2476846a8359d048139d093ca167e83e19384902d2ace2e80e6c84378653c taken=2026-12-19T09:11Z -->
+<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-PRF.md sha256=8fe2476846a8359d048139d093ca167e83e19384902d2ace2e80e6c84378653c taken=2026-12-19T09:23Z -->
 <!-- Read-only copy for Spec Kit. Do not edit here. Edit docs/spec/specs/spec-PRF.md, then run:
      uv run tools/start_feature.py --refresh -->
 

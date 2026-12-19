@@ -22,6 +22,8 @@ Generated from current course Use Case table, Function List and explicit Screen 
 | F-AUTH-16 | System | UC-ACC-09 | [AUT FR-016](../specs/spec-AUT.md) | Supporting authorization/automation for linked UC; no dedicated screen | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
 | F-AUTH-17 | System | UC-ACC-02 | [AUT FR-017](../specs/spec-AUT.md) | AUT009 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
 | F-AUTH-18 | Admin HDT | UC-ACC-06 | [AUT FR-018](../specs/spec-AUT.md) | VER146 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
+| F-AUTH-19 | Admin HDT | UC-ACC-07 | [AUT FR-019](../specs/spec-AUT.md) | ADM117 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
+| F-AUTH-20 | Admin UBND | UC-ACC-08 | [AUT FR-020](../specs/spec-AUT.md) | ADM117 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
 | F-AUTH-21 | Admin HDT/UBND | UC-ACC-09 | [AUT FR-021](../specs/spec-AUT.md) | ADM095, ADM145, VER119 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
 | F-AUTH-22 | Admin HDT/UBND | UC-ACC-09 | [AUT FR-022](../specs/spec-AUT.md) | ADM095, ADM118 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
 | F-AUTH-23 | Guest | UC-ACC-01 | [AUT FR-023](../specs/spec-AUT.md) | REG115 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |

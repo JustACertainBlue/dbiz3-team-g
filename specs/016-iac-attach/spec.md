@@ -1,4 +1,4 @@
-<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-IAC.md sha256=217332fe9f8b78179c16fc54853d10f75a6f63860e63142e4b88996d93dc3a1a taken=2026-12-19T09:12Z -->
+<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-IAC.md sha256=217332fe9f8b78179c16fc54853d10f75a6f63860e63142e4b88996d93dc3a1a taken=2026-12-19T09:23Z -->
 <!-- Read-only copy for Spec Kit. Do not edit here. Edit docs/spec/specs/spec-IAC.md, then run:
      uv run tools/start_feature.py --refresh -->
 

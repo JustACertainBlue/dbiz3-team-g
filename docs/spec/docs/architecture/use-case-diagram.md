@@ -10,6 +10,8 @@ The table format is the required course deliverable. Admin is one actor: HDT and
 | UC-ACC-04 | Forgot Password | Member |  | F-AUTH-10, F-AUTH-11, F-AUTH-12 |
 | UC-ACC-05 | Change Password | Member |  | F-AUTH-13, F-AUTH-14 |
 | UC-ACC-06 | Verify Agency / Resubmit Registration | Admin (HDT) / Tour Agency |  | F-AUTH-18, F-AUTH-26 |
+| UC-ACC-07 | Create UBND Account | Admin (HDT) | Admin (UBND) | F-AUTH-19 |
+| UC-ACC-08 | Create Provider Account | Admin (UBND) | Local Provider | F-AUTH-20 |
 | UC-ACC-09 | Manage Accounts | Admin (HDT / UBND) |  | F-AUTH-21, F-AUTH-22, F-AUTH-16 |
 | UC-PRO-01 | Manage Agency Profile | Tour Agency |  | F-PROFILE-01, F-PROFILE-02 |
 | UC-PRO-02 | View Agency Profile | Local Provider | Guest, Admin (HDT), Admin (UBND) | F-PROFILE-01 |

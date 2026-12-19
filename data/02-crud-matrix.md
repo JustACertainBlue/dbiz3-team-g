@@ -10,7 +10,7 @@ sources: FUNCTIONS, FIELDS, ENTITIES, RULES (all present)
 One row per (function, entity) pair that actually interacts, decided from each function's description
 and its Input/Output contract — not from the entity name. `Ops` holds any of C, R, U, D. Entity codes
 are the `Canonical name`s of [`01-entity-dictionary.md`](01-entity-dictionary.md), abbreviated by the
-module code used there. A function that touches no persistent entity is kept with `—` so the 84-function
+module code used there. A function that touches no persistent entity is kept with `—` so the 86-function
 invariant stays visible. `D` means a delete/archive action is requested; the retention policy lives in
 [`04-data-model.md`](04-data-model.md).
 
@@ -72,6 +72,15 @@ CHP Chat Participant · CHM Chat Message · ATT Private Attachment · NOT Notifi
 | F-AUTH-18 | MCR | RU | F-AUTH-18 |
 | F-AUTH-18 | USR | RU | F-AUTH-18 |
 | F-AUTH-18 | AGY | U | F-AUTH-18 |
+| F-AUTH-19 | USR | C | F-AUTH-19 |
+| F-AUTH-19 | UAS | C | F-AUTH-19 |
+| F-AUTH-19 | AUD | C | F-AUTH-19 |
+| F-AUTH-19 | VIL | R | F-AUTH-19 |
+| F-AUTH-20 | USR | C | F-AUTH-20 |
+| F-AUTH-20 | PRV | C | F-AUTH-20 |
+| F-AUTH-20 | AUD | C | F-AUTH-20 |
+| F-AUTH-20 | UAS | R | F-AUTH-20 |
+| F-AUTH-20 | VIL | R | F-AUTH-20 |
 | F-AUTH-21 | USR | R | F-AUTH-21 |
 | F-AUTH-21 | REG | R | F-AUTH-21 |
 | F-AUTH-21 | PRV | R | F-AUTH-21 |
@@ -338,7 +347,7 @@ CHP Chat Participant · CHM Chat Message · ATT Private Attachment · NOT Notifi
 | AID | — | — | — | — |
 | APP | F-EXPLORE-09, F-MATCH-10 | F-EXPLORE-01, F-EXPLORE-04, F-EXPLORE-09, F-EXPLORE-10, F-MATCH-16 | F-EXPLORE-09, F-MATCH-10, F-MATCH-16 | — |
 | ATT | F-AUTH-02, F-AUTH-26, F-CHAT-05 | F-CHAT-03 | — | — |
-| AUD | F-AUTH-18, F-AUTH-22, F-AUTH-25, F-PROFILE-02, F-PROFILE-05, F-SCHED-04, F-EXPLORE-17 | — | — | — |
+| AUD | F-AUTH-18, F-AUTH-19, F-AUTH-20, F-AUTH-22, F-AUTH-25, F-PROFILE-02, F-PROFILE-05, F-SCHED-04, F-EXPLORE-17 | — | — | — |
 | BKG | F-SCHED-03 | F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10, F-CHAT-01, F-EXPLORE-03, F-MATCH-05, F-MATCH-06, F-PROFILE-06, F-SCHED-01, F-SCHED-02, F-SCHED-03, F-SCHED-04, F-SCHED-05, F-SCHED-06, F-SCHED-07, F-SCHED-08, F-SCHED-09, F-SCHED-10 | F-SCHED-04, F-SCHED-05, F-SCHED-06 | — |
 | BSH | F-SCHED-05, F-SCHED-06 | F-SCHED-08 | — | — |
 | CHM | F-CHAT-02, F-CHAT-05, F-EXPLORE-11, F-MATCH-11, F-SCHED-03, F-SCHED-04, F-SCHED-05, F-SCHED-06, F-SCHED-08 | F-ADMIN-02, F-ADMIN-07, F-ADMIN-08, F-CHAT-03, F-MATCH-14 | — | — |
@@ -356,7 +365,7 @@ CHP Chat Participant · CHM Chat Message · ATT Private Attachment · NOT Notifi
 | OTP | F-AUTH-23 | F-AUTH-04, F-AUTH-23 | F-AUTH-23 | — |
 | PER | — | F-AUTH-15, F-AUTH-16 | — | — |
 | PPV | F-PROFILE-04 | F-PROFILE-03, F-PROFILE-04, F-PROFILE-05 | F-PROFILE-04, F-PROFILE-05 | — |
-| PRV | — | F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10, F-AUTH-21, F-CHAT-01, F-EXPLORE-01, F-EXPLORE-02, F-EXPLORE-03, F-EXPLORE-04, F-EXPLORE-05, F-EXPLORE-10, F-EXPLORE-12, F-MATCH-05, F-MATCH-11, F-PROFILE-03, F-PROFILE-04, F-PROFILE-05, F-PROFILE-06, F-SCHED-03, F-SCHED-07 | F-PROFILE-04, F-PROFILE-05 | — |
+| PRV | F-AUTH-20 | F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10, F-AUTH-21, F-CHAT-01, F-EXPLORE-01, F-EXPLORE-02, F-EXPLORE-03, F-EXPLORE-04, F-EXPLORE-05, F-EXPLORE-10, F-EXPLORE-12, F-MATCH-05, F-MATCH-11, F-PROFILE-03, F-PROFILE-04, F-PROFILE-05, F-PROFILE-06, F-SCHED-03, F-SCHED-07 | F-PROFILE-04, F-PROFILE-05 | — |
 | PVR | F-PROFILE-05 | F-ADMIN-08 | — | — |
 | QUO | F-EXPLORE-11, F-MATCH-11 | F-ADMIN-02, F-ADMIN-07, F-ADMIN-08, F-CHAT-01, F-EXPLORE-07, F-EXPLORE-11, F-EXPLORE-13, F-EXPLORE-16, F-MATCH-11 | — | — |
 | REG | F-AUTH-02 | F-ADMIN-07, F-AUTH-04, F-AUTH-18, F-AUTH-21, F-AUTH-23, F-AUTH-26, F-PROFILE-02 | F-AUTH-04, F-AUTH-18, F-AUTH-26 | — |
@@ -370,9 +379,9 @@ CHP Chat Participant · CHM Chat Message · ATT Private Attachment · NOT Notifi
 | SES | F-AUTH-07 | F-AUTH-09, F-AUTH-17, F-AUTH-22 | F-AUTH-09, F-AUTH-15, F-AUTH-17, F-AUTH-22 | — |
 | SIG | F-EXPLORE-07, F-MATCH-14 | F-EXPLORE-08, F-EXPLORE-09, F-MATCH-15, F-MATCH-16 | — | — |
 | TPP | F-MATCH-04 | F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-12 | F-MATCH-09 | — |
-| UAS | — | F-ADMIN-01, F-ADMIN-02, F-AUTH-16, F-AUTH-21, F-AUTH-22, F-PROFILE-05 | — | — |
-| USR | F-AUTH-04 | F-ADMIN-01, F-ADMIN-02, F-AUTH-03, F-AUTH-06, F-AUTH-07, F-AUTH-08, F-AUTH-11, F-AUTH-12, F-AUTH-13, F-AUTH-14, F-AUTH-15, F-AUTH-16, F-AUTH-17, F-AUTH-18, F-AUTH-21, F-AUTH-22, F-AUTH-23, F-AUTH-24, F-AUTH-25, F-MATCH-01, F-PROFILE-02 | F-AUTH-07, F-AUTH-12, F-AUTH-14, F-AUTH-18, F-AUTH-22, F-AUTH-25 | — |
-| VIL | — | F-ADMIN-02, F-ADMIN-08, F-MATCH-05, F-PROFILE-03 | — | — |
+| UAS | F-AUTH-19 | F-ADMIN-01, F-ADMIN-02, F-AUTH-16, F-AUTH-20, F-AUTH-21, F-AUTH-22, F-PROFILE-05 | — | — |
+| USR | F-AUTH-04, F-AUTH-19, F-AUTH-20 | F-ADMIN-01, F-ADMIN-02, F-AUTH-03, F-AUTH-06, F-AUTH-07, F-AUTH-08, F-AUTH-11, F-AUTH-12, F-AUTH-13, F-AUTH-14, F-AUTH-15, F-AUTH-16, F-AUTH-17, F-AUTH-18, F-AUTH-21, F-AUTH-22, F-AUTH-23, F-AUTH-24, F-AUTH-25, F-MATCH-01, F-PROFILE-02 | F-AUTH-07, F-AUTH-12, F-AUTH-14, F-AUTH-18, F-AUTH-22, F-AUTH-25 | — |
+| VIL | — | F-ADMIN-02, F-ADMIN-08, F-AUTH-19, F-AUTH-20, F-MATCH-05, F-PROFILE-03 | — | — |
 ## Anomalies
 
 Reported only — no function or entity is added to make the matrix look complete.

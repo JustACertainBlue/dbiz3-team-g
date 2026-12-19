@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { fixtures, withApplicationStore } from '@/lib/db/application-store'
 import { invalidateReadCache, readCacheTtlMs } from '@/lib/db/read-cache'
 import type { SessionContext } from '@/lib/auth/session'
 import { countingStore, type Meter } from '../helpers/counting-store'
+import { repoPath } from '../helpers/repo-path'
 ;(globalThis as { React?: typeof React }).React = React
 
 // Egress round 4 (Supabase Query Performance, 19/12): the four whole-table SELECTs of hab_app (bookings, experiences,
@@ -122,6 +123,13 @@ describe('egress round 4 | same results from the narrow reads', () => {
   })
 })
 
+describe('egress round 4 | repository-relative paths for the source scan', () => {
+  it('turns a Windows path into the "/" form used by the allow-list', () => {
+    expect(repoPath('C:\\repo', 'C:\\repo\\src\\lib\\db\\application-store.ts', win32)).toBe('src/lib/db/application-store.ts')
+    expect(repoPath('/repo', '/repo/src/lib/db/seed-loader.ts', posix)).toBe('src/lib/db/seed-loader.ts')
+  })
+})
+
 describe('egress round 4 | no new whole-table read of the four big tables', () => {
   it('src/ has no all() / find() of bookings, experiences, explore_sessions or explore_interactions outside the allow-list', async () => {
     const { readdirSync, statSync } = await import('node:fs')
@@ -130,8 +138,8 @@ describe('egress round 4 | no new whole-table read of the four big tables', () =
     const allowed = new Set(['src/lib/db/application-store.ts', 'src/lib/db/seed-loader.ts:loadBookings'])
     const found: string[] = []
     for (const file of walk(join(process.cwd(), 'src'))) {
-      const relative = file.slice(process.cwd().length + 1)
-      const lines = readFileSync(file, 'utf8').split('\n')
+      const relative = repoPath(process.cwd(), file)
+      const lines = readFileSync(file, 'utf8').split(/\r?\n/)
       lines.forEach((line, index) => {
         if (!/\.(all|find)\(\s*['"](bookings|experiences|explore_sessions|explore_interactions)['"]/.test(line)) return
         const owner = lines.slice(0, index + 1).reverse().find(text => /function \w+/.test(text))?.match(/function (\w+)/)?.[1]

@@ -159,7 +159,7 @@ by the person who actually checked the change; an agent never fills it in for a 
 | 2026-12-18 | `merge-test` (streamed reply and reasons, not yet pushed) | `src/lib/ai/llm-stream.ts`, `src/lib/ait/v2/{writer-stream,intro,brain}.ts`, `src/lib/ai/prompt-templates.ts`, `src/lib/matching/recommendation-service.ts`, `src/app/api/ait/matching/reasons/stream/route.ts`, `src/app/ai-matching/{page.tsx,matching-view.ts}`, `src/lib/observability/route-templates.ts`, `specs/001-ait-core/contracts/matching-api.md`, `tests/unit/ait-writer-stream.test.ts`, `tests/integration/ait-v2-stream.test.ts`, `tests/integration/ait-manual-sheet-1812.test.ts`, `tests/unit/ai-matching-layout.test.ts` | Claude Code (Claude Opus 5.5) | The written reply and "Vì sao hợp" are streamed from Gemini or Groq (whichever starts first); each reply sentence and each card's reason is checked on the server and sent at once; the page types sentences as they arrive, then shows the cards and fills each reason as it comes, keeping the short reply when the first sentence is later than 4.5 s. A search with nothing else to say now names what is looked for instead of a stock line. Full suite and contract tiers run. |  |  |
 | 2026-12-19 | `member/ai-process-evidence` | `docs/ai-native-process.md` (new) | Claude Code (Claude Opus 5.5) | Collected existing evidence of the Spec Kit chain, human decisions and pull request reviews into one page for reviewers; counts taken from the repository and GitHub | | |
 
-## Backfilled on 2026-12-19: merged PRs #261 to #399
+## Backfilled on 2026-12-19: merged PRs #264 to #399
 
 These rows were missing. An agent rebuilt them on 2026-12-19 from GitHub pull requests, commit co-author lines and the build log.
 "AI tool" is what the commits state. Where they state nothing, the PR author must write the tool used, or "none".
@@ -167,8 +167,6 @@ These rows were missing. An agent rebuilt them on 2026-12-19 from GitHub pull re
 
 | Date merged | PR / branch | Part | AI tool | What changed (PR title) | Author | Checked by | How it was checked |
 |---|---|---|---|---|---|---|---|
-| 2026-11-10 | #261 `fix/lecturer-test-accounts` | `docs`, `scripts`, `.env.example`, `tests` (9 files) | Claude Code (Claude Opus 5.5) | feat: lecturer tester accounts (db:set-test-passwords --lecturer) (build log Entry 106) | linhkhanh-vu | | |
-| 2026-11-10 | #262 `fix/lecturer-provider-select` | `docs`, `.env.example`, `scripts`, `tests` (6 files) | Claude Code (Claude Opus 5.5) | feat: lecturer mode picks the Provider/UBND user by email and lists candidates (build log Entry 107) | linhkhanh-vu | | |
 | 2026-11-19 | #264 `db/migrate-dry-run` | `scripts`, `tests` (3 files) | Claude Code (Claude Opus 5.5) | feat(db): migrate --dry-run runs pending migrations and rolls back (build log Entry 110) | linhkhanh-vu | | |
 | 2026-11-19 | #265 `db/ui-v3-content` | `supabase`, `docs`, `scripts`, `tests` (5 files) | Claude Code (Claude Opus 5.5) | feat(db): UI v3 content migrations and DEV content loader (build log Entry 110) | linhkhanh-vu | | |
 | 2026-11-19 | #266 `db/ui-v3-content-fix` | `supabase`, `tests`, `scripts` (5 files) | Claude Code (Claude Opus 5.5) | Db/UI v3 content fix | linhkhanh-vu | | |

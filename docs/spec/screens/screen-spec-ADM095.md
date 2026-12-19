@@ -28,7 +28,7 @@ The controls and decisions below define the current screen specification.
 | 2 | Account list: Name, Email, Organization, Role, Status, Last login | Read-only panel | F-AUTH-21, F-AUTH-22 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 3 | Organization / role / status / date filters | Read-only panel | F-AUTH-21, F-AUTH-22 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 4 | Available account actions | Read-only panel | F-AUTH-21, F-AUTH-22 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 5 | Create account | Button / navigation | HDT creates UBND; UBND creates Provider | No | Enabled only when the linked permission/validation guard succeeds |
+| 5 | Create account | Button, right side of the title row | Opens the ADM117 popup. HDT creates UBND; UBND creates Provider | No | Enabled only when the linked permission/validation guard succeeds |
 | 6 | View account | Button / navigation | Read-only | No | Enabled only when the linked permission/validation guard succeeds |
 | 7 | Review submission | Button / navigation | Subtype and village checks | No | Enabled only when the linked permission/validation guard succeeds |
 | 8 | Manage access | Button / navigation | Disable/enable/reset password within scope | No | Enabled only when the linked permission/validation guard succeeds |

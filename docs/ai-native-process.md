@@ -51,6 +51,8 @@ Fourteen merged pull requests carry written feedback from a teammate who is not 
 
 - Written review on GitHub became rare after mid-November. Of the 100 most recently merged pull requests, only #290
   has written feedback from another member.
-- The [AI use log](ai-use-log.md) has 151 rows and 12 name the person who checked the change. Only that person may fill in the name.
+- The [AI use log](ai-use-log.md) had no rows for pull requests #261 to #399. They were rebuilt on 2026-12-19 from GitHub
+  and the build log; 33 of the 124 rows still need the author to state the AI tool. Most rows do not yet name the person
+  who checked the change. Only that person may fill in the name.
 - Constitution principle V says that an agent never pushes. Since November agents may push feature branches. This is a
   recorded deviation (build log §4, rows 46 and 78); the constitution text has not been amended.

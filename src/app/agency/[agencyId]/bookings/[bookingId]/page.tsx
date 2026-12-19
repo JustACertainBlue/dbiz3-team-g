@@ -45,7 +45,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
   const agency = (await repository.where('agency_profiles', { agency_id: booking.agency_id }))[0]
   const user = agency ? (await repository.where('user_accounts', { user_id: agency.user_id }))[0] : undefined
   // Same view model as screen 04 (image, workshop line, tags); null when the experience is no longer listed.
-  const seed = await loadExploreRuntime()
+  const seed = await loadExploreRuntime({ bookings: false }) // egress round 5: the card needs no availability; no blocking bookings each AutoRefresh
   const card = detailView(seed, booking.experience_id, resolveViewer(seed, params.agencyId, true), { date: '', guests: null }, [], false)
   const rules = rulesOf(await repository.where('experience_discount_rules', { experience_id: booking.experience_id }), booking.experience_id)
   const now = new Date()

@@ -47,10 +47,29 @@ More agent mistakes, how each was caught and what changed afterwards: [build log
 Fourteen merged pull requests carry written feedback from a teammate who is not the author:
 #6, #101, #106, #107, #110, #111, #112, #122, #123, #127, #135, #167, #172 and #290.
 
-## 5. Known gaps
+## 5. How the team checks a new flow
+
+Most of our review happens by talking and by using the product, not in GitHub comments. Described by the team on 2026-12-19:
+
+1. **Agree first.** For a new flow, members discuss it directly and settle it before it is built.
+2. **Run it locally.** The author makes sure the flow works on their own machine before opening the pull request.
+3. **Merge** once the code has no conflict and the checks pass.
+4. **Test on the real screens.** Members use the flow, write down what is wrong, and the list is fixed in new pull requests.
+
+Written traces of this loop in the repository:
+
+| Found by a person on the screens | Logged in | Fixed in |
+|---|---|---|
+| Viet Hoang's review of the provider and account screens, 27 November: times shown with seconds, an untranslated status, unsafe forms, a cancelled booking still counted as income | [hoang-v3-review.md](build/hoang-v3-review.md) | PRs #296, #297, #298, #299, #300, #301, merged 28 November |
+| jade's manual test sheet for AI Tour Matching, 18 December | [ait-manual-sheet-1812.test.ts](../tests/integration/ait-manual-sheet-1812.test.ts): the failed rows, turned into automated tests | PR #398 |
+| Booking chat opened the wrong workshop; wrong guidance after the tour date | [SYS-01](build/audit-fix-SYS01.md), [SYS-05](build/audit-fix-SYS05.md) | PRs #332, #336 |
+| UBND role test | [ubnd-bug-report.md](bug-reports/ubnd-bug-report.md) | Reported in PR #228 |
+| Defects left after the UI v3 merge, shared out among members | [bug-list-sau-v3.md](build/bug-list-sau-v3.md) | Form safety: PR #297 |
+
+## 6. Known gaps
 
 - Written review on GitHub became rare after mid-November. Of the 100 most recently merged pull requests, only #290
-  has written feedback from another member.
+  has written feedback from another member. The discussions and screen tests of section 5 took place outside GitHub.
 - The [AI use log](ai-use-log.md) had no rows for pull requests #264 to #399, apart from #398. They were rebuilt on 2026-12-19 from GitHub
   and the build log; 33 of the 122 rows still need the author to state the AI tool. Most rows do not yet name the person
   who checked the change. Only that person may fill in the name.

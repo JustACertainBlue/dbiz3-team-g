@@ -9,13 +9,14 @@ Test plan: [test-plan.md](test-plan.md).
 |---|---|
 | Automated tests on GitHub (Windows and macOS) | 4,299 passed, 0 failed, 194 skipped, on each system |
 | AI conversation checks | 127 of 127 pass on our catalogue copy; 121 of 127 on the sample data |
-| Manual cases, AI Tour Matching | 80 cases: 50 passed, 22 failed, 8 skipped |
-| Manual cases, workshop and agency | 84 cases: 19 passed, 1 failed, 64 not run |
+| Manual cases, AI Tour Matching, earlier round | 72 cases: 50 passed, 22 failed |
+| Manual cases, AI Tour Matching, 18 December | 43 cases: 36 passed, 7 failed |
+| Manual cases, workshop and agency | 20 cases: 19 passed, 1 failed |
 | Bug log | 58 entries: 38 fixed, 2 in progress, 16 not fixed, 2 without a status |
 | Acceptance criteria in the specification | 27: 26 have an automated test, 1 was replaced by a later team decision |
 
-**Main risks:** the booking, payment and cancellation cases have automated tests but have not been run by hand, and the failed AI cases
-have no recorded retest on the current version.
+This report lists only manual cases that were run. A cross-test round, in which each member tests a part built by someone else, is planned
+for 20 December and is not included yet. It covers booking, payment, cancellation and refund, and retests the failed AI cases.
 
 ## 2. Automated tests
 
@@ -68,26 +69,28 @@ A wider check of each business rule was done on 5 November: [business-rule audit
 
 ## 4. Manual tests: AI Tour Matching
 
-All cases with steps and results: [ai-tour-matching-cases.csv](manual/ai-tour-matching-cases.csv). The sheet does not record the test
+### 4.1 Earlier round
+
+Cases with steps and results: [ai-tour-matching-cases.csv](manual/ai-tour-matching-cases.csv). The sheet does not record the test
 date, tester or version.
 
-| Group | Passed | Failed | Skipped |
-|---|---|---|---|
-| 1. Access | 1 | 0 | 4 |
-| 2. Entering a request | 3 | 4 | 0 |
-| 3. Strict limits (budget, size, date) | 6 | 1 | 3 |
-| 4. Wishes in free text | 3 | 4 | 0 |
-| 5. Changing the request | 5 | 1 | 0 |
-| 6. Showing results | 9 | 1 | 0 |
-| 7. More suggestions | 1 | 4 | 0 |
-| 8. No result or missing data | 3 | 3 | 0 |
-| 9. Unusual input and security | 5 | 4 | 0 |
-| 10. Chat screen | 8 | 0 | 0 |
-| 11. Speed | 2 | 0 | 1 |
-| 12. Links to chat, calendar and quote | 4 | 0 | 0 |
-| **Total** | **50** | **22** | **8** |
+| Group | Passed | Failed |
+|---|---|---|
+| 1. Access | 1 | 0 |
+| 2. Entering a request | 3 | 4 |
+| 3. Strict limits (budget, size, date) | 6 | 1 |
+| 4. Wishes in free text | 3 | 4 |
+| 5. Changing the request | 5 | 1 |
+| 6. Showing results | 9 | 1 |
+| 7. More suggestions | 1 | 4 |
+| 8. No result or missing data | 3 | 3 |
+| 9. Unusual input and security | 5 | 4 |
+| 10. Chat screen | 8 | 0 |
+| 11. Speed | 2 | 0 |
+| 12. Links to chat, calendar and quote | 4 | 0 |
+| **Total** | **50** | **22** |
 
-### Failed cases
+#### Failed cases
 
 An automated test shows that the behaviour is now checked. It does not replace a retest on the real screen with a live AI.
 
@@ -116,23 +119,53 @@ An automated test shows that the behaviour is now checked. It does not replace a
 | ROB-07 | "Next weekend" and "next month" not understood | Yes: conversations `MANUAL-02`, `MANUAL-03` |
 | ROB-08 | Contradictory request answered at random | No: the test covers the previous AI logic only |
 
+### 4.2 Round of 18 December
+
+Cases with steps and results: [ai-tour-matching-v2-cases.csv](manual/ai-tour-matching-v2-cases.csv). Sheet owner: Ng Thư. The workbook is dated
+18 December 2026 and covers the current AI logic.
+
+| Group | Passed | Failed |
+|---|---|---|
+| Access | 3 | 0 |
+| Entering a request | 7 | 2 |
+| Follow-up questions | 3 | 0 |
+| Vague wishes | 3 | 2 |
+| Filtering and ranking | 6 | 0 |
+| Changing the request | 4 | 0 |
+| No result | 1 | 1 |
+| Request and chat | 4 | 0 |
+| Errors and stability | 3 | 1 |
+| Layout | 2 | 0 |
+| Learning preferences | 0 | 1 |
+| **Total** | **36** | **7** |
+
+Failed cases. Six now have an automated test in `tests/integration/ait-manual-sheet-1812.test.ts`; the tests run without a live AI model.
+No retest on the screen is recorded yet.
+
+| Case | What went wrong | Automated test |
+|---|---|---|
+| TC-UI-09 | Pottery outside Bát Tràng: said no workshop fits, although the tester found pottery in another village | Yes |
+| TC-UI-11 | Lunch in the Old Quarter: correct in a new chat, but no workshop found when asked in an ongoing chat | Yes |
+| TC-UI-19 | "Vì sao hợp" ignored the wish to take photos | Yes |
+| TC-UI-20 | Group of 45: repeated text and unrelated date and distance suggestions | Yes |
+| TC-UI-32 | Unknown craft (lanterns): listed every craft instead of options to tap | Yes |
+| TC-UI-38 | With the network off, results were still returned | No |
+| TC-UI-44 | "Rẻ" in a new chat returned an empty activity list | Yes |
+
+The workbook also records three runs of the 127 fixed conversations: 127 of 127 passed with a simulated AI and 127 of 127 with the AI turned off.
+With the live AI (17 December), 124 of the 125 that were run passed. The other one, `PARSE-infer-11`, was fixed afterwards and has a unit test, but no live
+rerun is recorded.
+
 ## 5. Manual tests: workshop and agency
 
-All cases: [provider-agency-cases.csv](manual/provider-agency-cases.csv). The sheet does not record the test date, tester or version.
+Cases with steps and results: [provider-agency-cases.csv](manual/provider-agency-cases.csv). The sheet does not record the test date, tester or version.
 
-| Group | Passed | Failed | Not run |
-|---|---|---|---|
-| 1. Access | 2 | 0 | 8 |
-| 2. Finding and contacting a workshop | 8 | 0 | 0 |
-| 3. Messages in both directions | 9 | 1 | 1 |
-| 4. Workshop creates and edits a booking | 0 | 0 | 11 |
-| 5. Agency handles a booking | 0 | 0 | 7 |
-| 6. Payment and completion | 0 | 0 | 9 |
-| 7. Cancellation and expiry | 0 | 0 | 7 |
-| 8. Both sides stay in step | 0 | 0 | 11 |
-| 9. Workshop preview | 0 | 0 | 3 |
-| 10. Wording and layout | 0 | 0 | 7 |
-| **Total** | **19** | **1** | **64** |
+| Group | Passed | Failed |
+|---|---|---|
+| 1. Access | 2 | 0 |
+| 2. Finding and contacting a workshop | 8 | 0 |
+| 3. Messages in both directions | 9 | 1 |
+| **Total** | **19** | **1** |
 
 The failed case is MSG-08: choosing a second file in chat replaces the first, so files picked one at a time cannot be sent together.
 It is still open.
@@ -212,6 +245,7 @@ The other 10 remain open or cannot be assessed: rows 19, 22, 23, 30, 31, 40, 42,
 | 57 | Chat: choosing another file drops the files chosen before | – | Vũ Thư | Not fixed | – | Open: confirmed in the code (`src/app/messages/page.tsx`) |
 | 58 | Keep the section tabs visible while scrolling | – | – | No status | [#388](https://github.com/JustACertainBlue/dbiz3-team-g/pull/388), 2026-12-13 | No status in the sheet; same subject as row 34 |
 | 59 | Use one date format | – | – | No status | [#370](https://github.com/JustACertainBlue/dbiz3-team-g/pull/370), 2026-12-11 | No status in the sheet; same subject as row 43 |
+
 ## 7. Feedback from outside the team
 
 On 10 November 2026 a student from another team (H) completed an 8-step check on an iPhone 11 over 4G. Details:
@@ -219,8 +253,7 @@ On 10 November 2026 a student from another team (H) completed an 8-step check on
 
 ## 8. What is left to do
 
-1. Run the 64 remaining workshop and agency cases, starting with booking, payment and cancellation.
-2. Retest the 22 failed AI cases on the live site and record date, tester and result.
-3. Fix MSG-08 and decide on the other open bug-log entries.
-4. Retest the 10 entries that have a merged change but are not marked as fixed.
-5. Update the specification for AC-PRF-LOCK.
+1. Run the cross-test round of 20 December and add its results here.
+2. Fix MSG-08 and decide on the other open bug-log entries.
+3. Retest the 10 entries that have a merged change but are not marked as fixed.
+4. Update the specification for AC-PRF-LOCK.

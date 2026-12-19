@@ -30,7 +30,7 @@ export async function createBookingRequest(
   const repository = demoRepository()
 
   const experienceId = typeof input.experience_id === 'string' ? input.experience_id : ''
-  const experience = experienceId ? await repository.find('experiences', row => row.experience_id === experienceId && !row.archived_at) : undefined
+  const experience = experienceId ? (await repository.where('experiences', { experience_id: experienceId })).find(row => !row.archived_at) : undefined
   if (!experience) throw new BookingError('NOT_FOUND', 'Experience not found')
   const provider = (await repository.where('provider_profiles', { provider_id: experience.provider_id }))[0]
   if (!provider || provider.verification_status !== 'Verified') throw new BookingError('PROVIDER_NOT_ELIGIBLE', 'The Provider is not available')

@@ -98,7 +98,7 @@ describe('H18b | both page.tsx render through ProviderProfileBody', () => {
     const { default: ProviderProfileBody } = await import('@/app/explore/v3/ProviderProfileBody')
     const { loadExploreRuntime } = await import('@/lib/explore/seed-repository')
     const { providerView } = await import('@/lib/explore/v3-provider')
-    const view = providerView(await loadExploreRuntime(), PHU_VINH, { kind: 'agency', agencyId: '02e568d8-d65e-54b1-a554-b411150d1dcb' }, new Date(), false)!
+    const view = providerView(await loadExploreRuntime({ providerBookings: PHU_VINH }), PHU_VINH, { kind: 'agency', agencyId: '02e568d8-d65e-54b1-a554-b411150d1dcb' }, new Date(), false)!
     expect(view.together).not.toBeNull()
     expect(view.similar.length).toBeGreaterThan(0)
     const html = (mode: 'agency' | 'guest' | 'preview') => renderToStaticMarkup(React.createElement(ProviderProfileBody, { view, mode, searchParams: {} }))
@@ -121,7 +121,7 @@ describe('H18b | both page.tsx render through ProviderProfileBody', () => {
   it('the explore page keeps its data loading; the preview page keeps its owner check and the legacy fallback', () => {
     const explore = read(EXPLORE_PAGE)
     // H24 (#383): catalog and session are read in parallel; H18b keeps that.
-    expect(explore).toContain('const [seed, session] = await Promise.all([loadExploreRuntime(), currentServerSession()])')
+    expect(explore).toContain('const [seed, session] = await Promise.all([loadExploreRuntime({ providerBookings: params.id }), currentServerSession()])')
     expect(explore).toContain('providerView(seed, params.id, viewer, now, paymentsEnabled(), { date: query.date, guests: query.guests })')
     expect(explore).toContain('if (!view) notFound()')
     const preview = read(PREVIEW_PAGE)

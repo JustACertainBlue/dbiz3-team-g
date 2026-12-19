@@ -35,7 +35,8 @@ function post(body: unknown, exploreSession?: string) {
   }))
 }
 
-const strongEvents = async (sessionId: string) => (await (await demoRuntime()).eventsFor(sessionId))
+// Egress round 4: the runtime loads only the session it is asked about.
+const strongEvents = async (sessionId: string) => (await (await demoRuntime({ exploreSession: sessionId })).eventsFor(sessionId))
   .filter(event => event.action_type === 'request_quote' || event.action_type === 'open_chat')
 
 describe('Slice C | FR-007 signal from the live handoff (spec-EXP #29, #32, #33)', () => {

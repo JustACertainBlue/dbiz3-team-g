@@ -24,7 +24,7 @@ export interface ExploreSignal {
 async function logStrongAction(signal: ExploreSignal | undefined, action: 'request_quote' | 'open_chat', experienceId: string, agencyId:string): Promise<string | null> {
   if (!signal?.exploreSessionId) return null
   try {
-    const engine=await demoRuntime();
+    const engine=await demoRuntime({ exploreSession: signal.exploreSessionId });
     if((await engine.sessionFor(signal.exploreSessionId))?.agency_id!==agencyId)return null;
     const result = (await engine.recordEvent(signal.exploreSessionId, {
       event_id: randomUUID(), action_type: action, experience_id: experienceId,

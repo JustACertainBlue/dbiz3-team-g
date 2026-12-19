@@ -226,7 +226,8 @@ export async function getProviderProfile(
     // The four items the public page computes while `highlights` is empty: the edit page shows them and fills them in on the first edit.
     computed_highlights: computeWorkshopHighlights({ founded: Number(provider.founded_year ?? 0), maxParticipants: capacity ?? 0, languages: fromExperiencesLanguages, hours: workshopOpen, year: new Date().getUTCFullYear() }),
     quality_metrics: {
-      total_bookings: (await demoRepository().all('bookings')).filter(row => experiences.some(exp => exp.experience_id === row.experience_id)).length,
+      // Egress round 4: counted in SQL (was the whole bookings table).
+      total_bookings: experiences.length ? Object.values(await demoRepository().countBy('bookings', 'experience_id', { experience_id: experiences.map(exp => exp.experience_id) })).reduce((sum, n) => sum + n, 0) : 0,
       average_booking_value: 0,
       cancellation_rate: 0,
       profile_completeness_score: version ? 1 : 0,

@@ -13,7 +13,7 @@ Test plan: [test-plan.md](test-plan.md).
 | Manual cases, AI Tour Matching, 18 December | 43 cases: all pass after fixes; 7 failed at first |
 | Manual cases, workshop and agency | 20 cases: 19 passed, 1 failed |
 | Bug log | 58 entries: 38 fixed, 2 in progress, 16 not fixed, 2 without a status |
-| Acceptance criteria in the specification | 27: 26 have an automated test, 1 was replaced by a later team decision |
+| Acceptance criteria in the specification | 26, each with an automated test |
 
 This report lists only manual cases that were run. A cross-test round, in which each member tests a part built by someone else, is planned
 for 20 December and is not included yet. It covers booking, payment, cancellation and refund, and checks the AI cases again by another member.
@@ -38,7 +38,6 @@ The criteria are in section 3 of each [module specification](../spec/specs/). Pa
 |---|---|---|
 | AC-ADM-SCOPE | A commune admin sees only their own village | `adm/integration/dashboard-scope.test.ts` |
 | AC-ADM-PAIR | Ten bookings by one agency and workshop count as one pair | `adm/unit/collaboration-metrics.test.ts` |
-| AC-ADM-FILTER | Agency and workshop filters apply together | `adm/integration/dashboard-flow.test.ts` |
 | AC-AIT-ORDER | The request is read before results are ranked | `unit/clarification.test.ts` |
 | AC-AIT-FAIL | Matching still works from rules when the AI fails | `integration/ait-manual-sheet-1812.test.ts` |
 | AC-AIT-CLARIFY | A missing group size is asked for | `unit/clarification.test.ts` |
@@ -61,7 +60,7 @@ The criteria are in section 3 of each [module specification](../spec/specs/). Pa
 | AC-IAC-FILE | Five valid files are accepted, a bad batch is refused | `unit/iac-attach-validate.test.ts` |
 | AC-PRF-DRAFT | An incomplete profile stays a draft | `prf/unit/provider-service.test.ts` |
 | AC-PRF-REVISION | The approved profile stays public during a review | `contract/prf-exp-catalog.test.ts` |
-| AC-PRF-LOCK | Fields locked while a booking is active | **Replaced.** On 9 December the team removed the lock; each booking keeps its own terms ([deviation 52](../build/ui-v3-spec-deviations.md)). The new rule is tested in `prf/unit/experience-service.test.ts`. The specification still has the old text. |
+| AC-PRF-TERMS | An experience stays editable while a booking is active; each booking keeps its own terms | `prf/unit/experience-service.test.ts` |
 | AC-PRF-DELETE | Past bookings archive, active bookings block deletion | `prf/unit/experience-service.test.ts` |
 
 A wider check of each business rule was done on 5 November: [business-rule audit](../build/g3-br-audit.md) and
@@ -259,4 +258,3 @@ On 10 November 2026 a student from another team (H) completed an 8-step check on
 1. Run the cross-test round of 20 December and add its results here.
 2. Fix MSG-08 and decide on the other open bug-log entries.
 3. Retest the 10 entries that have a merged change but are not marked as fixed.
-4. Update the specification for AC-PRF-LOCK.

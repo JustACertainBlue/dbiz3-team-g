@@ -28,10 +28,9 @@ The controls and decisions below define the current screen specification.
 | 2 | Account list: Name, Email, Organization, Role, Status, Last login | Read-only panel | F-AUTH-21, F-AUTH-22 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 3 | Organization / role / status / date filters | Read-only panel | F-AUTH-21, F-AUTH-22 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 4 | Available account actions | Read-only panel | F-AUTH-21, F-AUTH-22 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 5 | Create account | Button / navigation | HDT creates UBND; UBND creates Provider | No | Enabled only when the linked permission/validation guard succeeds |
-| 6 | View account | Button / navigation | Read-only | No | Enabled only when the linked permission/validation guard succeeds |
-| 7 | Review submission | Button / navigation | Subtype and village checks | No | Enabled only when the linked permission/validation guard succeeds |
-| 8 | Manage access | Button / navigation | Disable/enable/reset password within scope | No | Enabled only when the linked permission/validation guard succeeds |
+| 5 | View account | Button / navigation | Read-only | No | Enabled only when the linked permission/validation guard succeeds |
+| 6 | Review submission | Button / navigation | Subtype and village checks | No | Enabled only when the linked permission/validation guard succeeds |
+| 7 | Manage access | Button / navigation | Disable/enable/reset password within scope | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States
 
@@ -47,10 +46,9 @@ The controls and decisions below define the current screen specification.
 
 | # | Element | User action | System response | Goes to screen |
 |---|---|---|---|---|
-| 1 | Create account | Select | HDT creates UBND; UBND creates Provider | ADM117 |
-| 2 | View account | Select | Read-only | ADM145 |
-| 3 | Review submission | Select | Subtype and village checks | VER146 |
-| 4 | Manage access | Select | Disable/enable/reset password within scope | ADM118 |
+| 1 | View account | Select | Read-only | ADM145 |
+| 2 | Review submission | Select | Subtype and village checks | VER146 |
+| 3 | Manage access | Select | Disable/enable/reset password within scope | ADM118 |
 
 Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
 

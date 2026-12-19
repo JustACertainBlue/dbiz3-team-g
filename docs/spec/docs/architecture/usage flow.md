@@ -34,10 +34,6 @@ graph TD
   A5{"5. Switch/Case:\nSelect HDT Action\n[F-AUTH-16]"}
   A6[/"6a. Input Agency Decision\n[F-AUTH-18]"/]
   A7["7a. Approve/Reject Agency\n[F-AUTH-18]"]
-  A8[/"6b. Input PC Information\n[F-AUTH-19]"/]
-  A9["7b. Create PC Account\n[F-AUTH-19]"]
-  A10[/"6c. Input Provider Information\n[F-AUTH-20]"/]
-  A11["7c. Create Local Provider Account\n[F-AUTH-20]"]
   A12["8. View all Profiles\n(Read-only Mode)\n[F-PROFILE-01\nF-PROFILE-03]"]
   A13["9. View all Booking Statuses\n[F-ADMIN-09]"]
   A_End(["10. End: Logout\n[F-AUTH-09]"])
@@ -45,14 +41,10 @@ graph TD
   %% HDT Branch
   A4 -- "Yes (HDT)" --> A5
   A5 -- "Action: Manage Agency" --> A6 --> A7
-  A5 -- "Action: Create PC" --> A8 --> A9
-  A5 -- "Action: Create LP" --> A10 --> A11
   %% UBND Branch
-  A4 -- "No (UBND)" --> A10
+  A4 -- "No (UBND)" --> A12
   %% Convergence
   A7 --> A12
-  A9 --> A12
-  A11 --> A12
   A3 --> A12 --> A13 --> A_End
   class A_Start,A_End startend;
 ```
@@ -79,7 +71,7 @@ graph TD
   TA13[/"11a. Input Quote Specs\n[F-EXPLORE-11]"/]
   TA14["12a. Request Quote\n[F-EXPLORE-11\nF-CHAT-01]"]
   TA15[/"11b. Input Message\n[F-CHAT-02]"/]
-  TA16["12b. Communicate via Chat\n[F-CHAT-01\nF-EXPLORE-12\nF-CHAT-03\nF-CHAT-04]"]
+  TA16["12b. Communicate via Chat\n[F-CHAT-01\nF-EXPLORE-12\nF-CHAT-03]"]
   TA17["13. Receive Booking Sync\n(From Local Provider)\n[F-SCHED-08]"]
   TA18["14. View Private Booking Details\n[F-SCHED-07\nF-SCHED-02]"]
   TA_End(["15. End: Logout\n[F-AUTH-09]"])
@@ -204,7 +196,4 @@ graph TD
   V -->|Yes| S["Persist and deliver message"]
   S --> H
   H --> N["Navigate away: keep Active"]
-  H --> X["Explicit Close Chat"]
-  X --> R["Closed read-only; retain history"]
-  R -->|New interaction| C
 ```

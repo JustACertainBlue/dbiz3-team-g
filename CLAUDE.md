@@ -26,7 +26,7 @@ Full digest: `docs/build/claude-context/01-project-overview.md`.
 ## 2. Source-of-truth order (highest first)
 
 1. `docs/prd.md` — MVP scope (MoSCoW).
-2. `docs/spec/docs/function-list.md` (91 functions) + `docs/spec/docs/consistency-contract.md`
+2. `docs/spec/docs/function-list.md` (84 functions) + `docs/spec/docs/consistency-contract.md`
    (shared roles, states, field names).
 3. Module specs `docs/spec/specs/spec-{AUT,PRF,AIT,EXP,BKG,ADM,IAC}.md` — §5 FR, §5.1 I/O
    contract, §5.2 BR, §10 open questions.

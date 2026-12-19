@@ -9,7 +9,7 @@ Revision: 28 September 2026. Status: revised for human review. This document rec
 - The DBIZ2 workbook and PNG mockups are preserved without modification. Current Markdown requirements define the consistency corrections; image design remains outside this revision.
 - Context Markdown is the current integration context. The original context.md.docx is the historical business-context source.
 - Any future change updates UC/Function/FR/IO/Screen/AC and associated diagrams together. Approval fields remain pending until the human approves.
-- Village is a seeded reference catalog in this MVP. The only way to add a village is F-AUTH-19: when HDT creates a UBND for a village name that matches no village, a new active village is created with only its name (no description or media; decision 2026-11-10, spec-AUT §10 #22). There is no Village edit screen and no Village verification lifecycle; discovery and matching use eligible Verified Provider profiles linked to a Village.
+- Village is a seeded reference catalog in this MVP. UBND and Local Provider accounts are issued by the project team, each tied to one seeded village. There is no screen to add or edit a Village and no Village verification lifecycle; discovery and matching use eligible Verified Provider profiles linked to a Village.
 
 ## Actor and permission model
 
@@ -17,8 +17,6 @@ Admin is ONE actor. Its stored role is ADMIN and admin_type is HDT or UBND. HDT_
 
 | Action | Admin subtype HDT | Admin subtype UBND | Tour Agency | Local Provider |
 |---|---|---|---|---|
-| Create UBND | Allowed; assign one village | No | No | No |
-| Create Provider | No | Assigned village only | No | No |
 | Review Agency registration/major legal change | Allowed | No | Submit own data/change | No |
 | Review Provider profile | Monitoring only | Assigned village, read-only content; Approve/Request Revision | No | Submit own profile |
 | Disable/enable/reset account password | Platform scope | Provider accounts in assigned village | No | No |
@@ -71,19 +69,19 @@ Whitespace or letter-spacing variants in labels must not become new persisted en
 
 PRF128 saves incomplete initial data as Draft; first complete save submits Pending Verification. Operating hours are optional, but absent hours mean no available periods. No autosave or additional six-gallery-photo submission requirement overrides F-PROFILE-04.
 
-Experience operations remain Create/Update/Delete, with archive selected by history references. Draft/Published/Listed controls are removed rather than introducing a new lifecycle. Active On hold/Booked references lock price, capacity, duration, location and related pricing fields. Historical references preserve the archived Experience. No booking references permits hard delete. A single description field is saved; short preview is derived, not separately persisted.
+Experience operations remain Create/Update/Delete, with archive selected by history references. Draft/Published/Listed controls are removed rather than introducing a new lifecycle. All fields stay editable while On hold/Booked references exist; each Booking keeps the price, discounts, duration, location and policy it was created with. Historical references preserve the archived Experience. No booking references permits hard delete. A single description field is saved; short preview is derived, not separately persisted.
 
-Group discounts/special rates use the existing PRF Q23 array schema: pax_threshold and discount_percentage. Validate positive thresholds and percentages0–100. These optional rules are editable except while active bookings lock pricing. No new automatic price-selection/stacking rule is invented; agreed booking price is entered independently. If calculation/stacking is needed later, obtain a decision before implementation.
+Group discounts/special rates use the existing PRF Q23 array schema: pax_threshold and discount_percentage. Validate positive thresholds and percentages0–100. These optional rules are always editable and apply to new Bookings only. No new automatic price-selection/stacking rule is invented; agreed booking price is entered independently. If calculation/stacking is needed later, obtain a decision before implementation.
 
 ## Guest visibility and catalog ownership
 
-Guest sees basic public profile/Experience data, participant capacity and a public availability summary. Price, contact and other Agencies' booking details remain restricted. Full interactive Provider schedule remains authenticated under F-SCHED-01; an availability summary does not grant access to private schedule records. AI interface/nav is hidden for Guest, and a direct URL requires Login.
+Guest sees basic public profile/Experience data, participant capacity and a public availability summary. The starting price per guest is public; the group price, contact and other Agencies' booking details remain restricted. Full interactive Provider schedule remains authenticated under F-SCHED-01; an availability summary does not grant access to private schedule records. AI interface/nav is hidden for Guest, and a direct URL requires Login.
 
-Village catalog is seeded/source-provided reference data in this MVP; the only addition is a name-only active village created by F-AUTH-19 (spec-AUT §10 #22); no Village edit/delete/review feature is introduced. Unknown rating/review values are omitted, not synthesized.
+Village catalog is seeded/source-provided reference data in this MVP; no Village edit/delete/review feature is introduced. Unknown rating/review values are omitted, not synthesized.
 
 ## Chat and Quote Request
 
-At most one Active Chat per Agency–Provider pair; Experience/Quote/Booking identify context inside the conversation. Reuse Active; never reopen Closed. Navigation does not close a chat. F-CHAT-04 is an explicit authorized action. Historical Closed messages/files remain readable by participants. No Provider–Provider Chat.
+At most one Active Chat per Agency–Provider pair; Experience/Quote/Booking identify context inside the conversation. Reuse Active; never reopen Closed. Navigation does not close a chat. The app has no action to close a chat. Historical Closed messages/files remain readable by participants. No Provider–Provider Chat.
 
 Quote Request is once per Agency–Experience, not Experience–date or once per session. It opens Chat and sends the initial message; optional group/date context is not a separate required form. Conversation unread_count is visible. F-SCHED-08 recipient_read_status is internal tracking of the booking system message, not a visible message read receipt.
 
@@ -105,7 +103,7 @@ Ranking parameter versions use Draft / Active / Retired. F-EXPLORE-17 is the sol
 
 ## Dashboard
 
-ADM079 contains time/village filters, Agency/Provider filters (they apply to the result lists, the charts and, since 2026-11-10, the four cards; spec-ADM §10 #21), four cards, booking status chart, trend, booking table and top10 collaboration pairs. UBND village is fixed. Distinct Active Collaboration pairs have On hold/Booked bookings. Frequency ranking counts Booked/Completed only. These are separate from total bookings. Account status, profile verification and activity are separate dimensions. No additional drill-down is implied.
+ADM079 contains a time filter, four cards, booking status chart, trend, booking table and top10 collaboration pairs. UBND data is limited to its assigned village. Distinct Active Collaboration pairs have On hold/Booked bookings. Frequency ranking counts Booked/Completed only. These are separate from total bookings. Account status, profile verification and activity are separate dimensions. No additional drill-down is implied.
 
 Dashboard KPI time basis is fixed: Agency and Provider totals are snapshots at the selected end date; Booking totals, status breakdowns and trends use Booking created_at within the selected period; Active Collaborations are unique Agency–Provider pairs with at least one On hold or Booked Booking at the selected end date; activity metrics use events occurring within the selected period; top collaboration frequency counts Booked and Completed Bookings created within the selected period.
 

@@ -84,7 +84,7 @@ trigger đều pass (0 vi phạm). Danh sách thay đổi:
 **Provider hồ sơ (A1 / A4 / A3)**
 - `business_registration_number` chuyển từ `provider_profiles` sang `provider_profile_versions` (là major field, versioned),
   unique trên bản Verified/Superseded.
-- Các trường bắt buộc-khi-nộp của version cho phép NULL khi `Draft`, CHECK bắt buộc khi ≠ Draft → tạo được "Draft rỗng" (F-AUTH-20).
+- Các trường bắt buộc-khi-nộp của version cho phép NULL khi `Draft`, CHECK bắt buộc khi ≠ Draft → tạo được "Draft rỗng".
 - Thêm bảng **`provider_version_documents`** để lưu chứng chỉ ĐKKD của Provider (trước đây không có chỗ).
 
 **Chat & Matching (C1 / A8 / C3)**

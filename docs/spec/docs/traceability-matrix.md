@@ -27,13 +27,12 @@ Generated from current course Use Case table, Function List and explicit Screen 
 | F-AUTH-21 | Admin HDT/UBND | UC-ACC-09 | [AUT FR-021](../specs/spec-AUT.md) | ADM095, ADM145, VER119 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
 | F-AUTH-22 | Admin HDT/UBND | UC-ACC-09 | [AUT FR-022](../specs/spec-AUT.md) | ADM095, ADM118 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
 | F-AUTH-23 | Guest | UC-ACC-01 | [AUT FR-023](../specs/spec-AUT.md) | REG115 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
-| F-PROFILE-01 | Member / Guest | UC-PRO-01, UC-PRO-02 | [PRF FR-001](../specs/spec-PRF.md) | PRF019 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-LOCK, AC-PRF-DELETE |
-| F-PROFILE-02 | Tour Agency | UC-PRO-01 | [PRF FR-002](../specs/spec-PRF.md) | PRF021 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-LOCK, AC-PRF-DELETE |
-| F-PROFILE-03 | Member / Guest | UC-PRO-03, UC-PRO-04 | [PRF FR-003](../specs/spec-PRF.md) | DSH018, EXP067, PRF127, VIL030 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-LOCK, AC-PRF-DELETE |
-| F-PROFILE-04 | Local Provider | UC-PRO-04 | [PRF FR-004](../specs/spec-PRF.md) | PRF128 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-LOCK, AC-PRF-DELETE |
-| F-PROFILE-05 | Admin UBND | UC-PRO-06 | [PRF FR-005](../specs/spec-PRF.md) | VER146 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-LOCK, AC-PRF-DELETE |
-| F-PROFILE-06 | Local Provider | UC-PRO-05 | [PRF FR-006](../specs/spec-PRF.md) | EXP067, EXP068, EXP069, EXP070, EXP132 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-LOCK, AC-PRF-DELETE |
-| F-PROFILE-07 | Local Provider / System | UC-PRO-04, UC-PRO-05 | [PRF FR-007](../specs/spec-PRF.md) | EXP069, EXP070, PRF128 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-LOCK, AC-PRF-DELETE |
+| F-PROFILE-01 | Member / Guest | UC-PRO-01, UC-PRO-02 | [PRF FR-001](../specs/spec-PRF.md) | PRF019 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-TERMS, AC-PRF-DELETE |
+| F-PROFILE-02 | Tour Agency | UC-PRO-01 | [PRF FR-002](../specs/spec-PRF.md) | PRF021 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-TERMS, AC-PRF-DELETE |
+| F-PROFILE-03 | Member / Guest | UC-PRO-03, UC-PRO-04 | [PRF FR-003](../specs/spec-PRF.md) | DSH018, EXP067, PRF127, VIL030 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-TERMS, AC-PRF-DELETE |
+| F-PROFILE-04 | Local Provider | UC-PRO-04 | [PRF FR-004](../specs/spec-PRF.md) | PRF128 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-TERMS, AC-PRF-DELETE |
+| F-PROFILE-05 | Admin UBND | UC-PRO-06 | [PRF FR-005](../specs/spec-PRF.md) | VER146 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-TERMS, AC-PRF-DELETE |
+| F-PROFILE-06 | Local Provider | UC-PRO-05 | [PRF FR-006](../specs/spec-PRF.md) | EXP067, EXP068, EXP069, EXP070, EXP132 | PRF §3; related examples: AC-PRF-DRAFT, AC-PRF-REVISION, AC-PRF-TERMS, AC-PRF-DELETE |
 | F-MATCH-01 | Tour Agency / Guest | UC-DIS-05 | [AIT FR-001](../specs/spec-AIT.md) | AIT121 | AIT §3; related examples: AC-AIT-ORDER, AC-AIT-FAIL, AC-AIT-CLARIFY |
 | F-MATCH-02 | Tour Agency | UC-DIS-05 | [AIT FR-002](../specs/spec-AIT.md) | AIT121 | AIT §3; related examples: AC-AIT-ORDER, AC-AIT-FAIL, AC-AIT-CLARIFY |
 | F-MATCH-03 | System | UC-DIS-05 | [AIT FR-003](../specs/spec-AIT.md) | AIT121 | AIT §3; related examples: AC-AIT-ORDER, AC-AIT-FAIL, AC-AIT-CLARIFY |
@@ -46,7 +45,6 @@ Generated from current course Use Case table, Function List and explicit Screen 
 | F-MATCH-10 | System | UC-DIS-05 | [AIT FR-010](../specs/spec-AIT.md) | AIT121 | AIT §3; related examples: AC-AIT-ORDER, AC-AIT-FAIL, AC-AIT-CLARIFY |
 | F-MATCH-11 | System | UC-DIS-05 | [AIT FR-011](../specs/spec-AIT.md) | AIT121 | AIT §3; related examples: AC-AIT-ORDER, AC-AIT-FAIL, AC-AIT-CLARIFY |
 | F-MATCH-12 | System | UC-DIS-05 | [AIT FR-012](../specs/spec-AIT.md) | AIT121 | AIT §3; related examples: AC-AIT-ORDER, AC-AIT-FAIL, AC-AIT-CLARIFY |
-| F-MATCH-13 | System | UC-DIS-05 | [AIT FR-013](../specs/spec-AIT.md) | AIT121 | AIT §3; related examples: AC-AIT-ORDER, AC-AIT-FAIL, AC-AIT-CLARIFY |
 | F-MATCH-14 | System | UC-DIS-05 | [AIT FR-014](../specs/spec-AIT.md) | AIT121 | AIT §3; related examples: AC-AIT-ORDER, AC-AIT-FAIL, AC-AIT-CLARIFY |
 | F-MATCH-15 | System | UC-DIS-05 | [AIT FR-015](../specs/spec-AIT.md) | AIT121 | AIT §3; related examples: AC-AIT-ORDER, AC-AIT-FAIL, AC-AIT-CLARIFY |
 | F-MATCH-16 | System | UC-DIS-05 | [AIT FR-016](../specs/spec-AIT.md) | AIT121 | AIT §3; related examples: AC-AIT-ORDER, AC-AIT-FAIL, AC-AIT-CLARIFY |
@@ -77,20 +75,17 @@ Generated from current course Use Case table, Function List and explicit Screen 
 | F-SCHED-08 | System | UC-BOOK-04, UC-BOOK-05 | [BKG FR-008](../specs/spec-BKG.md) | Supporting authorization/automation for linked UC; no dedicated screen | BKG §3; related examples: AC-BKG-HOLD, AC-BKG-RACE, AC-BKG-EXPIRY, AC-BKG-HOURS, AC-BKG-COMPLETE |
 | F-SCHED-09 | System | UC-BOOK-02 | [BKG FR-009](../specs/spec-BKG.md) | SCH139, SCH140 | BKG §3; related examples: AC-BKG-HOLD, AC-BKG-RACE, AC-BKG-EXPIRY, AC-BKG-HOURS, AC-BKG-COMPLETE |
 | F-SCHED-10 | Local Provider | UC-BOOK-06 | [BKG FR-010](../specs/spec-BKG.md) | BKG133, DSH018 | BKG §3; related examples: AC-BKG-HOLD, AC-BKG-RACE, AC-BKG-EXPIRY, AC-BKG-HOURS, AC-BKG-COMPLETE |
-| F-ADMIN-01 | System | UC-ADM-01 | [ADM FR-001](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR, AC-ADM-FILTER |
-| F-ADMIN-02 | System | UC-ADM-01 | [ADM FR-002](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR, AC-ADM-FILTER |
-| F-ADMIN-03 | System | UC-ADM-01 | [ADM FR-003](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR, AC-ADM-FILTER |
-| F-ADMIN-04 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-004](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR, AC-ADM-FILTER |
-| F-ADMIN-05 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-005](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR, AC-ADM-FILTER |
-| F-ADMIN-06 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-006](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR, AC-ADM-FILTER |
-| F-ADMIN-07 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-007](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR, AC-ADM-FILTER |
-| F-ADMIN-08 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-008](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR, AC-ADM-FILTER |
-| F-ADMIN-09 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-009](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR, AC-ADM-FILTER |
-| F-ADMIN-10 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-010](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR, AC-ADM-FILTER |
+| F-ADMIN-01 | System | UC-ADM-01 | [ADM FR-001](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR |
+| F-ADMIN-02 | System | UC-ADM-01 | [ADM FR-002](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR |
+| F-ADMIN-03 | System | UC-ADM-01 | [ADM FR-003](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR |
+| F-ADMIN-04 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-004](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR |
+| F-ADMIN-07 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-007](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR |
+| F-ADMIN-08 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-008](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR |
+| F-ADMIN-09 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-009](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR |
+| F-ADMIN-10 | Admin HDT/UBND | UC-ADM-01 | [ADM FR-010](../specs/spec-ADM.md) | ADM079 | ADM §3; related examples: AC-ADM-SCOPE, AC-ADM-PAIR |
 | F-CHAT-01 | Tour Agency / Local Provider | UC-COM-01 | [IAC FR-001](../specs/spec-IAC.md) | COM048, COM065 | IAC §3; related examples: AC-IAC-PAIR, AC-IAC-NAV, AC-IAC-CLOSED, AC-IAC-FILE |
 | F-CHAT-02 | Tour Agency / Local Provider | UC-COM-01 | [IAC FR-002](../specs/spec-IAC.md) | COM048, COM065 | IAC §3; related examples: AC-IAC-PAIR, AC-IAC-NAV, AC-IAC-CLOSED, AC-IAC-FILE |
 | F-CHAT-03 | Tour Agency / Local Provider | UC-COM-01 | [IAC FR-003](../specs/spec-IAC.md) | COM048, COM065, DSH018 | IAC §3; related examples: AC-IAC-PAIR, AC-IAC-NAV, AC-IAC-CLOSED, AC-IAC-FILE |
-| F-CHAT-04 | Tour Agency / Local Provider | UC-COM-01 | [IAC FR-004](../specs/spec-IAC.md) | COM048, COM065 | IAC §3; related examples: AC-IAC-PAIR, AC-IAC-NAV, AC-IAC-CLOSED, AC-IAC-FILE |
 | F-CHAT-05 | Tour Agency / Local Provider | UC-COM-01 | [IAC FR-005](../specs/spec-IAC.md) | COM125, COM126 | IAC §3; related examples: AC-IAC-PAIR, AC-IAC-NAV, AC-IAC-CLOSED, AC-IAC-FILE |
 | F-AUTH-24 | Member | UC-ACC-10 | [AUT FR-024](../specs/spec-AUT.md) | ACC129 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |
 | F-AUTH-25 | Member | UC-ACC-10 | [AUT FR-025](../specs/spec-AUT.md) | ACC130 | AUT §3; related examples: AC-AUT-OTP, AC-AUT-SESSION, AC-AUT-PERSONAL, AC-AUT-ROUTING |

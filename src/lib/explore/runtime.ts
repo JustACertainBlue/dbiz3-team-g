@@ -3,6 +3,7 @@ import type { DemoRow } from '../demo/types';
 import { resolveViewer, type ExploreSeed, type Viewer } from './catalog';
 import { listableRows, rankableRow } from './v3-home';
 import { chatWeightsFromContext, withChatWeights } from '../preferences/chat-learning';
+import { explorePoints, qualityFromPoints } from './quality';
 import { analyzeSession, rankCatalog, updatePreferenceWeights, type ExploreAction, type ExploreEvent, type RankingVersion } from './learning';
 
 type TrackingScope = 'Personalized' | 'Anonymous Analytics' | 'No Non-essential Tracking';
@@ -49,17 +50,9 @@ export class ExploreRuntime {
     const version = activeVersions[0];
     this.activeVersion = { version_id: version.version_id, parameter_map: parseObject(version.parameter_map) as RankingVersion['parameter_map'] };
     for (const profile of seed.agency_preference_profiles) this.agencyWeights.set(profile.agency_id, parseObject(profile.preference_weights));
-    const totals = new Map<string, number>();
-    const tracked = new Set((seed.explore_sessions ?? [])
-      .filter(row => row.tracking_scope === 'Personalized' || (row.tracking_scope === 'Anonymous Analytics' && row.analytics_consent === 'true'))
-      .map(row => row.session_id));
-    for (const row of seed.explore_interactions ?? []) {
-      if (!row.experience_id || !tracked.has(row.session_id)) continue;
-      const points = ['request_quote', 'open_chat'].includes(row.action_type) ? 3 : row.action_type === 'click_card' ? 2 : row.action_type === 'view_detail' ? 1 : 0;
-      totals.set(row.experience_id, (totals.get(row.experience_id) ?? 0) + points);
-    }
-    const maximum = Math.max(1, ...totals.values());
-    this.historicalQuality = Object.fromEntries([...totals].map(([id, points]) => [id, points / maximum]));
+    // Egress round 4: loadExploreRuntime() brings the points already summed by PostgreSQL (explore_quality) and only the
+    // request's own session; a snapshot that still carries the raw tables (fixtures) is summed here the same way.
+    this.historicalQuality = qualityFromPoints(seed.explore_quality ?? explorePoints(seed.explore_sessions ?? [], seed.explore_interactions ?? []));
     if (hydrate) {
       for (const row of seed.explore_sessions ?? []) {
         if (row.ended_at) continue;

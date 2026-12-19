@@ -305,7 +305,7 @@ export async function updateExperience(
 
   const content = contentOf(input)
   const repository = demoRepository()
-  const stored = (await repository.find('experiences', row => row.experience_id === experienceId))
+  const stored = experienceId ? (await repository.where('experiences', { experience_id: experienceId }))[0] : undefined
 
   // BR-002: Ownership check. Special fixture IDs stay supported by the unit tests.
   if ((stored && actor.providerId !== stored.provider_id) || (!stored && actor.providerId && actor.providerId !== DEFAULT_OWNER_ID)) {
@@ -428,7 +428,7 @@ export async function deleteExperience(
   }
 
   const repository = demoRepository()
-  const stored = (await repository.find('experiences', row => row.experience_id === experienceId))
+  const stored = experienceId ? (await repository.where('experiences', { experience_id: experienceId }))[0] : undefined
   if ((stored && actor.providerId !== stored.provider_id) || (!stored && actor.providerId && actor.providerId !== DEFAULT_OWNER_ID)) {
     throw new ExperienceError('Forbidden: Only owning provider can delete experience (BR-002)', 403)
   }
@@ -479,13 +479,13 @@ export async function deleteExperience(
 
 export async function getExperienceById(experienceId: string, options: ClockOptions = {}): Promise<unknown> {
   const repository = demoRepository()
-  const row = (await repository.find('experiences', item => item.experience_id === experienceId))
+  const row = experienceId ? (await repository.where('experiences', { experience_id: experienceId }))[0] : undefined
   if (!row) throw new ExperienceError('Experience not found', 404)
   const bookings = await repository.where('bookings', { experience_id: experienceId })
-  const media = (await Promise.all((await repository.all('profile_media')).filter(item => item.experience_id === experienceId)
+  const media = (await Promise.all((experienceId ? await repository.where('profile_media', { experience_id: experienceId }) : [])
     .sort((a, b) => Number(a.display_order) - Number(b.display_order))
     .map(async item => {
-      const file = (await repository.find('stored_files', stored => stored.file_id === item.file_id))
+      const file = item.file_id ? (await repository.where('stored_files', { file_id: item.file_id }))[0] : undefined
       // H17: the form shows what the public pages show. A file they cannot show (not an image, or a key imageRef cannot serve) is
       // sent with broken: true, so the form draws "Ảnh không tải được" instead of an empty tile.
       const servable = file?.media_type?.startsWith('image/') ? imageRef({ storage_key: file.storage_key, file_id: file.file_id, file_size_bytes: file.file_size_bytes, width_px: file.width_px, height_px: file.height_px }) : null
@@ -510,8 +510,8 @@ export async function getExperienceById(experienceId: string, options: ClockOpti
     notice_period_hours: Number(row.notice_period_hours),
     has_active_bookings: bookings.some(booking => booking.status === 'On hold' || booking.status === 'Booked'),
     deletion_outcome: bookings.some(booking => ['On hold','Booked'].includes(booking.status)) ? 'blocked' : bookings.length ? 'archive' : 'delete',
-    group_discounts: (await repository.all('experience_discount_rules')).filter(item => item.experience_id === experienceId && item.rule_kind === 'Group Discount').map(item => ({ pax_threshold: Number(item.pax_threshold), discount_percentage: Number(item.discount_percentage) })),
-    special_rates: (await repository.all('experience_discount_rules')).filter(item => item.experience_id === experienceId && item.rule_kind === 'Special Rate').map(item => ({ pax_threshold: Number(item.pax_threshold), discount_percentage: Number(item.discount_percentage) })),
+    group_discounts: (await repository.where('experience_discount_rules', { experience_id: experienceId })).filter(item => item.rule_kind === 'Group Discount').map(item => ({ pax_threshold: Number(item.pax_threshold), discount_percentage: Number(item.discount_percentage) })),
+    special_rates: (await repository.where('experience_discount_rules', { experience_id: experienceId })).filter(item => item.rule_kind === 'Special Rate').map(item => ({ pax_threshold: Number(item.pax_threshold), discount_percentage: Number(item.discount_percentage) })),
     images: media,
     slots: (await readSlots(experienceId)).map(slot => ({ ...slot, locked_bookings: lockedCount(slot, bookings.filter(booking => (booking.status === 'On hold' || booking.status === 'Booked') && Date.parse(booking.start_at) > (options.now ?? (() => new Date()))().getTime())) })),
   }
@@ -530,9 +530,13 @@ export async function listProviderExperiences(providerId: string, actorSession: 
     throw new ExperienceError('Forbidden: Only the owning provider can manage experiences', 403)
   }
   const repository = demoRepository()
-  const bookings = (await repository.all('bookings'))
-  return (await repository.all('experiences'))
-    .filter(row => row.provider_id === providerId && (includeArchived || !row.archived_at))
+  // Egress round 4: only this provider's active bookings (the flag below) and experiences, by key; were both whole tables.
+  const [bookings, own] = await Promise.all([
+    repository.select('bookings', { where: { provider_id: providerId, status: ['On hold', 'Booked'] }, columns: ['experience_id', 'status'] }),
+    repository.where('experiences', { provider_id: providerId }),
+  ])
+  return own
+    .filter(row => includeArchived || !row.archived_at)
     .map(row => ({
       ...row,
       duration_minutes: Number(row.duration_minutes),

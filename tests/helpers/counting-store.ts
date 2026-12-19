@@ -66,7 +66,10 @@ export function countingStore(): { store: ApplicationStore; meter: Meter } {
   }
   // Keyed reads exist only after the egress fix; before it the production code never calls them.
   void matchesScope
-  for (const method of ['where', 'dueHolds', 'holdsEndingBetween', 'project'] as const) {
+  // Egress round 4: one SQL query each, charged by what comes back (countBy: one row per group; exploreQuality: one per experience).
+  store.countBy = async (name: string, column: string, where?: RowScope) => { const counts = await inner.countBy!(name, column, where); charge(name, Object.keys(counts).map(value => ({ value })) as unknown as DemoRow[], false); return counts }
+  store.exploreQuality = async () => { const rows = await inner.exploreQuality!(); charge('explore_interactions', rows, false); return rows }
+  for (const method of ['where', 'dueHolds', 'holdsEndingBetween', 'project', 'select'] as const) {
     store[method] = async (...args: any[]) => {
       const rows = (await (inner[method] as (...a: any[]) => Promise<DemoRow[]>)(...args))
       charge(String(args[0] instanceof Date ? 'bookings' : args[0]), rows, false)

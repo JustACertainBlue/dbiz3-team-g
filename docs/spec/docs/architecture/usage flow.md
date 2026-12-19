@@ -79,7 +79,7 @@ graph TD
   TA13[/"11a. Input Quote Specs\n[F-EXPLORE-11]"/]
   TA14["12a. Request Quote\n[F-EXPLORE-11\nF-CHAT-01]"]
   TA15[/"11b. Input Message\n[F-CHAT-02]"/]
-  TA16["12b. Communicate via Chat\n[F-CHAT-01\nF-EXPLORE-12\nF-CHAT-03\nF-CHAT-04]"]
+  TA16["12b. Communicate via Chat\n[F-CHAT-01\nF-EXPLORE-12\nF-CHAT-03]"]
   TA17["13. Receive Booking Sync\n(From Local Provider)\n[F-SCHED-08]"]
   TA18["14. View Private Booking Details\n[F-SCHED-07\nF-SCHED-02]"]
   TA_End(["15. End: Logout\n[F-AUTH-09]"])
@@ -204,7 +204,4 @@ graph TD
   V -->|Yes| S["Persist and deliver message"]
   S --> H
   H --> N["Navigate away: keep Active"]
-  H --> X["Explicit Close Chat"]
-  X --> R["Closed read-only; retain history"]
-  R -->|New interaction| C
 ```

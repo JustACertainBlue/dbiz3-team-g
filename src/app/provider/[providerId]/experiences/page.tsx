@@ -2,6 +2,8 @@
 import Link from 'next/link'
 import { currentServerSession } from '@/lib/auth/server-session'
 import { demoRepository } from '@/lib/db/application-store'
+import type { DemoRow } from '@/lib/demo/types'
+import { catalogRows } from '@/lib/explore/seed-repository'
 import { providerExperienceRows, EXPERIENCE_PAGE_SIZE } from '@/lib/provider/experience-list-view'
 import CoverImage from '@/app/explore/v3/CoverImage'
 import { Button, Pagination } from '@/app/components/ui'
@@ -17,7 +19,11 @@ export default async function ExperienceManagementPage({ params, searchParams }:
     return <main className="pv3-page"><h1 className="pv3-h1">Trải nghiệm của xưởng</h1><p>Chỉ chủ xưởng sở hữu hồ sơ này mới quản lý được trải nghiệm.</p><Button href="/login">Đăng nhập</Button></main>
   }
   const repository = demoRepository()
-  const [experiences, bookings, profile_media, stored_files] = await Promise.all(['experiences', 'bookings', 'profile_media', 'stored_files'].map(name => repository.all(name as 'experiences')))
+  // Egress round 4: this provider's experiences and bookings by key; media and files from the catalog cache.
+  const [experiences, bookings, profile_media, stored_files] = await Promise.all([
+    repository.where('experiences', { provider_id: params.providerId }), repository.where('bookings', { provider_id: params.providerId }),
+    catalogRows('profile_media'), catalogRows('stored_files'),
+  ]) as DemoRow[][]
   const rows = providerExperienceRows({ experiences, bookings, profile_media, stored_files }, params.providerId)
   const pages = Math.max(1, Math.ceil(rows.length / EXPERIENCE_PAGE_SIZE))
   const page = Math.min(pages, Math.max(1, Number(searchParams.page) || 1))

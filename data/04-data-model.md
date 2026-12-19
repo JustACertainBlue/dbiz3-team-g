@@ -423,14 +423,14 @@ Natural key: provider_id, version_no, file_id
 
 | Column | Type (as declared) | Required | Key | Citation |
 |---|---|---|---|---|
-| draft_id | uuid | Yes | PK | F-PROFILE-07; Q-10 |
-| provider_id | uuid | No | FK→provider_profiles | F-PROFILE-07; Q-10 |
-| experience_id | uuid | No | FK→experiences | F-PROFILE-07; Q-10 |
-| original_description | string | Yes | — | F-PROFILE-07; Q-10 |
-| refined_description_draft | string | Yes | — | F-PROFILE-07; Q-10 |
-| profile_context | object (json) | No | — | F-PROFILE-07; Q-10 |
-| created_at | datetime | Yes | — | F-PROFILE-07; Q-10 |
-| accepted_at | datetime | No | — | F-PROFILE-07; Q-10 |
+| draft_id | uuid | Yes | PK | No screen uses it; Q-10 |
+| provider_id | uuid | No | FK→provider_profiles | No screen uses it; Q-10 |
+| experience_id | uuid | No | FK→experiences | No screen uses it; Q-10 |
+| original_description | string | Yes | — | No screen uses it; Q-10 |
+| refined_description_draft | string | Yes | — | No screen uses it; Q-10 |
+| profile_context | object (json) | No | — | No screen uses it; Q-10 |
+| created_at | datetime | Yes | — | No screen uses it; Q-10 |
+| accepted_at | datetime | No | — | No screen uses it; Q-10 |
 
 Natural key: surrogate draft_id
 

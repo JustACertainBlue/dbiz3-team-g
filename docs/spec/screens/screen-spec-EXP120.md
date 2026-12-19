@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Public discovery screen for Guests. Shows only basic publicly available Village/Experience information. Price and contact details are hidden; public capacity and availability summary remain visible. Search and restricted actions redirect to Login.
+Public discovery screen for Guests. Shows only basic publicly available Village/Experience information. The starting price per guest is visible; the group price and contact details are hidden; public capacity and availability summary remain visible. Search and restricted actions redirect to Login.
 
 The controls and decisions below define the current screen specification.
 
@@ -58,7 +58,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | No AI feature/navigation for Guest. Guest sees public capacity and public availability summary; pricing/contact/other Agency booking data remain restricted. | Function List and shared consistency contract |
+| SR-003 | No AI feature/navigation for Guest. Guest sees public capacity and public availability summary; the starting price per guest is visible; the group price, contact and other Agency booking data remain restricted. | Function List and shared consistency contract |
 | SR-004 | Analytics consent is optional and starts false. Accept/refuse does not block browsing; only consented anonymous non-essential analytics may be recorded; no Guest personalization. | Function List and shared consistency contract |
 
 ## 7. Linked requirements

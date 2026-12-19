@@ -19,7 +19,7 @@ describe('24: guests maximum per experience comes from the stored experience', (
   it('the page does not use the CSV seed loader or a fixed number for it', async () => {
     const { readFileSync } = await import('node:fs')
     const source = readFileSync('src/app/explore/providers/[id]/page.tsx', 'utf8')
-    expect(source).toContain('loadExploreRuntime()')
+    expect(source).toMatch(/loadExploreRuntime\(/) // egress round 4: called with { providerBookings }
     expect(source).not.toContain('loadExploreSeed')
   })
 })

@@ -30,7 +30,7 @@ type Params = { loc?: string };
 // quick filters by duration and capacity, villages with an image, the hold banner for an Agency On hold booking.
 export default async function ExplorePage({ searchParams }: { searchParams: Params }) {
   // H24: catalog and session are independent; read them in parallel (one round trip less to wait for).
-  const [seed, session] = await Promise.all([loadExploreRuntime({ sessions: true }), currentServerSession()]);
+  const [seed, session] = await Promise.all([loadExploreRuntime({ exploreSession: cookies().get('explore_session')?.value, ranking: true }), currentServerSession()]);
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true);
   const isAgency = viewer.kind === 'agency';
   const agencyId = viewer.kind === 'agency' ? viewer.agencyId : null;

@@ -99,6 +99,12 @@ Quy ước: **page** = xử lý ngay, kể cả ngoài giờ; **ticket** = xử 
 - **Kiểm trước:** Render Logs có dòng `hold-expiry scanner on` sau lần khởi động gần nhất không? App có đang được kéo metrics (`up`)? App vừa khởi động trong 10 phút qua?
 - **Xử lý:** xem mục "Bộ quét dừng" bên dưới.
 
+### DbReadsHigh
+
+- **Ý nghĩa:** `sum(rate(db_read_bytes_estimate_total[1h])) > 1500` trong 30 phút: app đọc từ PostgreSQL với tốc độ đủ để vượt khoảng 3,9 GB trong 30 ngày (Supabase Free cho 5 GB egress mỗi kỳ). Mức **ticket**. Số byte là ước lượng của app (giá trị + 4 byte mỗi ô), không phải đồng hồ của Supabase; so lại với Supabase > Usage khi cần.
+- **Kiểm trước:** ô 14 "DB read bytes per day by table" chỉ ra bảng nào; ô 13 cho số dòng. Tách theo thao tác: `sum by (table, op) (rate(db_rows_read_total[1h]))`. `op="all"` hay `legacy_*` tăng theo lượt xem trang là có chỗ đọc cả bảng; `select`/`where` tăng theo số tab đang mở là do AutoRefresh / polling.
+- **Xử lý:** tìm chỗ đọc trong code (`grep -rn "all('<bảng>')" src`), đổi sang `where` / `select` / `countBy` hoặc `catalogRows` (cache 5 phút). Supabase > Reports > Query Performance cho câu SQL cụ thể. Egress đã vượt quota: xem 4.1.
+
 ## 4. Bốn tình huống riêng
 
 ### 4.1 DB/Supabase không kết nối hoặc hết egress

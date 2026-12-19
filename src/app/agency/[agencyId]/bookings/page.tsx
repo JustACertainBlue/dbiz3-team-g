@@ -3,7 +3,7 @@ import Link from 'next/link'
 import AutoRefresh from '@/app/components/AutoRefresh'
 import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import CoverImage from '@/app/explore/v3/CoverImage'
-import { listAgencyBookings } from '@/lib/booking/agency-bookings'
+import { listAgencyBookingsWithRows } from '@/lib/booking/agency-bookings'
 import { AGENCY_TABS, agencyRowChips, agencyTabCount, parseAgencyTab } from '@/lib/booking/agency-list'
 import { bookingTourPill } from '@/lib/booking/list-tabs'
 import { bookingView } from '@/lib/booking/booking-view'
@@ -31,9 +31,9 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
     return <main className="v3l"><h1 className="v3l-h1">Lịch sử đặt chỗ</h1><p>Chỉ công ty lữ hành của tài khoản này mới xem được lịch sử đặt chỗ.</p><Link href="/login" className="v3l-btn">Đăng nhập</Link></main>
   }
   const base = `/agency/${params.agencyId}/bookings`
-  let all
+  let all, stored: Map<string, DemoRow>
   try {
-    all = (await listAgencyBookings(session, {})).bookings
+    ({ bookings: all, rows: stored } = await listAgencyBookingsWithRows(session, {}))
   } catch (error) {
     return <main className="v3l"><h1 className="v3l-h1">Lịch sử đặt chỗ</h1><p role="alert">{error instanceof BookingError ? error.message : 'Không tải được danh sách đặt chỗ.'}</p></main>
   }
@@ -49,18 +49,18 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
   const pageRows = visible.slice(from, from + PAGE)
   const pending = searched.filter(row => row.status === 'On hold')
   const href = (nextTab: string, nextPage = 1) => `${base}?${new URLSearchParams({ ...(q ? { q: searchParams.q! } : {}), tab: nextTab, page: String(nextPage) })}`
-  // H24: the reads below are independent: one round trip instead of five. `seed.bookings` is the same fresh read the page
-  // made again before (bookings are not cached); the status history is read only for the Cancelled cards of this page.
+  // H24: the reads below are independent. Egress round 4: the bookings rows are the ones listAgencyBookingsWithRows already
+  // read by agency_id (was the whole table twice); catalog tables (experiences, discount rules, images) come from the cache;
+  // the status history is read only for the Cancelled cards of this page.
   const repository = demoRepository()
   const cancelledIds = pageRows.filter(row => row.status === 'Cancelled').map(row => row.booking_id)
-  const [seed, ruleRows, experienceRows, history] = await Promise.all([
-    loadExploreRuntime(),
-    repository.all('experience_discount_rules'),
-    repository.all('experiences'),
+  const [seed, history] = await Promise.all([
+    loadExploreRuntime({ bookings: false }),
     cancelledIds.length ? repository.where('booking_status_history', { booking_id: cancelledIds }) : Promise.resolve([]),
   ])
-  const bookings = new Map((seed.bookings ?? []).filter(row => row.agency_id === params.agencyId).map(row => [row.booking_id, row as unknown as DemoRow]))
-  const experiences = new Map(experienceRows.map(row => [row.experience_id, row]))
+  const ruleRows = (seed.experience_discount_rules ?? []) as unknown as DemoRow[]
+  const bookings = stored
+  const experiences = new Map((seed.experiences as unknown as DemoRow[]).map(row => [row.experience_id, row]))
 
   return <main className="v3l">
     <AutoRefresh />

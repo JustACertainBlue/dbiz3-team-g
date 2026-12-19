@@ -38,7 +38,8 @@ import { learnFromMatchingTurn } from '@/lib/preferences/chat-learning'
 import { evaluateSameDayCombination } from '@/lib/matching/same-day-availability'
 import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 import { candidatePrice, effectivePrice, groupDiscountRules } from '@/lib/matching/effective-price'
-import { completedToursByExperience, dateFitFor, isDateBlocked, type DateFit } from '@/lib/matching/date-availability'
+import { dateFitFor, isDateBlocked, type DateFit } from '@/lib/matching/date-availability'
+import { demoRepository } from '@/lib/db/application-store'
 import { loadExperienceSlots } from '@/lib/explore/seed-repository'
 import { systemClock } from '@/lib/booking/clock'
 import {
@@ -219,7 +220,8 @@ export async function POST(request: Request) {
       ? { hours: (exploreSeed.provider_operating_hours ?? []) as any[], bookings: (exploreSeed.bookings ?? []) as any[], slots: (await loadExperienceSlots()) as any[] }
       : undefined
     const nowMs = systemClock().getTime()
-    const completedTours = completedToursByExperience((exploreSeed.bookings ?? []) as any[])
+    // Egress round 4: the page snapshot holds only On hold / Booked bookings; Completed tours are counted in SQL.
+    const completedTours = new Map(Object.entries(await demoRepository().countBy('bookings', 'experience_id', { status: 'Completed' })))
     const enrichedCandidates = enrichedBase.map(c => {
       const fit: DateFit = calendar ? dateFitFor(c as any, wantedDate, guests ?? 1, calendar, nowMs) : { state: 'unknown' }
       return {

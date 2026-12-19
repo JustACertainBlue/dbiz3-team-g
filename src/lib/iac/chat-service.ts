@@ -53,7 +53,7 @@ export async function resolveOpenTarget(actor: ChatActor, input: OpenChatInput):
   if (input.source === 'Quote Request') throw new ChatError('VALIDATION_ERROR', 'source Quote Request is not supported yet')
   if (!input.experienceId) throw new ChatError('VALIDATION_ERROR', 'experience_id is required')
   if (input.source === 'AI Matching' && !input.matchingSessionId) throw new ChatError('VALIDATION_ERROR', 'matching_session_id is required when source = AI Matching')
-  const experience = (await repository.find('experiences', row => row.experience_id === input.experienceId && !row.archived_at))
+  const experience = input.experienceId ? (await repository.where('experiences', { experience_id: input.experienceId })).find(row => !row.archived_at) : undefined
   if (!experience) throw new ChatError('NOT_FOUND', 'Experience not found')
   const provider = (await repository.where('provider_profiles', { provider_id: experience.provider_id }))[0]
   if (!provider || provider.verification_status !== 'Verified') throw new ChatError('PROVIDER_UNAVAILABLE', 'Provider is not available')

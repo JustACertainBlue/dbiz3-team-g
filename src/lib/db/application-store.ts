@@ -6,6 +6,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { assertScope, matchesAny, matchesScope, scopeList, type RowScope, type TxScope } from './scope'
 import { orderLockKeys } from './lock-keys'
 import { fixtureProviderBookingCounts,fixtureProviderBookingPage,type ProviderBookingFilter,type ProviderBookingPageQuery } from './booking-list-query'
+import { explorePoints } from '../explore/quality'
 
 export interface ApplicationStore {
   all(name:string):Promise<DemoRow[]>
@@ -15,6 +16,12 @@ export interface ApplicationStore {
   where?(name:string,criteria:Readonly<Record<string,string|readonly string[]>>):Promise<DemoRow[]>
   /** Only the named columns of every row (for example page data without password_hash). */
   project?(name:string,columns:readonly string[]):Promise<DemoRow[]>
+  /** Egress round 4: rows matching `where` (every row when omitted) with only the named `columns` (all when omitted); both run in SQL. */
+  select?(name:string,query:{where?:RowScope|readonly RowScope[];columns?:readonly string[]}):Promise<DemoRow[]>
+  /** Egress round 4: one count per value of `column` among the rows matching `where`; a GROUP BY in SQL. Empty values are skipped. */
+  countBy?(name:string,column:string,where?:RowScope):Promise<Record<string,number>>
+  /** Egress round 4: Explore popularity points per experience ({ experience_id, points }), summed in SQL (explore/quality.ts). */
+  exploreQuality?():Promise<DemoRow[]>
   /** On hold bookings whose hold_expires_at is at or before `at`; the filter runs in SQL. */
   dueHolds?(at:Date,providerId?:string):Promise<DemoRow[]>
   /** H23: On hold bookings with no payment report whose hold_expires_at is after `from` and at or before `to`; the filter runs in SQL. */
@@ -89,6 +96,19 @@ function fixtureTransaction<T>(spec:readonly string[]|TxScope,work:(tables:Recor
 }
 const fixtureOperation=(operation:BatchOperation):BatchOperation=>'where' in operation?{table:operation.table,match:row=>matchesScope(row,operation.where),changes:operation.changes}:operation
 const endingBetween=(rows:DemoRow[],from:Date,to:Date)=>rows.filter(row=>row.status==='On hold'&&!row.paid_reported_at&&Date.parse(row.hold_expires_at)>from.getTime()&&Date.parse(row.hold_expires_at)<=to.getTime())
+const pick=(columns:readonly string[]|undefined)=>(row:DemoRow):DemoRow=>columns?Object.fromEntries(columns.map(column=>[column,row[column]??''])):row
+const selectIn=async(read:(name:string)=>Promise<DemoRow[]>,name:string,query:{where?:RowScope|readonly RowScope[];columns?:readonly string[]})=>{
+  const scopes=query.where?scopeList(query.where):undefined
+  if(scopes&&!scopes.length)throw new Error('select() needs at least one scope')
+  for(const one of scopes??[])assertScope(one)
+  return(await read(name)).filter(row=>!scopes||scopes.some(one=>matchesScope(row,one))).map(pick(query.columns))
+}
+const countByIn=async(read:(name:string)=>Promise<DemoRow[]>,name:string,column:string,where?:RowScope)=>{
+  const counts:Record<string,number>={}
+  for(const row of (await read(name)))if(row[column]&&(!where||matchesScope(row,where)))counts[row[column]]=(counts[row[column]]??0)+1
+  return counts
+}
+const exploreQualityIn=async(read:(name:string)=>Promise<DemoRow[]>)=>{const [sessions,interactions]=await Promise.all([read('explore_sessions'),read('explore_interactions')]);return explorePoints(sessions,interactions)}
 const activeAgenciesIn=async(read:(name:string)=>Promise<DemoRow[]>,text:string,limit:number):Promise<DemoRow[]>=>{
   const [profiles,accounts]=await Promise.all([read('agency_profiles'),read('user_accounts')]),approved=new Set(accounts.filter(row=>row.account_status==='Approved').map(row=>row.user_id)),needle=text.toLowerCase()
   return profiles.filter(row=>approved.has(row.user_id)&&row.company_name.toLowerCase().includes(needle)).sort((a,b)=>a.company_name.localeCompare(b.company_name)).slice(0,limit).map(row=>({agency_id:row.agency_id,company_name:row.company_name}))
@@ -98,6 +118,9 @@ export const fixtures:KeyedStore={
   find:async(name,predicate)=>fixtureRepository().find(name,predicate),
   where:async(name,criteria)=>(await fixtureRepository().all(name)).filter(matches(criteria)),
   project:async(name,columns)=>(await fixtureRepository().all(name)).map(row=>Object.fromEntries(columns.map(column=>[column,row[column]??'']))),
+  select:async(name,query)=>selectIn(async table=>fixtureRepository().all(table),name,query),
+  countBy:async(name,column,where)=>countByIn(async table=>fixtureRepository().all(table),name,column,where),
+  exploreQuality:async()=>exploreQualityIn(async table=>fixtureRepository().all(table)),
   dueHolds:async(at,providerId)=>(await fixtureRepository().all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId)),
   holdsEndingBetween:async(from,to)=>endingBetween(await fixtureRepository().all('bookings'),from,to),
   activeAgencies:async(text,limit)=>activeAgenciesIn(async name=>fixtureRepository().all(name),text,limit),
@@ -118,12 +141,15 @@ const override=new AsyncLocalStorage<ApplicationStore>()
 export function withApplicationStore<T>(store:ApplicationStore,work:()=>Promise<T>):Promise<T>{return override.run(store,work)}
 let postgres:KeyedStore|undefined
 /** Every store the app can run on offers keyed reads; a hand-made test store without them falls back to scanning all(). */
-export type KeyedStore=ApplicationStore&Required<Pick<ApplicationStore,'where'|'project'|'dueHolds'|'holdsEndingBetween'|'activeAgencies'|'updateWhere'|'removeWhere'|'providerBookingCounts'|'providerBookingPage'>>
+export type KeyedStore=ApplicationStore&Required<Pick<ApplicationStore,'where'|'project'|'select'|'countBy'|'exploreQuality'|'dueHolds'|'holdsEndingBetween'|'activeAgencies'|'updateWhere'|'removeWhere'|'providerBookingCounts'|'providerBookingPage'>>
 function keyed(store:ApplicationStore):KeyedStore {
-  if(store.where&&store.project&&store.dueHolds&&store.holdsEndingBetween&&store.activeAgencies&&store.updateWhere&&store.removeWhere&&store.providerBookingCounts&&store.providerBookingPage)return store as KeyedStore
+  if(store.where&&store.project&&store.select&&store.countBy&&store.exploreQuality&&store.dueHolds&&store.holdsEndingBetween&&store.activeAgencies&&store.updateWhere&&store.removeWhere&&store.providerBookingCounts&&store.providerBookingPage)return store as KeyedStore
   return Object.assign(Object.create(store),{
     where:store.where??(async(name:string,criteria:Readonly<Record<string,string>>)=>(await store.all(name)).filter(matches(criteria))),
     project:store.project??(async(name:string,columns:readonly string[])=>(await store.all(name)).map(row=>Object.fromEntries(columns.map(column=>[column,row[column]??''])))),
+    select:store.select??((name:string,query:{where?:RowScope|readonly RowScope[];columns?:readonly string[]})=>selectIn(table=>store.all(table),name,query)),
+    countBy:store.countBy??((name:string,column:string,where?:RowScope)=>countByIn(table=>store.all(table),name,column,where)),
+    exploreQuality:store.exploreQuality??(()=>exploreQualityIn(table=>store.all(table))),
     dueHolds:store.dueHolds??(async(at:Date,providerId?:string)=>(await store.all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId))),
     holdsEndingBetween:store.holdsEndingBetween??(async(from:Date,to:Date)=>endingBetween(await store.all('bookings'),from,to)),
     activeAgencies:store.activeAgencies??((text:string,limit:number)=>activeAgenciesIn(name=>store.all(name),text,limit)),

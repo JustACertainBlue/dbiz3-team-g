@@ -56,16 +56,16 @@ export default function UsersPage() {
 
   return <Container as="main" className="av3">
     <h1>Quản lý tài khoản</h1>
-    <p className="av3-lead">Bạn thấy mọi tài khoản trên nền tảng. Quản trị viên chỉ bật/tắt tài khoản, không sửa nội dung hồ sơ.</p>
+    <p className="adm-lead">Bạn thấy mọi tài khoản trên nền tảng. Quản trị viên chỉ bật/tắt tài khoản, không sửa nội dung hồ sơ.</p>
 
-    <section className="av3-card av3-filters" aria-label="Bộ lọc tài khoản" style={{ padding: 24 }}>
-      <label className="av3-field">Tìm<input type="search" placeholder="Tên, email hoặc tổ chức" value={query} onChange={e => setQuery(e.target.value)} /></label>
-      <label className="av3-field">Vai trò<Select value={role} onChange={e => setRole(e.target.value)}><option value="">Tất cả</option>{roleOptions(users).map(o => <option key={o.value} value={o.value}>{roleLabel(o.value.split(':')[0], o.value.split(':')[1])}</option>)}</Select></label>
-      <label className="av3-field">Trạng thái<Select value={group} onChange={e => setGroup(e.target.value as StatusGroup | '')}><option value="">Tất cả</option><option value="active">Đang hoạt động</option><option value="off">Đã tắt</option><option value="pending">Chờ duyệt</option><option value="rejected">Bị từ chối</option></Select></label>
-      <label className="av3-field">Tạo từ ngày<LocalizedDateInput value={dateFrom} onChange={setDateFrom} /></label>
+    {error && <p className="adm-alert" role="alert">{error}</p>}
+    <div className="adm-card av3-panel">
+    <section className="av3-filters" aria-label="Bộ lọc tài khoản">
+      <label className="adm-field">Tìm<input type="search" placeholder="Tên, email hoặc tổ chức" value={query} onChange={e => setQuery(e.target.value)} /></label>
+      <label className="adm-field">Vai trò<Select value={role} onChange={e => setRole(e.target.value)}><option value="">Tất cả</option>{roleOptions(users).map(o => <option key={o.value} value={o.value}>{roleLabel(o.value.split(':')[0], o.value.split(':')[1])}</option>)}</Select></label>
+      <label className="adm-field">Trạng thái<Select value={group} onChange={e => setGroup(e.target.value as StatusGroup | '')}><option value="">Tất cả</option><option value="active">Đang hoạt động</option><option value="off">Đã tắt</option><option value="pending">Chờ duyệt</option><option value="rejected">Bị từ chối</option></Select></label>
+      <label className="adm-field">Tạo từ ngày<LocalizedDateInput value={dateFrom} onChange={setDateFrom} /></label>
     </section>
-
-    {error && <p className="av3-alert" role="alert">{error}</p>}
     <p className="av3-hint"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>Gạt công tắc ở cột Trạng thái để tắt hoặc bật lại tài khoản. Hệ thống sẽ hỏi lại trước khi thay đổi.</p>
 
     <div className="av3-table-wrap">
@@ -79,14 +79,15 @@ export default function UsersPage() {
       {!loading && filtered.length === 0 && <p className="av3-empty" style={{ padding: 24 }}>Không có tài khoản phù hợp.</p>}
     </div>
 
-    <Pagination loading={loading} from={(current - 1) * PAGE + 1} to={(current - 1) * PAGE + rows.length} total={filtered.length} unit="tài khoản"
-      prev={current > 1 ? { onClick: () => setPage(current - 1) } : undefined} next={current < pages ? { onClick: () => setPage(current + 1) } : undefined} />
+    <div className="av3-panel__foot"><Pagination loading={loading} from={(current - 1) * PAGE + 1} to={(current - 1) * PAGE + rows.length} total={filtered.length} unit="tài khoản"
+      prev={current > 1 ? { onClick: () => setPage(current - 1) } : undefined} next={current < pages ? { onClick: () => setPage(current + 1) } : undefined} /></div>
+    </div>
 
     <Modal open={target !== null} onClose={() => setTarget(null)} closeDisabled={busy} tone={turningOff ? 'danger' : 'default'} width={500}
       title={turningOff ? 'Tắt tài khoản này?' : 'Bật lại tài khoản này?'}
       actions={<><Button variant="secondary" onClick={() => setTarget(null)} disabled={busy}>Giữ nguyên</Button><Button variant={turningOff ? 'danger' : 'primary'} onClick={confirm} disabled={busy} data-autofocus>{busy ? 'Đang lưu…' : turningOff ? 'Tắt tài khoản' : 'Bật tài khoản'}</Button></>}>
       <p>{target?.name} ({target?.organization}). {turningOff ? 'Người này sẽ bị đăng xuất và không đăng nhập được cho đến khi bật lại.' : 'Tài khoản trở về trạng thái trước khi tắt.'}</p>
-      {turningOff && <label className="av3-field" style={{ marginTop: 12, fontWeight: 400 }}>Lý do (không bắt buộc)<textarea id="disable-reason" rows={3} value={reason} onChange={e => setReason(e.target.value)} style={{ padding: 10, border: '1px solid var(--c-input-border)', borderRadius: 6, font: '400 16px var(--font-body)' }} /></label>}
+      {turningOff && <label className="adm-field" style={{ marginTop: 12, fontWeight: 400 }}>Lý do (không bắt buộc)<textarea id="disable-reason" rows={3} value={reason} onChange={e => setReason(e.target.value)} style={{ padding: 10, border: '1px solid var(--c-input-border)', borderRadius: 6, font: '400 16px var(--font-body)' }} /></label>}
     </Modal>
   </Container>
 }

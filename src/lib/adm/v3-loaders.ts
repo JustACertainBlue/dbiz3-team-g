@@ -22,21 +22,6 @@ export function adminScope(session: SessionContext): { adminType: AdminKind; vil
 
 export const hanoiToday = () => hanoiDate(new Date())
 
-export function defaultRange(today: string) {
-  let year = Number(today.slice(0, 4)), month = Number(today.slice(5, 7)) - 5
-  if (month < 1) { month += 12; year-- }
-  return { from: `${year}-${String(month).padStart(2, '0')}-01`, to: today }
-}
-
-const validDate = (v: string | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : undefined)
-
-export function resolveRange(today: string, from?: string, to?: string) {
-  const d = defaultRange(today)
-  let f = validDate(from) ?? d.from, t = validDate(to) ?? d.to
-  if (f > t) [f, t] = [t, f]
-  return { from: f, to: t }
-}
-
 export async function loadOverview(session: SessionContext, from: string, to: string) {
   const scope = adminScope(session)
   if (!scope) throw new Error('FORBIDDEN')

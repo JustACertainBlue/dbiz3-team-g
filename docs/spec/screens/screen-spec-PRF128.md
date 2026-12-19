@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Allows a Local Provider to edit its own business information. Uses the same field structure as Provider Profile, with inline AI Refine for the description.
+Allows a Local Provider to edit its own business information. Uses the same field structure as Provider Profile.
 
 The controls and decisions below define the current screen specification.
 
@@ -36,12 +36,10 @@ The controls and decisions below define the current screen specification.
 | 10 | Operating hours | Structured input | `operating_hours` — F-PROFILE-04 | No | operating_hours ( Object{ Monday: Array<TimeRange> Optional, Tuesday: Array<TimeRange> Optional, Wednesday: Array<TimeRange> Optional, Thursday: Array<TimeRange> Optional, Friday: Array<TimeRange> Optional, Saturday: Array<TimeRange> Optional, Sunday: Array<TimeRange> Optional }; Optional — recurring weekly Provider operating hours used as the baseline availability source for F-SCHED-09 ) |
 | 11 | Booking conditions | Structured input | `booking_conditions` — F-PROFILE-04 | No | booking_conditions (Object; Optional) |
 | 12 | Profile images | File input | `profile_images` — F-PROFILE-04 | No | profile_images (Array<Image: JPG/JPEG/PNG/WEBP, max 10MB, min 1280×720>; Optional) |
-| 13 | Description draft preview: Accept / Edit / Regenerate / Discard | Read-only panel | F-PROFILE-04, F-PROFILE-07 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 14 | Current profile review and published status | Read-only panel | F-PROFILE-04, F-PROFILE-07 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 15 | Save Changes | Button / navigation | Incomplete profile stays Draft; complete first save submits Pending Verification | No | Enabled only when the linked permission/validation guard succeeds |
-| 16 | Discard | Button / navigation | No autosave | No | Enabled only when the linked permission/validation guard succeeds |
-| 17 | AI Refine | Button / navigation | Accept/Edit/Regenerate/Discard before replacing description | No | Enabled only when the linked permission/validation guard succeeds |
-| 18 | Manage Experiences | Button / navigation | Create/Update/Delete; no publish toggle | No | Enabled only when the linked permission/validation guard succeeds |
+| 13 | Current profile review and published status | Read-only panel | F-PROFILE-04 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 14 | Save Changes | Button / navigation | Incomplete profile stays Draft; complete first save submits Pending Verification | No | Enabled only when the linked permission/validation guard succeeds |
+| 15 | Discard | Button / navigation | No autosave | No | Enabled only when the linked permission/validation guard succeeds |
+| 16 | Manage Experiences | Button / navigation | Create/Update/Delete; no publish toggle | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States
 
@@ -59,8 +57,7 @@ The controls and decisions below define the current screen specification.
 |---|---|---|---|---|
 | 1 | Save Changes | Select | Incomplete profile stays Draft; complete first save submits Pending Verification | PRF127 |
 | 2 | Discard | Select | No autosave | PRF127 |
-| 3 | AI Refine | Select | Accept/Edit/Regenerate/Discard before replacing description | stay |
-| 4 | Manage Experiences | Select | Create/Update/Delete; no publish toggle | EXP067 |
+| 3 | Manage Experiences | Select | Create/Update/Delete; no publish toggle | EXP067 |
 
 Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
 
@@ -78,7 +75,6 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | Module | FR ID | Function ID | Screen responsibility |
 |---|---|---|---|
 | PRF | FR-004 | F-PROFILE-04 | Edit Local Provider Profile |
-| PRF | FR-007 | F-PROFILE-07 | Generate Standardized Description |
 
 ## 8. Responsive and accessibility notes
 

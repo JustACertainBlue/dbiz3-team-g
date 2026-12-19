@@ -145,7 +145,7 @@ sequenceDiagram
     Provider->>UI: Create/Update/Delete Experience
     UI->>API: manageExperience (F-PROFILE-06)
     API->>DB: Check ownership and active/history references
-    alt Invalid fields, locked field or active booking deletion
+    alt Invalid fields or active booking deletion
         API-->>UI: Validation error#59; no mutation
     else Historical references and Delete
         API->>DB: Archive, preserve booking history
@@ -155,14 +155,6 @@ sequenceDiagram
         API->>DB: Persist Experience#59; refresh Explore/matching source
     end
     API-->>UI: Permitted result
-    opt AI description refinement on PRF128/EXP069/070
-        Provider->>UI: AI Refine
-        UI->>API: generateDescription (F-PROFILE-07)
-        API->>AI: Request factual rewrite
-        AI-->>UI: Draft or service failure
-        Provider->>UI: Accept/Edit/Regenerate/Discard
-        Note over UI,DB: Only accepted/edited text may be saved through the owning profile action
-    end
 ```
 
 ## AIT
@@ -312,8 +304,8 @@ sequenceDiagram
     participant API as Backend
     participant DB as Database
     Note over Admin,UI: UC-ADM-01#59; one actor ADMIN, subtype HDT/UBND
-    Admin->>UI: Select time/village/Agency/Provider filters
-    UI->>API: loadDashboardMetrics (F-ADMIN-01..10)
+    Admin->>UI: Select the time period
+    UI->>API: loadDashboardMetrics (F-ADMIN-01..04, 07..10)
     API->>API: Check ADMIN and admin_type#59; force assigned village for UBND
     alt Unauthorized scope or invalid date range
         API-->>UI: Permission/validation error#59; no unauthorized data
@@ -356,9 +348,5 @@ sequenceDiagram
     end
     Party->>UI: Switch page/thread
     Note over UI,DB: Navigation does not close Active Chat
-    Party->>UI: Explicit Close Chat
-    UI->>API: closeChat (F-CHAT-04)
-    API->>DB: Check participant#59; Active→Closed with closed_by/closed_at#59; retain history
-    API-->>UI: Closed read-only history
     Note over UI,DB: New interaction creates a new Active session#59; no reopening Closed session
 ```

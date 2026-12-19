@@ -41,8 +41,8 @@
 %% PROVIDER_PROFILE PROFILE_MEDIA | A Provider profile is illustrated by zero or more media links. | Each media link references at most one Provider owner. | many | F-PROFILE-04
 %% AGENCY_PROFILE PROFILE_MEDIA | An Agency profile is illustrated by zero or more media links. | Each media link references at most one Agency owner. | many | F-PROFILE-02
 %% STORED_FILE PROFILE_MEDIA | A stored file backs zero or more profile-media links. | Each profile-media link points to one stored file. | many | F-PROFILE-02/04/06
-%% PROVIDER_PROFILE AI_DESCRIPTION_DRAFT | A Provider profile receives zero or more AI description drafts. | Each draft targets at most one Provider owner. | many | F-PROFILE-07; Q-10
-%% EXPERIENCE AI_DESCRIPTION_DRAFT | An Experience receives zero or more AI description drafts. | Each draft targets at most one Experience owner. | many | F-PROFILE-07; Q-10
+%% PROVIDER_PROFILE AI_DESCRIPTION_DRAFT | A Provider profile receives zero or more AI description drafts. | Each draft targets at most one Provider owner. | many | No screen uses it; Q-10
+%% EXPERIENCE AI_DESCRIPTION_DRAFT | An Experience receives zero or more AI description drafts. | Each draft targets at most one Experience owner. | many | No screen uses it; Q-10
 %% AGENCY_PROFILE MATCHING_SESSION | An Agency profile starts zero or more matching sessions. | Each matching session belongs to one Agency profile. | many | F-MATCH-01
 %% MATCHING_SESSION MATCHING_MESSAGE | A matching session contains zero or more messages. | Each matching message belongs to one matching session. | many | F-MATCH-02/09
 %% MATCHING_SESSION TOUR_PREFERENCE_PROFILE | A matching session derives at most one tour preference profile. | Each tour preference profile belongs to one matching session. | child optional (built only after enough input) | F-MATCH-03/04

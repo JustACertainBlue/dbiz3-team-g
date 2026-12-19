@@ -51,7 +51,7 @@ The criteria are in section 3 of each [module specification](../spec/specs/). Pa
 | AC-BKG-EXPIRY | Confirming and expiring at once has one outcome | `unit/bkg-expire-holds.test.ts` |
 | AC-BKG-HOURS | No opening hours means no availability | `unit/bkg-operating-hours.test.ts` |
 | AC-BKG-COMPLETE | A tour is completed only under the arrival rule | `unit/bkg-change-status.test.ts` |
-| AC-EXP-GUEST | A guest sees no price, contact or AI menu | `unit/explore-details.test.ts`, `unit/guest-landing.test.ts` |
+| AC-EXP-GUEST | A guest sees no group price, contact or AI menu; the "from" price per guest is public by team decision ([deviation 4](../build/ui-v3-spec-deviations.md)) | `unit/explore-details.test.ts`, `unit/guest-landing.test.ts` |
 | AC-EXP-QUOTE | A second quote request reuses the first | `unit/explore-handoff.test.ts` |
 | AC-EXP-CONSENT | No tracking without consent | `unit/explore-runtime.test.ts` |
 | AC-EXP-VERSION | New ranking settings go live only after all checks | `unit/explore-learning.test.ts` |

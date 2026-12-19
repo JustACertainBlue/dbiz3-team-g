@@ -56,9 +56,9 @@ Most of our review happens by talking and by using the product, not in GitHub co
 3. **Merge** once the code has no conflict and the checks pass.
 4. **Test on the real screens.** Members use the flow, write down what is wrong, and the list is fixed in new pull requests.
 
-Written traces of this loop in the repository:
+Written traces of problems logged and fixed this way:
 
-| Found by a person on the screens | Logged in | Fixed in |
+| Problem found after merge | Logged in | Fixed in |
 |---|---|---|
 | Viet Hoang's review of the provider and account screens, 27 November: times shown with seconds, an untranslated status, unsafe forms, a cancelled booking still counted as income | [hoang-v3-review.md](build/hoang-v3-review.md) | PRs #296, #297, #298, #299, #300, #301, merged 28 November |
 | jade's manual test sheet for AI Tour Matching, 18 December | [ait-manual-sheet-1812.test.ts](../tests/integration/ait-manual-sheet-1812.test.ts): the failed rows, turned into automated tests | PR #398 |

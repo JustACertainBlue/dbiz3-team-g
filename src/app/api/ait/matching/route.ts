@@ -517,6 +517,14 @@ export async function POST(request: Request) {
         experience_kinds: sessionState?.experience_types,
       },
     })
+    // The card the Agency tapped in "Gợi ý thêm" is shown first among the main cards, whatever its craft (AI-12, 20/12).
+    if (selectedExperienceId) {
+      const picked = [...recs.top_matches, ...recs.additional_suggestions].find(item => item.experience_id === selectedExperienceId)
+      if (picked) {
+        recs.top_matches = [{ ...picked, rank: 1 }, ...recs.top_matches.filter(item => item.experience_id !== selectedExperienceId)]
+        recs.additional_suggestions = recs.additional_suggestions.filter(item => item.experience_id !== selectedExperienceId)
+      }
+    }
     const reasonJobId = recs.reason_job ? randomUUID() : undefined
     logger.info('[AIT] stage completed', {
       stage: 'matching_recommendation_build',
@@ -653,8 +661,8 @@ async function stillMatching(candidates: any[], constraints: any, profile: any):
 function overBudgetNotes(shown: any[], budget: number) {
   const over = shown
     .map(item => ({ item, price: Math.ceil(Number(item?.effective_price_per_person ?? item?.price_per_person)) }))
+    // Every card over the budget is named (AI-04, 20/12): the cards shown are few, and an unnamed one reads as in budget.
     .filter(entry => Number.isFinite(entry.price) && entry.price > budget)
-    .slice(0, 3)
     .map(({ item, price }) => ({ experience_name: String(item.experience_name || item.name || ''), provider_name: String(item.provider_name || ''), over_by: price - budget }))
   return over.length ? { over_budget: over } : {}
 }

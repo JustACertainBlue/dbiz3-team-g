@@ -179,7 +179,7 @@ async function answerQuestion(kind: MergeResult['question'], state: AitConversat
 export async function runBrainV2(
   sessionId: string,
   messages: ConversationMessage[],
-  options: { isRetry?: boolean } = {},
+  options: { isRetry?: boolean; selected?: SelectedExperience } = {},
 ): Promise<LlmTurn> {
   const startedAt = performance.now()
   const now = systemClock()
@@ -187,7 +187,9 @@ export async function runBrainV2(
   const latest = userTurns.at(-1)?.text ?? ''
   const current = await loadConversationState(sessionId)
 
-  const pre = options.isRetry ? null : preCheckTurn(latest, true)
+  // A tapped "Gợi ý thêm" line (AI-12, 20/12) keeps the saved request as it is, like a retry: its text is not a new ask.
+  const keepState = options.isRetry || Boolean(options.selected)
+  const pre = keepState ? null : preCheckTurn(latest, true)
   if (pre) {
     const kept = pre.kind === 'reset' ? emptyConversationState() : current
     if (pre.kind === 'reset') await saveConversationState(sessionId, kept)
@@ -198,7 +200,7 @@ export async function runBrainV2(
   const parsed = parseTurn(latest, now)
   const villageRows = await loadVillages()
   const catalog = villageRows.map(row => ({ village_id: row.village_id, name: row.name }))
-  let merged: MergeResult = options.isRetry
+  let merged: MergeResult = keepState
     ? { state: current, kind: 'more', search: true, changed: [] }
     : mergeTurn(current, parsed, now, catalog)
   const parseMs = Math.round(performance.now() - parseStartedAt)
@@ -207,7 +209,7 @@ export async function runBrainV2(
   // to the fast model too (cap 3 s); its soft ideas only re-order the cards.
   let model: { used: string; accepted: number; dropped: number; ms: number } | undefined
   const unclear = merged.kind === 'unclear' && latest.trim().split(/\s+/).length >= 2
-  const vagueRead = !options.isRetry && !unclear && !['blocked', 'question'].includes(merged.kind) && wantsModel(latest, parsed)
+  const vagueRead = !keepState && !unclear && !['blocked', 'question'].includes(merged.kind) && wantsModel(latest, parsed)
   let modelSoft: SoftPrefs | undefined
   if (unclear || vagueRead) {
     const modelStartedAt = performance.now()
@@ -233,7 +235,7 @@ export async function runBrainV2(
   } else if (softChanged && merged.search && !merged.changed.includes('soft')) {
     merged = { ...merged, changed: [...merged.changed, 'soft'] }
   }
-  state.turn_count = current.turn_count + (options.isRetry ? 0 : 1)
+  state.turn_count = current.turn_count + (keepState ? 0 : 1)
   const budgets = hasSoft(state.soft_prefs) && state.soft_prefs.price_level ? await savedBudgets(sessionId, state) : {}
   const caps = priceCaps(budgets.usual, budgets.cheap)
 
@@ -261,6 +263,10 @@ export async function runBrainV2(
 
   // The reply: what was understood (or what changed), then one question.
   const lines: string[] = []
+  // AI-10 (20/12): a real village with no workshop here is said first, never swapped silently for another village.
+  if (!keepState && parsed.offPlatformVillage) {
+    lines.push(`Hiện chưa có xưởng ở làng ${parsed.offPlatformVillage} trên nền tảng, nên mình gợi ý xưởng ở làng khác.`)
+  }
   if (state.craft_no_data && state.craft && merged.changed.includes('craft')) {
     lines.push(`Hiện chưa có xưởng ${state.craft} đã xác minh trên nền tảng.`)
   } else if (merged.kind === 'new_request' || !hasPrevious(current)) {
@@ -271,6 +277,8 @@ export async function runBrainV2(
     else if (soft) lines.push(`Mình gợi ý vài xưởng ${soft}.`)
     else if (browse) lines.push('Mình gợi ý vài xưởng ở các làng nghề khác nhau để bạn tham khảo.')
     else if (merged.kind === 'new_request' && hasPrevious(current)) lines.push('Mình đã bỏ hết các yêu cầu trước, mình bắt đầu lại nhé.')
+  } else if (options.selected) {
+    lines.push(selectedReply(options.selected))
   } else if (merged.kind === 'more') {
     lines.push('Mình tìm thêm các xưởng khác cùng yêu cầu.')
   } else if (merged.changed.length) {
@@ -298,7 +306,9 @@ export async function runBrainV2(
 
   let follow = ''
   let pending: AitConversationState['pending_field']
-  if (merged.unplacedNumber !== undefined) {
+  if (options.selected) {
+    // The Agency asked about one card: no question about the request comes after it.
+  } else if (merged.unplacedNumber !== undefined) {
     follow = `Số ${merged.unplacedNumber} bạn gửi là số khách hay ngân sách mỗi người?`
   } else if (state.craft_no_data) {
     follow = askText('craft', state)
@@ -369,6 +379,23 @@ export async function runBrainV2(
     tour_preference_profile: profiles[0]?.profile ?? null,
     tour_preference_profiles: profiles,
   }
+}
+
+/** The catalog facts of a tapped "Gợi ý thêm" line (read by the route, never by the model). */
+export interface SelectedExperience {
+  name: string
+  provider_name?: string
+  village_name?: string
+  description?: string
+  price_per_person?: number
+}
+
+/** "Nặn cốc gốm bằng tay của Xưởng gốm Đông Khuê ở Bát Tràng: … Giá khoảng 133.000 ₫/người." From catalog facts only. */
+export function selectedReply(selected: SelectedExperience): string {
+  const where = [selected.provider_name ? ` của ${selected.provider_name}` : '', selected.village_name ? ` ở ${selected.village_name}` : ''].join('')
+  const first = selected.description?.split(/(?<=[.!?])\s+/)[0]?.trim()
+  const price = selected.price_per_person && Number.isFinite(selected.price_per_person) ? ` Giá khoảng ${money(Math.round(selected.price_per_person))}/người.` : ''
+  return `Đây là ${selected.name}${where}.${first ? ` ${first.replace(/[.!?]?$/, '.')}` : ''}${price} Mình đưa thẻ này lên đầu để bạn xem chi tiết.`
 }
 
 function hasPrevious(state: AitConversationState): boolean {

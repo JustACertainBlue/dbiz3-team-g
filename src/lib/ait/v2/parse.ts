@@ -16,6 +16,8 @@ export interface ParsedTurn {
   villages: string[]
   removeVillages: string[]
   unsupportedCraft?: string
+  /** A craft village named by the customer that has no workshop on the platform ("làng gốm Chu Đậu"). */
+  offPlatformVillage?: string
   groupSize?: number
   groupSizeGuessed?: boolean
   budget?: { amount: number; scope: 'per_person' | 'total' | 'unspecified' }
@@ -171,7 +173,8 @@ function readBudget(n: string): ParsedTurn['budget'] | undefined {
     amounts.push({ amount, index: m.index ?? 0, end: (m.index ?? 0) + m[0].length })
   }
   for (const m of n.matchAll(/\b(\d+)tr(\d)\b/g)) amounts.push({ amount: Number(m[1]) * 1_000_000 + Number(m[2]) * 100_000, index: m.index ?? 0, end: (m.index ?? 0) + m[0].length })
-  for (const m of n.matchAll(/\b(\d{1,3}(?:[.,]\d{3})+|\d{5,})\b(?!\s*\/\d)/g)) {
+  // "150.000đ" folds to "150.000d": the đ written straight after the number still ends it (AI-04, 20/12).
+  for (const m of n.matchAll(/\b(\d{1,3}(?:[.,]\d{3})+|\d{5,})(?:\b|(?=d\b|dong\b|vnd\b))(?!\s*\/\d)/g)) {
     const amount = Number(m[1].replace(/[.,]/g, ''))
     if (amount >= 10_000) amounts.push({ amount, index: m.index ?? 0, end: (m.index ?? 0) + m[0].length })
   }
@@ -268,6 +271,18 @@ function readAudience(n: string): { audience?: Audience; purpose?: Purpose; kind
   return {}
 }
 
+/** "làng gốm Chu Đậu" → Chu Đậu (known list), or any capitalised "làng X" that is not a platform village. */
+function readOffPlatformVillage(text: string, n: string, namedPlatformVillage: boolean): { name: string; craft?: string } | undefined {
+  const known = L.OFF_PLATFORM_VILLAGES.find(entry => hasPhrase(n, entry.phrases))
+  if (known) return { name: known.name, craft: known.craft }
+  if (namedPlatformVillage) return undefined
+  const m = text.match(/(?:^|[^\p{L}])[Ll]àng\s+(?:nghề\s+)?(?:(?:gốm|lụa|nón|thêu|gỗ|mây tre|rối nước)\s+)?(\p{Lu}\p{Ll}*(?:\s+\p{Lu}\p{Ll}*){0,2})/u)
+  if (!m) return undefined
+  const name = m[1]
+  if (L.VILLAGES.some(v => v.phrases.includes(fold(name))) || /^(?:Nghề|Gốm)$/.test(name)) return undefined
+  return { name }
+}
+
 export function parseTurn(text: string, now: Date): ParsedTurn {
   const raw = text.toLowerCase()
   const n = digitize(normalize(text))
@@ -286,6 +301,8 @@ export function parseTurn(text: string, now: Date): ParsedTurn {
   const removeVillages = [...new Set(villageHits.filter(h => h.removed).map(h => h.name))]
   for (const v of villages) if (!crafts.includes(v.craft) && !removeCrafts.includes(v.craft)) crafts.push(v.craft)
   const unsupported = L.UNSUPPORTED_CRAFT_PHRASES.find(entry => hasPhrase(n, entry.phrases))
+  const offPlatform = readOffPlatformVillage(text, n, villages.length > 0)
+  if (offPlatform?.craft && !crafts.includes(offPlatform.craft) && !removeCrafts.includes(offPlatform.craft)) crafts.push(offPlatform.craft)
 
   const group = readGroup(n)
   const budget = readBudget(n)
@@ -310,6 +327,7 @@ export function parseTurn(text: string, now: Date): ParsedTurn {
     villages: [...new Set(villages.map(v => v.name))],
     removeVillages,
     unsupportedCraft: unsupported?.label,
+    ...(offPlatform ? { offPlatformVillage: offPlatform.name } : {}),
     groupSize: group.size,
     groupSizeGuessed: group.guessed,
     budget,

@@ -8,8 +8,10 @@ import GuestsInput, { guestsError } from './GuestsInput'
 import './request-v3.css'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
 import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
+import SoonNotice, { SOON_LABEL } from './SoonNotice'
 
-export interface FreeSlotOption { start: string; end: string; label: string }
+/** soon (H28): starts within 24 h; shown locked, cannot be chosen. */
+export interface FreeSlotOption { start: string; end: string; label: string; soon?: boolean }
 export interface RequestExperience { id: string; name: string; /** guests per slot */ max?: number }
 
 /** Longest note the Agency can type; shown as the counter under the field. */
@@ -18,8 +20,9 @@ const Required = () => <span className="v3rq__req" aria-hidden="true">*</span>
 
 const clock = (text: string) => text.match(/\d{2}:\d{2}/g) ?? []
 
-export default function RequestButton({ experiences, date = '', guests = null, slotTime = '', className = 'hab-btn hab-btn--primary', label = 'Gửi yêu cầu đặt chỗ', initialOpen = false, initialSlots }: {
+export default function RequestButton({ experiences, date = '', guests = null, slotTime = '', className = 'hab-btn hab-btn--primary', label = 'Gửi yêu cầu đặt chỗ', initialOpen = false, initialSlots, disabled = false }: {
   experiences: RequestExperience[]; date?: string; guests?: number | null; slotTime?: string; className?: string; label?: string; initialOpen?: boolean
+  /** H28: the chosen day only has slots within 24 h, so the button is locked */ disabled?: boolean
   /** test seam: skip the fetch and start with these free slots */ initialSlots?: FreeSlotOption[]
 }) {
   const hydrated = useHydrated()
@@ -45,7 +48,8 @@ export default function RequestButton({ experiences, date = '', guests = null, s
       .catch(() => { if (!cancelled) setSlots([]) })
     return () => { cancelled = true }
   }, [open, day, experienceId, initialSlots])
-  const chosen = slots?.find(slot => slot.start === slotStart) ?? null
+  const chosen = slots?.find(slot => slot.start === slotStart && !slot.soon) ?? null
+  const hasSoon = (slots ?? []).some(slot => slot.soon)
   const noSlots = Boolean(day) && slots !== null && slots.length === 0
 
   async function submit(event: React.FormEvent) {
@@ -61,8 +65,8 @@ export default function RequestButton({ experiences, date = '', guests = null, s
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Yêu cầu chưa gửi được'); setBusy(false) }
   }
   return <>
-    <button type="button" className={className} onClick={() => setOpen(true)}>{label}</button>
-    {open && <div className="v3rq" role="dialog" aria-modal="true" aria-labelledby="v3rq-t">
+    <button type="button" className={className} onClick={() => setOpen(true)} disabled={disabled || undefined}>{label}</button>
+    {open && !disabled && <div className="v3rq" role="dialog" aria-modal="true" aria-labelledby="v3rq-t">
       <form className="v3rq__box" method="post" onSubmit={submit}>
         <h2 id="v3rq-t" className="v3rq__t">Gửi yêu cầu đặt chỗ</h2>
         <p className="v3rq__cap">Gửi yêu cầu chưa mất phí. Xưởng nhận lời thì giữ chỗ tối đa {HOLD_HOURS} giờ, cần thanh toán trước giờ trải nghiệm {HOLD_CUTOFF_HOURS} giờ.</p>
@@ -74,8 +78,11 @@ export default function RequestButton({ experiences, date = '', guests = null, s
           : <label className="v3rq__f" htmlFor="v3rq-slot"><span>Ca<Required /></span>
             <select id="v3rq-slot" required value={chosen ? chosen.start : ''} onChange={event => setSlotStart(event.target.value)} disabled={slots === null}>
               <option value="">{!day ? 'Chọn ngày trước' : slots === null ? 'Đang tải ca…' : 'Chọn ca'}</option>
-              {(slots ?? []).map(slot => <option key={slot.start} value={slot.start}>{slot.label} {slot.start}–{slot.end}</option>)}
+              {(slots ?? []).map(slot => slot.soon
+                ? <option key={slot.start} value={slot.start} disabled>{`${slot.label} ${slot.start}–${slot.end} ${SOON_LABEL}`}</option>
+                : <option key={slot.start} value={slot.start}>{slot.label} {slot.start}–{slot.end}</option>)}
             </select></label>}
+        {hasSoon && <SoonNotice experienceId={experienceId} />}
         <label className="v3rq__f" htmlFor="v3rq-g"><span>Số khách<Required /></span><GuestsInput id="v3rq-g" value={size} max={max} onChange={setSize} /></label>
         <div className="v3rq__f"><label htmlFor="v3rq-note">Ghi chú (không bắt buộc)</label>
           <textarea id="v3rq-note" aria-describedby="v3rq-note-count" rows={3} maxLength={NOTE_MAX} value={note} onChange={event => setNote(event.target.value)} />

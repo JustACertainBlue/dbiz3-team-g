@@ -203,9 +203,10 @@ describe('H27 agency booking detail (Việc 3)', () => {
     expect(css).toMatch(/\.v3a-name-link:hover\{[^}]*text-decoration:underline/)
     expect(css).toMatch(/\.v3a-name-link:focus-visible\{[^}]*outline/)
   })
-  it('"Nhắn xưởng để đổi ngày hoặc số khách" is a full-width secondary button with a message icon; same ChatOpenButton', () => {
+  it('"Đổi ngày hoặc số khách" (H28 label; aria-label "Nhắn xưởng để đổi ngày hoặc số khách") is a full-width secondary button with a message icon; same ChatOpenButton', () => {
     const page = readFileSync('src/app/agency/[agencyId]/bookings/[bookingId]/page.tsx', 'utf8')
     expect(page).toMatch(/<ChatOpenButton className="v3a-btn v3a-btn--s v3a-btn--block" bookingId=\{booking\.booking_id\} label="Nhắn xưởng để đổi ngày hoặc số khách">/)
+    expect(page).toContain('<span className="v3a-btn__txt">Đổi ngày hoặc số khách</span>')
     expect(page).toMatch(/<MessageCircle[^>]*aria-hidden="true"/)
     expect(page).toContain('experienceId={booking.experience_id}')
     expect(page).not.toContain('v3a-chat-link')

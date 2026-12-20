@@ -42,7 +42,7 @@ export default async function ProviderExperienceDetail({ params, searchParams }:
     }
   }
   const view = detailView(seed, params.experienceId, viewer, { date, guests }, slotData, paymentsEnabled()) ?? first
-  const slots = date ? slotRows(seed, slotData, view.id, date, guests) : []
+  const slots = date ? slotRows(seed, slotData, view.id, date, guests, Date.now()) : []
   const week = date ? weekNote(seed, view.providerId, date) : ''
   const id = params.providerId
   const base = `/provider/${id}/experiences`

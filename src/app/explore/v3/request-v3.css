@@ -10,3 +10,11 @@
 .v3rq__count{align-self:flex-end;font-size:14px;line-height:20px;font-weight:400;color:#5F6B64}
 .v3rq__err{margin:0;color:#B3261E}
 .v3rq__row{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+/* H28: slots starting within 24 h are locked; notice under the slot list, its button = H27 v3a-btn--s v3a-btn--block. */
+.v3-soon{background:#FFF8E1;border:1px solid #F2D98A;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.v3-soon__t{margin:0;display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:20px;font-weight:400;color:#5C4400}
+.v3-soon__t svg{flex:none;margin-top:1px}
+.v3-soon__btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:0 24px;border:0;border-radius:6px;background:#fff;color:#165235;box-shadow:inset 0 0 0 1.5px #165235;font-size:16px;line-height:24px;font-weight:700;font-family:inherit;cursor:pointer;box-sizing:border-box}
+.v3-soon__btn:hover{background:#F0F8F2}
+.v3-soon__btn:focus-visible{outline:2px solid #165235;outline-offset:2px}
+.v3-soon__btn:disabled{opacity:.6;cursor:wait}

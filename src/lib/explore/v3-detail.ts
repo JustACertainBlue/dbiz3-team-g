@@ -16,7 +16,7 @@ import { experienceAutoFaq } from '../prf/faq-auto'
 import { uniqueImages, type ImageRef } from '../prf/media-urls'
 import { openingHoursText } from './v3-provider'
 
-import { HOLD_CUTOFF_HOURS, HOLD_HOURS } from '../provider/hold-hours'
+import { HOLD_CUTOFF_HOURS, HOLD_HOURS, slotTiming } from '../provider/hold-hours'
 export { HOLD_HOURS }
 const WEEKDAY = ['', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']
 const WEEKDAY_LONG = ['', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật']
@@ -44,19 +44,28 @@ export function cancellationRows(policy: string): CancelRow[] {
   })
 }
 
-export interface SlotRow { id: string; label: string; time: string; minutes: number; fit: string; free: boolean }
-/** Fixed slots of that weekday that are free on the date (experience_slots × availability.ts), earliest first. */
-export function slotRows(seed: ExploreSeed, slotData: CsvRow[], experienceId: string, date: string, guests: number | null): SlotRow[] {
+/** soon (H28, only when slotRows is given `nowMs`): the slot starts within 24 h, so no request can be sent for it. */
+export interface SlotRow { id: string; label: string; time: string; minutes: number; fit: string; free: boolean; soon?: boolean }
+/**
+ * Fixed slots of that weekday that are free on the date (experience_slots × availability.ts), earliest first.
+ * With `nowMs` (H28): slots that have started are left out and slots starting within 24 h get soon = true.
+ */
+export function slotRows(seed: ExploreSeed, slotData: CsvRow[], experienceId: string, date: string, guests: number | null, nowMs?: number): SlotRow[] {
   const experience = seed.experiences.find(row => row.experience_id === experienceId)
   if (!experience || !date) return []
   const weekday = isoWeekday(date)
   const free = calculateAvailability(experience.provider_id, seed.provider_operating_hours ?? [], seed.bookings ?? [], { from: date, to: date }).available_slots
   const max = Number(experience.max_participants)
-  return parseSlots(slotData.filter(row => row.experience_id === experienceId)).filter(slot => slot.weekdays.includes(weekday))
+  const rows = parseSlots(slotData.filter(row => row.experience_id === experienceId)).filter(slot => slot.weekdays.includes(weekday))
     .map((slot, index) => ({ id: `${slot.label}-${index}`, label: slot.label, time: `${slot.start} – ${slot.end}`, minutes: Number(experience.duration_minutes),
       fit: !guests ? '' : guests <= max ? `Vừa cho đoàn ${guests} khách trong một ca` : `Đoàn ${guests} khách cần chia thành nhiều ca`,
       free: free.some(range => range.start_at.slice(11, 16) <= slot.start && range.end_at.slice(11, 16) >= slot.end) }))
     .filter(slot => slot.free)
+  if (nowMs === undefined) return rows
+  return rows.flatMap(row => {
+    const timing = slotTiming(nowMs, Date.parse(`${date}T${row.time.slice(0, 5)}:00+07:00`))
+    return timing === 'started' ? [] : [{ ...row, soon: timing === 'soon' }]
+  })
 }
 
 /** "Thứ Tư đã có đoàn giữ chỗ, Thứ Năm đã kín lịch. Xưởng nghỉ Thứ Bảy và Chủ nhật." for the week of the date. */

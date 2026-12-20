@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Public discovery screen for Guests. Shows only basic publicly available Village/Experience information. Price and contact details are hidden; public capacity and availability summary remain visible. Search and restricted actions redirect to Login.
+Public discovery screen for Guests. Shows only basic publicly available Village/Experience information. The starting price per guest is visible; the group price and contact details are hidden; public capacity and availability summary remain visible. Search and restricted actions redirect to Login.
 
 The controls and decisions below define the current screen specification.
 
@@ -25,12 +25,11 @@ The controls and decisions below define the current screen specification.
 | # | Element | Type | Content / data source | Required | Validation |
 |---|---|---|---|---|---|
 | 1 | Public Explore | Heading | Public Explore | No | Static screen title |
-| 2 | Analytics consent | Input | `analytics_consent` — F-EXPLORE-05 | No — optional consent | analytics_consent (Boolean; Required for Guest non-essential analytics) |
-| 3 | Public Experience cards and pagination | Read-only panel | F-EXPLORE-01, F-EXPLORE-02, F-EXPLORE-03, F-EXPLORE-04, F-EXPLORE-05 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 4 | Restricted price/contact notice | Read-only panel | F-EXPLORE-01, F-EXPLORE-02, F-EXPLORE-03, F-EXPLORE-04, F-EXPLORE-05 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 5 | Provider detail | Button / navigation | Public fields only | No | Enabled only when the linked permission/validation guard succeeds |
-| 6 | Experience detail | Button / navigation | Public fields only | No | Enabled only when the linked permission/validation guard succeeds |
-| 7 | Login | Button / navigation | Restricted actions require login; AI navigation is hidden | No | Enabled only when the linked permission/validation guard succeeds |
+| 2 | Public Experience cards and pagination | Read-only panel | F-EXPLORE-01, F-EXPLORE-02, F-EXPLORE-03, F-EXPLORE-04, F-EXPLORE-05 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 3 | Search bar, filters and login notice for group price/contact | Read-only panel | F-EXPLORE-01, F-EXPLORE-02, F-EXPLORE-03, F-EXPLORE-04, F-EXPLORE-05 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 4 | Provider detail | Button / navigation | Public fields only | No | Enabled only when the linked permission/validation guard succeeds |
+| 5 | Experience detail | Button / navigation | Public fields only | No | Enabled only when the linked permission/validation guard succeeds |
+| 6 | Login | Button / navigation | Restricted actions and the AI block lead to login | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States
 
@@ -48,9 +47,9 @@ The controls and decisions below define the current screen specification.
 |---|---|---|---|---|
 | 1 | Provider detail | Select | Public fields only | DSC123 |
 | 2 | Experience detail | Select | Public fields only | DSC124 |
-| 3 | Login | Select | Restricted actions require login; AI navigation is hidden | AUT009 |
+| 3 | Login | Select | Restricted actions and the AI block lead to login | AUT009 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 
@@ -58,8 +57,8 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | No AI feature/navigation for Guest. Guest sees public capacity and public availability summary; pricing/contact/other Agency booking data remain restricted. | Function List and shared consistency contract |
-| SR-004 | Analytics consent is optional and starts false. Accept/refuse does not block browsing; only consented anonymous non-essential analytics may be recorded; no Guest personalization. | Function List and shared consistency contract |
+| SR-003 | The AI block is a link to Login; a Guest never calls AI. Guest sees public capacity and public availability summary; the starting price per guest is visible; the group price, contact and other Agency booking data remain restricted. | Function List and shared consistency contract |
+| SR-004 | No consent box: no non-essential Guest analytics are recorded and there is no Guest personalization. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 

@@ -1,5 +1,5 @@
 import { ExploreRuntime } from './runtime'
-import { loadExploreRuntime } from './seed-repository'
+import { loadExploreRuntime, type ExploreLoadOptions } from './seed-repository'
 import { demoRepository } from '../db/application-store'
 import { INSERT_ONLY, isUuid, type TableScope } from '../db/scope'
 import type { DemoRow } from '../demo/types'
@@ -37,8 +37,20 @@ class PersistentExploreRuntime {
   async sessionFor(id:string){return this.read().sessionFor(id)}
   async eventsFor(id:string){return this.read().eventsFor(id)}
   async resultsFor(id:string){return this.read().resultsFor(id)}
+  /** Learning loop: re-ranks when the agency's weights changed since the last snapshot (writes only then). */
+  async currentResultsFor(id:string){
+    const engine=this.read(),last=engine.sessionFor(id)?.ranked_results.at(-1)?.results
+    const now=engine.currentResultsFor(id)
+    return now===last?now:this.write({sessionId:id},fresh=>fresh.currentResultsFor(id))
+  }
   async startSession(viewer:Viewer,consent:boolean){return (await this.write({agencyId:(viewer as {agencyId?:string}).agencyId},engine=>engine.startSession(viewer,consent)))}
   async recordEvent(id:string,input:Parameters<ExploreRuntime['recordEvent']>[1]){return (await this.write({sessionId:id},engine=>engine.recordEvent(id,input)))}
 }
-// Pass the snapshot a page already loaded with loadExploreRuntime({ sessions: true }) to avoid reading it twice.
-export async function demoRuntime(seed?:ExploreSeed){return new PersistentExploreRuntime(seed??await loadExploreRuntime({sessions:true}))}
+// Pass the snapshot a page already loaded with loadExploreRuntime({ exploreSession }) to avoid reading it twice, or the
+// session id the runtime will be asked about (egress round 4: no other session is loaded).
+export async function demoRuntime(source:ExploreSeed|ExploreLoadOptions={}){
+  const seed='experiences' in source?source as ExploreSeed:await loadExploreRuntime({...source as ExploreLoadOptions,ranking:true})
+  // The ranking needs the popularity of every tracked session; a snapshot loaded without it would rank silently differently.
+  if('explore_quality' in seed&&seed.explore_quality===undefined)throw new Error('The Explore ranking needs a snapshot loaded with loadExploreRuntime({ ranking: true })')
+  return new PersistentExploreRuntime(seed)
+}

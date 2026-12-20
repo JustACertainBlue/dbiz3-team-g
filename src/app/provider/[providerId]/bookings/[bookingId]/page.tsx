@@ -44,6 +44,17 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
   const policy = policyLine(booking.conditions_snapshot)
   const conditions = (booking.agreed_conditions ?? '').trim()
   const missing = <span className="h9-muted">Chưa cung cấp</span>
+  const refundStatus = booking.refund_status || ''
+  const refundAmount = Number(booking.refund_amount ?? 0)
+  const refundPercent = Number(booking.refund_percentage ?? 0)
+  const paidAmount = booking.status === 'Booked' ? view.price.total : 0
+  const refundLabel = refundStatus === 'pending'
+    ? 'Chờ xưởng xác nhận hoàn tiền'
+    : refundStatus === 'sent'
+      ? 'Xưởng đã xác nhận hoàn tiền — chờ công ty xác nhận đã nhận'
+      : refundStatus === 'received'
+        ? 'Công ty đã xác nhận nhận tiền hoàn lại'
+        : ''
 
   return <main className="h9">
     <AutoRefresh />
@@ -55,7 +66,14 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
         <h1>{view.agencyName}</h1>
         <span className={`h9-badge h9-badge--${statusTone(view.status)}`}>{statusText(view.status)}</span>
       </div>
-      <BookingActionsBar providerId={params.providerId} bookingId={detail.booking_id} actions={detail.actions} status={detail.status} />
+      <BookingActionsBar
+        providerId={params.providerId}
+        bookingId={detail.booking_id}
+        actions={detail.actions}
+        status={detail.status}
+        cancelSummary={{ experienceName: view.experienceName, agencyName: view.agencyName, dateLabel: `${view.dateLong} · ${view.range}`, paidAmount }}
+        refund={{ status: refundStatus, amount: refundAmount, percent: refundPercent }}
+      />
     </div>
 
     <div className={`h9-banner h9-banner--${statusTone(view.status)}`} role="status">
@@ -87,6 +105,11 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
           {money.lines.map(line => <div key={line.label} className="h9-kv"><span>{line.label}</span><span>{line.value}</span></div>)}
           <div className="h9-kv h9-kv--total"><span>Tổng</span><span className="h9-total">{money.total}</span></div>
           <div className="h9-kv"><span>Chính sách huỷ</span><span>{policy || '—'}</span></div>
+          {view.status === 'Cancelled' && refundStatus && refundStatus !== 'none' && refundAmount > 0 && <>
+            <div className="h9-kv"><span>Tỷ lệ hoàn tiền</span><span>{refundPercent}%</span></div>
+            <div className="h9-kv"><span>Số tiền được hoàn lại</span><b>{`${Math.round(refundAmount).toLocaleString('vi-VN')} ₫`}</b></div>
+            {refundLabel && <div className="h9-kv"><span>Trạng thái hoàn tiền</span><span>{refundLabel}</span></div>}
+          </>}
         </section>
 
         <section className="h9-card" aria-labelledby="h9-c3">

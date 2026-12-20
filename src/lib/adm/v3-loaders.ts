@@ -1,13 +1,14 @@
 // Server-side loaders of the admin screens in mockup v3 (38 overview, 41 review list). They read the shared
 // repository and apply the existing scope rules; the pure logic is in v3-overview.ts and v3-review-queue.ts.
 import { demoRepository } from '@/lib/db/application-store'
-import { agencyReviews } from '@/lib/auth/agency-review'
+import { agencyReviewQueueItems } from '@/lib/auth/agency-review'
 import { adminProviderQueue } from '@/lib/prf/provider-review-view'
 import { hanoiDate } from '@/lib/time/hanoi-time'
-import { loadAgencies, loadBookings, loadBookingStatusHistory, loadChatSessions, loadProviders } from '@/lib/db/seed-loader'
+import { loadAgencies, loadProviders } from '@/lib/db/seed-loader'
+import { catalogRows } from '@/lib/explore/seed-repository'
 import { providerReviewState } from '@/lib/prf/provider-review-view'
 import type { SessionContext } from '@/lib/auth/session'
-import { buildOverview } from './v3-overview'
+import { overviewFromTotals } from './v3-overview'
 import { buildReviewQueue, type ProviderQueueRow } from './v3-review-queue'
 
 export type AdminKind = 'HDT' | 'UBND'
@@ -22,44 +23,29 @@ export function adminScope(session: SessionContext): { adminType: AdminKind; vil
 
 export const hanoiToday = () => hanoiDate(new Date())
 
-export function defaultRange(today: string) {
-  let year = Number(today.slice(0, 4)), month = Number(today.slice(5, 7)) - 5
-  if (month < 1) { month += 12; year-- }
-  return { from: `${year}-${String(month).padStart(2, '0')}-01`, to: today }
-}
-
-const validDate = (v: string | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : undefined)
-
-export function resolveRange(today: string, from?: string, to?: string) {
-  const d = defaultRange(today)
-  let f = validDate(from) ?? d.from, t = validDate(to) ?? d.to
-  if (f > t) [f, t] = [t, f]
-  return { from: f, to: t }
-}
-
+// Egress round 6: the numbers come from SQL aggregates (ApplicationStore.adminOverview), not from every booking, chat and
+// status change; workshops and companies come from the catalog read cache. Same result as buildOverview (tests/unit/egress-round6).
 export async function loadOverview(session: SessionContext, from: string, to: string) {
   const scope = adminScope(session)
   if (!scope) throw new Error('FORBIDDEN')
-  const [bookings, chats, agencies, providers, versions, history] = await Promise.all([
-    loadBookings(), loadChatSessions(), loadAgencies(), loadProviders(), demoRepository().all('provider_profile_versions'), loadBookingStatusHistory(),
-  ])
-  const providerRows = await demoRepository().all('provider_profiles')
-  return buildOverview({
-    villageId: scope.villageId, from, to, today: hanoiToday(),
-    providers: providers.map(p => ({
-      provider_id: p.provider_id, business_name: p.business_name, village_id: p.village_id, account_status: p.account_status,
-      review_status: providerReviewState(providerRows.find(r => r.provider_id === p.provider_id) ?? {}, versions).review_status,
-    })),
+  const [agencies, providers, providerRows, versions] = await Promise.all([loadAgencies(), loadProviders(), catalogRows('provider_profiles'), catalogRows('provider_profile_versions')])
+  const scoped = (scope.villageId ? providers.filter(p => p.village_id === scope.villageId) : providers).map(p => ({
+    provider_id: p.provider_id, business_name: p.business_name, village_id: p.village_id, account_status: p.account_status,
+    review_status: providerReviewState(providerRows.find(r => r.provider_id === p.provider_id) ?? {}, versions).review_status,
+  }))
+  const today = hanoiToday()
+  const totals = await demoRepository().adminOverview!({ from, to, today, providerIds: scope.villageId ? scoped.map(p => p.provider_id) : null })
+  return overviewFromTotals({
+    villageId: scope.villageId, from, to, today, providers: scoped, totals,
     agencies: agencies.map(a => ({ agency_id: a.agency_id, company_name: a.company_name, account_status: a.account_status })),
-    bookings, chats, history,
   })
 }
 
 export async function loadReviewQueue(session: SessionContext) {
   const scope = adminScope(session)
   if (!scope) throw new Error('FORBIDDEN')
-  const repo = demoRepository()
-  const [providers, versions, villages] = await Promise.all([repo.all('provider_profiles'), repo.all('provider_profile_versions'), repo.all('villages')])
+  // Egress round 6: catalog tables through the read cache (a write of this process drops it), not read whole each time.
+  const [providers, versions, villages] = await Promise.all([catalogRows('provider_profiles'), catalogRows('provider_profile_versions'), catalogRows('villages')])
   const { rows } = adminProviderQueue(providers, versions, villages, scope.villageId ?? null)
   const workshops: ProviderQueueRow[] = rows.map(r => ({
     provider_id: r.provider_id,
@@ -68,6 +54,6 @@ export async function loadReviewQueue(session: SessionContext) {
     reviewStatus: r.state.review_status,
     submitted: String(r.version?.submitted_at || ''),
   }))
-  const agencies = scope.adminType === 'HDT' ? await agencyReviews(session) : []
+  const agencies = scope.adminType === 'HDT' ? await agencyReviewQueueItems(session) : []
   return { adminType: scope.adminType, rows: buildReviewQueue(scope.adminType, agencies, workshops, new Date().toISOString()) }
 }

@@ -1,3 +1,4 @@
+import { catalogRows } from '@/lib/explore/seed-repository'
 
 
 import { demoRepository } from '@/lib/db/application-store'
@@ -52,7 +53,7 @@ export interface Experience {
 
 
 export async function loadVillages(): Promise<Village[]> {
-  const rows = (await demoRepository().all('villages'))
+  const rows = (await catalogRows('villages'))
 
 
   return rows.map(row => ({
@@ -67,9 +68,9 @@ export async function loadVillages(): Promise<Village[]> {
 
 export async function loadExperiences(): Promise<Experience[]> {
   const repository = demoRepository()
-  const expRows = (await repository.all('experiences'))
-  const providerRows = (await repository.all('provider_profiles'))
-  const providerVersions = (await repository.all('provider_profile_versions'))
+  const expRows = (await catalogRows('experiences'))
+  const providerRows = (await catalogRows('provider_profiles'))
+  const providerVersions = (await catalogRows('provider_profile_versions'))
   const providersMap = new Map(providerRows.map(row => [row.provider_id, row]))
 
   const experiences: Experience[] = []
@@ -211,13 +212,17 @@ export async function loadBookingStatusHistory(): Promise<SeedBookingStatusHisto
   }))
 }
 
-async function userStatuses(): Promise<Map<string, string>> {
-  return new Map((await demoRepository().all('user_accounts')).map(u => [u.user_id, u.account_status]))
+// Egress round 6: two columns of just these accounts (keyed read), not every account row; never cached (lock/unlock shows at once).
+async function userStatuses(userIds: readonly string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(userIds.filter(Boolean))]
+  if (!ids.length) return new Map()
+  return new Map((await demoRepository().select('user_accounts', { where: { user_id: ids }, columns: ['user_id', 'account_status'] })).map(u => [u.user_id, u.account_status]))
 }
 
 export async function loadAgencies(): Promise<SeedAgency[]> {
-  const statuses = (await userStatuses())
-  return (await demoRepository().all('agency_profiles')).map(r => ({
+  const rows = await catalogRows('agency_profiles')
+  const statuses = (await userStatuses(rows.map(r => r.user_id)))
+  return rows.map(r => ({
     agency_id: r.agency_id,
     user_id: r.user_id,
     company_name: r.company_name,
@@ -230,14 +235,15 @@ export async function loadAgencies(): Promise<SeedAgency[]> {
 export async function loadProviders(): Promise<SeedProvider[]> {
   const repository = demoRepository()
   const versionsMap = new Map<string, { business_name: string; craft_type: string }>()
-  for (const v of (await repository.all('provider_profile_versions'))) {
+  for (const v of (await catalogRows('provider_profile_versions'))) {
     if (!versionsMap.has(v.provider_id) || v.version_status === 'Verified') {
       versionsMap.set(v.provider_id, { business_name: v.business_name, craft_type: v.craft_type })
     }
   }
-  const statuses = (await userStatuses())
+  const rows = await catalogRows('provider_profiles')
+  const statuses = (await userStatuses(rows.map(r => r.user_id)))
 
-  return (await repository.all('provider_profiles')).map(r => {
+  return rows.map(r => {
     const ver = versionsMap.get(r.provider_id)
     return {
       provider_id: r.provider_id,
@@ -254,7 +260,7 @@ export async function loadProviders(): Promise<SeedProvider[]> {
 
 // Quote Request → Provider: a Quote Request belongs to the Provider of its Experience (spec-ADM #22).
 export async function loadExperienceProviderMap(): Promise<Map<string, string>> {
-  return new Map((await demoRepository().all('experiences')).map(e => [e.experience_id, e.provider_id]))
+  return new Map((await catalogRows('experiences')).map(e => [e.experience_id, e.provider_id]))
 }
 
 export async function loadQuoteRequests(): Promise<SeedQuoteRequest[]> {

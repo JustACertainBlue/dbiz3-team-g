@@ -1,8 +1,11 @@
 import type { TourContext } from '@/lib/matching/types'
+import type { ReasonJob } from '@/lib/matching/recommendation-service'
 import { findPickupLocationByName } from '@/lib/ai/pickup-locations'
 import { craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
 import type { BudgetScope } from './budget'
+import { AUDIENCES, EXPERIENCE_KINDS, PURPOSES, categoriesForKinds, type Audience, type ExperienceKind, type Purpose } from './intent-profile'
 import { splitSentences } from '@/lib/ai/sentences'
+import { cleanSoft, hasSoft, type SoftPrefs } from './v2/soft'
 
 export interface AitConversationState {
   craft?: string
@@ -35,6 +38,31 @@ export interface AitConversationState {
   }
   radius_km?: number
   shown_experience_ids?: string[]
+  /** Card ids of the last two answers (newest last): only these are skipped by "còn chỗ khác không" (jade 18/12). */
+  shown_turns?: string[][]
+  /** The cards of the latest matching response, in display order, so "the second one" can be resolved. */
+  last_shown_experience_ids?: string[]
+  /** The card the latest turn pointed at ("cái thứ hai", "xưởng đó"), if any. */
+  referenced_experience_id?: string
+  /** Who the trip is for, why, and which activity kinds (see intent-profile.ts). */
+  audience?: Audience
+  purpose?: Purpose
+  experience_types?: ExperienceKind[]
+  experience_types_defaulted?: boolean
+  /** Reasons the page fetches after the cards are shown (one job at a time; a new matching run replaces it). */
+  pending_reason_job?: { id: string; job: ReasonJob }
+  /** Why the latest search found nothing, in plain Vietnamese lines; cleared when cards are shown. */
+  last_no_match_reasons?: string[]
+  /** AI matching v2: villages the customer named (filter by village; their craft is in crafts too). */
+  villages?: string[]
+  /** AI matching v2: the criterion the last reply asked about, so a bare answer ("12", "ok") lands there. */
+  pending_field?: 'craft' | 'group_size' | 'date' | 'budget' | 'origin' | 'confirm_group_size'
+  /** AI matching v2: the group size was inferred ("2 xe 16 chỗ", "gia đình có 2 bé") and is confirmed once. */
+  group_size_guessed?: boolean
+  /** AI matching v2: each criterion's value before its last change, for "quay lại", "như cũ". */
+  previous_values?: { crafts?: string[]; villages?: string[]; group_size?: number; budget_per_person?: number; date?: string; origin?: string; audience?: Audience; ranking?: { nearest?: boolean; cheapest?: boolean } }
+  /** AI matching v2 step 4: soft ideas from vague messages (rank only, never hide). See src/lib/ait/v2/soft.ts. */
+  soft_prefs?: SoftPrefs
   turn_count: number
   slots: Partial<Record<ConversationSlotName, ConversationSlot>>
   turn_history: Array<{ turn: number; slots: Partial<Record<ConversationSlotName, ConversationSlot>> }>
@@ -287,6 +315,51 @@ export function normalizeConversationState(value: unknown): AitConversationState
   state.shown_experience_ids = Array.isArray(raw.shown_experience_ids)
     ? [...new Set(raw.shown_experience_ids.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(-500)
     : []
+  if (Array.isArray(raw.shown_turns)) {
+    const turns = raw.shown_turns
+      .filter((turn): turn is unknown[] => Array.isArray(turn))
+      .map(turn => [...new Set(turn.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(0, 20))
+      .slice(-2)
+    if (turns.some(turn => turn.length > 0)) state.shown_turns = turns
+  }
+  if (Array.isArray(raw.last_shown_experience_ids)) {
+    const ids = [...new Set(raw.last_shown_experience_ids.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(0, 20)
+    if (ids.length > 0) state.last_shown_experience_ids = ids
+  }
+  if (typeof raw.referenced_experience_id === 'string' && raw.referenced_experience_id) state.referenced_experience_id = raw.referenced_experience_id
+  const pending = raw.pending_reason_job as { id?: unknown; job?: { experiences?: unknown; crafts?: unknown; criteria?: unknown; requirements?: unknown } } | undefined
+  if (pending && typeof pending.id === 'string' && pending.job && Array.isArray(pending.job.experiences) && Array.isArray(pending.job.crafts)
+    && Array.isArray(pending.job.criteria) && pending.job.requirements && typeof pending.job.requirements === 'object') {
+    state.pending_reason_job = { id: pending.id, job: pending.job as ReasonJob }
+  }
+  if (Array.isArray(raw.last_no_match_reasons)) {
+    const lines = raw.last_no_match_reasons.filter((line): line is string => typeof line === 'string' && line.trim() !== '').slice(0, 5)
+    if (lines.length > 0) state.last_no_match_reasons = lines
+  }
+  if (Array.isArray(raw.villages)) {
+    const villages = raw.villages.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 10)
+    if (villages.length > 0) state.villages = villages
+  }
+  if (typeof raw.pending_field === 'string' && ['craft', 'group_size', 'date', 'budget', 'origin', 'confirm_group_size'].includes(raw.pending_field)) {
+    state.pending_field = raw.pending_field as AitConversationState['pending_field']
+  }
+  if (raw.group_size_guessed === true) state.group_size_guessed = true
+  if (raw.soft_prefs && typeof raw.soft_prefs === 'object' && !Array.isArray(raw.soft_prefs)) {
+    const soft = cleanSoft(raw.soft_prefs)
+    if (hasSoft(soft)) state.soft_prefs = soft
+  }
+  if (raw.previous_values && typeof raw.previous_values === 'object' && !Array.isArray(raw.previous_values)) {
+    state.previous_values = JSON.parse(JSON.stringify(raw.previous_values)) as AitConversationState['previous_values']
+  }
+  if (typeof raw.audience === 'string' && (AUDIENCES as readonly string[]).includes(raw.audience)) state.audience = raw.audience as Audience
+  if (typeof raw.purpose === 'string' && (PURPOSES as readonly string[]).includes(raw.purpose)) state.purpose = raw.purpose as Purpose
+  if (Array.isArray(raw.experience_types)) {
+    const kinds = [...new Set(raw.experience_types.filter((kind): kind is ExperienceKind => typeof kind === 'string' && (EXPERIENCE_KINDS as readonly string[]).includes(kind)))]
+    if (kinds.length > 0) {
+      state.experience_types = kinds
+      if (raw.experience_types_defaulted === true) state.experience_types_defaulted = true
+    }
+  }
   return state
 }
 
@@ -327,6 +400,8 @@ export function applyConversationState(context: TourContext, state: AitConversat
       ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
     }
   } else delete next.origin_or_route
+  const categories = categoriesForKinds(state.experience_types)
+  if (categories.length > 0) next.experience_types = categories
   return next
 }
 

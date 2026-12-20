@@ -22,25 +22,61 @@ export function loadExploreSeed(root = process.cwd()): ExploreSeed {
 }
 
 // Egress audit: pages used to snapshot 16 tables (including the unbounded explore_sessions / explore_interactions and
-// every password hash) on each render. Now: catalog tables come from a 30 s in-process cache, the live ones
-// (bookings, agencies, accounts) are read fresh, accounts without secrets, and the session tables only on request.
-const CATALOG = ['experiences', 'provider_profiles', 'provider_profile_versions', 'villages', 'profile_media', 'stored_files',
-  'provider_operating_hours', 'experience_discount_rules', 'provider_version_media', 'ranking_parameter_versions'] as const;
-const LIVE = ['agency_profiles', 'agency_preference_profiles', 'bookings'] as const;
-const SESSION = ['explore_interactions', 'explore_sessions'] as const;
+// every password hash) on each render. Round 4 (Supabase Query Performance 19/12: bookings, experiences, explore_sessions
+// and explore_interactions were read whole thousands of times):
+//  - catalog tables, agencies, preference weights and the account names come from the in-process cache (read-cache.ts,
+//    5 min; a write by this process drops the table at once, Render runs one instance);
+//  - bookings are read fresh but narrow: the On hold / Booked rows (the only ones availability looks at), plus, on a workshop
+//    page, that workshop's rows of any status ("Bạn và xưởng này"); light columns only (no conditions_snapshot / agreed_conditions);
+//  - Explore sessions: only the request's own session and its interactions; popularity is summed in SQL (explore_quality).
+export const CATALOG_TABLES = ['experiences', 'provider_profiles', 'provider_profile_versions', 'villages', 'profile_media', 'stored_files',
+  'provider_operating_hours', 'experience_discount_rules', 'provider_version_media', 'ranking_parameter_versions',
+  'agency_profiles', 'agency_preference_profiles'] as const;
 const ACCOUNT_COLUMNS = ['user_id', 'role_code', 'account_status', 'full_name'] as const;
+/** Every bookings column a page snapshot uses (availability, hold banner, "đã đặt cùng xưởng"); never the policy texts. */
+export const SNAPSHOT_BOOKING_COLUMNS = ['booking_id', 'agency_id', 'provider_id', 'experience_id', 'status', 'start_at', 'end_at',
+  'group_size', 'hold_expires_at', 'paid_reported_at', 'created_at', 'updated_at'] as const;
+const BLOCKING_STATUSES = ['On hold', 'Booked'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function loadExploreRuntime(options: { sessions?: boolean } = {}): Promise<ExploreSeed> {
+/** Rows of a catalog table through the in-process cache (read-cache.ts); a write by this process drops it. */
+export async function catalogRows(name: typeof CATALOG_TABLES[number]): Promise<CsvRow[]> {
+  return (await cachedRows(name, () => demoRepository().all(name))) as unknown as CsvRow[];
+}
+
+export interface ExploreLoadOptions {
+  /** The request's Explore session (cookie value): its row and its interactions are loaded; no other session is. */
+  exploreSession?: string;
+  /** Also load this workshop's bookings of every status (workshop page "Bạn và xưởng này": the viewer's own bookings with it).
+   *  Known from the URL, so it adds no round trip after the login (H24). */
+  providerBookings?: string;
+  /** false: the caller has its own bookings rows and needs only the catalog (no bookings read at all). */
+  bookings?: false;
+  /** The Explore ranking will run (demoRuntime): also load the popularity points summed in SQL (explore_quality). */
+  ranking?: boolean;
+}
+
+export async function loadExploreRuntime(options: ExploreLoadOptions = {}): Promise<ExploreSeed> {
   const repository = demoRepository();
-  const read = async (names: readonly string[], load: (name: string) => Promise<CsvRow[]>) =>
-    Object.fromEntries(await Promise.all(names.map(async name => [name, await load(name)] as const)));
-  const [catalog, live, sessions, accounts] = await Promise.all([
-    read(CATALOG, name => cachedRows(name, () => repository.all(name)) as Promise<CsvRow[]>),
-    read(LIVE, name => repository.all(name) as Promise<CsvRow[]>),
-    options.sessions ? read(SESSION, name => repository.all(name) as Promise<CsvRow[]>) : {},
-    repository.project('user_accounts', ACCOUNT_COLUMNS),
+  const columns = SNAPSHOT_BOOKING_COLUMNS;
+  const bookings = async () => {
+    if (options.bookings === false) return [];
+    const providerId = options.providerBookings && UUID.test(options.providerBookings) ? options.providerBookings : '';
+    // One query: (status On hold / Booked) OR (provider_id = the workshop of the page).
+    return repository.select('bookings', { where: providerId ? [{ status: BLOCKING_STATUSES }, { provider_id: providerId }] : { status: BLOCKING_STATUSES }, columns });
+  };
+  const session = options.exploreSession && UUID.test(options.exploreSession) ? options.exploreSession : '';
+  const [catalog, live, quality, explore_sessions, explore_interactions, accounts] = await Promise.all([
+    Promise.all(CATALOG_TABLES.map(async name => [name, await catalogRows(name)] as const)).then(Object.fromEntries),
+    bookings(),
+    // Cached under the table it is summed from, so a new interaction written by this process drops it.
+    options.ranking ? cachedRows('explore_interactions', () => repository.exploreQuality()) : Promise.resolve(undefined),
+    session ? repository.where('explore_sessions', { session_id: session }) : Promise.resolve([]),
+    session ? repository.where('explore_interactions', { session_id: session }) : Promise.resolve([]),
+    // Cached under user_accounts: only these four columns, never password hashes.
+    cachedRows('user_accounts', () => repository.project('user_accounts', ACCOUNT_COLUMNS)),
   ]);
-  return { ...catalog, ...live, ...sessions, user_accounts: accounts } as unknown as ExploreSeed;
+  return { ...catalog, bookings: live, explore_quality: quality, explore_sessions, explore_interactions, user_accounts: accounts } as unknown as ExploreSeed;
 }
 
 /**

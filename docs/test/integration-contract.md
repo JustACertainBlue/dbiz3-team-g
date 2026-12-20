@@ -416,7 +416,7 @@ is refused, another Agency's session / Guest / missing field with no write),
 
 | Field | Type | Required | Source |
 |---|---|---|---|
-| Query `preset` | Enum[Last 7 days, Last 30 days, Last 90 days, Last year, Custom] | optional (default Last 30 days) | ADM FR-004 I/O (spec-ADM.md:198); code `route.ts:26` |
+| Query `preset` | Enum[Last 7 days, Last 30 days, Custom], range at most 31 days | optional (default Last 30 days) | ADM FR-004 I/O (spec-ADM.md, updated 2026-12-19); code `route.ts:26` still accepts Last 90 days and Last year (no screen calls this route) |
 | Query `startDate`, `endDate` | Date | optional (Custom) | spec-ADM.md:198; code `route.ts:27-28` |
 | Query `villageId` | ID | optional (forced for UBND) | ADM FR-005 (spec-ADM.md:199), BR-003 (:212), AC-ADM-SCOPE (:136); code `scope-guard.ts:42-55` |
 | Query `agencyId`, `providerId` | ID list | optional, AND | ADM FR-006 (spec-ADM.md:200), BR-014 (:223), AC-ADM-FILTER (:138); code `route.ts:30-36` |

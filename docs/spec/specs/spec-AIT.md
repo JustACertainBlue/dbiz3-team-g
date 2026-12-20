@@ -9,7 +9,7 @@
 | Date | 28/09/2026 |
 | Status | Revised — pending human approval |
 | Approved by (Client role) | Pending human approval |
-| DBIZ2 source              | Function List rows **F-MATCH-01 .. F-MATCH-16**; Use Case **UC-DIS-05**; Screens **AIT121, EXP017, DSC122, DSC033, COM048** |
+| DBIZ2 source              | Function List rows **F-MATCH-01 .. F-MATCH-12, F-MATCH-14 .. F-MATCH-16**; Use Case **UC-DIS-05**; Screens **AIT121, EXP017, DSC122, DSC033, COM048** |
 
 Shared actor/state/field definitions: [Consistency Contract](../docs/consistency-contract.md). Exact current Function contracts are in §5/5.1. Technical choices and unresolved field-design questions are explicitly separated there.
 
@@ -84,11 +84,11 @@ Shared actor/state/field definitions: [Consistency Contract](../docs/consistency
 | **Actor**                       | **Role in this module**                                                                                                      | **Where it comes from**           |
 |---------------------------------|------------------------------------------------------------------------------------------------------------------------------|-----------------------------------|
 | **Tour Agency**                 | Primary user who enters requirements, receives recommendations, refines them and initiates Quote/Chat                        | F-MATCH-01, 02, 09                |
-| **System / AI Matching Engine** | Analyzes requirements, creates profiles, retrieves/filter/scores candidates, generates recommendations and performs learning | F-MATCH-03 .. 08, 10 .. 16        |
+| **System / AI Matching Engine** | Analyzes requirements, creates profiles, retrieves/filter/scores candidates, generates recommendations and performs learning | F-MATCH-03 .. 08, 10 .. 12, 14 .. 16        |
 | **Guest**                       | Unauthorized actor; cannot access or see the AI Matching interface                                                           | F-MATCH-01 access rule            |
 | **OpenAI API**                  | External AI processing dependency                                                                                            | System Configuration              |
 | **Google Maps API**             | External route/distance calculation dependency                                                                               | F-MATCH-06 / System Configuration |
-| **Chat module**                 | Supplies post-matching interaction signals and receives Quote/Chat handoff                                                   | F-MATCH-11, 13, 14                |
+| **Chat module**                 | Supplies post-matching interaction signals and receives Quote/Chat handoff                                                   | F-MATCH-11, 14                |
 
 **3. User scenarios and acceptance criteria (mandatory)**
 
@@ -157,7 +157,7 @@ The Screen List describes AIT121 as a single chat-based matching screen where re
 | AC ID | Given / When | Expected result |
 |---|---|---|
 | AC-AIT-ORDER | Agency supplies complete critical tour fields | Build current profile before retrieval/ranking; no use of undefined profile. |
-| AC-AIT-FAIL | AI extraction unavailable | Show Temporary AI Failure and Retry; no fabricated rule-based match. |
+| AC-AIT-FAIL | The language model is unavailable or does not answer within 3 s | Values the Agency stated explicitly are still read by the deterministic rule parser and matching proceeds from them; nothing is inferred or invented. Show Temporary AI Failure and Retry, with no recommendation cards, only when the request itself cannot be processed (server or network error). |
 | AC-AIT-CLARIFY | Agency omits group_size | Ask clarification and reanalyze added context before final results. |
 
 **4. Flows (mandatory)**
@@ -166,10 +166,10 @@ The Screen List describes AIT121 as a single chat-based matching screen where re
 
 ```mermaid
 graph TD
-  A["Agency AIT121: requirements"] --> E{"AI available?"}
-  E -->|No| F["Temporary AI Failure / Retry"]
+  A["Agency AIT121: requirements"] --> E{"Request processed?"}
+  E -->|"No: server or network error"| F["Temporary AI Failure / Retry"]
   F --> A
-  E -->|Yes| C{"Critical fields sufficient?"}
+  E -->|"Yes: rules read stated values; model adds quoted values when it answers"| C{"Critical fields sufficient?"}
   C -->|No| Q["Clarify or cancel"]
   Q -->|Additional context| A
   C -->|Yes| P["Build Tour Preference Profile"]
@@ -193,10 +193,14 @@ sequenceDiagram
     Note over Agency,UI: UC-DIS-05#59; authenticated Agency only
     Agency->>UI: Natural-language requirements
     UI->>API: analyzeRequirements (F-MATCH-02/03)
-    API->>AI: Extract tour context and constraints
-    alt AI unavailable
-        API-->>UI: Temporary AI Failure with Retry#59; no fallback matching result
-    else Extraction succeeds
+    API->>API: Rule parser reads stated values (craft, group size, date, budget, pickup, removals)
+    opt Message unclear or states wishes the rules cannot read
+        API->>AI: Read quoted values and soft preferences (Groq and Gemini in parallel, at most 3 s)
+        Note over API,AI: A model value is kept only when quoted from the message#59; on time-out or error the rule result is used
+    end
+    alt Request cannot be processed (server or network error)
+        API-->>UI: Temporary AI Failure with Retry#59; no recommendation cards
+    else Requirements read
         loop Missing critical fields until sufficient input or user cancels
             API-->>UI: Clarification question
             Agency->>UI: Additional context
@@ -241,7 +245,6 @@ sequenceDiagram
 | FR-010 | F-MATCH-10 | Save or update the Agency Preference Profile using preferences identified from the completed AI Matching session. The profile is Agency-specific and may be reused by future AI Matching sessions and personalized Explore ranking. | System | Should |
 | FR-011 | F-MATCH-11 | When Tour Agency selects Request Quote or Chat from a recommendation, system verifies permission through F-AUTH-16. For Request Quote, create a Quote Request record and open the Chat with relevant Experience/Agency context. For direct Chat, open or create the conversation without creating a new Quote Request. Booking is created later by Local Provider through Schedule/Booking. Quote Request uniqueness is enforced per Agency–Experience pair. The first Request Quote creates the Quote Request. Subsequent Request Quote actions for the same Agency and Experience reuse the same Quote Request and do not create duplicates, including after a Booking is created or cancelled.<br><br>Chat sessions are scoped per Agency–Local Provider pair, not per Experience or Quote Request. If an Active Chat already exists between the Agency and the Local Provider, reuse that Chat and append the new Experience/Quote Request context as a message. If no Active Chat exists, create a new Active Chat. Closed Chat sessions are retained as history and are never reopened. | System | Should |
 | FR-012 | F-MATCH-12 | If no matches found (score < threshold), suggest criteria relaxation (extend budget, extend distance, relax dates) or prompt to continue conversation. | System | Must |
-| FR-013 | F-MATCH-13 | Detect the end of an AI-Matching-related interaction window when either: (1) the participant explicitly closes the Chat through F-CHAT-04, or (2) the conversation has been inactive for 30 minutes. Generate a post-matching learning event for subsequent signal processing. | System | Should |
 | FR-014 | F-MATCH-14 | Extract signals from chat: experience interest level, questions asked, follow-up indicators. Signals are used to update the Agency Preference Profile and evaluate recommendation quality; foundational AI model retraining is outside MVP. Tour Agency CANNOT see interaction logs. Signals are extracted from Chat text using the AI semantic classifier and mapped only to the fixed signal taxonomy above. Explicit platform actions such as Request Quote are captured deterministically rather than inferred from text. | System | Should |
 | FR-015 | F-MATCH-15 | Apply historical time decay to Agency preference signals so that newer matching and post-matching interaction signals receive greater influence than older signals. The background process runs periodically and produces reweighted Agency preference signals for future matching and Explore personalization. | System | Should |
 | FR-016 | F-MATCH-16 | Update the Agency Preference Profile using the reweighted signals from F-MATCH-15 and re-rank Explore results for that specific Agency. The update applies only to the individual Agency and does not modify the global Explore ranking for other users. | System | Should |
@@ -262,7 +265,6 @@ sequenceDiagram
 | FR-010 | agency_id (ID; Required)<br>matching_session_id (ID; Required)<br>tour_preference_profile (Object; Required) | As specified per field | agency_preference_profile (Object; Required — persistent Agency-specific preference profile updated from the completed matching session)<br><br>updated_at (DateTime; Required) | Same contract as F-MATCH-10; optional fields are not required. |
 | FR-011 | experience_id (ID; Required)<br>agency_id (ID; Required — from session)<br>action_source (Enum[Request Quote, Chat]; Required)<br>matching_session_id (ID; Optional) | As specified per field | chat_session_id (ID; Required)<br><br>quote_request_id (ID; Optional — Request Quote only; references one persistent Quote Request for the Agency–Experience pair)<br><br>is_new_request (Boolean; Optional — Request Quote only) | Same contract as F-MATCH-11; optional fields are not required. |
 | FR-012 | matching_criteria (Tour Preference Profile; Required)<br>results (Array<Object>; Required — empty or below threshold)<br>score_threshold (Decimal 0–100; Required — default 60) | As specified per field | relaxation_suggestions (Array<Object{criterion: Enum[Budget, Distance, Dates], suggested_value}>; Optional)<br>conversation_prompt (Text; Optional) | Same contract as F-MATCH-12; optional fields are not required. |
-| FR-013 | chat_session_id (ID; Required)<br>last_activity_at (DateTime; Required)<br>agency_id (ID; Required)<br>experience_id (ID; Required)<br>matching_session_id (ID; Required — only matching-linked chats)<br>chat_closed_event (Object{chat_session_id, closed_at}; Optional — from F-CHAT-04) | As specified per field | chat_session_end_event (Object{chat_session_id, ended_at, end_reason: Enum[Chat Closed, Inactive 30 min]}; Required — does not close the Chat) | Same contract as F-MATCH-13; optional fields are not required. |
 | FR-014 | chat_messages (Array<Message>; Required)<br>chat_session_metadata (Object; Required)<br>experience_id (ID; Required)<br>previous_tour_preference_profile (Object; Required) | As specified per field | preference_signals (Array<Object{<br>  signal_type: Enum[<br>    Positive Experience Interest,<br>    Negative Experience Interest,<br>    Price Concern,<br>    Availability Concern,<br>    Capacity Concern,<br>    Route/Distance Concern,<br>    Experience Preference,<br>    Follow-up Intent<br>  ],<br>  value,<br>  confidence_score: Decimal 0–1,<br>  captured_at<br>}>; Required) | Same contract as F-MATCH-14; optional fields are not required. |
 | FR-015 | historical_signals (Array<Object>; Required)<br>recent_matching_signals (Array<Object>; Optional)<br>chat_signals (Array<Object>; Optional)<br>decay_parameters (Object{<br>  model: Enum[Exponential Half-life],<br>  half_life_days: Integer = 30<br>}; Required) | As specified per field | reweighted_signals (Array<Object{signal, weight: Decimal}>; Required)<br>effective_weight = base_weight × 0.5^(age_days / 30) | Same contract as F-MATCH-15; optional fields are not required. |
 | FR-016 | agency_preference_profile (Object; Required)<br>reweighted_signals (Array<Object>; Required) | As specified per field | updated_agency_preference_profile (Object; Required)<br><br>reranked_explore_list (Array<Object{<br>  experience_id: ID,<br>  rank: Integer,<br>  score: Decimal<br>}>; Required — generated immediately for the affected Agency only)<br><br>updated_at (DateTime; Required) | Same contract as F-MATCH-16; optional fields are not required. |
@@ -274,7 +276,7 @@ sequenceDiagram
 | **BR-001**  | AI Tour Matching is available only to authenticated Tour Agencies.                                               | Prevents public/unauthorized use.                                   |
 | **BR-002**  | Guest must not see the AI Matching interface; direct access redirects to Login.                                  | Enforces feature access consistently.                               |
 | **BR-003**  | Only Experiences belonging to eligible Verified Local Providers with a currently published Verified profile version may enter AI Matching candidate retrieval. | Prevents unverified or unpublished Provider content from being recommended. |
-| **BR-004**  | Missing critical requirements must trigger clarification before final matching proceeds.                         | Avoids recommendations based on materially incomplete requirements. |
+| **BR-004**  | Missing critical requirements must trigger a clarification question. Results shown before every critical field is known are computed only from the criteria the Agency stated and are refined as each answer arrives. | Avoids recommendations based on invented requirements while letting the Agency see options from the first message. |
 | **BR-005**  | Hard constraints are evaluated before final scoring/ranking.                                                     | Prevents high-scoring but infeasible recommendations.               |
 | **BR-006**  | Ranking must be based on the Tour Preference Profile and configured matching factors.                            | Keeps recommendations tied to Agency requirements.                  |
 | **BR-007**  | Recommendation explanations must state why an Experience matches the Agency requirements.                        | Provides interpretable results.                                     |
@@ -287,7 +289,7 @@ sequenceDiagram
 | **BR-014**  | F-MATCH-16 personalizes results for the **same Agency**, not the global Explore ranking algorithm.               | Separates per-Agency learning from global Explore optimization.     |
 | **BR-015**  | Tour Agency cannot directly inspect raw internal interaction-signal logs.                                        | Keeps internal learning metadata separate from user-facing data.    |
 | **BR-016**  | A Matching Session is created when an authorized Tour Agency successfully opens the AI Matching interface. | Provides a stable conversation context before the first message. |
-| **BR-017**  | If AI processing is temporarily unavailable or critical requirements remain incomplete, the conversation is preserved and candidate scoring must not proceed from incomplete AI output. | Prevents fabricated or invalid recommendations. |
+| **BR-017**  | If the request cannot be processed, the conversation is preserved and no candidate scoring runs. Scoring uses only values the Agency stated (read by the rule parser) or values the language model quoted word for word from the Agency's message; when the model is unavailable, scoring proceeds from the stated values alone. | Prevents fabricated or invalid recommendations while keeping matching available when free model tiers are slow or down. |
 | **BR-018**  | Quote Request uniqueness is enforced per Agency–Experience pair. The first Request Quote creates the record; subsequent Request Quote actions for the same pair reuse it, including after a Booking is created or cancelled. | Prevents duplicate Quote Requests for the same commercial context. |
 | **BR-019**  | At most one Active Chat exists per Agency–Local Provider pair. Experience and Quote Request references provide context but do not create separate Chat threads; Closed Chats remain history and are not reopened. | Keeps communication continuity across multiple Experiences and Quote Requests. |
 | **BR-020**  | The default no-match threshold is 60/100. | Keeps fallback behavior deterministic. |
@@ -309,14 +311,13 @@ sequenceDiagram
 | **Agency Preference Profile** | agency_id, preference signals/weights, updated_at                               | belongs to one Tour Agency                      |
 | **Quote Request**             | quote_request_id, agency_id, experience_id                                      | initiates Chat; does not create Booking         |
 | **Preference Signal**         | signal_type, value, confidence_score, captured_at                               | belongs to Agency / Matching-linked interaction |
-| **Chat Session End Event**    | chat_session_id, ended_at, end_reason                                           | triggers post-matching signal processing        |
 | **Reweighted Signal**         | preference signal, time-decayed weight using exponential 30-day half-life       | updates Agency Preference Profile               |
 
 **7. Screens involved**
 
 | Screen ID | Screen name | Functions in this module |
 |---|---|---|
-| AIT121 | AI Tour Matching | F-MATCH-01, F-MATCH-02, F-MATCH-03, F-MATCH-04, F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-11, F-MATCH-12, F-MATCH-13, F-MATCH-14, F-MATCH-15, F-MATCH-16 |
+| AIT121 | AI Tour Matching | F-MATCH-01, F-MATCH-02, F-MATCH-03, F-MATCH-04, F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-11, F-MATCH-12, F-MATCH-14, F-MATCH-15, F-MATCH-16 |
 
 **8. Success criteria (mandatory)**
 
@@ -343,13 +344,13 @@ sequenceDiagram
 
 - AI Tour Matching and Explore use the same shared Agency Preference Profile.
 
-- F-MATCH-13–16 are treated as the **post-matching learning loop** within the AI Tour Matching module even though their Function Name currently says Update Explore After Chat with Time Decay.
+- F-MATCH-14–16 are treated as the **post-matching learning loop** within the AI Tour Matching module even though their Function Name currently says Update Explore After Chat with Time Decay.
 
 - F-MATCH-16 changes personalized Explore ranking for one Agency; it does not replace the global Explore Learning Loop.
 
-- The current DBIZ2 Sequence Diagram represents only part of F-MATCH-01–16 and does not fully show Quote/Chat, no-match and post-Chat learning.
+- The current DBIZ2 Sequence Diagram represents only part of F-MATCH-01–12 and 14–16 and does not fully show Quote/Chat, no-match and post-Chat learning.
 
-- Chat itself remains persistent. A 30-minute inactivity boundary or explicit Chat close produces a learning-analysis window end event for signal processing; the F-MATCH-13 event does not itself close the persistent Chat.
+- Chat itself remains persistent; the learning loop never closes a Chat.
 
 ## Clarifications
 
@@ -359,7 +360,7 @@ sequenceDiagram
 - 2026-10-30 #26: Craft preference is matched against the Provider's published `craft_type` enum; no hard-coded village or Experience names.
 - 2026-10-30 #27: Failure shows "Temporary AI Failure — we couldn't process your request right now. Your conversation is saved." + "Retry"; Quote/Chat failure shows "Could not complete the request. Nothing was created." + "Retry"; no fabricated results.
 - 2026-10-30 #28: Guest is redirected to Login; an authenticated non-Agency actor sees an access-restricted page.
-- 2026-10-30 #29: All OQ #4 critical fields are required before matching; none is defaulted.
+- 2026-10-30 #29: All OQ #4 critical fields are required before matching; none is defaulted. Superseded by #39 (2026-12-18).
 - 2026-10-30 #30: Candidates below 60/100 are not shown; if none reaches 60, the no-match response is returned.
 - 2026-10-30 #31: After a successful Request Quote or Chat, the Agency is taken to COM048 with that Chat selected.
 - 2026-10-30 #32: Full craft preference → `craft_type` mapping; Providers with `craft_type` Other match hat/bamboo preferences equally (known limitation).
@@ -368,6 +369,8 @@ sequenceDiagram
 - 2026-11-04 #35: "from X", "near X" or a named Hanoi district/city is a stated origin; a craft village named only as a destination is not.
 - 2026-11-04 #36: After a network error Retry resends the unsent message; after a 503 Retry only re-analyzes (#33).
 - 2026-11-04 #37: Metalwork matches "đúc đồng", "đồ đồng", "metal", "bronze", "đúc"; "đồng" alone (currency) matches no craft.
+- 2026-12-18 #38: The language model is an aid, not a gate. When it is slow or down, explicitly stated values are still read by the rule parser and matching proceeds; Temporary AI Failure is shown only when the request cannot be processed. Decision record: docs/adr/0003-ai-matching-v2-brain.md.
+- 2026-12-18 #39 (replaces #29): Matching runs as soon as the Agency has stated at least one criterion (an Experience preference, a village, group size, date, budget, pickup or audience) or asks to browse. Hard constraints apply only to values the Agency stated; none is defaulted or invented. The same reply asks for the next missing OQ #4 field, one question per turn, in the order Experience preference, group size, date, budget, pickup.
 
 **10. Open questions**
 
@@ -388,12 +391,11 @@ sequenceDiagram
 | 13 | What fields constitute a Quote Request record? | No | BA | Closed | The matching contract requires quote_request_id, agency_id and experience_id as the persistent Quote Request identity/context. Requested date, group size and initial message are not part of the canonical F-MATCH-11 uniqueness rule. |
 | 14 | When should an existing Quote Request be reused rather than creating a new one? | No | BA | Closed | Reuse the same persistent Quote Request for every subsequent Request Quote action involving the same Agency–Experience pair, regardless of date, Booking creation or later Booking cancellation. |
 | 15 | What score threshold defines the no-match condition? | No | AI / BA | Closed | Default threshold: 60/100. |
-| 16 | Does a 30-minute inactivity period truly “end” a persistent Chat, or only close a learning-analysis window? | No | BA / Tech | Closed | It only closes the learning-analysis window; the Chat session itself remains persistent. |
 | 17 | What Chat signal types are extracted and how are they calculated? | No | AI / BA | Closed | Fixed signal taxonomy: Positive Experience Interest, Negative Experience Interest, Price Concern, Availability Concern, Capacity Concern, Route/Distance Concern, Experience Preference, and Follow-up Intent. Chat-text signals are extracted by the AI semantic classifier with confidence scores; explicit platform actions such as Request Quote are captured deterministically rather than inferred from text. |
 | 18 | Is “AI model retraining” actually part of MVP execution, or should the learning loop only update Agency Preference Profiles? | No | Product / AI | Closed | F-MATCH-14 captures signals that may be retained for downstream/future model improvement. The AI Tour Matching MVP itself does not execute foundational model retraining. |
 | 19 | How is decay calculated between/beyond the stated reference points 1h=1.0, 1 week=0.5 and 1 month=0.2? | No | AI | Closed | Use exponential half-life decay with half_life_days = 30: effective_weight = base_weight × 0.5^(age_days / 30). |
 | 20 | Does F-MATCH-16 return a complete reranked Explore list or only an updated preference profile consumed later by F-EXPLORE-10? | No | BA / AI | Closed | It returns the updated Agency Preference Profile and immediately generates a reranked Explore list for that same Agency, together with updated_at. It does not modify the global Explore ranking for other Agencies. |
-| 21 | Should the Sequence Diagram be expanded to explicitly cover F-MATCH-11–16? | No | BA | Closed | No. These are asynchronous background processes. Treat them as system background jobs and document them via text to avoid modifying the main sequence diagram. |
+| 21 | Should the Sequence Diagram be expanded to explicitly cover F-MATCH-11–12 and 14–16? | No | BA | Closed | No. These are asynchronous background processes. Treat them as system background jobs and document them via text to avoid modifying the main sequence diagram. |
 | 22 | The current sequence records Book / Schedule as preference signals, while the final Function List explicitly exposes View Details, Quote and Chat from matching. Should Booking/Schedule remain matching signals? | No | BA | Closed | No. Booking/Schedule are not part of the canonical F-MATCH-14 signal taxonomy in the current Function List. Explicit platform actions such as Request Quote are captured deterministically; Booking/Schedule should not be treated as AIT matching signals unless the Function List is revised. |
 | 23 | FR-012 says "extend budget" but not to what value. Which budget does the Budget relaxation suggestion propose? | No | BA / AI | **Closed** | The lowest `price_per_person` among the candidates that pass every other hard constraint (capacity, date). If no candidate passes even without the budget constraint, no Budget suggestion is returned. A suggestion that would still give no match is never shown (BR-011). Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-10-30. |
 | 24 | FR-012's `criterion` enum is [Budget, Distance, Dates]. What is suggested when capacity (group size) is the reason for no match? | No | BA | **Closed** | The enum is unchanged. The `conversation_prompt` names the failing constraint with the seed-derived figure (for example, the largest group any eligible Experience accepts) and invites the Agency to split or reduce the group. No unrelated fixed Budget value is suggested. Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-10-30. |
@@ -418,5 +420,5 @@ sequenceDiagram
 | **1. Purpose**                 | Schematic design 1.1 / 1.2 | **sheet Schematic1, sections 1.1 System Objectives and 1.2 System Main Functions – AI Tour Matching**                                                                                  |
 | **4.1 Usage flow**             | Usage Flow figure          | **sheet Schematic2, Tour Agency flow: “Choose Discovery Method” → “Input Natural Language” → “Use AI Tour Matching Assistant” → “View Local Provider Detail” → interaction decision** |
 | **4.2 Sequence**               | Sequence Diagram figure    | **sheet Schematic2, Module 3: AI Tour Matching – UC-DIS-05**                                                                                                                          |
-| **5. Functional requirements** | Function List              | **sheet FL&Cost1, F-MATCH-01 .. F-MATCH-16**                                                                                                                                          |
+| **5. Functional requirements** | Function List              | **sheet FL&Cost1, F-MATCH-01 .. F-MATCH-12, F-MATCH-14 .. F-MATCH-16**                                                                                                                                          |
 | **7. Screens**                 | Screen List                | **sheet ST, AIT121, EXP017, DSC122, DSC033, COM048; Request Quote – Action**                                                                                                          |

@@ -3,6 +3,7 @@ import {
   getAgencyPreferenceProfile,
   saveAgencyPreferenceProfile,
   rerankExploreForAgency,
+  publicPreferenceProfile,
 } from '@/lib/preferences/preference-service'
 import { loadExperiences } from '@/lib/db/seed-loader'
 import { sessionContextFromRequest } from '@/lib/auth/session'
@@ -31,7 +32,7 @@ export async function GET(
     const reranked = await rerankExploreForAgency(params.agencyId, experiences)
 
     return NextResponse.json({
-      profile,
+      profile: publicPreferenceProfile(profile),
       reranked_explore: reranked,
     })
   } catch (err: any) {
@@ -57,7 +58,7 @@ export async function POST(
     const reranked = await rerankExploreForAgency(params.agencyId, experiences)
 
     return NextResponse.json({
-      profile,
+      profile: publicPreferenceProfile(profile),
       reranked_explore: reranked,
     }, { status: 200 })
   } catch (err: any) {

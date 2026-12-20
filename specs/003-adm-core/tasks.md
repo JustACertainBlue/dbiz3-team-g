@@ -216,6 +216,21 @@ T067 (docs) → A1 (T043–T044) → A2 (T045–T046) → A4 (T049–T050) → A
 
 ---
 
+## Phase 6: Admin screen layout and 31-day limit (`fix/admin-ui-layout`, PR #401, 2026-12-19)
+
+Follow-up requested by the team after the code of Phases 1–5. These tasks were written down on 2026-12-20, after the work was done, so that every changed file can be traced; details and test evidence are in build log Entry 179.
+
+*Covers: US-1, FR-004 (maximum range 31 days)*
+
+- [X] T068 [US1] Test: in tests/unit/adm-overview-range-limit.test.ts — default last 30 days, at most 31 days with both ends counted, a longer URL range cut to its last 31 days, a longer choice not applied and a red inline message (seen failing first).
+- [X] T069 [US1] Implement the limit in src/lib/adm/overview-range.ts, src/lib/adm/v3-loaders.ts, src/app/admin/_v3/DateRange.tsx and src/app/admin/page.tsx (satisfies T068).
+- [X] T070 [US1] Test: in tests/unit/admin-css-class-collision.test.ts — admin CSS classes do not share names with the login CSS.
+- [X] T071 [US1] Rename the colliding classes and align the cards in src/app/admin/_v3/admin-v3.css, with the screens that use them: src/app/admin/_v3/{DecisionForm,QueueFilters,ReviewList}.tsx, src/app/admin/page.tsx, src/app/admin/users/page.tsx (satisfies T070).
+- [X] T072 [US1] Two-column layout of the dossier and account detail screens: src/app/admin/agencies/[id]/page.tsx, src/app/admin/providers/[id]/page.tsx, src/app/admin/users/[userId]/page.tsx.
+- [X] T073 Update FR-004 in docs/spec/specs/spec-ADM.md (approved by the human) and refresh specs/003-adm-core/spec.md; same limit in docs/spec/docs/function-list.md, docs/spec/screens/screen-spec-ADM079.md and docs/test/integration-contract.md; build log Entry 179.
+
+---
+
 ## Parallel Execution Opportunities
 
 - **Phase 1**: `T002` (types) and `T003` (mock session) can execute in parallel.

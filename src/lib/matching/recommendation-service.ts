@@ -1,10 +1,13 @@
 import { AiServiceUnavailableError, ConversationalAiService } from '@/lib/ai/llm-service'
+import { INTENT_NEEDS, PURPOSE_LABELS, type Audience, type ExperienceKind, type Purpose } from '@/lib/ait/intent-profile'
 import { activityOther, activityTypesOf } from './activity-types'
 import { matchesCraftPreferences } from '@/lib/matching/constraint-engine'
 import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 import { CATALOG_CRAFTS, classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
 import { composeGroundedReason, unconfirmedSentence, validFactIds, type CriterionEntry } from './grounded-reasons'
 import { logger } from '../log'
+import { candidatePrice } from '@/lib/matching/effective-price'
+import { craftLabelVi } from '@/lib/ai/turn-guards'
 
 export interface RecommendationItem {
   experience_id: string
@@ -21,6 +24,16 @@ export interface RecommendationItem {
 export interface RecommendationOutput {
   top_matches: RecommendationItem[]
   additional_suggestions: RecommendationItem[]
+  /** Present when reasons were deferred: everything the reason writer needs, so it can run in a second request. */
+  reason_job?: ReasonJob
+}
+
+/** Input of one reason-writing call (LLM #2). Facts only; no chat text. */
+export interface ReasonJob {
+  crafts: string[]
+  requirements: Record<string, unknown>
+  criteria: CriterionEntry[]
+  experiences: Array<{ experience_id: string; facts: Record<string, unknown> }>
 }
 
 export interface RelaxationSuggestion {
@@ -254,7 +267,7 @@ export function factsFor(item: any): Record<string, unknown> {
     experience_name: item.experience_name ?? item.name,
     craft: item.craft_display ?? item.craft_type,
     capacity: item.max_participants ?? item.max_capacity,
-    price_per_person: item.price_per_person,
+    price_per_person: item.effective_price_per_person ?? item.price_per_person,
     distance_km: item.distance_km,
     duration_minutes: item.duration_minutes,
     schedule: item.availability?.text ?? item.schedule,
@@ -282,6 +295,7 @@ function hasUnsupportedNumbers(reason: string, item: any): boolean {
   const prices = new Set<number>()
   for (const value of [
     facts.price_per_person,
+    facts.base_price_per_person,
     (facts.group_price as Record<string, unknown> | undefined)?.total,
     (facts.group_price as Record<string, unknown> | undefined)?.old,
   ]) {
@@ -321,36 +335,149 @@ function acceptedReason(reason: string, item: any, crafts: string[], usedReasons
   return text
 }
 
-async function generateReasons(items: any[], profile: any): Promise<Map<string, string>> {
+/** Who the trip is for and why (from the conversation), so the reasons answer the original ask. */
+export interface ReasonIntent {
+  audience?: Audience
+  purpose?: Purpose
+  experience_kinds?: ExperienceKind[]
+  /** The group's soft wishes from the conversation (v2 step 4): the reasons answer them first (TC-UI-19, TC-UI-23). */
+  wishes?: { kinds?: string[]; take_home?: boolean; storytelling?: boolean; photo?: boolean; max_minutes?: number; culture?: boolean }
+}
+
+const WISH_LABELS_VI: Record<string, string> = { hands_on: 'khách tự tay làm', sightseeing: 'tham quan xưởng', combo: 'vừa tham quan vừa làm', show: 'xem biểu diễn' }
+
+/** The group's wishes, in words for the writer (never a filter). */
+function wishLines(wishes: ReasonIntent['wishes']): string[] {
+  if (!wishes) return []
+  return [
+    ...(wishes.kinds ?? []).map(kind => WISH_LABELS_VI[kind]).filter(Boolean),
+    ...(wishes.take_home ? ['có sản phẩm mang về'] : []),
+    ...(wishes.storytelling ? ['nghe nghệ nhân kể chuyện nghề'] : []),
+    ...(wishes.photo ? ['có không gian để chụp ảnh'] : []),
+    ...(wishes.culture ? ['thiên về văn hoá làng nghề'] : []),
+    ...(wishes.max_minutes ? [`thời lượng khoảng ${wishes.max_minutes} phút trở xuống`] : []),
+  ]
+}
+
+const CATEGORY_KIND: Record<string, string> = { 'Workshop/Hands-on': 'hands_on', Sightseeing: 'sightseeing', Combo: 'combo', 'Cultural Show': 'show' }
+
+/** What this experience offers for each wish, from its own facts only (category, description, highlights, duration). */
+function wishParts(item: any, wishes: ReasonIntent['wishes']): string[] {
+  if (!wishes) return []
+  const kinds = activityTypesOf(item).map(type => CATEGORY_KIND[type]).filter(Boolean)
+  const text = [item.description, item.name, item.experience_name, ...(Array.isArray(item.highlights) ? item.highlights : []), ...(Array.isArray(item.recommendation_facts?.highlights) ? item.recommendation_facts.highlights : [])]
+    .filter((value): value is string => typeof value === 'string').join(' ').toLowerCase()
+  const parts: string[] = []
+  const wanted = (wishes.kinds ?? []).find(kind => kinds.includes(kind))
+  if (wanted) parts.push(WISH_LABELS_VI[wanted])
+  if (wishes.photo && kinds.some(kind => kind === 'sightseeing' || kind === 'combo')) parts.push('có phần tham quan không gian xưởng, hợp với ý muốn chụp ảnh của đoàn')
+  if (wishes.take_home && text.includes('mang về')) parts.push('có sản phẩm mang về')
+  if (wishes.storytelling && /kể|câu chuyện/.test(text)) parts.push('có phần nghe nghệ nhân kể')
+  const minutes = Number(item.duration_minutes)
+  if (wishes.max_minutes && Number.isFinite(minutes) && minutes > 0 && minutes <= wishes.max_minutes) parts.push(`chỉ ${minutes} phút`)
+  return parts
+}
+
+export function prepareReasonJob(items: any[], profile: any, intent: ReasonIntent = {}): ReasonJob {
+  const crafts = currentCrafts(profile)
+  const audience = intent.audience && intent.audience !== 'general' ? INTENT_NEEDS[intent.audience] : undefined
+  const purpose = intent.purpose ? PURPOSE_LABELS[intent.purpose] : undefined
+  const requirements: Record<string, unknown> = {
+    ...requirementsFor(profile, crafts),
+    ...(audience ? { audience: audience.label_vi, worth_mentioning_for_audience: audience.mention } : {}),
+    ...(purpose ? { purpose: purpose.vi } : {}),
+    ...(intent.experience_kinds?.length ? { wanted_activity: intent.experience_kinds.map(kind => KIND_LABELS_VI[kind]) } : {}),
+    ...(wishLines(intent.wishes).length ? { group_wishes: wishLines(intent.wishes) } : {}),
+  }
+  const criteria: CriterionEntry[] = [
+    ...(typeof requirements.group_size === 'number' ? [{ id: 'group_size', label: `số khách ${requirements.group_size}` }] : []),
+    ...(typeof requirements.budget_per_person === 'number' ? [{ id: 'budget', label: `ngân sách tối đa ${requirements.budget_per_person.toLocaleString('vi-VN')}` }] : []),
+    ...(audience ? [{ id: 'audience', label: `phù hợp ${audience.label_vi}` }] : []),
+  ]
+  return {
+    crafts,
+    requirements,
+    criteria,
+    experiences: items.map(item => ({ experience_id: item.experience_id, facts: factsFor(item) })),
+  }
+}
+
+/**
+ * The reason shown at once, without a model: it ties the card to what the customer asked (craft, budget, group size,
+ * audience), using only this experience's facts. Shown only while no model reason is on the card.
+ */
+export function requirementReason(item: any, profile: any, intent: ReasonIntent = {}): string {
+  const crafts = currentCrafts(profile)
+  const req = requirementsFor(profile, crafts)
+  const parts: string[] = []
+  const craft = classifyCandidateCraft(item)?.toLowerCase()
+  const matched = craft && crafts.includes(craft) ? craft : crafts.find(wanted => matchesCraftPreferences(item, [wanted]))
+  if (matched) parts.push(`Đúng nghề ${craftLabelVi(matched).toLowerCase()} bạn tìm`)
+  parts.push(...wishParts(item, intent.wishes))
+  const price = candidatePrice(item)
+  const budget = typeof req.budget_per_person === 'number' ? req.budget_per_person : undefined
+  if (budget !== undefined && Number.isFinite(price) && price <= budget) {
+    parts.push(`giá ${Math.ceil(price).toLocaleString('vi-VN')} ₫/người, trong ngân sách ${budget.toLocaleString('vi-VN')} ₫`)
+  }
+  const capacity = Number(item.max_participants ?? item.max_capacity)
+  const group = typeof req.group_size === 'number' ? req.group_size : undefined
+  // The head count only when it says something (TC-UI-23: the same "nhận tối đa" line on every card reads like a form):
+  // a group of 15 or more, or nothing else to say yet.
+  if (group !== undefined && Number.isFinite(capacity) && capacity >= group && (group >= 15 || parts.length === 0)) {
+    parts.push(`đủ cho đoàn ${group} người (tối đa ${capacity} khách)`)
+  }
+  const minutes = Number(item.duration_minutes)
+  const audience = intent.audience && intent.audience !== 'general' ? INTENT_NEEDS[intent.audience] : undefined
+  if (audience && audience.mention.includes('duration') && Number.isFinite(minutes) && minutes > 0 && minutes <= 150) {
+    parts.push(`thời lượng ${minutes} phút, vừa sức ${audience.label_vi}`)
+  }
+  if (parts.length === 0) return ''
+  const sentence = parts.join('; ')
+  return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`
+}
+
+const KIND_LABELS_VI: Record<ExperienceKind, string> = { hands_on: 'khách tự tay làm', tour_only: 'tham quan, xem nghệ nhân làm', tasting: 'thưởng thức ẩm thực' }
+
+/** One model reason, kept only when grounded in that experience's facts and checked ('' otherwise). Used by the whole
+ * answer and by the streamed one (one experience at a time). */
+export function reasonFromRaw(job: ReasonJob, experienceId: string, raw: Parameters<typeof composeGroundedReason>[0], usedReasons: Set<string>): string {
+  const experience = job.experiences.find(item => item.experience_id === experienceId)
+  if (!experience) return ''
+  const item = { experience_id: experience.experience_id, recommendation_facts: experience.facts }
+  const composed = composeGroundedReason(raw, validFactIds(experience.experience_id, experience.facts), job.criteria)
+  if (composed.claims.length === 0) return ''
+  const sentence = [composed.claims.join(' '), unconfirmedSentence(composed.unconfirmed)].filter(Boolean).join(' ')
+  return sentence ? acceptedReason(sentence, item, job.crafts, usedReasons) : ''
+}
+
+/** Runs LLM #2 for a prepared job and keeps only grounded, checked sentences. An unavailable model gives no reasons. */
+export async function runReasonJob(job: ReasonJob): Promise<Map<string, string>> {
   const reasons = new Map<string, string>()
-  if (items.length === 0 || !ConversationalAiService.isConfigured()) return reasons
+  if (job.experiences.length === 0 || !ConversationalAiService.isConfigured()) return reasons
 
   try {
-    const crafts = currentCrafts(profile)
-    const requirements = requirementsFor(profile, crafts)
-    const criteria: CriterionEntry[] = [
-      ...(typeof requirements.group_size === 'number' ? [{ id: 'group_size', label: `số khách ${requirements.group_size}` }] : []),
-      ...(typeof requirements.budget_per_person === 'number' ? [{ id: 'budget', label: `ngân sách tối đa ${requirements.budget_per_person.toLocaleString('vi-VN')}` }] : []),
-    ]
     const generated = await ConversationalAiService.generateRecommendationReasons({
-      customer_requirements: requirements,
-      criteria,
-      experiences: items.map(item => ({ experience_id: item.experience_id, facts: factsFor(item) })),
+      customer_requirements: job.requirements,
+      criteria: job.criteria,
+      experiences: job.experiences,
     })
     const usedReasons = new Set<string>()
-    for (const item of items) {
-      const raw = generated[item.experience_id]
+    for (const experience of job.experiences) {
+      const raw = generated[experience.experience_id]
       if (!raw) continue
-      const composed = composeGroundedReason(raw, validFactIds(item.experience_id, factsFor(item)), criteria)
-      if (composed.claims.length === 0) continue
-      const sentence = [composed.claims.join(' '), unconfirmedSentence(composed.unconfirmed)].filter(Boolean).join(' ')
-      if (sentence) reasons.set(item.experience_id, acceptedReason(sentence, item, crafts, usedReasons))
+      const text = reasonFromRaw(job, experience.experience_id, raw, usedReasons)
+      if (text) reasons.set(experience.experience_id, text)
     }
   } catch (error) {
     if (!(error instanceof AiServiceUnavailableError)) throw error
     logger.warn('[AIT] could not generate grounded recommendation reasons; omitting them')
   }
   return reasons
+}
+
+async function generateReasons(items: any[], profile: any, intent?: ReasonIntent): Promise<Map<string, string>> {
+  if (items.length === 0 || !ConversationalAiService.isConfigured()) return new Map()
+  return runReasonJob(prepareReasonJob(items, profile, intent))
 }
 
 export interface RecommendationOptions {
@@ -360,6 +487,10 @@ export interface RecommendationOptions {
   recentCrafts?: string[]
   /** Stable per-session-turn seed for choosing other-craft suggestions. */
   suggestionSeed?: string
+  /** Return the cards without reasons plus a reason_job, so the page can show cards first and fetch reasons after. */
+  deferReasons?: boolean
+  /** Audience / purpose / activity kind from the conversation, for the reasons. */
+  intent?: ReasonIntent
 }
 
 export async function buildRecommendations(
@@ -396,7 +527,9 @@ export async function buildRecommendations(
     additionalFinal = [...sameCraftAdditional, ...others]
   }
 
-  const reasons = await generateReasons([...topMatchesRaw, ...sameCraftAdditional], profile)
+  const reasonItems = [...topMatchesRaw, ...sameCraftAdditional]
+  const reasonJob = options.deferReasons ? prepareReasonJob(reasonItems, profile, options.intent) : undefined
+  const reasons = options.deferReasons ? new Map<string, string>() : await generateReasons(reasonItems, profile, options.intent)
   const formatItem = (item: any, index: number, offset: number): RecommendationItem => ({
     experience_id: item.experience_id,
     provider_id: item.provider_id,
@@ -414,6 +547,7 @@ export async function buildRecommendations(
   return {
     top_matches,
     additional_suggestions,
+    ...(reasonJob && reasonJob.experiences.length > 0 ? { reason_job: reasonJob } : {}),
   }
 }
 
@@ -428,7 +562,7 @@ export async function buildRelaxationSuggestions(
 ): Promise<RelaxationOutput> {
   const suggestions: RelaxationSuggestion[] = []
   const budget = criteria?.max_budget_per_person
-  const prices = applyScoreThreshold(candidates || []).map(c => Number(c.price_per_person)).filter(price => Number.isFinite(price))
+  const prices = applyScoreThreshold(candidates || []).map(c => Math.ceil(candidatePrice(c))).filter(price => Number.isFinite(price))
   const cheapest = prices.length > 0 ? Math.min(...prices) : undefined
 
   if (budget !== undefined && cheapest !== undefined && cheapest > budget) {
@@ -438,22 +572,28 @@ export async function buildRelaxationSuggestions(
     })
   }
 
-  suggestions.push({
-    criterion: 'Distance',
-    suggested_value: 'Expand radius by 15km to include outer craft villages',
-  })
-
-  suggestions.push({
-    criterion: 'Dates',
-    suggested_value: 'Consider flexible dates (+/- 2 days)',
-  })
-
   const groupSize = criteria?.group_size
   const largest = options.largest_group_size
+  // Only criteria the Agency set can be loosened, and none when the group size is what blocks (#23, #24, TC-UI-20).
+  const capacityBlocks = groupSize !== undefined && largest !== undefined && groupSize > largest
+  const hasOrigin = Boolean(criteria?.origin?.origin_address || criteria?.origin_or_route?.origin_address || criteria?.origin?.lat !== undefined)
+  const hasDate = Boolean(criteria?.target_date_or_range?.start_date)
+  if (!capacityBlocks && hasOrigin) {
+    suggestions.push({
+      criterion: 'Distance',
+      suggested_value: 'Expand radius by 15km to include outer craft villages',
+    })
+  }
+  if (!capacityBlocks && hasDate) {
+    suggestions.push({
+      criterion: 'Dates',
+      suggested_value: 'Consider flexible dates (+/- 2 days)',
+    })
+  }
   const en = options.language === 'English'
   let conversation_prompt = en
-    ? 'No experience reaches the 60/100 match threshold. You can loosen the budget or travel distance, or change the group size to see more options.'
-    : 'Chưa có trải nghiệm nào đạt đủ tiêu chí trên 60/100. Bạn có thể nới ngân sách hoặc khoảng cách di chuyển, hoặc đổi số khách để xem thêm lựa chọn.'
+    ? 'No verified workshop fits all of these requirements yet. You can loosen the budget, the date or the travel distance, or change the group size to see more options.'
+    : 'Chưa có xưởng nào đáp ứng đủ các yêu cầu này. Bạn có thể nới ngân sách, đổi ngày, mở rộng khoảng cách hoặc đổi số khách để xem thêm lựa chọn.'
   if (groupSize !== undefined && largest !== undefined && groupSize > largest) {
     conversation_prompt = en
       ? `No experience takes a group of ${groupSize}: the largest group a matching experience accepts is ${largest}. You can split the group or reduce the number of guests.`

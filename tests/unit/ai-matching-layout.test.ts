@@ -96,11 +96,12 @@ describe('assistant turn layout', () => {
     expect(page).toContain('setPendingScrollMessageId(null)')
   })
 
-  it('keeps auto-scroll out of assistant updates and tracks results visibility for a jump action', () => {
-    expect(page).toContain('resultsOutsideViewport')
-    expect(page).toContain('resultsAnchorRef')
-    expect(page).toContain('Xem kết quả')
-    expect(page).toContain('jumpToResults')
+  it('keeps assistant updates in the conversation without a jump-to-results action', () => {
+    expect(page).not.toContain('resultsOutsideViewport')
+    expect(page).not.toContain('resultsAnchorRef')
+    expect(page).not.toContain('Xem kết quả')
+    expect(page).not.toContain('jumpToResults')
+    expect(page).toMatch(/messages\.map\([\s\S]*msg\.recommendations/)
     expect(page).toContain('aim__scroll-spacer')
   })
 
@@ -133,5 +134,27 @@ describe('assistant turn layout', () => {
     expect(mobile).toMatch(/\.aim__card-action:last-child\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*2/)
     expect(mobile).toMatch(/\.aim__card-action\s*\{[^}]*min-height:\s*40px/)
     expect(mobile).toMatch(/\.aim__card-price\s*\{[^}]*flex-direction:\s*column/)
+  })
+})
+
+describe('reply, cards, suggestions, question: shown together in reading order (jade 18/12)', () => {
+  it('the reply is typed out as it is written, then the cards; a late written reply never replaces the one being read', () => {
+    const src = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
+    expect(src).not.toContain('const introId = intro ? addAssistant({ text: intro }) : undefined')
+    // jade 18/12 "stream thật": the reply sentences are typed as they arrive; the cards come after the reply; each
+    // card's reason is filled as it arrives; a late first sentence leaves the short reply in place.
+    expect(src).toContain("fetch('/api/ait/matching/reasons/stream'")
+    expect(src).toContain('FIRST_SENTENCE_WAIT_MS')
+    const branch = src.slice(src.indexOf('const finishIntro = (written: boolean)'), src.indexOf('// No candidate reaches the constraints'))
+    expect(branch.indexOf("if (!written && introState === 'waiting') say(lead)")).toBeGreaterThan(0)
+    expect(branch.indexOf('recommendations: withArrivedReasons(topMatches, arrived)')).toBeGreaterThan(branch.indexOf('say([afterLead, ...notices]'))
+    expect(branch).toContain("event.type === 'intro' && introState !== 'done'")
+    expect(branch).toContain("requestReasons(id, jobId, undefined, undefined, 'reasons')")
+    // Order inside one answer: text, cards, "Gợi ý thêm", then the question.
+    const view = src.slice(src.indexOf('<p>{msg.text}</p>'))
+    const at = (needle: string) => view.indexOf(needle)
+    expect(at('id="recommendations-container"')).toBeGreaterThan(0)
+    expect(at('aria-label="Gợi ý thêm"')).toBeGreaterThan(at('id="recommendations-container"'))
+    expect(at('aim__followup-text')).toBeGreaterThan(at('aria-label="Gợi ý thêm"'))
   })
 })

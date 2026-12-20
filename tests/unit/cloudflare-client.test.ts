@@ -65,6 +65,24 @@ describe('Cloudflare AI model selection', () => {
     ])
   })
 
+  it('exposes neuron usage from the successful Workers AI response for measured runs', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      result: { response: 'ok' },
+      usage: { neurons: 37 },
+    }), { status: 200 })))
+    const client = new CloudflareAiClient({
+      accountId: 'account',
+      apiToken: 'token',
+      primaryModel: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      fallbackModels: [],
+    })
+
+    await expect(client.runChat([{ role: 'user', content: 'hello' }])).resolves.toMatchObject({
+      success: true,
+      usage: { neurons: 37 },
+    })
+  })
+
   it('stops trying Workers AI models after a 503 so the service can use OpenRouter', async () => {
     vi.stubEnv('CLOUDFLARE_AI_MODEL', '@cf/meta/llama-3.3-70b-instruct-fp8-fast')
     vi.stubEnv('CLOUDFLARE_AI_FALLBACK_MODELS', '@cf/zai-org/glm-4.7-flash')

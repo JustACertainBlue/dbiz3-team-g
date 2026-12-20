@@ -26,7 +26,6 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__date { margin: 8px 0 0; font: 400 15px/22px var(--font-body); color: var(--c-warn); }
 .aim__list { margin: 10px 0 0; padding-left: 20px; font: 400 15px/22px var(--font-body); color: var(--c-text-2); }
 .aim__cards { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.aim__craft-group { margin: 12px 0 0; color: var(--c-primary-dark); font: 700 15px/22px var(--font-body); }
 .aim__score { flex: none; padding: 3px 8px; border-radius: 4px; background: var(--c-surface-green); color: var(--c-success); font: 700 14px/20px var(--font-body); white-space: nowrap; }
 .aim__rank { font: 700 14px/20px var(--font-body); color: var(--c-accent); }
 .aim__why { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 12px; background: var(--c-surface-green); border-radius: 6px; font: 400 15px/22px var(--font-body); color: var(--c-primary-dark); }
@@ -58,6 +57,10 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__comp textarea::placeholder { color: #7A857F; }
 .aim__comp:focus-within { box-shadow: 0 4px 18px rgba(15,61,42,.08), inset 0 0 0 2px var(--c-primary); }
 .aim__send { position: absolute; right: 16px; bottom: 12px; width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--c-primary); color: var(--c-white); display: grid; place-items: center; cursor: pointer; }
+/* "Go to the latest message": centred, 6px above the input. */
+.aim__to-end { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); width: 36px; height: 36px; border-radius: 999px; border: 1px solid #D8D3C4; background: var(--c-white); color: var(--c-text); display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 12px rgba(15,61,42,.12); z-index: 3; }
+.aim__to-end svg { width: 18px; height: 18px; }
+.aim__to-end:focus-visible { outline: 3px solid var(--c-primary-dark); outline-offset: 2px; }
 .aim__send:disabled { background: var(--c-disabled); cursor: not-allowed; }
 .aim__send svg { width: 20px; height: 20px; }
 .aim__note { margin: 6px 0 0; text-align: center; font: 400 13px/18px var(--font-body); color: var(--c-muted); }
@@ -65,9 +68,6 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__guest h2 { margin: 0 0 12px; font: 700 24px/32px var(--font-body); color: var(--c-primary-dark); }
 .aim__guest p { margin: 0 auto 20px; max-width: 460px; font: 400 16px/24px var(--font-body); color: var(--c-text-3); }
 .aim__topin { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.aim__result-jump { min-height: 36px; margin-left: auto; padding: 0 12px; font-size: 13px; }
-.aim__sub { font: 700 14px/20px var(--font-body); color: var(--c-muted); }
-.aim__chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; background: var(--c-surface-green); border: 1px solid #B5DDC1; color: var(--c-primary); font: 600 14px/20px var(--font-body); }
 
 .aim__empty { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 28px; padding-top: 40px; padding-bottom: 24px; min-height: 0; overflow-y: auto; }
 .aim__hello { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; font: 700 34px/42px var(--font-body); color: var(--c-primary-dark); text-align: center; }

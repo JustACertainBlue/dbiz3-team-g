@@ -61,6 +61,10 @@
 .v3-sv select { cursor: pointer; }
 .v3-seg:focus-within { box-shadow: inset 0 0 0 2px var(--c-primary); }
 .v3-seg--err, .v3-seg--err:focus-within { box-shadow: inset 0 0 0 2px var(--c-error); }
+/* Guest and Agency search bars give the complete date segment its own readable column. */
+.v3-sbar .v3-seg:has([data-date-display]) { flex: 1.2 1 270px; }
+.v3-sbar .v3-seg:has([data-date-display]) .v3-sv { min-width: 0; }
+.v3-sbar .v3-seg:has([data-date-display]) .hab-date-input { flex: 1; min-width: 0; }
 .v3-sbtn { flex: 0 0 auto; min-width: 150px; min-height: 68px; padding: 0 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: var(--c-primary); color: var(--c-white); font: 700 20px/1 var(--font-body); cursor: pointer; }
 .v3-sbtn:hover { background: var(--c-primary-dark); }
 .v3-sbtn:focus-visible { outline: 3px solid var(--c-primary-dark); outline-offset: 2px; }

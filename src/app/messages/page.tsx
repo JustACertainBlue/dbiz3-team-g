@@ -14,7 +14,7 @@ import { avatarIds, isTextBubble, senderLabelIds } from './message-view'
 import { CalendarDays, Check, ChevronLeft, Clock, CreditCard, MessageSquare, Pencil, Plus, Search, Star, Timer, X } from 'lucide-react'
 import IconButton from '@/app/ui-v3/IconButton'
 import { hanoiClock } from '@/lib/time/hanoi-time'
-import { chatActions, filterChats, groupByDay, initials, listPreview, listTime, mergeLatestPage } from './chat-view'
+import { chatActions, filterChats, groupByDay, initials, listPreview, listTime, mergeChatChanges, mergeLatestPage, mergeUpdates, pollKind } from './chat-view'
 import { parseBookingRequest } from '@/lib/booking/request-card'
 import { eventCardActions, eventCardView, parseBookingEvent, requestCardActions, requestCardView, type BookingState, type CardAction, type CardTone } from '@/lib/booking/booking-event-card'
 import { usePolling } from '@/lib/client/use-polling'
@@ -70,6 +70,12 @@ function MessagesContent() {
   // Phones show the list or one thread (Figma 360); desktop shows both.
   const [threadOpen, setThreadOpen] = useState(Boolean(requestedId))
   const logRef = useRef<HTMLDivElement>(null)
+  // Egress round 5: cursors the server returned (never the browser clock) and the poll counter of the safety net.
+  const listCursor = useRef('')
+  const threadCursor = useRef<{ chatId: string; cursor: string } | null>(null)
+  const pollState = useRef<{ count: number; at: number } | null>(null)
+  const chatsNow = useRef(chats); chatsNow.current = chats
+  const historyNow = useRef(history); historyNow.current = history
   const lastMessageId = history?.message_history[history.message_history.length - 1]?.message_id
   // Open a thread at its newest message; loading older messages does not move the view.
   useEffect(() => { const log = logRef.current; if (log) log.scrollTop = log.scrollHeight }, [history?.chat_session_id, lastMessageId])
@@ -86,6 +92,7 @@ function MessagesContent() {
       return
     }
     setChats(body.data.chat_list)
+    listCursor.current = body.data.poll_cursor ?? ''
     setSelectedId(current => current || requestedId || body.data.chat_list[0]?.chat_session_id || '')
   }, [requestedId])
 
@@ -99,6 +106,7 @@ function MessagesContent() {
       return setError(body.error?.message || 'Không thể tải lịch sử hội thoại')
     }
     setHistory(body.data)
+    threadCursor.current = body.data.poll_cursor ? { chatId, cursor: body.data.poll_cursor } : null
     setChats(list => list.map(chat => chat.chat_session_id === chatId ? { ...chat, unread_count: 0 } : chat))
   }, [])
 
@@ -114,14 +122,46 @@ function MessagesContent() {
 
   // #158 (spec-IAC FR-002): every 15 s while the tab is visible, refresh the list (previews, unread)
   // and append new messages of the open Chat; older messages the user loaded stay.
-  usePolling(async () => {
-    await loadList()
-    if (!selectedId) return
-    const response = await fetch(`/api/iac/chats/${encodeURIComponent(selectedId)}/messages`, { cache: 'no-store' })
+  // Egress round 5: a poll asks only for what changed since the server's cursors; the first poll, every 20th one and the
+  // one after the tab comes back reload in full as before (pollKind), and so does any answer the client cannot merge.
+  const fullLatestPage = useCallback(async (chatId: string) => {
+    const response = await fetch(`/api/iac/chats/${encodeURIComponent(chatId)}/messages`, { cache: 'no-store' })
     if (!response.ok) return
-    const latest: History = (await response.json()).data
+    const latest: History & { poll_cursor?: string } = (await response.json()).data
+    threadCursor.current = latest.poll_cursor ? { chatId, cursor: latest.poll_cursor } : null
     setHistory(current => current?.chat_session_id === latest.chat_session_id ? mergeLatestPage(current, latest) : current)
     setChats(list => list.map(chat => chat.chat_session_id === latest.chat_session_id ? { ...chat, unread_count: 0 } : chat))
+  }, [])
+  usePolling(async () => {
+    const plan = pollKind(pollState.current, Date.now())
+    pollState.current = plan.next
+    if (plan.kind === 'full' || !listCursor.current) {
+      await loadList()
+      if (selectedId) await fullLatestPage(selectedId)
+      return
+    }
+    const [sessionContext, listResponse] = await Promise.all([
+      readSessionContext(),
+      fetch(`/api/iac/chats?since=${encodeURIComponent(listCursor.current)}`, { cache: 'no-store' }),
+    ])
+    setSession(sessionContext)
+    if (listResponse.ok) {
+      const changes = (await listResponse.json()).data
+      if (mergeChatChanges(chatsNow.current, changes)) {
+        setChats(list => mergeChatChanges(list, changes) ?? list)
+        listCursor.current = changes.poll_cursor
+      } else await loadList()
+    } else await loadList()
+    if (!selectedId) return
+    const known = threadCursor.current
+    if (!known || known.chatId !== selectedId) return fullLatestPage(selectedId)
+    const response = await fetch(`/api/iac/chats/${encodeURIComponent(selectedId)}/messages?after_cursor=${encodeURIComponent(known.cursor)}`, { cache: 'no-store' })
+    if (!response.ok) return
+    const updates = (await response.json()).data
+    if (!mergeUpdates(historyNow.current, updates)) return fullLatestPage(selectedId)
+    setHistory(current => mergeUpdates(current, updates) ?? current)
+    threadCursor.current = { chatId: selectedId, cursor: updates.poll_cursor }
+    setChats(list => list.map(chat => chat.chat_session_id === selectedId ? { ...chat, unread_count: 0 } : chat))
   })
 
   async function loadOlder() {
@@ -243,10 +283,10 @@ function MessagesContent() {
             <p className="ch9-day__label">{group.label}</p>
             {group.items.map(message => {
               const time = hanoiClock(message.sent_at)
-              // H19 B: automatic booking card, wording of this reader's role; buttons follow the booking's CURRENT state.
+              // H19 B: automatic booking card, wording of this reader's role; buttons (and, H27, the hold line while On hold) follow the booking's CURRENT state.
               const event = message.message_kind === 'Booking Update' ? parseBookingEvent(message.text) : null
               if (event) {
-                const view = eventCardView(event, viewer)
+                const view = eventCardView(event, viewer, message.booking_state)
                 const Icon = TONE_ICON[view.tone]
                 return <div key={message.message_id} className={`ch9-cardrow ch9-cardrow--${view.side}`}>
                   <span className="ch9-card__tag"><Clock size={12} aria-hidden="true" />{view.label}</span>

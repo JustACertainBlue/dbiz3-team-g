@@ -60,10 +60,12 @@ describe('screen 22 user-driven chat scrolling', () => {
     expect(page).not.toContain('requestAnimationFrame')
   })
 
-  it('offers a jump-to-results action and keeps a viewport-relative end spacer', () => {
+  it('renders results in the conversation without a jump action and keeps the end spacer', () => {
     const page = readFileSync('src/app/ai-matching/page.tsx', 'utf8')
     const css = readFileSync('src/app/ai-matching/ai-matching.css', 'utf8')
-    expect(page).toContain('Xem kết quả')
+    expect(page).not.toContain('Xem kết quả')
+    expect(page).not.toContain('resultsOutsideViewport')
+    expect(page).toMatch(/messages\.map\([\s\S]*msg\.recommendations/)
     expect(page).toContain('aim__scroll-spacer')
     expect(css).toMatch(/\.aim__scroll-spacer\s*\{[^}]*min-height:\s*min\(18dvh,\s*180px\)/)
   })

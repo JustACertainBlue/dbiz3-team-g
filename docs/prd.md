@@ -41,22 +41,20 @@ The product addresses this by maintaining a verified Provider and Experience cat
 | Public and authenticated Explore | Browse verified Experience cards and view Experience/Provider details | `F-EXPLORE-01` to `F-EXPLORE-03` | [EXP](spec/specs/spec-EXP.md) |
 | Schedule and Booking | Public Provider schedule; Agency private schedule; Provider creates/updates Booking; lifecycle is On hold, Booked, Completed or Cancelled; calculated availability and schedule synchronization | `F-SCHED-01` to `F-SCHED-10` | [BKG](spec/specs/spec-BKG.md) |
 | Core In-app Chat | Agency/Provider open a contextual chat, exchange text messages and view their own history | `F-CHAT-01` to `F-CHAT-03` | [IAC](spec/specs/spec-IAC.md) |
-| Admin monitoring | HDT/UBND dashboard, scoped metrics, village filter and Agency/Provider/Booking metrics | `F-ADMIN-01` to `F-ADMIN-03`, `F-ADMIN-05`, `F-ADMIN-07` to `F-ADMIN-09` | [ADM](spec/specs/spec-ADM.md) |
+| Admin monitoring | HDT/UBND dashboard, scoped metrics and Agency/Provider/Booking metrics | `F-ADMIN-01` to `F-ADMIN-03`, `F-ADMIN-07` to `F-ADMIN-09` | [ADM](spec/specs/spec-ADM.md) |
 
 ### Should have
 
 | Capability | Included outcome | Authoritative function IDs | Specification |
 | --- | --- | --- | --- |
-| AI description refinement | Generate a standardized draft while retaining original Provider/Experience content | `F-PROFILE-07` | [PRF](spec/specs/spec-PRF.md) |
-| Preference learning and Explore ranking | Record Agency behavior, update preference weights, re-rank within session and evaluate ranking quality | `F-MATCH-10`, `F-MATCH-11`, `F-MATCH-13` to `F-MATCH-16`, `F-EXPLORE-04` to `F-EXPLORE-17` | [AIT](spec/specs/spec-AIT.md), [EXP](spec/specs/spec-EXP.md) |
-| Advanced dashboard filters and collaboration metric | Time/Agency/Provider filtering and ranked collaboration pairs | `F-ADMIN-04`, `F-ADMIN-06`, `F-ADMIN-10` | [ADM](spec/specs/spec-ADM.md) |
+| Preference learning and Explore ranking | Record Agency behavior, update preference weights, re-rank within session and evaluate ranking quality | `F-MATCH-10`, `F-MATCH-11`, `F-MATCH-14` to `F-MATCH-16`, `F-EXPLORE-04` to `F-EXPLORE-17` | [AIT](spec/specs/spec-AIT.md), [EXP](spec/specs/spec-EXP.md) |
+| Dashboard time filter and collaboration metric | Time filtering and ranked collaboration pairs | `F-ADMIN-04`, `F-ADMIN-10` | [ADM](spec/specs/spec-ADM.md) |
 
 ### Could have
 
 | Capability | Included outcome | Authoritative function IDs | Specification |
 | --- | --- | --- | --- |
-| Quote request and richer Chat | Request Quote from Explore, close chats and exchange permitted attachments | `F-EXPLORE-11`, `F-EXPLORE-12`, `F-CHAT-04`, `F-CHAT-05` | [EXP](spec/specs/spec-EXP.md), [IAC](spec/specs/spec-IAC.md) |
-
+| Quote request and richer Chat | Request Quote from Explore and exchange permitted attachments | `F-EXPLORE-11`, `F-EXPLORE-12`, `F-CHAT-05` | [EXP](spec/specs/spec-EXP.md), [IAC](spec/specs/spec-IAC.md) |
 
 ### Won't have in this MVP
 
@@ -71,9 +69,10 @@ The product addresses this by maintaining a verified Provider and Experience cat
 - `ADMIN` is one role with `admin_type = HDT` or `UBND`; permissions and data scope depend on subtype.
 - UBND may create and verify Local Provider accounts/profiles only within its assigned village. HDT approves Agency registration and manages platform-wide administration.
 - A Provider profile must be currently Verified before its Experiences can be eligible for public discovery and AI matching.
-- A Booking has one operating time slot in MVP. Its canonical lifecycle is `On hold → Booked → Completed` or `Cancelled`; a new Booking begins `On hold`, which expires after 72 hours if not resolved.
+- A Booking has one operating time slot in MVP. Its canonical lifecycle is `On hold → Booked → Completed` or `Cancelled`; a new Booking begins `On hold`, which expires after 72 hours if not resolved, and never later than 24 hours before the start.
 - Chat is contextual and access-controlled. At most one Active chat exists for an Agency-Provider pair; Closed chats remain immutable historical records.
-- Public users see only permitted public data. Private schedules, booking detail, account actions and scoped dashboard data require authorization.
+- Public users see only permitted public data. A Guest sees the starting price per guest of an Experience; the group price and contact details need a Tour Agency login.
+- A Local Provider may edit an Experience at any time. Each Booking keeps the terms agreed when it was created. Private schedules, booking detail, account actions and scoped dashboard data require authorization.
 
 ## 7. Success criteria
 
@@ -90,7 +89,7 @@ The MVP is ready to build when the following can be demonstrated without manual 
 
 | Earlier draft wording | Current decision | Reason/source of truth |
 | --- | --- | --- |
-| In-app Chat was Should | Core open/send/view Chat is Must; closing and file attachment remain Should | Current Function List priorities and IAC spec |
+| In-app Chat was Should | Core open/send/view Chat is Must; file attachment remains Should | Current Function List priorities and IAC spec |
 | Explore learning loop was described as Must | Core Explore browsing is Must; behavior learning, re-ranking and KPI optimization are Should | Current Function List priorities |
 | Village profile CRUD/verification was implied | Village is a seeded read-only catalogue; Provider profile verification is the governed workflow | Consistency Contract and `F-PROFILE-05` |
 | HDT and UBND both verify all Provider information | UBND verifies Provider profiles only in its assigned village; HDT approves Agencies and monitors platform-wide | `F-PROFILE-05`, `F-AUTH-18`, `F-AUTH-20` |

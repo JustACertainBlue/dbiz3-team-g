@@ -27,7 +27,7 @@ export default async function AdminProviderDetail({ params }: { params: { id: st
   const repository = demoRepository()
   const provider = await repository.find('provider_profiles', row => row.provider_id === params.id)
   const allowed = provider && session.role === 'ADMIN' && (session.adminType === 'HDT' || (session.adminType === 'UBND' && session.assignedVillageId === provider.village_id))
-  if (!provider || !allowed) return <Container as="main" className="av3">{back}<h1>Không xem được hồ sơ này</h1><p className="av3-lead">Hồ sơ không tồn tại hoặc nằm ngoài phạm vi bạn quản lý.</p></Container>
+  if (!provider || !allowed) return <Container as="main" className="av3">{back}<h1>Không xem được hồ sơ này</h1><p className="adm-lead">Hồ sơ không tồn tại hoặc nằm ngoài phạm vi bạn quản lý.</p></Container>
 
   const version = await repository.find('provider_profile_versions', row => row.provider_id === params.id && row.version_no === provider.current_version_no)
   const village = await repository.find('villages', row => row.village_id === provider.village_id)
@@ -45,30 +45,36 @@ export default async function AdminProviderDetail({ params }: { params: { id: st
   const tone = pending ? 'warn' : state.review_status === 'Verified' ? 'success' : 'warn'
   const rows: Array<[string, string]> = [
     ['Mã đăng ký kinh doanh', String(version?.business_registration_number || '')], ['Làng nghề', String(village?.name || '')], ['Nghề', rowCraft(String(version?.craft_type || ''), village as { editorial_craft?: string } | undefined, String(version?.craft_name || ''))],
-    ['Địa chỉ', String(version?.location_address || '')], ['Nghệ nhân', readable(version?.artisan_names)],
+    ['Nghệ nhân', readable(version?.artisan_names)], ['Địa chỉ', String(version?.location_address || '')],
     ['Liên hệ', [contact.phone_number, contact.business_email].filter(Boolean).join(' · ')], ['Mô tả', String(version?.description || '')],
   ]
 
   return <Container as="main" className="av3">
     {back}
-    <div className="av3-stack" style={{ marginTop: 8 }}>
-      <section className="av3-card" aria-labelledby="av3-name">
-        <div className="av3-profile-head"><div><h1 id="av3-name" style={{ fontSize: 30, lineHeight: '38px' }}>{String(version?.business_name || 'Hồ sơ xưởng')}</h1>
-          <p className="av3-lead">Xác minh xưởng · phiên bản {String(version?.version_no ?? '')}{version?.submitted_at ? ` · gửi ${hanoiClock(String(version.submitted_at))}, ${formatDate(String(version.submitted_at))}` : ''} · <StatusPill tone={tone}>{pending ? (session.adminType === 'HDT' ? 'Chờ UBND xã duyệt' : 'Chờ duyệt') : state.revision_open ? `Bản công khai v${state.published_version_no}: ${viReviewStatus(state.published_status ?? '')} · Bản đang xét v${state.review_version_no}: ${viReviewStatus(state.review_status)}` : viReviewStatus(state.review_status)}</StatusPill></p></div>
-          {account && <Button href={`/admin/users/${account.user_id}`} variant="secondary" size="sm">Thông tin tài khoản</Button>}</div>
-        {pending && session.adminType === 'HDT' && <p className="av3-notice">Sở chỉ xem hồ sơ này, UBND xã quyết định.</p>}
-        <dl className="av3-dl">{rows.map(([k, v]) => <div className="av3-kv" key={k}><dt>{k}</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{v || 'Chưa có'}</dd></div>)}</dl>
+    <header className="av3-profile-head"><div>
+      <div className="av3-title"><h1 id="av3-name">{String(version?.business_name || 'Hồ sơ xưởng')}</h1><StatusPill tone={tone}>{pending ? (session.adminType === 'HDT' ? 'Chờ UBND xã duyệt' : 'Chờ duyệt') : state.revision_open ? `Bản công khai v${state.published_version_no}: ${viReviewStatus(state.published_status ?? '')} · Bản đang xét v${state.review_version_no}: ${viReviewStatus(state.review_status)}` : viReviewStatus(state.review_status)}</StatusPill></div>
+      <p className="adm-lead">Xác minh xưởng · phiên bản {String(version?.version_no ?? '')}{version?.submitted_at ? ` · gửi ${hanoiClock(String(version.submitted_at))}, ${formatDate(String(version.submitted_at))}` : ''}</p></div>
+      {account && <Button href={`/admin/users/${account.user_id}`} variant="secondary" size="sm">Thông tin tài khoản</Button>}</header>
+    {pending && session.adminType === 'HDT' && <p className="av3-notice">Sở chỉ xem hồ sơ này, UBND xã quyết định.</p>}
+
+    <div className={`av3-detail${canDecide || reviews.length > 0 ? '' : ' av3-detail--single'}`}>
+      <div className="av3-detail__main">
+      <section className="adm-card" aria-labelledby="av3-info"><h2 id="av3-info">Thông tin hồ sơ</h2>
+        <dl className="av3-grid">{rows.map(([k, v]) => <div className={`av3-item${k === 'Địa chỉ' || k === 'Liên hệ' || k === 'Mô tả' ? ' av3-item--wide' : ''}`} key={k}><dt>{k}</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{v || 'Chưa có'}</dd></div>)}</dl>
       </section>
 
-      <section className="av3-card" aria-labelledby="av3-docs"><h2 id="av3-docs">Giấy tờ đính kèm</h2>
+      <section className="adm-card" aria-labelledby="av3-docs"><h2 id="av3-docs">Giấy tờ đính kèm</h2>
         <div className="av3-docs">{certificate ? <div className="av3-doc"><span><b>{String(certificate.file_name)}</b>{fileSize(certificate.file_size_bytes) ? ` · ${fileSize(certificate.file_size_bytes)}` : ''}{!certificateAvailable && <span className="av3-cap"> · chưa có file gốc để mở</span>}</span>
           {certificateAvailable && <a className="av3-ul" href={mediaUrl(String(certificate.storage_key))} target="_blank" rel="noreferrer" aria-label={`Mở ${String(certificate.file_name)}`}>Mở</a>}</div> : <p className="av3-empty" style={{ padding: 0 }}>Hồ sơ chưa có giấy đăng ký kinh doanh.</p>}</div>
-        {images.length > 0 && <><h3 style={{ marginTop: 24 }}>Ảnh xưởng</h3><div className="av3-gallery">{images.map(file => <MediaImage key={String(file.file_id)} src={mediaUrl(String(file.storage_key))} alt={String(file.file_name)} />)}</div></>}
+        {images.length > 0 && <><h3 className="av3-subhead">Ảnh xưởng</h3><div className="av3-gallery">{images.map(file => <MediaImage key={String(file.file_id)} src={mediaUrl(String(file.storage_key))} alt={String(file.file_name)} />)}</div></>}
       </section>
 
+      </div>
+      {(canDecide || reviews.length > 0) && <aside className="av3-detail__side">
       {canDecide && <DecisionForm target={{ type: 'provider', id: params.id }} backHref="/admin/providers" />}
 
-      {reviews.length > 0 && <section className="av3-card" aria-labelledby="av3-hist"><h2 id="av3-hist">Lịch sử thẩm định</h2><ul className="av3-hist">{reviews.map(r => <li key={r.review_id}><span><b>{viReviewHeading(r.heading)}</b> · {formatDate(r.reviewed_at)}{r.comments ? ` · ${r.comments}` : ''}</span></li>)}</ul></section>}
+      {reviews.length > 0 && <section className="adm-card" aria-labelledby="av3-hist"><h2 id="av3-hist">Lịch sử thẩm định</h2><ul className="av3-hist">{reviews.map(r => <li key={r.review_id}><span><b>{viReviewHeading(r.heading)}</b> · {formatDate(r.reviewed_at)}{r.comments ? ` · ${r.comments}` : ''}</span></li>)}</ul></section>}
+      </aside>}
     </div>
   </Container>
 }

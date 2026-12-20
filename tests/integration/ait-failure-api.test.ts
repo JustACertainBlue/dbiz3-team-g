@@ -3,6 +3,9 @@ import { demoRepository } from '@/lib/demo/json-repository'
 import { extractTourContext } from '@/lib/ai/extractor'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 // T047 (D1, route level): AI failure → 503 with the conversation kept; Retry re-analyzes without a
 // new message (FR-003, BR-017, AC-AIT-FAIL, #27, #33, contract §2).

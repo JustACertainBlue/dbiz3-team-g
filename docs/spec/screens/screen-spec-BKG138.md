@@ -27,7 +27,12 @@ The controls and decisions below define the current screen specification.
 | 1 | Booking Detail | Heading | Booking Detail | No | Static screen title |
 | 2 | Own booking details and latest update | Read-only panel | F-SCHED-07 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 3 | Chat (display label “Nhắn tin”; behaviour and function name unchanged, 2026-11-08) | Button / navigation | Agency chat | No | Enabled only when the linked permission/validation guard succeeds |
-| 4 | Back | Button / navigation | No Agency mutation actions | No | Enabled only when the linked permission/validation guard succeeds |
+| 4 | Back | Button / navigation | Booking History | No | Enabled only when the linked permission/validation guard succeeds |
+| 5 | Complete payment (“Hoàn tất thanh toán”) | Form | `contact_name`, `contact_phone` — F-SCHED-05; On hold only | Yes | Name up to 120 characters; valid phone number. The status does not change |
+| 6 | Cancel (“Huỷ đặt chỗ”) | Button with confirmation | `cancellation_reason` — F-SCHED-05; On hold or Booked. A Booked Booking first shows paid amount, refund % and refund amount | Yes | Reason required |
+| 7 | Refund received | Button | Cancelled, after the Local Provider confirmed the refund was sent — F-SCHED-05 | No | Enabled only when the linked permission/validation guard succeeds |
+| 8 | Experience name | Link | Experience of the Booking — F-SCHED-07 | No | Opens the Experience detail |
+| 9 | Message the workshop to change the date or group size (“Nhắn xưởng để đổi ngày hoặc số khách”) | Button | Agency chat | No | Shown as a button, not as a text link |
 
 ## 4. States
 
@@ -44,15 +49,19 @@ The controls and decisions below define the current screen specification.
 | # | Element | User action | System response | Goes to screen |
 |---|---|---|---|---|
 | 1 | Chat (“Nhắn tin”) | Select | Agency chat | COM048 |
-| 2 | Back | Select | No Agency mutation actions | BKG137 |
+| 2 | Back | Select | Booking History | BKG137 |
+| 3 | Complete payment / Cancel / Refund received | Select | Saves, shows the new state and writes one card in Chat | stay |
+| 4 | Experience name | Select | Experience detail | DSC033 |
+| 5 | Message the workshop to change the date or group size | Select | Agency chat | COM048 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 
 | Rule ID | Rule | Source |
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
+| SR-003 | The Agency cannot edit or confirm a Booking. Refund amounts follow spec-BKG BR-021 to BR-024. | spec-BKG BR-002 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
 
 ## 7. Linked requirements
@@ -60,6 +69,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | Module | FR ID | Function ID | Screen responsibility |
 |---|---|---|---|
 | BKG | FR-007 | F-SCHED-07 | View Booking Detail |
+| BKG | FR-005 | F-SCHED-05 | Report payment, cancel, confirm refund received |
 
 ## 8. Responsive and accessibility notes
 

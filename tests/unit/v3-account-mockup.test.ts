@@ -38,6 +38,11 @@ const DEVIATIONS: Record<string, Record<string, string>> = {
   '15': { 'Email hoặc mật khẩu chưa đúng. Kiểm tra lại hoặc đặt lại mật khẩu.': 'error state, shown only after a failed sign-in (wording is in login/page.tsx)' },
   '16': { 'Chúng tôi đã gửi đường dẫn đặt lại mật khẩu đến': 'step 2 names the email only when step 1 kept it in sessionStorage; without it the page says "Nếu email đã đăng ký…"' },
   '17': {
+    ...Object.fromEntries([
+      'Mã OTP xác minh sẽ gửi về email này.', 'Xác minh email ›', 'Sau khi gửi', 'Nhập mã OTP',
+      'gửi về email để xác minh.', 'Sở Du lịch Hà Nội kiểm tra', 'giấy tờ. Thường xong trong 2 ngày làm việc.',
+      'Nhận email kết quả.', 'Được duyệt là dùng được ngay.',
+    ].map(text => [text, 'SYS-03: availability-specific copy must not promise real email. Both states are checked in sys03-registration-availability.'])),
     'Tôi xác nhận thông tin trên là đúng và đồng ý với': 'the box is there, but there is no terms page yet and the agreement is not stored (it only gates the submit button)',
     'điều khoản sử dụng': 'plain text, no terms page yet',
     'chính sách bảo mật': 'plain text, no privacy page yet',

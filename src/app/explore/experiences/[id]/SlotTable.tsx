@@ -6,9 +6,10 @@ import Link from 'next/link'
 import { Check, Info, Lock, Users } from 'lucide-react'
 import type { SlotRow } from '@/lib/explore/v3-detail'
 import type { PriceView } from '@/lib/explore/v3-search'
-import { HOLD_HOURS } from '@/lib/provider/hold-hours'
+import { HOLD_CUTOFF_HOURS, HOLD_HOURS } from '@/lib/provider/hold-hours'
 import RequestButton from '../../v3/RequestButton'
 import PreviewLock from '@/app/provider/v3/PreviewLock'
+import SoonNotice, { SOON_LABEL } from '../../v3/SoonNotice'
 
 const vnd = (value: number) => `${value.toLocaleString('vi-VN')} ₫`
 
@@ -18,8 +19,12 @@ export default function SlotTable({ experienceId, date, name, slots, guests, max
   /** Owner preview (screen 33): drawn as the agency sees it, but the slot choice and the request button cannot be used. */
   preview?: boolean
 }) {
-  const [chosen, setChosen] = useState(slots[0]?.id ?? '')
-  const selected = slots.find(slot => slot.id === chosen)
+  // H28: rows within 24 h (soon) are shown locked; the first open row is chosen; a day with only soon rows locks the request.
+  const open = slots.filter(slot => !slot.soon)
+  const [chosen, setChosen] = useState(open[0]?.id ?? '')
+  const selected = open.find(slot => slot.id === chosen)
+  const onlySoon = slots.length > 0 && open.length === 0
+  const lockPreview = (node: React.ReactNode) => preview ? <PreviewLock>{node}</PreviewLock> : node
   return <>
     <p className="v3d-slotday">{dateLong ? `Các ca còn trống ngày ${dateLong}` : 'Chọn ngày để xem các ca còn trống'}</p>
     {dateLong && !slots.length && <p className="v3-empty">Không còn ca trống trong ngày này.</p>}
@@ -27,7 +32,7 @@ export default function SlotTable({ experienceId, date, name, slots, guests, max
       <div className="v3d-avscroll"><table className="v3d-avt">
         <thead><tr><th scope="col">Ca trải nghiệm</th><th scope="col">Số khách</th><th scope="col" className="v3d-pc">Giá cho đoàn</th><th scope="col">Bao gồm &amp; chính sách</th><th scope="col">Chọn</th></tr></thead>
         <tbody>{slots.map(slot => <tr key={slot.id} className={slot.id === chosen ? 'is-sel' : undefined}>
-          <td><a href="#tong-quan" className="v3d-slotname">{name} · {slot.label}</a><p className="v3d-slottime">{slot.time} · {slot.minutes} phút</p>
+          <td><a href="#tong-quan" className="v3d-slotname">{name} · {slot.soon ? `${slot.label} ${SOON_LABEL}` : slot.label}</a><p className="v3d-slottime">{slot.time} · {slot.minutes} phút</p>
             {slot.fit && <p className="v3d-fit">{slot.fit}</p>}
             {perGuest.length > 0 && <div>{perGuest.map(item => <span key={item} className="v3-mini">{item}</span>)}</div>}</td>
           <td>{guests ? <span className="v3d-pax"><Users aria-hidden="true" />× {guests}</span> : null}<p className="v3-cap">Tối đa {max}</p></td>
@@ -40,23 +45,25 @@ export default function SlotTable({ experienceId, date, name, slots, guests, max
           <td>{guide && <p className="v3d-rl v3d-rl--ok"><Check aria-hidden="true" />Có nghệ nhân hướng dẫn cả buổi</p>}
             {cancel && <p className="v3d-rl"><Info aria-hidden="true" /><span><b>{cancel.split(':')[0]}:</b>{cancel.slice(cancel.indexOf(':') + 1)}</span></p>}
             <p className="v3d-rl v3d-rl--ok"><Check aria-hidden="true" /><span><b>Không cần trả trước</b>, chỉ thanh toán khi xưởng đã giữ chỗ</span></p></td>
-          <td><input type="radio" name="slot" className="v3d-radio" checked={slot.id === chosen} onChange={() => setChosen(slot.id)} aria-label={`Chọn ${slot.label}`} disabled={preview || undefined} /></td>
+          <td><input type="radio" name="slot" className="v3d-radio" checked={slot.id === chosen} onChange={() => setChosen(slot.id)} aria-label={`Chọn ${slot.label}`} disabled={preview || slot.soon || undefined} /></td>
         </tr>)}</tbody>
       </table></div>
       <div className="v3d-selp">
         {isAgency
           ? (preview
-            ? <PreviewLock><RequestButton experiences={[{ id: experienceId, name, max }]} date={date} guests={guests} slotTime={selected?.time ?? ''} /></PreviewLock>
-            : <RequestButton experiences={[{ id: experienceId, name, max }]} date={date} guests={guests} slotTime={selected?.time ?? ''} />)
+            ? <PreviewLock><RequestButton experiences={[{ id: experienceId, name, max }]} date={date} guests={guests} slotTime={selected?.time ?? ''} disabled={onlySoon} /></PreviewLock>
+            : <RequestButton experiences={[{ id: experienceId, name, max }]} date={date} guests={guests} slotTime={selected?.time ?? ''} disabled={onlySoon} />)
           : <Link className="hab-btn hab-btn--primary" href="/login">Đăng nhập để đặt chỗ</Link>}
         {selected && <p className="v3d-chosen">Đã chọn: <b>{selected.label}, {selected.time}</b></p>}
         {isAgency
-          ? <ul className="v3d-perks"><li><Check aria-hidden="true" />Chỉ mất khoảng 1 phút</li><li><Check aria-hidden="true" />Gửi yêu cầu chưa mất phí</li><li><Check aria-hidden="true" />Xưởng nhận lời thì giữ chỗ {HOLD_HOURS} giờ</li></ul>
+          ? <ul className="v3d-perks"><li><Check aria-hidden="true" />Chỉ mất khoảng 1 phút</li><li><Check aria-hidden="true" />Gửi yêu cầu chưa mất phí</li><li><Check aria-hidden="true" />Xưởng nhận lời thì giữ chỗ tối đa {HOLD_HOURS} giờ, thanh toán trước giờ trải nghiệm {HOLD_CUTOFF_HOURS} giờ</li></ul>
           : <><p className="v3d-chosen">Đặt chỗ dành cho tài khoản công ty lữ hành</p>
-              <ul className="v3d-perks"><li><Check aria-hidden="true" />Gửi yêu cầu chưa mất phí</li><li><Check aria-hidden="true" />Xưởng nhận lời thì giữ chỗ {HOLD_HOURS} giờ</li></ul>
+              <ul className="v3d-perks"><li><Check aria-hidden="true" />Gửi yêu cầu chưa mất phí</li><li><Check aria-hidden="true" />Xưởng nhận lời thì giữ chỗ tối đa {HOLD_HOURS} giờ, thanh toán trước giờ trải nghiệm {HOLD_CUTOFF_HOURS} giờ</li></ul>
               <p className="v3-cap">Chưa có tài khoản? <Link href="/register" className="v3-link">Đăng ký tài khoản công ty lữ hành</Link></p></>}
       </div>
     </div>}
+    {/* H28: only for a Tour Agency (and the owner preview): a Guest has no chat and keeps "Đăng nhập để đặt chỗ". */}
+    {isAgency && slots.some(slot => slot.soon) && <SoonNotice experienceId={experienceId} lock={lockPreview} />}
     {week && <div className="v3-card v3d-week"><Info aria-hidden="true" /><p><b>Tuần này còn ít ngày trống:</b> {week}</p></div>}
   </>
 }

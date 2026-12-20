@@ -17,7 +17,7 @@ export async function GET(
   const resolved = await Promise.resolve(params)
   const session=(await sessionContextFromRequest(req))
   if(!session.authenticated || session.role!=='Local_Provider')return new Response(JSON.stringify({error:'Chỉ chủ xưởng được xem thông tin quản lý.'}),{status:403})
-  const stored=(await demoRepository().find('experiences',row=>row.experience_id===resolved.experienceId))
+  const stored=resolved.experienceId?(await demoRepository().where('experiences',{experience_id:resolved.experienceId}))[0]:undefined
   if(!stored || stored.provider_id!==session.providerId)return new Response(JSON.stringify({error:'Không tìm thấy trải nghiệm của xưởng.'}),{status:404})
   const experience = await getExperienceById(resolved.experienceId)
   return new Response(JSON.stringify(experience), {
@@ -37,7 +37,7 @@ export async function PATCH(
     const body = await req.json()
     const result = await updateExperience(resolved.experienceId, session, body)
     // H18: the preview, the public detail and the workshop pages (their cards) show the save at once.
-    const providerId = (await demoRepository().find('experiences', row => row.experience_id === resolved.experienceId))?.provider_id
+    const providerId = resolved.experienceId ? (await demoRepository().where('experiences', { experience_id: resolved.experienceId }))[0]?.provider_id : undefined
     revalidatePaths([`/explore/experiences/${resolved.experienceId}`, ...(providerId ? [`/provider/${providerId}/experiences/${resolved.experienceId}`, `/provider/${providerId}/experiences`, `/provider/${providerId}`, `/explore/providers/${providerId}`] : [])])
     return new Response(JSON.stringify(result), {
       status: 200,

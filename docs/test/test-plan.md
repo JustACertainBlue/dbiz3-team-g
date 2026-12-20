@@ -46,11 +46,12 @@ Wi-Fi), as Session 11 requires for the public link. Record the phone model and b
 1. Guest/Agency: Explore → Experience detail → Provider detail (EXP F-EXPLORE-01 to 03).
 2. Agency: log in → AI Tour Matching → results (AIT).
 3. Agency + Provider: open a Chat and exchange messages; each sees only its own history (IAC F-CHAT-01 to 03).
-4. Provider: create a Booking → confirm (Booked) → mark arrival (Completed) or cancel; Agency sees the
+4. Provider: create a Booking → confirm (Booked) → mark arrival (Completed) or cancel; Agency can also cancel, with the refund from the policy. Agency sees the
    Booking and the private schedule (BKG F-SCHED-01 to 10).
 5. Provider: edit the profile and an Experience; UBND of the same village verifies the profile (PRF).
-6. HDT: create an UBND account, manage accounts; UBND: create a Provider account (AUT US-7 to US-9).
-7. HDT/UBND: dashboard with scoped metrics and village filter (ADM).
+6. HDT: create an UBND account, manage accounts; UBND: create a Provider account (AUT US-7 to US-9),
+   with the "Tạo tài khoản" popup. It sends a real email only when the Brevo variables are set.
+7. HDT/UBND: dashboard with scoped metrics and the time filter, at most 31 days (ADM).
 8. Agency registration with OTP and HDT approval, password recovery (AUT US-1, US-4, US-6). **On the
    hosted version without email these flows show "Email chưa được cấu hình"** (ADR 0001 decision 2b, PR #76):
    test that message there, and the full flow on a laptop with `HAB_EMAIL_MODE=dev-outbox`.

@@ -25,7 +25,7 @@ The controls and decisions below define the current screen specification.
 | # | Element | Type | Content / data source | Required | Validation |
 |---|---|---|---|---|---|
 | 1 | Admin Dashboard | Heading | Admin Dashboard | No | Static screen title |
-| 2 | Period preset | Select | `period_preset` — F-ADMIN-04 | Yes | period_preset (Enum[Last 7 days, Last 30 days, Last 90 days, Last year, Custom]; Required — default Last 30 days) |
+| 2 | Period preset | Select | `period_preset` — F-ADMIN-04 | Yes | period_preset (Enum[Last 7 days, Last 30 days, Custom]; Required — default Last 30 days); a range over 31 days is not applied (spec-ADM FR-004) |
 | 3 | Start date | Input | `start_date` — F-ADMIN-04 | No | start_date (Date; Optional — Custom only) |
 | 4 | End date | Input | `end_date` — F-ADMIN-04 | No | end_date (Date; Optional — Custom only) |
 | 5 | Total Agencies | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
@@ -59,7 +59,7 @@ The controls and decisions below define the current screen specification.
 | 1 | Apply filters | Select | Refresh permitted metric cards, charts and lists | stay |
 | 2 | Manage accounts | Select | Separate operational account management | ADM095 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 

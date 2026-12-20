@@ -29,28 +29,29 @@ const STEPS = ['Gửi yêu cầu', 'Xưởng giữ chỗ', 'Thanh toán', 'Hoàn
 // The Agency never creates a Booking; it can save booker info and cancel while On hold (UI v3 decisions #1, #5).
 export default async function AgencyBookingDetailPage({ params }: { params: { agencyId: string; bookingId: string } }) {
   const session = await currentServerSession()
-  const found = await demoRepository().find('bookings', row => row.booking_id === params.bookingId)
+  // Egress round 4: every read below is keyed (find() read each whole table, bookings twice).
+  const found = (await demoRepository().where('bookings', { booking_id: params.bookingId }))[0]
   if (!found || !(await canViewAgencyBooking(session, params.agencyId, found))) {
     return <main className="v3a"><h1 className="v3a-name">Chi tiết đặt chỗ</h1><p className="v3a-sm">Chỉ công ty lữ hành của đặt chỗ này mới xem được trang này.</p><Link href="/login">Đăng nhập</Link></main>
   }
   await getBookingDetail(session, params.bookingId) // runs hold expiry first (#50)
   const repository = demoRepository()
-  const booking = (await repository.find('bookings', row => row.booking_id === params.bookingId))!
-  const experience = await repository.find('experiences', row => row.experience_id === booking.experience_id)
-  const provider = await repository.find('provider_profiles', row => row.provider_id === booking.provider_id)
-  const version = provider && await repository.find('provider_profile_versions', row => row.provider_id === provider.provider_id && row.version_no === provider.published_version_no)
+  const booking = (await repository.where('bookings', { booking_id: params.bookingId }))[0]! // again: expiry may have cancelled it
+  const experience = (await repository.where('experiences', { experience_id: booking.experience_id }))[0]
+  const provider = (await repository.where('provider_profiles', { provider_id: booking.provider_id }))[0]
+  const version = provider?.published_version_no ? (await repository.where('provider_profile_versions', { provider_id: provider.provider_id, version_no: provider.published_version_no }))[0] : undefined
   const providerUser = provider && (await repository.where('user_accounts', { user_id: provider.user_id }))[0] // keyed read: one row, not the whole table
   const ownerName = providerUser?.full_name || version?.contact_person_name || ''
-  const agency = await repository.find('agency_profiles', row => row.agency_id === booking.agency_id)
-  const user = agency && await repository.find('user_accounts', row => row.user_id === agency.user_id)
+  const agency = (await repository.where('agency_profiles', { agency_id: booking.agency_id }))[0]
+  const user = agency ? (await repository.where('user_accounts', { user_id: agency.user_id }))[0] : undefined
   // Same view model as screen 04 (image, workshop line, tags); null when the experience is no longer listed.
-  const seed = await loadExploreRuntime()
+  const seed = await loadExploreRuntime({ bookings: false }) // egress round 5: the card needs no availability; no blocking bookings each AutoRefresh
   const card = detailView(seed, booking.experience_id, resolveViewer(seed, params.agencyId, true), { date: '', guests: null }, [], false)
-  const rules = rulesOf(await repository.all('experience_discount_rules'), booking.experience_id)
+  const rules = rulesOf(await repository.where('experience_discount_rules', { experience_id: booking.experience_id }), booking.experience_id)
   const now = new Date()
   const view = bookingView({ booking, experience, rules, providerName: version?.business_name ?? '', agencyName: agency?.company_name ?? '', now })
   const pastBooked = view.status === 'Booked' && isPastTourDate(booking.start_at, now)
-  const history = (await repository.all('booking_status_history')).filter(row => row.booking_id === booking.booking_id).sort((a, b) => Date.parse(b.changed_at) - Date.parse(a.changed_at))
+  const history = (await repository.where('booking_status_history', { booking_id: booking.booking_id })).sort((a, b) => Date.parse(b.changed_at) - Date.parse(a.changed_at))
   const cancelled = history.find(row => row.to_status === 'Cancelled')
   const refundStatus = booking.refund_status || ''
   const refundAmount = Number(booking.refund_amount ?? 0)

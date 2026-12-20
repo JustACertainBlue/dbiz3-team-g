@@ -17,9 +17,10 @@ export default async function ConfirmArrivalPage({ params }: { params: { provide
     return <main className="v3a"><h1 className="v3a-name">Xác nhận đoàn đã đến</h1><p className="v3a-sm">Chỉ xưởng sở hữu đặt chỗ này mới xác nhận được.</p><Link href="/login">Đăng nhập</Link></main>
   }
   const repository = demoRepository()
-  const booking = (await repository.find('bookings', row => row.booking_id === params.bookingId))!
-  const experience = await repository.find('experiences', row => row.experience_id === booking.experience_id)
-  const agency = await repository.find('agency_profiles', row => row.agency_id === booking.agency_id)
+  // Egress round 4: keyed reads (find() read each whole table).
+  const booking = (await repository.where('bookings', { booking_id: params.bookingId }))[0]!
+  const experience = (await repository.where('experiences', { experience_id: booking.experience_id }))[0]
+  const agency = (await repository.where('agency_profiles', { agency_id: booking.agency_id }))[0]
   const view = bookingView({ booking, experience, providerName: '', agencyName: agency?.company_name ?? '', now: new Date() })
   const back = `/provider/${params.providerId}/bookings/${params.bookingId}`
   const list = `/provider/${params.providerId}/bookings`

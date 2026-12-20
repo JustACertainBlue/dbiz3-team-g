@@ -30,7 +30,7 @@ The controls and decisions below define the current screen specification.
 | 4 | Experience id | System context (not editable) | `experience_id` — F-PROFILE-06 | Conditional | experience_id ( ID; Required for Update/Delete; omitted for Create ) |
 | 5 | Name | Input | `name` — F-PROFILE-06 | Conditional | name ( String; Required for Create; Optional for Update; omitted for Delete ) |
 | 6 | Description | Input | `description` — F-PROFILE-06 | Conditional | description ( Text; Required for Create; Optional for Update; omitted for Delete ) |
-| 7 | Category | Select | `category` — F-PROFILE-06 | Conditional | category ( Enum[Workshop/Hands-on, Sightseeing, Culinary/Tasting, Cultural Show, Combo]; Required for Create; Optional for Update; omitted for Delete ) |
+| 7 | Activity types (one or more) and "Khác" (max 60) | Chips | `category` — F-PROFILE-06 | Conditional | category ( Enum[Workshop/Hands-on, Sightseeing, Culinary/Tasting, Cultural Show, Combo]; Required for Create; Optional for Update; omitted for Delete ) |
 | 8 | Duration | Input | `duration` — F-PROFILE-06 | Conditional | duration ( Integer > 0, minutes; Required for Create; Optional for Update; omitted for Delete ) |
 | 9 | Images | File input | `images` — F-PROFILE-06 | Conditional | images ( Array<Image: JPG/JPEG/PNG/WEBP, max 10MB, min 1280×720>; Required for Create; Optional for Update; omitted for Delete ) |
 | 10 | Price per person | Input | `price_per_person` — F-PROFILE-06 | Conditional | price_per_person ( Decimal > 0, VND; Required for Create; Optional for Update; omitted for Delete ) |
@@ -39,9 +39,11 @@ The controls and decisions below define the current screen specification.
 | 13 | Cancellation policy | Structured input | `cancellation_policy` — F-PROFILE-06 | Conditional | cancellation_policy ( Object{rules: Array<Object{threshold_hours, fee_percentage}>, notes: Text Optional}; Required for Create; Optional for Update; omitted for Delete ) |
 | 14 | Experience location address | Input | `experience_location_address` — F-PROFILE-06 | Conditional | experience_location_address (String; Required for Create; Optional for Update; omitted for Delete) |
 | 15 | Group discounts | Structured input | `group_discounts` — F-PROFILE-06 | No | group_discounts (Array<Object{pax_threshold: Integer > 0, discount_percentage: Decimal 0–100}>; Optional — existing PRF Q23 rule schema) |
-| 16 | Special rates | Structured input | `special_rates` — F-PROFILE-06 | No | special_rates (Array<Object{pax_threshold: Integer > 0, discount_percentage: Decimal 0–100}>; Optional — existing PRF Q23 rule schema) |
-| 17 | Save Changes | Button / navigation | Apply Update contract; existing Bookings keep their own terms | No | Enabled only when the linked permission/validation guard succeeds |
-| 18 | Discard | Button / navigation | No mutation | No | Enabled only when the linked permission/validation guard succeeds |
+| 16 | Daily slots | Structured input | `slots` — F-PROFILE-06 | Create: at least 1 | Start time only; a slot used by a future Booking cannot be deleted or moved |
+| 17 | Highlights, additional information, FAQ | Structured input | F-PROFILE-06 | No | Max 4 / 10 / 10 entries |
+| 18 | Special rates | Structured input | `special_rates` — F-PROFILE-06 | No | special_rates (Array<Object{pax_threshold: Integer > 0, discount_percentage: Decimal 0–100}>; Optional — existing PRF Q23 rule schema) |
+| 19 | Save Changes | Button / navigation | Apply Update contract; existing Bookings keep their own terms | No | Enabled only when the linked permission/validation guard succeeds |
+| 20 | Discard | Button / navigation | No mutation | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States
 
@@ -60,7 +62,7 @@ The controls and decisions below define the current screen specification.
 | 1 | Save Changes | Select | Apply Update contract; existing Bookings keep their own terms | EXP068 |
 | 2 | Discard | Select | No mutation | EXP068 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 

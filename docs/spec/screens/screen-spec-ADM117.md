@@ -14,6 +14,8 @@
 
 Admins can create accounts within their permission scope. HDT creates Admin subtype UBND; only UBND creates Local Provider accounts, within its one assigned village. Responsibilities and data access follow the associated actor and administrative scope.
 
+ADM117 is a popup opened by the Create account button on ADM095 (decision 2026-12-20, spec-AUT §10 #23).
+
 The controls and decisions below define the current screen specification.
 
 ## 2. Mockup
@@ -27,15 +29,15 @@ The controls and decisions below define the current screen specification.
 | 1 | Create Account | Heading | Create Account | No | Static screen title |
 | 2 | Name | Input | `name` — F-AUTH-19 | Yes | name (String; Required) |
 | 3 | Email | Input | `email` — F-AUTH-19 | Yes | email (Email; Required) |
-| 4 | Phone | Input | `phone` — F-AUTH-19 | Yes | phone (String; Required — 10–15 digits with optional leading +) |
+| 4 | Password | Input with show/hide | `password` — F-AUTH-19, F-AUTH-20 | Yes | password (String; Required — 8–64 characters, uppercase, lowercase, number and special character, no whitespace; must be changed at first login) |
 | 5 | Village name | Input with suggestions | `village_name` — F-AUTH-19 | Yes | village_name (String, 1–255 characters, trimmed; Required — suggestions list only the active villages that have no UBND, and free text is allowed for a new name; a name matching no village creates a new active village with only its name; a village that already has a UBND is refused with "Village already has an assigned UBND"; an inactive village is refused with "Village is inactive") |
 | 6 | Role | System context (not editable) | `role` — F-AUTH-19 | Yes | role (Enum[ADMIN]; Required — system-assigned) |
 | 7 | Admin type | System context (not editable) | `admin_type` — F-AUTH-19 | Yes | admin_type (Enum[UBND]; Required — system-assigned) |
 | 8 | Provider name | Input | `provider_name` — F-AUTH-20 | Yes | provider_name (String; Required) |
-| 9 | Address | Input | `address` — F-AUTH-20 | Yes | address (String; Required) |
-| 10 | Contact | Structured input | `contact` — F-AUTH-20 | Yes | contact (Object{ contact_person_name: String, phone_number: String }; Required) |
-| 11 | Village id | Input | `village_id` — F-AUTH-20 | Yes | village_id (ID; Required — taken from the UBND assignment, not entered manually) |
-| 12 | Create | Button / navigation | Create Active account; send temporary credentials email; failure shown separately from account result | No | Enabled only when the linked permission/validation guard succeeds |
+| 9 | Address | Not shown | `address` — F-AUTH-20 | No | Optional; completed by the Provider in its profile |
+| 10 | Contact | Not shown | `contact` — F-AUTH-20 | No | Optional; completed by the Provider in its profile |
+| 11 | Village id | System context (not editable) | `village_id` — F-AUTH-20 | Yes | village_id (ID; Required — taken from the UBND assignment, not entered manually) |
+| 12 | Create | Button / navigation | Create Active account; then email the credentials; failure shown separately from account result | No | Enabled only when the linked permission/validation guard succeeds |
 | 13 | Cancel | Button / navigation | No mutation | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States
@@ -52,10 +54,10 @@ The controls and decisions below define the current screen specification.
 
 | # | Element | User action | System response | Goes to screen |
 |---|---|---|---|---|
-| 1 | Create | Select | Create Active account; send temporary credentials email; failure shown separately from account result | ADM095 |
+| 1 | Create | Select | Create Active account; then email the credentials; failure shown separately from account result | ADM095 |
 | 2 | Cancel | Select | No mutation | ADM095 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 
@@ -63,7 +65,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | HDT creates UBND with assigned village; UBND creates Provider in its assigned village. Role permissions are fixed by the shared matrix, not free-form checkboxes. Temporary credentials are emailed. | Function List and shared consistency contract |
+| SR-003 | HDT creates UBND with assigned village; UBND creates Provider in its assigned village. Role permissions are fixed by the shared matrix, not free-form checkboxes. The credentials the Admin entered are emailed and must be changed at first login. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 

@@ -134,6 +134,12 @@ On a phone over 4G/mobile data and on a laptop (record results in the test-plan 
 `scripts/smoke-auth.mjs` cannot be used against production as it is: it logs in the four seed identities with a
 fixture password and uses `thanhvien8` (inactive village).
 
+### 4.1 Catalog cache (egress round 4, Entry 179)
+
+Cache catalog TTL 300 s: sau migrate hoặc sửa dữ liệu PROD bằng SQL tay, bấm Manual Deploy/Restart trên Render để dữ liệu mới hiện ngay.
+
+(The catalog tables are cached per process for `HAB_READ_CACHE_SECONDS`, default 300; writes made through the app clear the cache at once, writes from outside the process do not.)
+
 ## 5. What must not be done
 
 - No `npm run demo:reset`, `demo:seed`, `db:seed` (after the first run), `import-legacy --apply` or

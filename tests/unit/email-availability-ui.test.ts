@@ -1,4 +1,4 @@
-// The account pages say plainly when email is not ready (spec-AUT EARS 2026-11-07), and the admin form is open again (ADR 0004).
+// The account pages say plainly when email is not ready (spec-AUT EARS 2026-11-07); one page state for a real provider, the local outbox and none.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -18,7 +18,8 @@ describe('email not configured', () => {
   it('registration and recovery say so and promise no email', () => {
     mode('')
     const register = inside(RegistrationLayout, RegisterPage), forgot = inside(ForgotLayout, ForgotPasswordPage)
-    for (const html of [register, forgot]) { expect(html).toContain('chưa được cấu hình'); expect(html).toContain('Tạm thời chưa dùng được') }
+    for (const html of [register, forgot]) expect(html).toContain('chưa được cấu hình')
+    expect(register).toContain('Đăng ký tạm thời chưa khả dụng'); expect(forgot).toContain('Tạm thời chưa dùng được')
     expect(register).not.toContain('Mã OTP xác minh sẽ gửi về email này.')
     expect(forgot).not.toContain('Chúng tôi sẽ gửi đường dẫn')
     expect(forgot).toMatch(/<input[^>]*name="email"[^>]*disabled=""/)
@@ -30,6 +31,7 @@ describe('email configured', () => {
     const register = inside(RegistrationLayout, RegisterPage), forgot = inside(ForgotLayout, ForgotPasswordPage), done = inside(ForgotLayout, ForgotSentPage)
     for (const html of [register, forgot, done]) expect(html).not.toMatch(/chưa được cấu hình|thử nghiệm|dev-outbox/)
     expect(register).toContain('Mã OTP xác minh sẽ gửi về email này.')
+    expect(register).toContain('Xác minh email ›'); expect(register).toContain('Nhận email kết quả')
     expect(done).not.toContain('Chúng tôi đã gửi')
   })
   it('the local outbox is named as a test mode', () => { mode('dev-outbox'); expect(inside(RegistrationLayout, RegisterPage)).toContain('thử nghiệm') })

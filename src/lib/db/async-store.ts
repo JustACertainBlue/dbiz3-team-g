@@ -6,6 +6,8 @@ import { invalidateReadCache } from './read-cache'
 import { isLegacyLockKey,orderLockKeys } from './lock-keys'
 import { EMPTY,assertScope,lockOrderOf,scopeColumn,scopeList,type RowScope,type TableScope,type TxScope } from './scope'
 import { logger } from '../log'
+import { checkRecentQuery,type RecentChatMessagesQuery } from './recent-messages'
+import { recordDbRead,type DbReadOp } from '../observability/metrics'
 import { containsPattern,PROVIDER_LIST_COLUMNS,type ProviderBookingFilter,type ProviderBookingPageQuery } from './booking-list-query'
 
 type Table={schema:string;name:string;columns:Array<{name:string;nullable:boolean}>;keys:string[]}
@@ -32,6 +34,12 @@ export function legacyWritePath(kind:string,table:string):void {
 export class AsyncPostgresStore {
   private metadata?:Promise<Map<string,Table>>
   constructor(private readonly database:DbClient){}
+  /** Every SELECT that returns rows goes through here: rows and an egress estimate are counted per table (db_rows_read_total). */
+  private async read(op:DbReadOp,table:string,sql:string,values?:unknown[],executor:SqlExecutor=this.database):Promise<DemoRow[]> {
+    const rows=(await executor.query(sql,values)).rows as Record<string,unknown>[]
+    recordDbRead(table,op,rows)
+    return rows.map(legacyRow)
+  }
   /** Direct keyed SQL for read paths that must not load whole tables (media access, step 2A). */
   executor():SqlExecutor{return this.database}
   private tables() {
@@ -85,7 +93,7 @@ export class AsyncPostgresStore {
     const byId=new Map<string,DemoRow>()
     for(const one of scopeList(scope.where)){
       const {sql,values}=this.filter(table,one)
-      for(const row of (await tx.query(`SELECT ${selected} FROM ${qualified(table)} WHERE ${sql} ORDER BY ${order}${suffix}`,values)).rows.map(legacyRow))byId.set(JSON.stringify(table.keys.map(key=>row[key])),row)
+      for(const row of await this.read('scoped_tx',table.name,`SELECT ${selected} FROM ${qualified(table)} WHERE ${sql} ORDER BY ${order}${suffix}`,values,tx))byId.set(JSON.stringify(table.keys.map(key=>row[key])),row)
     }
     return [...byId.values()]
   }
@@ -114,7 +122,7 @@ export class AsyncPostgresStore {
       await this.lock(tx,names)
       await tx.query('SET CONSTRAINTS ALL DEFERRED')
       const before:Record<string,DemoRow[]>={}
-      for(const table of definitions)before[table.name]=(await tx.query(`SELECT * FROM ${qualified(table)} FOR UPDATE`)).rows.map(legacyRow)
+      for(const table of definitions)before[table.name]=await this.read('legacy_tx',table.name,`SELECT * FROM ${qualified(table)} FOR UPDATE`,undefined,tx)
       const tables=structuredClone(before)
       const result=work(tables)
       if(result instanceof Promise)throw new Error('Aggregate callbacks must be synchronous; use the SQL transaction API for async work')
@@ -142,7 +150,7 @@ export class AsyncPostgresStore {
       for(const [id,row] of original)if(!remaining.has(id)){const key=this.key(table,row);await tx.query(`DELETE FROM ${qualified(table)} WHERE ${key.sql}`,key.values)}
     }
   }
-  async all(name:string):Promise<DemoRow[]> {const table=await this.table(name);return(await this.database.query(`SELECT * FROM ${qualified(table)}`)).rows.map(legacyRow)}
+  async all(name:string):Promise<DemoRow[]> {const table=await this.table(name);return this.read('all',name,`SELECT * FROM ${qualified(table)}`)}
   // Writes drop the in-process read cache for the tables they touch (see read-cache.ts), even when they fail.
   async transaction<T>(spec:readonly string[]|TxScope,work:(tables:Record<string,DemoRow[]>)=>T):Promise<T>{
     const names=Array.isArray(spec)?spec as readonly string[]:Object.keys((spec as TxScope).tables)
@@ -160,31 +168,75 @@ export class AsyncPostgresStore {
     const table=await this.table(name),entries=Object.entries(criteria)
     if(!entries.length||entries.some(([,value])=>value===''||(typeof value!=='string'&&value.length===0)))throw new Error('where() needs non-empty criteria')
     const {sql,values}=this.filter(table,criteria) // keys may be 'lower(col)' for case-insensitive lookups
-    try{return(await this.database.query(`SELECT * FROM ${qualified(table)} WHERE ${sql}`,values)).rows.map(legacyRow)}
+    try{return await this.read('where',name,`SELECT * FROM ${qualified(table)} WHERE ${sql}`,values)}
     catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid from a request matches nothing
   }
   /** Only the named columns of every row. */
   async project(name:string,columns:readonly string[]):Promise<DemoRow[]> {
     const table=await this.table(name),known=new Set(table.columns.map(column=>column.name))
     for(const column of columns)if(!known.has(column))throw new Error(`Unmapped persisted field: ${name}.${column}`)
-    return(await this.database.query(`SELECT ${columns.map(quote).join(',')} FROM ${qualified(table)}`)).rows.map(legacyRow)
+    return this.read('project',name,`SELECT ${columns.map(quote).join(',')} FROM ${qualified(table)}`)
+  }
+  /** Egress round 4: rows matching `where` (several scopes are ORed; all rows when omitted), only the named columns (all when omitted). One query. */
+  async select(name:string,query:{where?:RowScope|readonly RowScope[];columns?:readonly string[]}):Promise<DemoRow[]> {
+    const table=await this.table(name),known=new Set(table.columns.map(column=>column.name))
+    for(const column of query.columns??[])if(!known.has(column))throw new Error(`Unmapped persisted field: ${name}.${column}`)
+    const columns=query.columns?query.columns.map(quote).join(','):'*'
+    let filter:{sql:string;values:unknown[]}|undefined
+    if(query.where){
+      const scopes=scopeList(query.where),values:unknown[]=[],parts:string[]=[]
+      if(!scopes.length)throw new Error('select() needs at least one scope')
+      for(const one of scopes){const part=this.filter(table,one,values.length+1);values.push(...part.values);parts.push(`(${part.sql})`)}
+      filter={sql:parts.join(' OR '),values}
+    }
+    try{return await this.read(query.where?'select':'project',name,`SELECT ${columns} FROM ${qualified(table)}${filter?` WHERE ${filter.sql}`:''}`,filter?.values)}
+    catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid from a request matches nothing
+  }
+  /** Egress round 4: one count per value of `column` among the rows matching `where` (GROUP BY in SQL); NULL values are skipped. */
+  async countBy(name:string,column:string,where?:RowScope):Promise<Record<string,number>> {
+    const table=await this.table(name)
+    if(!table.columns.some(item=>item.name===column))throw new Error(`Unmapped persisted field: ${name}.${column}`)
+    const filter=where?this.filter(table,where):undefined
+    const rows=await this.read('aggregate',name,`SELECT ${quote(column)} AS value,count(*)::int AS n FROM ${qualified(table)} WHERE ${quote(column)} IS NOT NULL${filter?` AND ${filter.sql}`:''} GROUP BY ${quote(column)}`,filter?.values)
+    return Object.fromEntries(rows.map(row=>[row.value,Number(row.n)]))
+  }
+  /** Egress round 4: Explore popularity points per experience (the weights of explorePoints in explore/quality.ts),
+   *  summed in SQL over the interactions of tracked sessions; at most one row per experience leaves the database. */
+  async exploreQuality():Promise<DemoRow[]> {
+    const [interactions,sessions]=await Promise.all([this.table('explore_interactions'),this.table('explore_sessions')])
+    return this.read('aggregate','explore_interactions',`SELECT i.experience_id,sum(CASE WHEN i.action_type IN ('request_quote','open_chat') THEN 3 WHEN i.action_type='click_card' THEN 2 WHEN i.action_type='view_detail' THEN 1 ELSE 0 END)::int AS points
+      FROM ${qualified(interactions)} i JOIN ${qualified(sessions)} s ON s.session_id=i.session_id
+      WHERE i.experience_id IS NOT NULL AND (s.tracking_scope='Personalized' OR (s.tracking_scope='Anonymous Analytics' AND s.analytics_consent::text='true'))
+      GROUP BY i.experience_id`)
+  }
+  /** Egress round 5: newest messages per Chat (row_number() per chat_session_id) and/or those sent after a time; only those rows
+   *  leave the database. Index: chat_messages (chat_session_id, sent_at) if present, else the chat_session_id lookup. */
+  async recentChatMessages(query:RecentChatMessagesQuery):Promise<DemoRow[]> {
+    checkRecentQuery(query)
+    const table=await this.table('chat_messages'),values:unknown[]=[[...query.chatIds]]
+    let where='chat_session_id = ANY($1::uuid[])'
+    if(query.after!==undefined){values.push(new Date(query.after).toISOString());where+=` AND sent_at > $${values.length}`}
+    let sql=`SELECT * FROM ${qualified(table)} WHERE ${where}`
+    if(query.limit!==undefined){values.push(query.limit);sql=`SELECT * FROM (SELECT m.*,row_number() OVER (PARTITION BY chat_session_id ORDER BY sent_at DESC, message_id DESC) AS rn FROM ${qualified(table)} m WHERE ${where}) ranked WHERE rn <= $${values.length}`}
+    try{return (await this.read('list','chat_messages',sql,values)).map(({rn:_rank,...row})=>row as DemoRow)}
+    catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid from a request matches nothing
   }
   /** Sweeper query: only the due On hold rows leave the database (optionally one Provider's). Index: bookings_status_hold_expires_idx when the optional migration is applied. */
   async dueHolds(at:Date,providerId?:string):Promise<DemoRow[]> {
     const table=await this.table('bookings')
-    return(await this.database.query(`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at<=$1${providerId?' AND provider_id=$2':''}`,providerId?[at.toISOString(),providerId]:[at.toISOString()])).rows.map(legacyRow)
+    return this.read('hold','bookings',`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at<=$1${providerId?' AND provider_id=$2':''}`,providerId?[at.toISOString(),providerId]:[at.toISOString()])
   }
   /** H23 hold reminder: only the On hold rows whose hold ends in (from, to] and have no payment report leave the database. Same index as dueHolds (bookings_status_hold_expires_idx). */
   async holdsEndingBetween(from:Date,to:Date):Promise<DemoRow[]> {
     const table=await this.table('bookings')
-    return(await this.database.query(`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at>$1 AND hold_expires_at<=$2 AND paid_reported_at IS NULL`,[from.toISOString(),to.toISOString()])).rows.map(legacyRow)
+    return this.read('hold','bookings',`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at>$1 AND hold_expires_at<=$2 AND paid_reported_at IS NULL`,[from.toISOString(),to.toISOString()])
   }
  /** Approved Tour Agencies by name: ILIKE (% _ \\ in the text are plain characters), ORDER BY name, LIMIT; only two columns leave the database. */
   async activeAgencies(text:string,limit:number):Promise<DemoRow[]> {
     if(!Number.isInteger(limit)||limit<1||limit>100)throw new Error('Invalid limit')
     const [agencies,accounts]=await Promise.all([this.table('agency_profiles'),this.table('user_accounts')])
     const pattern=`%${text.replace(/[\\%_]/g,'\\$&')}%`
-    return(await this.database.query(`SELECT a.agency_id,a.company_name FROM ${qualified(agencies)} a JOIN ${qualified(accounts)} u ON u.user_id=a.user_id WHERE u.account_status='Approved' AND a.company_name ILIKE $1 ORDER BY a.company_name LIMIT $2`,[pattern,limit])).rows.map(legacyRow)
+    return this.read('list','agency_profiles',`SELECT a.agency_id,a.company_name FROM ${qualified(agencies)} a JOIN ${qualified(accounts)} u ON u.user_id=a.user_id WHERE u.account_status='Approved' AND a.company_name ILIKE $1 ORDER BY a.company_name LIMIT $2`,[pattern,limit])
   }
   /** WHERE of the workshop booking list (b = bookings, e = experiences, a = agency_profiles); `withStatus` false is the counts query. */
   private providerListWhere(filter:ProviderBookingFilter,withStatus:boolean):{sql:string;values:unknown[]} {
@@ -203,8 +255,8 @@ export class AsyncPostgresStore {
   /** One Provider's Bookings: a single GROUP BY returns one count per status (the status filter is ignored here). */
   async providerBookingCounts(filter:ProviderBookingFilter):Promise<Record<string,number>> {
     const {sql,values}=this.providerListWhere(filter,false)
-    const rows=(await this.database.query(`SELECT b."status" AS status,count(*)::int AS n FROM ${await this.providerListFrom()} WHERE ${sql} GROUP BY b."status"`,values)).rows
-    return Object.fromEntries(rows.map((row:Record<string,unknown>)=>[String(row.status),Number(row.n)]))
+    const rows=await this.read('aggregate','bookings',`SELECT b."status" AS status,count(*)::int AS n FROM ${await this.providerListFrom()} WHERE ${sql} GROUP BY b."status"`,values)
+    return Object.fromEntries(rows.map(row=>[row.status,Number(row.n)]))
   }
   /** One page of one Provider's Bookings: filter, search (ILIKE, escaped), ORDER BY, LIMIT and OFFSET all run in SQL; only the page leaves the database. */
   async providerBookingPage(query:ProviderBookingPageQuery):Promise<DemoRow[]> {
@@ -218,7 +270,7 @@ export class AsyncPostgresStore {
     }
     values.push(query.limit,query.offset)
     const columns=PROVIDER_LIST_COLUMNS.map(column=>`b.${quote(column)}`).join(',')
-    return(await this.database.query(`SELECT ${columns},e."name" AS experience_name,a."company_name" AS agency_name FROM ${await this.providerListFrom()} WHERE ${sql} ORDER BY ${order},b."booking_id" LIMIT $${values.length-1} OFFSET $${values.length}`,values)).rows.map(legacyRow)
+    return this.read('list','bookings',`SELECT ${columns},e."name" AS experience_name,a."company_name" AS agency_name FROM ${await this.providerListFrom()} WHERE ${sql} ORDER BY ${order},b."booking_id" LIMIT $${values.length-1} OFFSET $${values.length}`,values)
   }
   async find(name:string,predicate:(row:DemoRow)=>boolean){return(await this.all(name)).find(predicate)}
   async snapshot(names:readonly string[]) {return Object.fromEntries(await Promise.all(names.map(async name=>[name,await this.all(name)])))}
@@ -271,7 +323,7 @@ export class AsyncPostgresStore {
     const table=await this.table(name)
     return this.database.transaction(async tx=>{
       await this.lock(tx,[name])
-      const row=(await tx.query(`SELECT * FROM ${qualified(table)} FOR UPDATE`)).rows.map(legacyRow).find(predicate)
+      const row=(await this.read('legacy_write',name,`SELECT * FROM ${qualified(table)} FOR UPDATE`,undefined,tx)).find(predicate)
       return row?this.updateRow(tx,table,row,changes):undefined
     })
   }
@@ -280,7 +332,7 @@ export class AsyncPostgresStore {
     const table=await this.table(name)
     return this.database.transaction(async tx=>{
       await this.lock(tx,[name])
-      const rows=(await tx.query(`SELECT * FROM ${qualified(table)} FOR UPDATE`)).rows.map(legacyRow).filter(predicate)
+      const rows=(await this.read('legacy_write',name,`SELECT * FROM ${qualified(table)} FOR UPDATE`,undefined,tx)).filter(predicate)
       for(const row of rows){const key=this.key(table,row);await tx.query(`DELETE FROM ${qualified(table)} WHERE ${key.sql}`,key.values)}
       return rows.length
     })
@@ -302,7 +354,7 @@ export class AsyncPostgresStore {
             if(!(await tx.query(`SELECT 1 FROM ${qualified(table)} WHERE ${sql} LIMIT 1`,values)).rowCount)throw new Error(`No ${operation.table} row matches the update`)
           } else results.push(result)
         } else {
-          const row=(await tx.query(`SELECT * FROM ${qualified(table)} FOR UPDATE`)).rows.map(legacyRow).find(operation.match)
+          const row=(await this.read('legacy_write',operation.table,`SELECT * FROM ${qualified(table)} FOR UPDATE`,undefined,tx)).find(operation.match)
           if(!row)throw new Error(`No ${operation.table} row matches the update`)
           const result=await this.updateRow(tx,table,row,operation.changes);if(result)results.push(result)
         }

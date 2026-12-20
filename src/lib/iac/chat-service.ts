@@ -53,7 +53,7 @@ export async function resolveOpenTarget(actor: ChatActor, input: OpenChatInput):
   if (input.source === 'Quote Request') throw new ChatError('VALIDATION_ERROR', 'source Quote Request is not supported yet')
   if (!input.experienceId) throw new ChatError('VALIDATION_ERROR', 'experience_id is required')
   if (input.source === 'AI Matching' && !input.matchingSessionId) throw new ChatError('VALIDATION_ERROR', 'matching_session_id is required when source = AI Matching')
-  const experience = (await repository.find('experiences', row => row.experience_id === input.experienceId && !row.archived_at))
+  const experience = input.experienceId ? (await repository.where('experiences', { experience_id: input.experienceId })).find(row => !row.archived_at) : undefined
   if (!experience) throw new ChatError('NOT_FOUND', 'Experience not found')
   const provider = (await repository.where('provider_profiles', { provider_id: experience.provider_id }))[0]
   if (!provider || provider.verification_status !== 'Verified') throw new ChatError('PROVIDER_UNAVAILABLE', 'Provider is not available')
@@ -121,26 +121,50 @@ export async function sendMessage(
   })
 }
 
+/** History order (Q6): sent_at, then message_id. */
+const historyOrder = (a: DemoRow, b: DemoRow) => (Date.parse(a.sent_at) - Date.parse(b.sent_at)) || a.message_id.localeCompare(b.message_id)
+
 /** Messages of a Chat in history order: sent_at, then message_id (Q6). */
 async function orderedMessages(chatSessionId: string): Promise<DemoRow[]> {
-  return (await demoRepository().where('chat_messages', { chat_session_id: chatSessionId }))
-    .sort((a, b) => (Date.parse(a.sent_at) - Date.parse(b.sent_at)) || a.message_id.localeCompare(b.message_id))
+  return (await demoRepository().where('chat_messages', { chat_session_id: chatSessionId })).sort(historyOrder)
 }
 
 async function fullName(userId: string): Promise<string> {
   return (await demoRepository().where('user_accounts', { user_id: userId }))[0]?.full_name ?? ''
 }
 
-// spec-IAC #22: counterpart user's full_name and organization.
-async function counterpart(actor: ChatActor, chat: DemoRow): Promise<{ participant_name: string; organization: string }> {
+/** Egress round 5: full names of several users in one keyed read (two columns). */
+async function fullNames(userIds: readonly string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(userIds.filter(Boolean))]
+  if (!ids.length) return new Map()
+  return new Map((await demoRepository().select('user_accounts', { where: { user_id: ids }, columns: ['user_id', 'full_name'] })).map(row => [row.user_id, row.full_name ?? '']))
+}
+
+// spec-IAC #22: counterpart user's full_name and organization, for several Chats with one read per table (egress round 5).
+async function counterparts(actor: ChatActor, chats: readonly DemoRow[]): Promise<Map<string, { participant_name: string; organization: string }>> {
   const repository = demoRepository()
+  const result = new Map<string, { participant_name: string; organization: string }>()
+  if (!chats.length) return result
   if (actor.role === 'Tour_Agency') {
-    const provider = (await repository.where('provider_profiles', { provider_id: chat.provider_id }))[0]
-    const version = provider && (await repository.where('provider_profile_versions', { provider_id: provider.provider_id, version_no: provider.published_version_no }))[0]
-    return { participant_name: (await fullName(provider?.user_id ?? '')), organization: version?.business_name ?? '' }
+    const providerIds = [...new Set(chats.map(chat => chat.provider_id))]
+    const providers = new Map((await repository.where('provider_profiles', { provider_id: providerIds })).map(row => [row.provider_id, row]))
+    const published = [...providers.values()].filter(row => row.published_version_no).map(row => ({ provider_id: row.provider_id, version_no: row.published_version_no }))
+    const versions = published.length ? await repository.select('provider_profile_versions', { where: published, columns: ['provider_id', 'version_no', 'business_name'] }) : []
+    const names = await fullNames([...providers.values()].map(row => row.user_id))
+    for (const chat of chats) {
+      const provider = providers.get(chat.provider_id)
+      const version = provider && versions.find(row => row.provider_id === provider.provider_id && row.version_no === provider.published_version_no)
+      result.set(chat.chat_session_id, { participant_name: names.get(provider?.user_id ?? '') ?? '', organization: version?.business_name ?? '' })
+    }
+    return result
   }
-  const agency = (await repository.where('agency_profiles', { agency_id: chat.agency_id }))[0]
-  return { participant_name: (await fullName(agency?.user_id ?? '')), organization: agency?.company_name ?? '' }
+  const agencies = new Map((await repository.where('agency_profiles', { agency_id: [...new Set(chats.map(chat => chat.agency_id))] })).map(row => [row.agency_id, row]))
+  const names = await fullNames([...agencies.values()].map(row => row.user_id))
+  for (const chat of chats) {
+    const agency = agencies.get(chat.agency_id)
+    result.set(chat.chat_session_id, { participant_name: names.get(agency?.user_id ?? '') ?? '', organization: agency?.company_name ?? '' })
+  }
+  return result
 }
 
 export interface ChatListEntry {
@@ -160,34 +184,114 @@ export interface ChatListEntry {
   unread_count: number
 }
 
+/** Egress round 5: one row per Chat of the list, in list order: what a poll and the header badge need. */
+export interface ChatSummaryRow {
+  chat_session_id: string
+  chat_status: 'Active' | 'Closed'
+  unread_count: number
+}
+
+/**
+ * Egress round 5 (A): the list reads at most this many newest messages per Chat (one windowed query for all Chats) to find the
+ * last one the reader may see. Only Booking Update cards can be hidden (H6b plain-text ones, H23 hold reminders for the
+ * workshop) and they come one per booking step, so 5 almost always holds a visible one; a Chat whose 5 newest are all hidden
+ * is read further, alone.
+ */
+export const LIST_LATEST_MESSAGES = 5
+/** Egress round 5 (B, C): a poll re-reads this much time before its cursor, so a message sent earlier but committed after the
+ *  last poll still arrives; the client drops the ones it already has (message_id) and sorts again (Q6). */
+export const POLL_OVERLAP_MS = 60_000
+const LIST_CHAT_COLUMNS = ['chat_session_id', 'agency_id', 'provider_id', 'status', 'started_at', 'last_message_at', 'closed_at', 'experience_id'] as const
+const CARD_BOOKING_COLUMNS = ['booking_id', 'status', 'paid_reported_at', 'hold_expires_at', 'source_request_message_id'] as const
+
+/** Cursor a poll sends back: the server time the response was read at and the newest message id the client was given. */
+export function serverCursor(at: Date, messageId = ''): string {
+  return `${at.toISOString()}~${messageId}`
+}
+function cursorTime(cursor: string): Date {
+  const parts = cursor.split('~'), time = Date.parse(parts[0] ?? '')
+  if (parts.length !== 2 || !/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(parts[0]) || Number.isNaN(time) || !/^[0-9a-f-]{0,36}$/i.test(parts[1])) {
+    throw new ChatError('VALIDATION_ERROR', 'poll cursor is not valid')
+  }
+  return new Date(time - POLL_OVERLAP_MS)
+}
+
+/** The Chats of the reader's side of the pair it takes part in (BR-002, BR-016), in list order, with its participant rows. */
+async function ownChats(actor: ChatActor): Promise<{ chats: DemoRow[]; own: Map<string, DemoRow> }> {
+  const repository = demoRepository()
+  const activity = (chat: DemoRow) => Date.parse(chat.last_message_at || chat.started_at)
+  // H22 egress: only the chats the viewer takes part in (participant rows by user_id, then those sessions by key). The side-of-
+  // the-pair rule of isParticipant is applied here, on the participant rows already read (round 5: no read per Chat).
+  const own = new Map((await repository.where('chat_participants', { user_id: actor.userId })).map(row => [row.chat_session_id, row]))
+  const candidates = own.size ? await repository.select('chat_sessions', { where: { chat_session_id: [...own.keys()] }, columns: LIST_CHAT_COLUMNS }) : []
+  const chats = candidates
+    .filter(chat => actor.role === 'Tour_Agency' ? chat.agency_id === actor.agencyId : chat.provider_id === actor.providerId)
+    .sort((a, b) => (activity(b) - activity(a)) || a.chat_session_id.localeCompare(b.chat_session_id))
+  return { chats, own }
+}
+
+/** List entries of `chats` (already in list order): K newest messages per Chat in one query, names and experiences by key. */
+async function listEntries(actor: ChatActor, chats: readonly DemoRow[], own: Map<string, DemoRow>): Promise<ChatListEntry[]> {
+  if (!chats.length) return []
+  const repository = demoRepository(), viewer = viewerOf(actor.role)
+  const ids = chats.map(chat => chat.chat_session_id)
+  const experienceIds = [...new Set(chats.map(chat => chat.experience_id).filter(Boolean))]
+  const [recent, people, experiences] = await Promise.all([
+    repository.recentChatMessages({ chatIds: ids, limit: LIST_LATEST_MESSAGES }),
+    counterparts(actor, chats),
+    experienceIds.length ? repository.select('experiences', { where: { experience_id: experienceIds }, columns: ['experience_id', 'name'] }) : Promise.resolve([] as DemoRow[]),
+  ])
+  const byChat = new Map<string, DemoRow[]>()
+  for (const row of recent) (byChat.get(row.chat_session_id) ?? byChat.set(row.chat_session_id, []).get(row.chat_session_id)!).push(row)
+  const experienceName = new Map(experiences.map(row => [row.experience_id, row.name ?? '']))
+  return Promise.all(chats.map(async chat => {
+    const newest = (byChat.get(chat.chat_session_id) ?? []).sort(historyOrder)
+    let latest = newest.filter(isVisible(viewer)).at(-1)
+    if (!latest && newest.length === LIST_LATEST_MESSAGES) latest = (await visibleMessages(chat.chat_session_id, viewer)).at(-1)
+    const entry: ChatListEntry = {
+      chat_session_id: chat.chat_session_id,
+      chat_status: chat.status as 'Active' | 'Closed',
+      ...(people.get(chat.chat_session_id) ?? { participant_name: '', organization: '' }),
+      experience_name: chat.experience_id ? experienceName.get(chat.experience_id) ?? '' : '',
+      experience_id: chat.experience_id || '',
+      unread_count: Number(own.get(chat.chat_session_id)?.unread_count || 0),
+    }
+    const preview = latest && (await previewOf(latest, actor))
+    if (preview) entry.last_message_preview = [...preview].slice(0, PREVIEW_CODE_POINTS).join('')
+    if (latest) { entry.last_message_mine = !!latest.sender_user_id && latest.sender_user_id === actor.userId; entry.last_message_kind = latest.message_kind }
+    if (chat.last_message_at) entry.last_message_at = chat.last_message_at
+    return entry
+  }))
+}
+
 /** F-CHAT-03 Chat list (FR-003, BR-002, BR-013, BR-016). */
 export async function listChats(session: SessionContext): Promise<ChatListEntry[]> {
   const actor = requireChatActor(session)
-  const repository = demoRepository()
-  const activity = (chat: DemoRow) => Date.parse(chat.last_message_at || chat.started_at)
-  // H22 egress: only the chats the viewer takes part in (participant rows by user_id, then those sessions by key), never the whole
-  // chat_sessions table. isParticipant still applies the same side-of-the-pair rule as before, so the list is unchanged.
-  const chatIds = [...new Set((await repository.where('chat_participants', { user_id: actor.userId })).map(row => row.chat_session_id))]
-  const candidates = chatIds.length ? await repository.where('chat_sessions', { chat_session_id: chatIds }) : []
-  return (await Promise.all((await filterAsync(candidates, async chat => (await isParticipant(actor, chat))))
-    .sort((a, b) => (activity(b) - activity(a)) || a.chat_session_id.localeCompare(b.chat_session_id))
-    .map(async chat => {
-      const latest = (await visibleMessages(chat.chat_session_id, viewerOf(actor.role))).at(-1)
-      const own = (await repository.where('chat_participants', { chat_session_id: chat.chat_session_id, user_id: actor.userId }))[0]
-      const entry: ChatListEntry = {
-        chat_session_id: chat.chat_session_id,
-        chat_status: chat.status as 'Active' | 'Closed',
-        ...(await counterpart(actor, chat)),
-        experience_name: chat.experience_id ? (await repository.where('experiences', { experience_id: chat.experience_id }))[0]?.name ?? '' : '',
-        experience_id: chat.experience_id || '',
-        unread_count: Number(own?.unread_count || 0),
-      }
-      const preview = latest && (await previewOf(latest, actor))
-      if (preview) entry.last_message_preview = [...preview].slice(0, PREVIEW_CODE_POINTS).join('')
-      if (latest) { entry.last_message_mine = !!latest.sender_user_id && latest.sender_user_id === actor.userId; entry.last_message_kind = latest.message_kind }
-      if (chat.last_message_at) entry.last_message_at = chat.last_message_at
-      return entry
-    })))
+  const { chats, own } = await ownChats(actor)
+  return listEntries(actor, chats, own)
+}
+
+/** Egress round 5 (D): the list as summary rows (status, unread), from the participant rows and light Chat columns only. */
+export async function chatSummary(session: SessionContext): Promise<ChatSummaryRow[]> {
+  const actor = requireChatActor(session)
+  const { chats, own } = await ownChats(actor)
+  return chats.map(chat => ({ chat_session_id: chat.chat_session_id, chat_status: chat.status as 'Active' | 'Closed', unread_count: Number(own.get(chat.chat_session_id)?.unread_count || 0) }))
+}
+
+/**
+ * Egress round 5 (C): a list poll. The summary of every Chat (order, status, unread) plus full entries only for the Chats that
+ * started, got a message or closed since the cursor (minus POLL_OVERLAP_MS). The client rebuilds the list from both.
+ */
+export async function listChatChanges(session: SessionContext, cursor: string): Promise<{ chat_summary: ChatSummaryRow[]; changed_chats: ChatListEntry[]; poll_cursor: string }> {
+  const actor = requireChatActor(session)
+  const since = cursorTime(cursor).getTime(), at = new Date()
+  const { chats, own } = await ownChats(actor)
+  const changed = chats.filter(chat => [chat.last_message_at, chat.started_at, chat.closed_at].some(value => value && Date.parse(value) > since))
+  return {
+    chat_summary: chats.map(chat => ({ chat_session_id: chat.chat_session_id, chat_status: chat.status as 'Active' | 'Closed', unread_count: Number(own.get(chat.chat_session_id)?.unread_count || 0) })),
+    changed_chats: await listEntries(actor, changed, own),
+    poll_cursor: serverCursor(at),
+  }
 }
 
 // spec-IAC #48: a message without text that has attachments previews as its file names.
@@ -197,7 +301,7 @@ async function previewOf(message: DemoRow, actor: ChatActor): Promise<string | u
   const event = message.message_kind === 'Booking Update' ? parseBookingEvent(message.text) : null
   if (event) return eventPreview(event, actor.role === 'Tour_Agency' ? 'agency' : 'provider') // H19: the card title of this reader
   if (message.text) return message.text
-  const names = (await attachmentsOf(message.message_id)).map(a => a.file_name)
+  const names = ((await attachmentsOf([message.message_id])).get(message.message_id) ?? []).map(a => a.file_name)
   return names.length ? `${ATTACHMENT_PREVIEW_PREFIX}${names.join(', ')}` : undefined
 }
 
@@ -214,12 +318,15 @@ async function visibleMessages(chatSessionId: string, viewer: Viewer): Promise<D
   return (await orderedMessages(chatSessionId)).filter(isVisible(viewer))
 }
 
+type CardContext = { states: Map<string, BookingState>; madeFrom: Map<string, string> }
+const stateOf = (row: DemoRow): BookingState => ({ status: row.status, paid_reported: !!row.paid_reported_at, hold_expires_at: row.hold_expires_at })
+
 /**
  * H19: what the cards of one page need to know NOW (buttons follow the current state, not the state when the message was sent):
  * the state of each booking named by an event card, and the booking made from each request card. Two keyed reads at most
  * (WHERE booking_id = ANY(…), WHERE source_request_message_id = ANY(…)), only when the page holds such cards: no table scan.
  */
-async function cardContext(page: readonly DemoRow[]): Promise<{ states: Map<string, BookingState>; madeFrom: Map<string, string> }> {
+async function cardContext(page: readonly DemoRow[]): Promise<CardContext> {
   const repository = demoRepository()
   const bookingIds = [...new Set(page.filter(m => m.message_kind === 'Booking Update' && m.booking_id).map(m => m.booking_id))]
   const requestIds = page.filter(m => m.message_kind === 'Quote Request' && parseBookingRequest(m.text)).map(m => m.message_id)
@@ -228,20 +335,34 @@ async function cardContext(page: readonly DemoRow[]): Promise<{ states: Map<stri
     requestIds.length ? repository.where('bookings', { source_request_message_id: requestIds }) : Promise.resolve([] as DemoRow[]),
   ])
   return {
-    states: new Map(bookings.map(row => [row.booking_id, { status: row.status, paid_reported: !!row.paid_reported_at, hold_expires_at: row.hold_expires_at }])),
+    states: new Map(bookings.map(row => [row.booking_id, stateOf(row)])),
     madeFrom: new Map(linked.map(row => [row.source_request_message_id, row.booking_id])),
   }
 }
 
-async function attachmentsOf(messageId: string) {
+type AttachmentItem = { attachment_id: string; file_name: string; file_type: string; file_size: number }
+/** Attachments of several messages: one read of chat_attachments and one of stored_files (egress round 5: not one per message). */
+async function attachmentsOf(messageIds: readonly string[]): Promise<Map<string, AttachmentItem[]>> {
+  const result = new Map<string, AttachmentItem[]>()
+  if (!messageIds.length) return result
   const repository = demoRepository()
-  return (await Promise.all((await repository.where('chat_attachments', { message_id: messageId })).map(async row => {
-    const file = row.file_id ? (await repository.where('stored_files', { file_id: row.file_id }))[0] : undefined
-    return { attachment_id: row.attachment_id, file_name: file?.file_name ?? '', file_type: file?.media_type ?? '', file_size: Number(file?.file_size_bytes || 0) }
-  })))
+  const links = await repository.where('chat_attachments', { message_id: [...new Set(messageIds)] })
+  const fileIds = [...new Set(links.map(row => row.file_id).filter(Boolean))]
+  const files = new Map((fileIds.length ? await repository.where('stored_files', { file_id: fileIds }) : []).map(row => [row.file_id, row]))
+  for (const row of links) {
+    const file = row.file_id ? files.get(row.file_id) : undefined
+    ;(result.get(row.message_id) ?? result.set(row.message_id, []).get(row.message_id)!).push({ attachment_id: row.attachment_id, file_name: file?.file_name ?? '', file_type: file?.media_type ?? '', file_size: Number(file?.file_size_bytes || 0) })
+  }
+  return result
 }
 
-async function historyItem(message: DemoRow, context: Awaited<ReturnType<typeof cardContext>> = { states: new Map(), madeFrom: new Map() }) {
+type PageContext = CardContext & { names: Map<string, string>; attachments: Map<string, AttachmentItem[]> }
+async function pageContext(page: readonly DemoRow[], cards?: CardContext): Promise<PageContext> {
+  const [card, names, attachments] = await Promise.all([cards ?? cardContext(page), fullNames(page.map(message => message.sender_user_id)), attachmentsOf(page.map(message => message.message_id))])
+  return { ...card, names, attachments }
+}
+
+function historyItem(message: DemoRow, context: PageContext) {
   const bookingState = message.message_kind === 'Booking Update' ? context.states.get(message.booking_id) : undefined
   const requestCard = message.message_kind === 'Quote Request' && parseBookingRequest(message.text) !== null
   const cards: { booking_state?: BookingState; request_booking_id?: string } = {
@@ -253,23 +374,43 @@ async function historyItem(message: DemoRow, context: Awaited<ReturnType<typeof 
     message_id: message.message_id,
     message_kind: message.message_kind,
     text: message.text,
-    sender_name: message.sender_user_id ? (await fullName(message.sender_user_id)) : SYSTEM_SENDER,
+    sender_name: message.sender_user_id ? (context.names.get(message.sender_user_id) ?? '') : SYSTEM_SENDER,
     sender_user_id: message.sender_user_id || '', // H16: the thread decides own vs counterpart and runs by id, not by display name
     sent_at: message.sent_at,
     experience_id: message.experience_id, // spec-IAC #28
     booking_id: message.booking_id, // spec-IAC #28
-    attachments: (await attachmentsOf(message.message_id)),
+    attachments: context.attachments.get(message.message_id) ?? [],
   }
 }
 
 /**
+ * BR-017, spec-IAC #23: opening or polling a Chat marks it read (unread 0, last_read_message_id = newest message). Egress
+ * round 5: written only when something would change (unread > 0, or a message newer than the last one read); the newest id is
+ * read again under the Chat write lock (one row), so a message that arrives meanwhile is the one marked.
+ */
+async function markRead(chat: DemoRow, userId: string, newestSeen: DemoRow | undefined): Promise<void> {
+  const own = (await demoRepository().where('chat_participants', { chat_session_id: chat.chat_session_id, user_id: userId }))[0]
+  if (!own || (Number(own.unread_count || 0) === 0 && (own.last_read_message_id || '') === (newestSeen?.message_id ?? (own.last_read_message_id || '')))) return
+  await withChatWriteLock({ agencyId: chat.agency_id, providerId: chat.provider_id, chatSessionId: chat.chat_session_id }, async () => {
+    const newest = (await demoRepository().recentChatMessages({ chatIds: [chat.chat_session_id], limit: 1 }))[0]
+    ;(await demoRepository().applyBatch([{
+      table: 'chat_participants',
+      where: { chat_session_id: chat.chat_session_id, user_id: userId },
+      changes: { unread_count: '0', last_read_message_id: newest?.message_id ?? '' },
+    }]))
+  })
+}
+
+/**
  * F-CHAT-03 history (BR-014, BR-015, Q6): 50 messages oldest → newest, older pages by before_cursor.
- * The first page resets the reader's unread count (BR-017, spec-IAC #23).
+ * The first page resets the reader's unread count (BR-017, spec-IAC #23) and carries the poll cursor (egress round 5).
  */
 export async function getChatHistory(session: SessionContext, chatSessionId: string, query: { beforeCursor?: string } = {}): Promise<ChatHistory> {
+  const at = new Date()
   const chat = (await requireParticipant(session, chatSessionId))
   const userId = session.userId!
-  const messages = (await visibleMessages(chatSessionId, viewerOf(requireChatActor(session).role)))
+  const all = await orderedMessages(chatSessionId)
+  const messages = all.filter(isVisible(viewerOf(requireChatActor(session).role)))
   let end = messages.length
   if (query.beforeCursor !== undefined) {
     end = messages.findIndex(row => row.message_id === query.beforeCursor)
@@ -277,20 +418,12 @@ export async function getChatHistory(session: SessionContext, chatSessionId: str
   }
   const start = Math.max(0, end - HISTORY_PAGE_SIZE)
   const page = messages.slice(start, end)
-  if (query.beforeCursor === undefined) {
-    await withChatWriteLock({ chatSessionId }, async () => {
-      const newest = (await orderedMessages(chatSessionId)).at(-1)
-      ;(await demoRepository().applyBatch([{
-        table: 'chat_participants',
-        where: { chat_session_id: chatSessionId, user_id: userId },
-        changes: { unread_count: '0', last_read_message_id: newest?.message_id ?? '' },
-      }]))
-    })
-  }
+  if (query.beforeCursor === undefined) await markRead(chat, userId, all.at(-1))
+  const context = await pageContext(page)
   const result: ChatHistory = {
     chat_session_id: chat.chat_session_id,
     chat_status: chat.status as 'Active' | 'Closed',
-    message_history: await (async () => { const context = await cardContext(page); return Promise.all(page.map(message => historyItem(message, context))) })(),
+    message_history: page.map(message => historyItem(message, context)),
     has_more_messages: start > 0,
   }
   // spec-IAC #34: who closed a Closed Chat and when.
@@ -298,16 +431,67 @@ export async function getChatHistory(session: SessionContext, chatSessionId: str
     result.closed_at = chat.closed_at
     result.closed_by_name = (await fullName(chat.closed_by))
   }
+  if (query.beforeCursor === undefined) result.poll_cursor = serverCursor(at, page.at(-1)?.message_id ?? '')
   return result
 }
 
 export interface ChatHistory {
   chat_session_id: string
   chat_status: 'Active' | 'Closed'
-  message_history: Awaited<ReturnType<typeof historyItem>>[]
+  message_history: ReturnType<typeof historyItem>[]
   has_more_messages: boolean
   closed_at?: string
   closed_by_name?: string
+  /** Egress round 5: the cursor of the next poll (first page only). */
+  poll_cursor?: string
+}
+
+export interface ChatUpdates {
+  chat_session_id: string
+  chat_status: 'Active' | 'Closed'
+  closed_at?: string
+  closed_by_name?: string
+  /** Messages sent after the cursor time minus POLL_OVERLAP_MS, oldest → newest (Q6); some the client may already have. */
+  message_history: ReturnType<typeof historyItem>[]
+  /** H19: current state of every booking of the Chat's pair, so the cards the client already shows follow it. */
+  card_states: Record<string, BookingState>
+  /** H19: booking made from each request card of the pair (message_id → booking_id). */
+  request_bookings: Record<string, string>
+  poll_cursor: string
+}
+
+/**
+ * Egress round 5 (B): a thread poll. Only the messages after the cursor (with POLL_OVERLAP_MS of overlap), the current state of
+ * the pair's bookings for the cards (light columns), and the read mark written only when it changes. The first page and
+ * "older messages" stay getChatHistory.
+ */
+export async function getChatUpdates(session: SessionContext, chatSessionId: string, cursor: string): Promise<ChatUpdates> {
+  const at = new Date()
+  const chat = (await requireParticipant(session, chatSessionId))
+  const since = cursorTime(cursor)
+  const repository = demoRepository()
+  const [raw, pair] = await Promise.all([
+    repository.recentChatMessages({ chatIds: [chatSessionId], after: since.toISOString() }),
+    repository.select('bookings', { where: { agency_id: chat.agency_id, provider_id: chat.provider_id }, columns: CARD_BOOKING_COLUMNS }),
+  ])
+  raw.sort(historyOrder)
+  const fresh = raw.filter(isVisible(viewerOf(requireChatActor(session).role)))
+  await markRead(chat, session.userId!, raw.at(-1))
+  const cards: CardContext = { states: new Map(pair.map(row => [row.booking_id, stateOf(row)])), madeFrom: new Map(pair.filter(row => row.source_request_message_id).map(row => [row.source_request_message_id, row.booking_id])) }
+  const context = await pageContext(fresh, cards)
+  const result: ChatUpdates = {
+    chat_session_id: chat.chat_session_id,
+    chat_status: chat.status as 'Active' | 'Closed',
+    message_history: fresh.map(message => historyItem(message, context)),
+    card_states: Object.fromEntries(cards.states),
+    request_bookings: Object.fromEntries(cards.madeFrom),
+    poll_cursor: serverCursor(at, fresh.at(-1)?.message_id ?? cursor.split('~')[1]),
+  }
+  if (chat.status === 'Closed') {
+    result.closed_at = chat.closed_at
+    result.closed_by_name = (await fullName(chat.closed_by))
+  }
+  return result
 }
 
 export const CLOSE_REASON_MAX_CODE_POINTS = 500 // spec-IAC #30

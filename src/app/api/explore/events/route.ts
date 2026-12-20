@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unsupported Explore interaction' }, { status: 400 });
   }
   try {
-    const engine = (await demoRuntime());
+    const engine = (await demoRuntime({ exploreSession: sessionId }));
     const tracked=await engine.sessionFor(sessionId);
     const actor=await sessionContextFromRequest(request);
     if(tracked?.agency_id && (actor.role!=='Tour_Agency'||actor.agencyId!==tracked.agency_id))return NextResponse.json({error:'Explore session access denied'},{status:403});

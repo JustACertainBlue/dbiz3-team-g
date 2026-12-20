@@ -12,7 +12,7 @@ plan blocks the SMTP ports.
 | `BREVO_API_KEY` or `RESEND_API_KEY` | the API key of that provider |
 | `HAB_EMAIL_FROM` | the sender address verified at the provider |
 | `HAB_EMAIL_FROM_NAME` | optional, default `Hanoi Artisan Bridge` |
-| `HAB_PUBLIC_URL` | https address used in links; on Render it may stay empty (`RENDER_EXTERNAL_URL` is used) |
+| `HAB_PUBLIC_URL` | optional: https address used in links. Empty: `NEXT_PUBLIC_APP_URL` if it is https, then `RENDER_EXTERNAL_URL`, which Render sets |
 
 If one of the required values is missing, the app behaves as if email were not configured: the pages say so, the buttons
 are disabled and the API answers 503 "Email chưa được cấu hình".
@@ -33,7 +33,9 @@ domain), and redeploy. No code changes.
 
 ## Behaviour
 
-- OTP, new accounts and admin password resets: when the send fails, nothing is saved and the user sees
+- The admin popup "Tạo tài khoản": the account is saved first; when the send fails the account stays and the admin is told
+  (spec-AUT §10 #23).
+- OTP and admin password resets: when the send fails, nothing is saved and the user sees
   "Chưa gửi được email. Vui lòng thử lại sau." (502).
 - Password recovery: the answer is the same for known and unknown emails and for a failed send. Failures are only in the
   server log (`email provider refused or did not answer`, with the HTTP status, never the address or the key).

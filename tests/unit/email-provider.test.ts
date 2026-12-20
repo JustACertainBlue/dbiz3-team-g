@@ -1,6 +1,7 @@
 // Real email behind one adapter (ADR 0001 "email later"): the provider is chosen by HAB_EMAIL_MODE only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emailMode } from '@/lib/email/config'
+import { emailMode, publicUrl } from '@/lib/email/config'
+import { accountEmailConfigured, accountEmailSender } from '@/lib/email/account-email'
 import { sendEmail, EmailSendError } from '@/lib/email/send'
 import { renderAuthEmail, renderOtpEmail } from '@/lib/email/templates'
 
@@ -9,7 +10,7 @@ const configure = (mode: string, key = 'test-key') => {
   vi.stubEnv('HAB_EMAIL_MODE', mode); vi.stubEnv('BREVO_API_KEY', mode === 'brevo' ? key : ''); vi.stubEnv('RESEND_API_KEY', mode === 'resend' ? key : '')
   vi.stubEnv('HAB_EMAIL_FROM', 'no-reply@hab.example.net'); vi.stubEnv('HAB_PUBLIC_URL', 'https://hab.example.net/')
 }
-beforeEach(() => { for (const name of ['HAB_EMAIL_MODE', 'BREVO_API_KEY', 'RESEND_API_KEY', 'HAB_EMAIL_FROM', 'HAB_EMAIL_FROM_NAME', 'HAB_PUBLIC_URL', 'RENDER_EXTERNAL_URL']) vi.stubEnv(name, '') })
+beforeEach(() => { for (const name of ['HAB_EMAIL_MODE', 'BREVO_API_KEY', 'RESEND_API_KEY', 'HAB_EMAIL_FROM', 'HAB_EMAIL_FROM_NAME', 'HAB_PUBLIC_URL', 'NEXT_PUBLIC_APP_URL', 'RENDER_EXTERNAL_URL']) vi.stubEnv(name, '') })
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('email configuration', () => {
@@ -25,6 +26,12 @@ describe('email configuration', () => {
     configure('brevo'); vi.stubEnv('HAB_PUBLIC_URL', ''); vi.stubEnv('RENDER_EXTERNAL_URL', 'https://hab.onrender.example')
     expect(emailMode()).toBe('brevo')
     vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('HAB_PUBLIC_URL', 'http://hab.example.net'); expect(emailMode()).toBeNull()
+  })
+  it('uses NEXT_PUBLIC_APP_URL (the setting of the account email) before the Render address, but not a laptop address in production', () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://app.example.net/'); vi.stubEnv('RENDER_EXTERNAL_URL', 'https://hab.onrender.example')
+    expect(publicUrl()).toBe('https://app.example.net')
+    vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://localhost:3000')
+    expect(publicUrl()).toBe('https://hab.onrender.example')
   })
   it('dev-outbox works outside production only; a real provider works in production', () => {
     vi.stubEnv('HAB_EMAIL_MODE', 'dev-outbox'); expect(emailMode()).toBe('dev-outbox')
@@ -63,6 +70,17 @@ describe('sending', () => {
     configure('brevo'); const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock)
     await expect(sendEmail({ ...message, to: 'thanhvien13@example.invalid' })).rejects.toBeInstanceOf(EmailSendError)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('the account email of the admin popup uses the same provider settings', () => {
+  it.each([['brevo', 'https://api.brevo.com/v3/smtp/email'], ['resend', 'https://api.resend.com/emails']])('%s', async (mode, url) => {
+    configure(mode); vi.stubEnv('HAB_PUBLIC_URL', ''); vi.stubEnv('RENDER_EXTERNAL_URL', 'https://hab.onrender.example')
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}', { status: 201 })); vi.stubGlobal('fetch', fetchMock)
+    expect(accountEmailConfigured()).toBe(true)
+    await expect(accountEmailSender()({ to: message.to, name: 'A', password: 'Temp#2026ok' })).resolves.toBe('Success')
+    expect(fetchMock.mock.calls[0][0]).toBe(url)
+    expect(String(fetchMock.mock.calls[0][1].body)).toContain('https://hab.onrender.example/login')
   })
 })
 

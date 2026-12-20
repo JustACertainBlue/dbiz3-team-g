@@ -25,6 +25,8 @@ export interface ParsedTurn {
   budgetAny: boolean
   clearBudget: boolean
   date?: string
+  /** A full date with its year that is already past ("01/12/2026" on 20/12/2026): said, never searched (AI-06). */
+  datePast?: string
   dateShiftDays?: number
   dateVague?: string
   dateAny: boolean
@@ -189,7 +191,7 @@ function readBudget(n: string): ParsedTurn['budget'] | undefined {
 
 const WEEKDAY_INDEX: Record<string, number> = { 'thu 2': 1, 'thu 3': 2, 'thu 4': 3, 'thu 5': 4, 'thu 6': 5, 'thu 7': 6, 'chu nhat': 0 }
 
-function readDate(n: string, now: Date, raw = ''): { date?: string; shift?: number; vague?: string; any?: boolean } {
+function readDate(n: string, now: Date, raw = ''): { date?: string; past?: string; shift?: number; vague?: string; any?: boolean } {
   const today = hanoiTodayInfo(now)
   const iso = today.isoDate
   const [ty, tm, td] = iso.split('-').map(Number)
@@ -205,6 +207,7 @@ function readDate(n: string, now: Date, raw = ''): { date?: string; shift?: numb
   const full = n.match(/\b(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{4}))?\b(?!\s*(?:nguoi|khach|k\b|nghin|tr\b|trieu))/)
   if (full && Number(full[2]) >= 1 && Number(full[2]) <= 12) {
     const d = upcoming(Number(full[1]), Number(full[2]), full[3] ? Number(full[3]) : undefined)
+    if (d && full[3] && d < iso) return { past: d }
     if (d) return { date: d }
   }
   const words = n.match(/\b(\d{1,2}) thang (\d{1,2})\b/)
@@ -333,9 +336,11 @@ export function parseTurn(text: string, now: Date): ParsedTurn {
     budget,
     bareNumber: bare && !budget && group.size === undefined ? Number(bare[1]) : undefined,
     budgetAny: has(L.BUDGET_ANY),
-    clearBudget: /\bbo (?:loc )?(?:ngan sach|gia)\b/.test(n),
+    // "ưu tiên chương trình cao cấp" answers the AI-14 question: the budget gives way.
+    clearBudget: /\bbo (?:loc )?(?:ngan sach|gia)\b|\buu tien (?:chuong trinh )?(?:cao cap|tron ngay)\b/.test(n),
     date: date.date,
     dateShiftDays: date.shift,
+    ...(date.past ? { datePast: date.past } : {}),
     dateVague: date.vague,
     dateAny: Boolean(date.any),
     origin: origin.origin,
@@ -370,7 +375,7 @@ export function parseTurn(text: string, now: Date): ParsedTurn {
 
 /** True when the message names at least one criterion value. */
 export function hasValues(p: ParsedTurn): boolean {
-  return Boolean(p.crafts.length || p.villages.length || p.unsupportedCraft || p.groupSize !== undefined || p.budget || p.date
+  return Boolean(p.crafts.length || p.villages.length || p.unsupportedCraft || p.groupSize !== undefined || p.budget || p.date || p.datePast
     || p.dateShiftDays !== undefined || p.origin || p.audience || p.kinds || p.nearest || p.cheapest || p.removeCrafts.length
     || p.removeVillages.length || p.clearCrafts || p.clearBudget || p.budgetAny || p.dateAny || p.originNone || p.anyCraft)
 }

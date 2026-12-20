@@ -116,8 +116,10 @@ async function handlePost(
     // 503: there is no silent fallback to rules. In production, missing credentials are also a 503.
     // In development and test without credentials the route keeps the existing rule-based extractor.
     // v2 (default; AIT_BRAIN=v1 for the old brain): the rule brain (src/lib/ait/v2) answers; it needs no model credentials to return cards.
-    // A tapped "Gợi ý thêm" line goes to v2 too (AI-12, 20/12): on v1 it needed the model and failed with 503 every time.
-    const useV2 = brainV2Enabled()
+    // A tapped "Gợi ý thêm" line still asks the model first (hidden catalog context), but when the model fails it is
+    // answered by v2 from the catalog facts instead of a 503 (AI-12, 20/12: on the deployed site it failed every time).
+    const useV2 = brainV2Enabled() && !additionalContext
+    const selectedFallback = brainV2Enabled() && Boolean(selectedForV2)
     const configured = ConversationalAiService.isConfigured()
     let text: string = body.text || ''
     if (configured || useV2 || isProductionRuntime()) {
@@ -154,11 +156,11 @@ async function handlePost(
     const message = isRetry ? null : await addMessage(params.id, body.sender || 'Agency', text)
     const allMessages = await getMessages(params.id)
 
-    if (!configured && !useV2 && isProductionRuntime()) {
+    if (!configured && !useV2 && !selectedFallback && isProductionRuntime()) {
       logger.error('[AIT] AI provider credentials are not configured; returning 503, production never falls back to rules')
       return NextResponse.json(AI_UNAVAILABLE_BODY, { status: 503 })
     }
-    if (configured || useV2) {
+    if (configured || useV2 || selectedFallback) {
       try {
         const turnStartedAt = performance.now()
         const configuredTimeout = Number(process.env.AIT_BACKEND_TIMEOUT_MS)
@@ -166,8 +168,26 @@ async function handlePost(
           ? configuredTimeout
           : 22_000
         let timeoutId: ReturnType<typeof setTimeout> | undefined
+        const selectedTimeoutMs = Number(process.env.AIT_SELECTED_MODEL_TIMEOUT_MS) > 0 ? Number(process.env.AIT_SELECTED_MODEL_TIMEOUT_MS) : 8_000
+        const selectedTurn = async () => {
+          if (configured) {
+            let selectedTimer: ReturnType<typeof setTimeout> | undefined
+            try {
+              return await Promise.race([
+                runLlmTurn(params.id, allMessages, { isRetry, additionalContext }),
+                new Promise<never>((_resolve, reject) => { selectedTimer = setTimeout(() => reject(new AiServiceUnavailableError()), selectedTimeoutMs) }),
+              ])
+            } catch (error) {
+              if (!(error instanceof AiServiceUnavailableError)) throw error
+              logger.warn('[AIT] selected suggestion: model unavailable, answered from catalog facts')
+            } finally {
+              if (selectedTimer) clearTimeout(selectedTimer)
+            }
+          }
+          return runBrainV2(params.id, allMessages, { isRetry, selected: selectedForV2 })
+        }
         const turn = await Promise.race([
-          useV2 ? runBrainV2(params.id, allMessages, { isRetry, selected: selectedForV2 }) : runLlmTurn(params.id, allMessages, { isRetry, additionalContext }),
+          useV2 ? runBrainV2(params.id, allMessages, { isRetry }) : selectedFallback ? selectedTurn() : runLlmTurn(params.id, allMessages, { isRetry, additionalContext }),
           new Promise<never>((_resolve, reject) => {
             timeoutId = setTimeout(() => {
               logger.warn('[AIT] backend state-update timeout', {

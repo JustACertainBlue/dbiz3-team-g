@@ -3018,3 +3018,20 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Open question | An applicant who mistypes the email and leaves the OTP step cannot register again with the same tax ID (or email): the unverified request keeps them. This is the existing rule and the spec does not say when such a request expires |
 | Checks | `next build` and `tsc` OK. Full suite in 3 parts with a 30 s limit per test: no failure. With the default 5 s limit `egress-round4` and `egress-round5` time out on this laptop under load and pass when run alone |
 | Not done | A real send through Brevo, and the whole flow on PostgreSQL (the DEV database is not reachable). A send holds one of the 5 database connections for up to 8 s. That `cf-connecting-ip` is set by the edge in front of Render was not checked on the live service |
+
+### Entry 190: 20/12 Claude Code + human — Hoàng's AI test sheet of 20/12, the 8 Fail rows (`fix/ai-test-2012`)
+
+| Field | Content |
+|---|---|
+| Request | ethan: fix the 8 Fail rows of tab "Hoàng" (Test-case-AI-Hoang-nhap-20-12.xlsx), round 1 (High) first |
+| AI-04 | `parse.ts` `readBudget`: "150.000đ" folds to "150.000d" and the closing `\b` never matched, so no budget was read. Every card over budget is now named in `over_budget` (was the first 3) |
+| AI-12 | A tapped "Gợi ý thêm" line went only to the v1 model turn, which failed on the deployed site. It still asks the model first (8 s, `AIT_SELECTED_MODEL_TIMEOUT_MS`), then answers from catalog facts on v2. The matching shows the selected card first even when it is another craft |
+| AI-10 | `lexicon.ts` `OFF_PLATFORM_VILLAGES` (Chu Đậu, Phù Lãng, Thổ Hà, Kim Lan, Đồng Kỵ, Đông Hồ, Làng Vòng) and any capitalised "làng X" not on the platform: said first, then the search goes on |
+| AI-06 | A full date with its year already past is said and asked again; nothing is searched |
+| AI-13 | A question about a shown card answers from the workshop's own "Thông tin thêm" and FAQ (parking, food, toilet, children, capacity, duration), or says the profile has nothing on it |
+| AI-14 | "cao cấp" / "trọn ngày" with a budget that cannot buy it: said, no cards. Assumptions, not in the spec: full day = at least 240 minutes, "cao cấp" = at least the catalog's middle price. "ưu tiên chương trình cao cấp" drops the budget |
+| AI-22 | The matching route did not pass the wishes to the reason job, so the written "Vì sao hợp" never saw "chụp ảnh". Wishes are passed and are criteria too |
+| AI-17 | The Chat and Request Quote context messages from AI Matching add the group from the conversation's latest state (group size unless guessed, date, budget). Still sent at once, as spec-IAC #7/#18 says; a draft the Agency edits first would need a spec change |
+| Tests first | `tests/integration/ait-manual-sheet-2012.test.ts`: 13 tests, seen failing before each fix (AI-12 returned 503). No test of another author was edited |
+| Checks | `tsc` OK. Full suite: 1 failure (`ait-budget-and-suggestions`, model-first "Gợi ý thêm"), fixed by keeping the model first; then all AIT tests (70 files, 495 tests) pass |
+| Not done | The blank card image of AI-04 (needs the deployed site). No browser retest on the deployed site |

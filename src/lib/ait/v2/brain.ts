@@ -140,6 +140,61 @@ function blank(state: AitConversationState, reply: string, intent: string): LlmT
   }
 }
 
+type CardTopic = { label: string; words: RegExp; facts: RegExp; structured?: (exp: any) => string | undefined }
+/** What a question about one card asks (AI-13, 20/12), and where its answer lives in the workshop's own profile. */
+const CARD_TOPICS: CardTopic[] = [
+  { label: 'chỗ đỗ xe', words: /\b(?:do xe|bai xe|bai do|cho do|dau xe|xe (?:\d+ )?cho|xe khach|xe buyt)\b/, facts: /^(?:đỗ xe|bãi xe|gửi xe)|đỗ xe|bãi xe/i },
+  { label: 'ăn uống', words: /\b(?:an trua|an uong|bua trua|an com|bua an|an toi)\b/, facts: /ăn trưa|ăn uống|bữa ăn|bữa trưa|ẩm thực/i },
+  { label: 'nhà vệ sinh', words: /\b(?:nha ve sinh|ve sinh|wc|toilet)\b/, facts: /vệ sinh|toilet|wc/i },
+  { label: 'trẻ em', words: /\b(?:tre em|tre con|tre nho|be|em be|hoc sinh nho)\b/, facts: /^trẻ em|trẻ em|độ tuổi|tuổi/i },
+  { label: 'sức chứa', words: /\b(?:bao nhieu (?:nguoi|khach)|toi da|suc chua|nhan duoc may)\b/, facts: /sức chứa|tối đa/i, structured: exp => (Number(exp.max_participants) > 0 ? `nhận tối đa ${exp.max_participants} khách mỗi ca` : undefined) },
+  { label: 'thời lượng', words: /\b(?:bao lau|may tieng|keo dai|thoi luong|mat bao lau)\b/, facts: /thời lượng|thời gian/i, structured: exp => (Number(exp.duration_minutes) > 0 ? `kéo dài khoảng ${exp.duration_minutes} phút` : undefined) },
+]
+
+function cardTopic(n: string): CardTopic | undefined {
+  return CARD_TOPICS.find(topic => topic.words.test(n))
+}
+
+/** The workshop's own lines (Thông tin thêm, FAQ) on the topic, quoted as they are; "chưa có" when there are none. */
+function topicAnswer(topic: CardTopic, exp: any): string {
+  const where = `${exp.name}${exp.provider_name ? ` (${exp.provider_name})` : ''}`
+  const lines = [...(exp.workshop_extra_info ?? []), ...(exp.experience_extra_info ?? []), ...(exp.experience_faq ?? []), ...(exp.workshop_faq ?? [])]
+    .filter((line: unknown): line is string => typeof line === 'string' && topic.facts.test(line))
+    .map(line => line.replace(/^[^:|]{1,30}:\s*/, '').replace(/^Hỏi:.*?\|\s*Đáp:\s*/, '').trim())
+    .filter(Boolean)
+  const structured = topic.structured?.(exp)
+  if (lines.length) return `Về ${topic.label} ở ${where}, hồ sơ xưởng ghi: ${[...new Set(lines)].slice(0, 2).map(line => line.replace(/[.!]?$/, '.')).join(' ')}`
+  if (structured) return `${where} ${structured}.`
+  return `Hồ sơ của ${where} chưa có thông tin về ${topic.label}. Bạn có thể hỏi trực tiếp xưởng qua Chat với xưởng nhé.`
+}
+
+const PREMIUM = /\b(?:cao cap|sang trong|hang sang|vip|5 sao|luxury|premium)\b/
+const FULL_DAY = /\b(?:tron ngay|ca ngay|full day|ca 1 ngay|tron 1 ngay)\b/
+/** A full day is taken as at least 4 hours; "cao cấp" as at least the catalog's middle price (assumptions, AI-14). */
+const FULL_DAY_MINUTES = 240
+
+async function budgetConflict(text: string, state: AitConversationState): Promise<string | undefined> {
+  const budget = state.budget_per_person
+  if (!budget) return undefined
+  const n = fold(text)
+  const premium = PREMIUM.test(n)
+  const fullDay = FULL_DAY.test(n)
+  if (!premium && !fullDay) return undefined
+  const rows = (await loadExperiences()).filter(row => Number(row.price_per_person) > 0)
+  if (!rows.length) return undefined
+  const prices = rows.map(row => Number(row.price_per_person)).sort((a, b) => a - b)
+  const median = prices[Math.floor((prices.length - 1) / 2)]
+  const longest = Math.max(...rows.map(row => Number(row.duration_minutes) || 0))
+  const reasons: string[] = []
+  if (premium && budget < median) reasons.push(`các trải nghiệm trên nền tảng có giá từ ${money(prices[0])} đến ${money(prices.at(-1)!)}/người`)
+  if (fullDay && !rows.some(row => Number(row.duration_minutes) >= FULL_DAY_MINUTES && Number(row.price_per_person) <= budget)) {
+    reasons.push(longest >= FULL_DAY_MINUTES ? `chương trình trọn ngày đều trên ${money(budget)}/người` : `trải nghiệm dài nhất hiện có khoảng ${longest} phút, chưa có chương trình trọn ngày`)
+  }
+  if (!reasons.length) return undefined
+  const wish = [premium ? 'cao cấp' : '', fullDay ? 'trọn ngày' : ''].filter(Boolean).join(' ')
+  return `Ngân sách ${money(budget)}/người khó đi cùng chương trình ${wish}: ${reasons.join('; ')}. Đoàn muốn ưu tiên giữ ngân sách, hay ưu tiên chương trình ${wish} rồi mình tìm theo mức giá phù hợp?`
+}
+
 /** Answers a question from the saved state, the shown cards, or the platform knowledge base. No search. */
 async function answerQuestion(kind: MergeResult['question'], state: AitConversationState, text: string): Promise<string> {
   const what = summary(state)
@@ -161,6 +216,8 @@ async function answerQuestion(kind: MergeResult['question'], state: AitConversat
     const id = state.referenced_experience_id ?? state.last_shown_experience_ids[order]
     const exp = id ? (await loadExperiences()).find(row => row.experience_id === id) : undefined
     if (exp) {
+      const topic = cardTopic(n)
+      if (topic) return topicAnswer(topic, exp)
       return `Xưởng đó là ${exp.name}${exp.provider_name ? ` của ${exp.provider_name}` : ''}, địa chỉ ${exp.experience_location_address}. Bạn bấm vào thẻ để xem quãng đường và chi tiết, hoặc hỏi thêm xưởng qua Chat với xưởng nhé.`
     }
   }
@@ -222,6 +279,9 @@ export async function runBrainV2(
       if (unclear || again.kind !== 'unclear') merged = again
     }
   }
+  // AI-06 (20/12): a date already past is said and asked again; nothing is searched for it.
+  const pastDate = !keepState && !['blocked', 'question'].includes(merged.kind) ? parsed.datePast : undefined
+  if (pastDate) merged = { ...merged, search: false }
   const state = merged.state
   // Soft ideas: this message's (rules + model) join the saved ones; a new request starts over.
   const turnSoft = ['blocked', 'question'].includes(merged.kind) ? undefined : combineSoft(softFromRules(latest), modelSoft)
@@ -250,6 +310,13 @@ export async function runBrainV2(
   })
   if (process.env.AIT_TRACE === '1' && !isProductionRuntime()) {
     logger.info('[AIT] v2 trace', { parsed: { ...parsed, text: undefined, normalized: undefined }, state: { crafts: state.crafts, villages: state.villages, group_size: state.group_size, date: state.date, budget: state.budget_per_person } })
+  }
+
+  // AI-14 (20/12): a budget that cannot buy what is asked ("50.000đ" and "cao cấp trọn ngày") is said, with no cards.
+  const conflict = !keepState && !['blocked', 'question'].includes(merged.kind) ? await budgetConflict(latest, state) : undefined
+  if (conflict) {
+    await saveConversationState(sessionId, state)
+    return blank(state, conflict, 'tour_matching')
   }
 
   if (merged.kind === 'blocked') {
@@ -285,6 +352,7 @@ export async function runBrainV2(
     const said = merged.changed.map(slot => CHANGE_LABEL[slot]?.(state)).filter(Boolean)
     if (said.length) lines.push(`Mình đã cập nhật ${said.join(', ')}.`)
   }
+  if (pastDate) lines.push(`Ngày ${dmy(pastDate)} đã qua nên mình chưa tìm theo ngày này.`)
   if (merged.dateMovedToNextMonth && state.date) lines.push(`Ngày ${Number(state.date.slice(8))} tháng này đã qua nên mình hiểu là ${dmy(state.date)}.`)
   if (merged.kind !== 'new_request' && hasPrevious(current) && softChanged) {
     const soft = softSummary(turnSoft, caps)
@@ -308,6 +376,9 @@ export async function runBrainV2(
   let pending: AitConversationState['pending_field']
   if (options.selected) {
     // The Agency asked about one card: no question about the request comes after it.
+  } else if (pastDate) {
+    follow = askText('date', state)
+    pending = 'date'
   } else if (merged.unplacedNumber !== undefined) {
     follow = `Số ${merged.unplacedNumber} bạn gửi là số khách hay ngân sách mỗi người?`
   } else if (state.craft_no_data) {

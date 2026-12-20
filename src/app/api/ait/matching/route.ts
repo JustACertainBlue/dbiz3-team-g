@@ -511,10 +511,12 @@ export async function POST(request: Request) {
       recentCrafts,
       suggestionSeed: `${body.session_id ?? 'anonymous'}:${sessionState?.turn_history.length ?? 0}`,
       deferReasons,
+      // The wishes too (AI-22, 20/12): without them the written "Vì sao hợp" never answered "chỗ chụp ảnh".
       intent: {
         audience: sessionState?.audience,
         purpose: sessionState?.purpose,
         experience_kinds: sessionState?.experience_types,
+        wishes: sessionState?.soft_prefs,
       },
     })
     // The card the Agency tapped in "Gợi ý thêm" is shown first among the main cards, whatever its craft (AI-12, 20/12).

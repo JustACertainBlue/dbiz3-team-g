@@ -122,3 +122,86 @@ describe('AI-10: a real craft village that has no workshop on the platform is na
     expect(result.reply).not.toContain('chưa có xưởng ở làng')
   })
 })
+
+describe('AI-06: a date already past is said, not searched as "kín lịch"', () => {
+  it('"ngày 01/12/2026" on 20/12/2026: says it has passed and asks for another day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-20T03:00:00Z'))
+    try {
+      const result = await chat('Đoàn 10 người làm gốm ngày 01/12/2026')
+      expect(result.reply).toContain('Ngày 01/12/2026 đã qua')
+      expect(result.message.extraction.follow_up_text).toBe('Đoàn dự kiến đi ngày nào?')
+      expect(result.message.extraction.tour_context.target_date_or_range).toBeUndefined()
+      expect(JSON.stringify(result.matching)).not.toContain('kín lịch')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('AI-13: a question about a shown workshop is answered from its profile', () => {
+  it('parking for a 45-seat coach: the workshop\'s "Đỗ xe" note, not its address', async () => {
+    const id = await openSession()
+    const first = await turn(id, 'Đoàn 10 người muốn làm lụa')
+    const top = (first.matching.top_matches as Json[])[0]
+    demoRepository().update('provider_profiles', row => row.provider_id === top.provider_id, { parking_note: 'Xe 29 và 45 chỗ đỗ bãi xe đầu làng, đi bộ khoảng 5 phút.' })
+    const parking = await turn(id, 'Chỗ này có bãi đỗ xe 45 chỗ không?')
+    expect(parking.reply).toContain('Xe 29 và 45 chỗ đỗ bãi xe đầu làng')
+    const lunch = await turn(id, 'Có chỗ ăn trưa cho đoàn không?')
+    expect(lunch.reply).toContain('chưa có')
+    expect(lunch.reply).toContain('Chat với xưởng')
+  })
+})
+
+describe('AI-14: a budget that cannot buy what is asked is pointed out, with no cards', () => {
+  it('50.000đ a head and "cao cấp trọn ngày"', async () => {
+    const result = await chat('Đoàn 10 người, ngân sách 50.000đ mỗi người nhưng muốn chương trình cao cấp trọn ngày')
+    expect(result.reply).toContain('50.000')
+    expect(result.reply).toMatch(/cao cấp|trọn ngày/)
+    expect(result.reply).toMatch(/ưu tiên/)
+    expect(result.message.tour_preference_profile).toBeNull()
+  })
+})
+
+describe('AI-22: "Vì sao hợp" is asked to answer the photo wish', () => {
+  it('the reason job carries the wish as a group wish and as a criterion', async () => {
+    const id = await openSession()
+    const message = (await call(POST_MESSAGES, `/api/ait/sessions/${id}/messages`, { sender: 'Agency', text: '12 người muốn chỗ để chụp ảnh' }, { id })).json
+    const matching = (await call(POST_MATCHING, '/api/ait/matching', { session_id: id, tour_preference_profile: message.tour_preference_profile, defer_reasons: true })).json
+    expect(matching.top_matches.length).toBeGreaterThan(0)
+    const { loadConversationState } = await import('@/lib/ai/conversation-store')
+    const job = ((await loadConversationState(id)).pending_reason_job as Json)?.job as Json
+    expect(JSON.stringify(job.requirements.group_wishes)).toContain('chụp ảnh')
+    expect(job.criteria.map((item: Json) => item.label).join(' ')).toContain('chụp ảnh')
+  })
+})
+
+describe('AI-17: the message sent to the workshop carries the group from the conversation', () => {
+  it('Chat and Request Quote name the latest group size and date, after a change mid-way', async () => {
+    const id = await openSession()
+    await turn(id, 'Đoàn 10 người làm gốm ngày 27/12/2026')
+    const last = await turn(id, 'đổi thành 12 người, đi ngày 28/12/2026')
+    const experienceId = (last.matching.top_matches as Json[])[0].experience_id
+    const CHAT = (await import('@/app/api/ait/sessions/[id]/chat/route') as unknown as { POST: Handler }).POST
+    const QUOTE = (await import('@/app/api/ait/sessions/[id]/quote/route') as unknown as { POST: Handler }).POST
+    const chatResult = await call(CHAT, `/api/ait/sessions/${id}/chat`, { experience_id: experienceId }, { id })
+    expect(chatResult.status).toBe(200)
+    await call(QUOTE, `/api/ait/sessions/${id}/quote`, { experience_id: experienceId }, { id })
+    const texts = demoRepository().all('chat_messages').filter(row => row.experience_id === experienceId).map(row => String(row.text))
+    const chatText = texts.find(text => text.startsWith('Xin chào'))!
+    const quoteText = texts.find(text => text.startsWith('Yêu cầu báo giá'))!
+    for (const text of [chatText, quoteText]) {
+      expect(text).toContain('12 khách')
+      expect(text).toContain('28/12/2026')
+      expect(text).not.toContain('10 khách')
+    }
+  })
+})
+
+describe('AI-14 follow-up: the Agency picks what comes first', () => {
+  it('"ưu tiên chương trình cao cấp" drops the budget and searches', async () => {
+    const result = await chat('Đoàn 10 người, ngân sách 50.000đ mỗi người nhưng muốn chương trình cao cấp trọn ngày', 'ưu tiên chương trình cao cấp')
+    expect(result.message.extraction.tour_context.budget_per_person).toBeUndefined()
+    expect(result.message.tour_preference_profile).toBeTruthy()
+  })
+})

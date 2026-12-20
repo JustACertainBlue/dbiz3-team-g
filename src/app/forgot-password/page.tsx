@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useHydrated } from "../auth-v3/useHydrated";
+import { accountMessage } from "../auth-v3/messages";
 import { useEmailAvailability } from "../auth-v3/EmailAvailability";
 import "../auth-v3/auth-v3.css";
 
@@ -39,7 +40,7 @@ export default function ForgotPasswordPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setErrorMessage(res.status === 429 ? "Bạn đã yêu cầu quá nhiều lần. Vui lòng thử lại sau 15 phút." : data.error_message || "Không thể gửi đường dẫn đặt lại.");
+        setErrorMessage(res.status === 429 ? "Bạn đã yêu cầu quá nhiều lần. Vui lòng thử lại sau 15 phút." : accountMessage(data.error_message, "Không thể gửi đường dẫn đặt lại."));
         return;
       }
 

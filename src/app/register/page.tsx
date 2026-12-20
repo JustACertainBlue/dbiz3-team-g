@@ -6,6 +6,7 @@ import { CalendarCheck, MessageSquare, Sparkles, Tag } from "lucide-react";
 import { COMPANY_TYPES, TOUR_TYPES, registrationSchema } from "@/lib/auth/registration-validation";
 import { COMPANY_LABELS, TOUR_LABELS } from "../auth-v3/labels";
 import { useHydrated } from "../auth-v3/useHydrated";
+import { accountMessage } from "../auth-v3/messages";
 import { useRegistrationAvailability } from "./RegistrationAvailability";
 import Link from "next/link";
 import "../auth-v3/auth-v3.css";
@@ -137,11 +138,11 @@ export default function RegisterPage() {
       for (const issue of parseResult.error.issues) {
         const path = issue.path.join(".");
         if (!fieldErrors[path]) {
-          fieldErrors[path] = issue.message;
+          fieldErrors[path] = accountMessage(issue.message);
         }
       }
       setErrors(fieldErrors);
-      setGlobalError("Please correct the highlighted errors before submitting.");
+      setGlobalError("Vui lòng sửa các ô được đánh dấu rồi gửi lại.");
       return;
     }
 
@@ -197,12 +198,12 @@ export default function RegisterPage() {
         if (data.validation_errors && Array.isArray(data.validation_errors)) {
           const serverErrors: Record<string, string> = {};
           data.validation_errors.forEach((err: { field: string; message: string }) => {
-            serverErrors[err.field] = err.message;
+            serverErrors[err.field] = accountMessage(err.message);
           });
           setErrors(serverErrors);
-          setGlobalError("Submission failed. Please check the form errors.");
+          setGlobalError("Chưa gửi được hồ sơ. Vui lòng kiểm tra các ô được đánh dấu.");
         } else {
-          setGlobalError(data.error_message || data.message || "Registration failed. Please try again.");
+          setGlobalError(accountMessage(data.error_message || data.message, "Chưa gửi được hồ sơ đăng ký. Vui lòng thử lại."));
         }
         setIsSubmitting(false);
         return;
@@ -222,7 +223,7 @@ export default function RegisterPage() {
 
       router.push("/register/otp");
     } catch (err: any) {
-      setGlobalError(err.message || "An unexpected network error occurred.");
+      setGlobalError(accountMessage(err.message, "Lỗi mạng. Vui lòng thử lại."));
       setIsSubmitting(false);
     }
   };

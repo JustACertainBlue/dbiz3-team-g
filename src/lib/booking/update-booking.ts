@@ -14,6 +14,7 @@ import { assertSlotAndCapacity } from './slot-rules'
 import { bookingEventOperations, bookingEventMessageId, timeValue } from './booking-events'
 import type { BookingEventChange } from './booking-event-card'
 import { withBookingLocks } from './write-lock'
+import { MOVE_TOO_CLOSE_TO_HOLD, holdAfterMove } from '../provider/hold-hours'
 
 // F-SCHED-04 Update Booking details (spec-BKG US-5). Contract: specs/011-bkg-manage/contracts/manage-booking-api.md
 
@@ -115,6 +116,14 @@ export async function updateBooking(
     const startAt = hanoiTimestamp(start)
     const endAt = hanoiTimestamp(start + duration * 60_000) // BR-020
     const timeChanged = 'start_at' in changes || 'duration' in changes
+    // H27: a new start keeps the hold at most until 24 h before it (never longer); refused when that moment has passed.
+    let holdExpiresAt = booking.hold_expires_at
+    if ('start_at' in changes) {
+      const moved = holdAfterMove(Date.parse(booking.hold_expires_at), start, now)
+      if (moved === null) throw new BookingError('SLOT_UNAVAILABLE', MOVE_TOO_CLOSE_TO_HOLD)
+      if (moved < Date.parse(booking.hold_expires_at)) holdExpiresAt = hanoiTimestamp(moved)
+    }
+    const holdCut = holdExpiresAt !== booking.hold_expires_at
     if (timeChanged) {
       // #47: the whole new interval must fit the hours and not overlap another Booking, excluding itself.
       const hours = (await repository.where('provider_operating_hours', { provider_id: booking.provider_id }))
@@ -139,7 +148,8 @@ export async function updateBooking(
       agreed_price_total: price.toFixed(2),
       conditions_snapshot: JSON.stringify({ ...storedSnapshot, ...conditions }),
       ...('agreed_conditions' in changes ? { agreed_conditions: nextNote } : {}),
-      updated_at: at, // hold_expires_at is never touched (#6)
+      updated_at: at, // hold_expires_at is never extended (#6); H27 only shortens it when the start moves earlier
+      ...(holdCut ? { hold_expires_at: holdExpiresAt } : {}),
     }
     const updated: DemoRow = { ...booking, ...bookingChanges } as DemoRow
     const auditId = randomUUID()
@@ -149,7 +159,7 @@ export async function updateBooking(
         table: 'audit_logs',
         row: {
           audit_id: auditId, actor_user_id: session.userId ?? '', action: 'booking.update', target_type: 'booking',
-          target_id: booking.booking_id, occurred_at: at, change_or_result: JSON.stringify(changes),
+          target_id: booking.booking_id, occurred_at: at, change_or_result: JSON.stringify(holdCut ? { ...changes, hold_expires_at: { before: booking.hold_expires_at, after: holdExpiresAt } } : changes),
         },
       }, // #27
     ]
@@ -159,6 +169,8 @@ export async function updateBooking(
     if (changes.group_size) eventChanges.push({ field: 'group_size', before: String(changes.group_size.before), after: String(changes.group_size.after) })
     if (changes.agreed_price) eventChanges.push({ field: 'total', before: String(changes.agreed_price.before), after: String(changes.agreed_price.after) })
     if (changes.agreed_conditions) eventChanges.push({ field: 'conditions', before: String(changes.agreed_conditions.before), after: String(changes.agreed_conditions.after) })
+    // H27: the card footnote says "Hạn giữ chỗ mới" when this edit cut the hold (not a change line of its own).
+    if (eventChanges.length && holdCut) eventChanges.push({ field: 'hold', before: booking.hold_expires_at, after: holdExpiresAt })
     const eventOperations = eventChanges.length
       ? await bookingEventOperations({ booking: updated, event: 'updated', version: auditId, actorUserId: session.userId ?? '', at, changes: eventChanges })
       : []

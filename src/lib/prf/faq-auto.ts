@@ -2,7 +2,7 @@
 // (explore/v3-provider.ts, explore/v3-detail.ts) and for the forms, which open filled with exactly this text (public guest context,
 // not the owner's). Nothing here depends on who is looking.
 import type { FaqItem } from './faq'
-import { HOLD_HOURS } from '../provider/hold-hours'
+import { HOLD_CUTOFF_HOURS, HOLD_HOURS } from '../provider/hold-hours'
 
 export interface WorkshopFaqInput {
   /** Largest max_participants of the workshop's experiences, 0 when none. */
@@ -41,7 +41,7 @@ export function experienceAutoFaq({ max, km, parking, payments }: ExperienceFaqI
     { q: 'Giá đã niêm yết, sao còn phải gửi yêu cầu?', a: 'Giá là cố định, nhưng xưởng cần xác nhận ngày, giờ và số khách của đoàn trước khi giữ chỗ. Gửi yêu cầu không mất phí và chưa tạo đặt chỗ.' },
     ...(payments ? [{ q: 'Đã thanh toán mà xưởng chưa xác nhận thì sao?', a: 'Sau 48 giờ chưa được xác nhận, bạn sẽ thấy nút “Yêu cầu hoàn tiền” và được hoàn đủ 100%.' }] : []),
     { q: 'Tôi muốn đổi ngày hoặc số khách?', a: 'Nhắn xưởng qua mục Tin nhắn. Chỉ xưởng mới cập nhật được đặt chỗ.' },
-    ...(payments ? [{ q: 'Khi nào tôi phải thanh toán?', a: `Sau khi xưởng giữ chỗ, bạn có ${HOLD_HOURS} giờ để thanh toán theo mã QR trong trang chi tiết đặt chỗ. Tiền vào thẳng tài khoản xưởng; xưởng bấm xác nhận là đặt chỗ hoàn tất. Quá hạn, chỗ giữ tự huỷ.` }] : []),
+    ...(payments ? [{ q: 'Khi nào tôi phải thanh toán?', a: `Sau khi xưởng giữ chỗ, bạn có tối đa ${HOLD_HOURS} giờ để thanh toán, chậm nhất ${HOLD_CUTOFF_HOURS} giờ trước giờ trải nghiệm, theo mã QR trong trang chi tiết đặt chỗ. Tiền vào thẳng tài khoản xưởng; xưởng bấm xác nhận là đặt chỗ hoàn tất. Quá hạn, chỗ giữ tự huỷ.` }] : []),
     { q: `Đoàn đông hơn ${max} khách thì sao?`, a: 'Nhắn xưởng để hỏi cách chia nhóm hoặc chọn thêm ngày.' },
     ...(km !== null ? [{ q: 'Xưởng cách trung tâm Hà Nội bao xa?', a: [`Khoảng ${km.toLocaleString('vi-VN')} km.`, parking].filter(Boolean).join(' ') }] : []),
   ]

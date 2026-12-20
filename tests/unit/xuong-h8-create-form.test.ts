@@ -66,10 +66,10 @@ describe('experience box', () => {
 })
 
 describe('day, time, guests and the button wait for an experience', () => {
-  it('none chosen: date, time, guests and "Tạo và giữ chỗ 72 giờ" are disabled, no day note, no price default', () => {
+  it('none chosen: date, time, guests and "Tạo và giữ chỗ" are disabled, no day note, no price default', () => {
     const markup = render({ initialAgency: agency })
     for (const id of ['dt', 'tm', 'gs']) expect(tag(markup, id), id).toContain('disabled')
-    expect(markup).toMatch(/<button[^>]*type="submit"[^>]*disabled=""[^>]*>Tạo và giữ chỗ 72 giờ/)
+    expect(markup).toMatch(/<button[^>]*type="submit"[^>]*disabled=""[^>]*>Tạo và giữ chỗ<\/button>/) // H27: the real hold once a time is chosen (was "… 72 giờ")
     expect(markup).not.toContain('Ngày này xưởng còn trống'); expect(markup).not.toContain('Không còn ngày trống')
     expect(tag(markup, 'pp')).toContain('value=""')
   })

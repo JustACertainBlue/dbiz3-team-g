@@ -658,7 +658,8 @@ CREATE TABLE bookings (
     CONSTRAINT booking_group_chk CHECK (group_size > 0),
     CONSTRAINT booking_price_chk CHECK (agreed_price_total > 0),
     CONSTRAINT booking_status_chk CHECK (status IN ('On hold', 'Booked', 'Completed', 'Cancelled')),
-    CONSTRAINT booking_hold_expiry_chk CHECK (hold_expires_at = created_at + interval '72 hours'),
+    -- H27 (migration 20261220100000_hab_booking_hold_before_start): at most 72 h after creation; the app caps it at start_at - 24 h.
+    CONSTRAINT booking_hold_expiry_chk CHECK (hold_expires_at > created_at AND hold_expires_at <= created_at + interval '72 hours'),
     CONSTRAINT booking_updated_chk CHECK (updated_at >= created_at),
     CONSTRAINT booking_end_chk CHECK (end_at > start_at),
     CONSTRAINT booking_duration_end_chk CHECK (EXTRACT(EPOCH FROM (end_at - start_at)) = duration_minutes * 60),

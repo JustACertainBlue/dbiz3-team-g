@@ -93,7 +93,7 @@ describe('provider screens follow the mockup blocks, order and words', () => {
     const markup = formMarkup()
     // The payment sentence differs from the old mockup on purpose (Khánh Linh, 21/11) and is the one of the design 07/12.
     expect(markup).not.toContain('Thanh toán QR · tài khoản của xưởng')
-    expect(visible(markup)).toMatch(/Giữ chỗ chờ thanh toán\n72 giờ/)
+    expect(visible(markup)).toMatch(/Giữ chỗ chờ thanh toán\nTối đa 72 giờ, đến 24 giờ trước ca/) // H27 (was "72 giờ")
     expect(visible(markup)).toMatch(/Thanh toán\nTrực tiếp cho xưởng/)
     expect(markup).not.toMatch(/<input[^>]*value="72"/)
     expect(markup).not.toContain('Gốm sứ · Làng Bát Tràng')

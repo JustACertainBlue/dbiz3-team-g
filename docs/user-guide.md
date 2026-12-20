@@ -86,7 +86,7 @@ Thanh trên cùng gồm **Tổng quan**, **Trải nghiệm**, **Lịch sử đ�
 ### Nhận đoàn
 
 1. Mở yêu cầu trong **Tin nhắn**, bấm **Tạo đặt chỗ từ yêu cầu này**. Bạn cũng có thể bấm **Tạo đặt chỗ** và chọn công ty.
-2. Kiểm tra ngày, giờ, số khách, giá mỗi khách và giảm giá, rồi bấm **Tạo và giữ chỗ 72 giờ**. Hạn giữ chỗ không muộn hơn 24 giờ trước giờ bắt đầu; ca còn dưới 24 giờ thì không tạo được.
+2. Kiểm tra ngày, giờ, số khách, giá mỗi khách và giảm giá, rồi bấm nút **Tạo và giữ chỗ đến …** (nút ghi luôn hạn giữ chỗ, ví dụ "Tạo và giữ chỗ đến 14:00, Chủ nhật 20/12"). Hạn giữ chỗ không muộn hơn 24 giờ trước giờ bắt đầu; ca còn dưới 24 giờ thì không tạo được.
 3. Khi tiền đã về tài khoản, mở đặt chỗ và bấm **Đã nhận tiền**.
 4. Từ giờ bắt đầu trở đi, bấm **Đoàn đã đến** để hoàn thành đặt chỗ.
 

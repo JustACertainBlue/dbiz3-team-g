@@ -77,6 +77,7 @@ export function dateFitFor(
   const day = dayAvailability({ ...input, date })
   if (day.state === 'none') return { state: 'unknown' }
   if (day.state === 'open') return { state: 'open' }
+  if (day.state === 'soon') return { state: 'unknown' } // never: 'soon' needs holdCutoffHours (H27, screen 35 only), not passed here
   if (day.state === 'full') {
     const withoutHolds = dayAvailability({ ...input, bookings: bookings.filter(row => row.status !== 'On hold'), date })
     if (withoutHolds.state === 'open') return { state: 'held' }

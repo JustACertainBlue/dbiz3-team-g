@@ -20,7 +20,8 @@ describe('hold hours', () => {
     expect(offenders).toEqual([])
   })
   it('booking creation and the expiry scanner import the constant', () => {
-    expect(readFileSync('src/lib/booking/create-booking.ts', 'utf8')).toMatch(/import \{[^}]*HOLD_HOURS[^}]*\} from '[^']*hold-hours'/)
+    // H27: creation takes the hold from holdEndsAt (hold-hours.ts, which uses HOLD_HOURS and the 24 h cutoff) instead of HOLD_HOURS itself.
+    expect(readFileSync('src/lib/booking/create-booking.ts', 'utf8')).toMatch(/import \{[^}]*holdEndsAt[^}]*\} from '[^']*hold-hours'/)
     expect(readFileSync('src/lib/booking/expire-holds.ts', 'utf8')).toMatch(/import \{[^}]*HOLD_HOURS[^}]*\} from '[^']*hold-hours'/)
   })
 })

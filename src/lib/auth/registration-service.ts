@@ -6,8 +6,9 @@ import { emailKey, registrationKey, taxKey } from '../db/lock-keys'
 import type { DemoRow } from '../demo/types'
 import { registrationSchema } from './registration-validation'
 import { hashPassword, verifyPassword } from './password'
+import { withDelivery, type DeferredSend } from '../email/deferred'
 
-export type OtpDelivery = (message: { to: string; registration_request_id: string; otp: string; expires_at: string }) => void
+export type OtpDelivery = (message: { to: string; registration_request_id: string; otp: string; expires_at: string }) => void | DeferredSend
 export class RegistrationError extends Error {
   constructor(message: string, public status = 422) { super(message) }
 }
@@ -23,7 +24,7 @@ export async function submitRegistration(input: unknown, files: DemoRow[], deliv
   const otpHash = await hashPassword(otp)
   const id = randomUUID(), now = new Date().toISOString(), expires = new Date(Date.now() + 600000).toISOString()
   const emailLower = data.email.trim().toLowerCase()
-  return (await demoRepository().transaction({
+  return withDelivery(deliver, hand => demoRepository().transaction({
     locks: [emailKey(emailLower), taxKey(data.tax_id)],
     tables: {
       user_accounts: { where: { 'lower(email)': emailLower }, columns: ['user_id', 'email'] },
@@ -42,7 +43,7 @@ export async function submitRegistration(input: unknown, files: DemoRow[], deliv
     if (table(tables, 'agency_profiles').some(row => row.tax_id === data.tax_id)
       || table(tables, 'registration_submission_versions').some(row => row.tax_id === data.tax_id)) fail('Tax ID already registered')
     if (!files.length) fail('Registration document required')
-    deliver({ to: email, registration_request_id: id, otp, expires_at: expires })
+    hand({ to: email, registration_request_id: id, otp, expires_at: expires })
     table(tables, 'agency_registration_requests').push({ registration_request_id: id, email, pending_password_hash: passwordHash, current_status: 'Awaiting OTP', agency_user_id: '', current_version_no: '1', created_at: now, updated_at: now })
     table(tables, 'registration_submission_versions').push({ registration_request_id: id, version_no: '1', submitted_at: now, submitted_by: '', full_name: data.full_name, company_name: data.company_name, company_type: data.company_type, tax_id: data.tax_id, location: JSON.stringify(data.location), contact_information: JSON.stringify(data.contact_information), team_size: String(data.team_size), tour_types: JSON.stringify(data.tour_types) })
     for (const file of files) {
@@ -111,7 +112,7 @@ export async function verifyRegistration(id: string, code: string) {
 export async function resendRegistrationOtp(id: string, deliver: OtpDelivery) {
   const otp = String(randomInt(100000, 1000000)), hash = await hashPassword(otp)
   if (!(await demoRepository().where('agency_registration_requests', { registration_request_id: id }))[0]) fail('Verification Failed')
-  return (await demoRepository().transaction({
+  return withDelivery(deliver, hand => demoRepository().transaction({
     locks: [registrationKey(id)],
     tables: {
       agency_registration_requests: { where: { registration_request_id: id }, lock: 'none' },
@@ -125,7 +126,7 @@ export async function resendRegistrationOtp(id: string, deliver: OtpDelivery) {
     const sequence = Math.max(-1, ...challenges.map(row => Number(row.resend_sequence))) + 1
     if (!first || Date.now() - Date.parse(first.issued_at) >= 900000 || sequence > 3) fail('Resend Limit Exceeded', 429)
     const now = new Date().toISOString(), expires = new Date(Date.now() + 600000).toISOString()
-    deliver({ to: request.email, registration_request_id: id, otp, expires_at: expires })
+    hand({ to: request.email, registration_request_id: id, otp, expires_at: expires })
     for (const row of challenges) if (!row.used_at && !row.invalidated_at) row.invalidated_at = now
     table(tables, 'registration_otp_challenges').push({ challenge_id: randomUUID(), registration_request_id: id, email: request.email, otp_verifier: hash, issued_at: now, expires_at: expires, used_at: '', invalidated_at: '', attempt_count: '0', resend_sequence: String(sequence) })
     return { resent: true }

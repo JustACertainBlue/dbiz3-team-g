@@ -2987,3 +2987,17 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Decisions | #89: moving to a later start never extends the hold. #90: a move to a start fewer than 24 hours away is refused and nothing changes |
 | Changed | `spec-BKG.md` (BR-004, US-3 scenario 8, new AC-BKG-HOLD-LATER and AC-BKG-HOLD-MOVE-SHORT, #89, #90) and the four BKG snapshots. No code, no test |
 | Evidence | `holdAfterMove` in `src/lib/provider/hold-hours.ts`, used by `update-booking.ts`; tests in `tests/unit/h27-hold-before-start.test.ts` |
+
+### Entry 189: 19–20/12 Claude Code + human — Email for OTP, password recovery and review results (`member/account-email`, `origin/main` `3c2ab33a` and `bb198061` merged in)
+
+| Field | Content |
+|---|---|
+| Path and agent | Claude Code, requested by ethan, who approved Brevo. Nothing was run against DEV, PROD, Supabase or Render, and no real email was sent |
+| Change | `src/lib/email/`: provider chosen by environment variables, called over HTTPS. Used by registration OTP, password recovery, admin password reset and HDT review results (Approve and Reject now send an email too, spec-AUT FR-018). The send runs before the commit, so a failed send saves nothing; a review decision is always kept. Recovery is sent after the commit and not awaited, so the answer does not show whether an email has an account |
+| Also | FR-011: 5 recovery requests per IP in 15 minutes was in the spec and missing in code. `/forgot-password` says when email is not connected. PAS014 no longer states that a link was sent to the typed address (SR-003) |
+| Merge with PR #405 and #334 | The account popup of #405 and its rules are kept; the reopened `/admin/create-account` page of this branch was dropped. `account-email.ts` keeps its text and behaviour but uses the shared settings and HTTPS call. The wording of #334 is kept for "no email" and the local outbox; a real provider shows the mockup wording again |
+| Tests first | New tests were seen failing before the code, also for the merge (`email-provider`: 3 red). No test of another author was edited |
+| Also (20/12) | The registration, OTP, edit-link and recovery pages show the English API messages in Vietnamese (`auth-v3/messages.ts`; the API contract is unchanged). |
+| Open question | An applicant who mistypes the email and leaves the OTP step cannot register again with the same tax ID (or email): the unverified request keeps them. This is the existing rule and the spec does not say when such a request expires |
+| Checks | `next build` and `tsc` OK. Full suite in 3 parts with a 30 s limit per test: no failure. With the default 5 s limit `egress-round4` and `egress-round5` time out on this laptop under load and pass when run alone |
+| Not done | A real send through Brevo, and the whole flow on PostgreSQL (the DEV database is not reachable). A send holds one of the 5 database connections for up to 8 s. That `cf-connecting-ip` is set by the edge in front of Render was not checked on the live service |

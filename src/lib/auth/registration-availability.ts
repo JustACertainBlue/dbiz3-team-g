@@ -1,4 +1,6 @@
-/** The only currently supported adapter is an explicitly enabled local outbox, never PROD email. */
+import { emailMode } from '../email/config'
+
+/** A configured provider, or the local outbox outside production. */
 export function registrationEmailAvailable(): boolean {
-  return process.env.NODE_ENV !== 'production' && process.env.HAB_EMAIL_MODE === 'dev-outbox'
+  return emailMode() !== null
 }

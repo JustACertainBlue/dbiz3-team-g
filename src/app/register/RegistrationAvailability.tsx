@@ -1,8 +1,9 @@
 'use client'
 import React, { createContext, useContext } from 'react'
 
-const Availability = createContext(false)
+export type RegistrationEmail = 'real' | 'test' | 'none'
+const Availability = createContext<RegistrationEmail>('none')
 export const useRegistrationAvailability = () => useContext(Availability)
-export default function RegistrationAvailability({ available, children }: { available: boolean; children: React.ReactNode }) {
-  return <Availability.Provider value={available}>{children}</Availability.Provider>
+export default function RegistrationAvailability({ value, children }: { value: RegistrationEmail; children: React.ReactNode }) {
+  return <Availability.Provider value={value}>{children}</Availability.Provider>
 }

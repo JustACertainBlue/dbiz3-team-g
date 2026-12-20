@@ -18,6 +18,18 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 184: 20/12 Claude Code + human — H25 green again: the local-outbox heading on `/register` no longer reads as test wording (`fix/h25-register-wording`, from `origin/main` `3c2ab33a`)
+
+| Field | Content |
+|---|---|
+| Path and agent | Claude Code (Claude Opus 5.5), requested by linhkhanh-vu: phase 1 read-only report, then "DUYỆT phương án A". Worktree `../dbiz3-h25-register`. Committed, **not pushed, no PR**. Number 184: `origin/main` ends at Entry 182 (checked just before writing); 183 is reserved for `fix/egress-round6`. No `.env*` read, no Supabase connection. |
+| Problem | Since #334 (SYS-03) `main` fails `tests/unit/h25-no-demo-text.test.ts`: the heading `"Kiểm thử đăng ký"` (`src/app/register/page.tsx:327`) matches the marker `(^|[.!?]\s+)kiểm thử`. |
+| Phase 1 findings | `registrationAvailable` = `registrationEmailAvailable()` = `NODE_ENV !== 'production' && HAB_EMAIL_MODE === 'dev-outbox'`: true only on a developer machine with the local outbox. PROD (`next start`, so `NODE_ENV=production`) always shows the unavailable branch ("Trong khi chờ đăng ký", disabled submit), also with `HAB_EMAIL_MODE=brevo`, because the Brevo adapter of #405 serves only the admin "Tạo tài khoản" email (inferred from code, not checked on PROD). `/register` is screen REG003 (not REG115/REG116); the spec has no right-hand panel and no Vietnamese copy (the panel comes from the v3 mockup, screen 17); spec-AUT EARS 2026-11-07 is met by the unavailable branch. #334 added seven strings with "kiểm thử / thử nghiệm / cục bộ / không gửi email thật", all in the local-outbox branch only; H25 matches only the heading. The layout note "Chế độ kiểm thử cục bộ: …" must stay: `sys03-registration-availability.test.ts` requires it. |
+| Change (option A, human decision 20/12) | One string: the local-outbox heading `"Kiểm thử đăng ký"` → `"Các bước với hộp thư cục bộ"`. No other string, no behaviour, no test, no `docs/spec/` changed. PROD output is unchanged (that branch is never rendered there). |
+| Tests | Red first: `npx vitest run tests/unit/h25-no-demo-text.test.ts` → 1 failed / 29 passed, the only hit `src/app/register/page.tsx: Kiểm thử đăng ký`. After the change: H25 + `sys03-registration-availability` + `v3-account-mockup` 51/51 pass. |
+| Runs | `npx tsc --noEmit` pass; `npm run lint` pass; `npm test` 544 files / 4,369 tests pass (198 skipped, opt-in), including `tests/unit/egress-budget.test.ts` 30/30; `npm run build` pass. Not run: `test:postgres:local` (no store or SQL change). Not clicked in a browser: the heading shows only with `HAB_EMAIL_MODE=dev-outbox`; checked by the rendered-markup tests above. |
+| Open for the human | Push and PR. Optional follow-up (option B, not approved): align the other local-outbox strings with REG003/REG115. |
+
 ### Entry 180: 19/12 Claude Code + human — Egress round 5: `/messages` list and polls read only what changed; header badge from a summary; agency booking detail without blocking bookings (`fix/egress-round5`, from `origin/main` `0fb92385`)
 
 | Field | Content |

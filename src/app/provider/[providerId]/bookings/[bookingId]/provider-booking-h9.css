@@ -71,3 +71,10 @@
 .h9-hist { display: flex; flex-direction: column; gap: 2px; }
 .h9-hist b { font-size: 14px; }
 .h9-hist span { font-size: 13px; color: #5F6B65; }
+/* BK-16: phones. The 320px title column plus 24px side padding overflowed on 360px screens. */
+@media (max-width: 767px) {
+  .h9 { padding: 20px 16px 48px; max-width: calc(100vw - 32px); overflow-x: hidden; }
+  .h9-head__title { min-width: 0; flex-basis: 100%; }
+  .h9-head__title h1 { font-size: 24px; }
+  .h9 :is(dd, td, p) { overflow-wrap: anywhere; }
+}

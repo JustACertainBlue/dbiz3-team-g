@@ -82,10 +82,11 @@ describe('A3 images (H3: one grid, design 07/12)', () => {
     expect(markup).toMatch(/<button[^>]*aria-label="Xoá ảnh"[^>]*><svg/)
     expect(markup).not.toMatch(/>Xóa</)
   })
-  it('the last image of a category: the button is aria-disabled (not disabled, so the reason can be shown) and says why', () => {
+  // EX-01 (test chéo 20/12): the last image of a category can be removed too; the check line and the save guard ask for a new one.
+  it('the last image of a category: the ✕ is not disabled', () => {
     const markup = images([image('Space', 's1.jpg')])
-    expect(markup).toMatch(/<button[^>]*aria-label="Xoá ảnh"[^>]*aria-disabled="true"/)
-    expect(markup).toContain('title="Không xoá được: mỗi nhóm ảnh cần ít nhất một ảnh."')
+    expect(markup).toMatch(/<button[^>]*aria-label="Xoá ảnh"/)
+    expect(markup).not.toContain('aria-disabled="true"')
     expect(markup).not.toMatch(/<button[^>]*aria-label="Xoá ảnh"[^>]*\sdisabled=""/)
   })
 })

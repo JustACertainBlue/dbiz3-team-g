@@ -12,7 +12,9 @@ import { filterProviderFields, type ProviderProfileInput } from './visibility'
 import { ProviderProfilePatchSchema } from './validators'
 import { recordAuditLog } from './audit-logger'
 import { demoRepository } from '../db/application-store'
-import { parseStringList } from '../explore/vocabulary'
+import { parseSlots, parseStringList } from '../explore/vocabulary'
+import { operatingWeekdays } from './experience-slots'
+import type { DemoRow } from '../demo/types'
 import { computeWorkshopHighlights, workshopHours } from './workshop-highlights'
 import { providerKey } from '../db/lock-keys'
 import { randomUUID } from 'node:crypto'
@@ -242,6 +244,30 @@ export async function getProviderProfile(
  * Handles Draft/Pending state transitions (BR-006), major field versioning (BR-007, BR-018),
  * and operating hours updates (BR-021).
  */
+/**
+ * EX-07 (test 20/12): the days a fixed slot runs were computed only when the experience was saved, so a day the workshop
+ * closed and opened again kept no slot ("tắt Chủ nhật rồi bật lại thì không còn ca"). After new opening hours, every slot
+ * of the workshop runs again on each day whose window holds it.
+ */
+async function resyncSlotWeekdays(providerId: string, hours: DemoRow[]) {
+  const repository = demoRepository()
+  const experiences = await repository.where('experiences', { provider_id: providerId })
+  for (const experience of experiences) {
+    let rows: DemoRow[] = []
+    try { rows = await repository.where('experience_slots', { experience_id: experience.experience_id }) } catch { continue }
+    for (const row of rows) {
+      const start = String(row.start_time ?? '').slice(0, 5), end = String(row.end_time ?? '').slice(0, 5)
+      if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) continue
+      const weekdays = operatingWeekdays(hours, start, end)
+      // A slot outside every window keeps its days (the column needs at least one); the opening hours already hide it.
+      if (!weekdays.length) continue
+      const before = parseSlots([{ ...row, label: row.label || start }])[0]?.weekdays ?? []
+      if (before.join(',') === weekdays.join(',')) continue
+      await repository.updateWhere('experience_slots', { slot_id: row.slot_id }, { weekdays: weekdays as unknown as string })
+    }
+  }
+}
+
 export async function updateProviderProfile(
   providerId: string,
   actorSession: SessionLike,
@@ -425,10 +451,12 @@ export async function updateProviderProfile(
   }
   if (data.operating_hours) {
     ;(await repository.removeWhere('provider_operating_hours', { provider_id: providerId }))
-    ;(await Promise.all(data.operating_hours.filter(period => !period.is_closed).map(async period => (await repository.insert('provider_operating_hours', {
+    const openPeriods = data.operating_hours.filter(period => !period.is_closed)
+    ;(await Promise.all(openPeriods.map(async period => (await repository.insert('provider_operating_hours', {
       operating_hour_id: randomUUID(), provider_id: providerId, weekday: String(period.weekday),
       local_start: period.local_start, local_end: period.local_end,
     })))))
+    await resyncSlotWeekdays(providerId, openPeriods.map(period => ({ weekday: String(period.weekday), local_start: period.local_start, local_end: period.local_end })))
   }
 
   return {

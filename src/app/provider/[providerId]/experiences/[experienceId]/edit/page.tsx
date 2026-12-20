@@ -21,6 +21,7 @@ import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
 import { extraInfoError } from '@/lib/prf/extra-info'
 import { faqError, type FaqItem } from '@/lib/prf/faq'
 import useExperienceChanges from '../../useExperienceChanges'
+import { userMessage } from '@/lib/prf/user-message'
 
 export default function EditExperiencePage({
   params,
@@ -147,7 +148,7 @@ export default function EditExperiencePage({
       router.refresh() // H18: the pages visited before (preview, list) are fetched again, not served from the client router cache
       setSaving(false)
     } catch (err: unknown) {
-      fail(err instanceof Error ? err.message : 'Có lỗi xảy ra khi lưu.', true)
+      fail(userMessage(err instanceof Error ? err.message : '', 'Có lỗi xảy ra khi lưu.'), true)
     }
   }
   const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); if (!saving) void save() }

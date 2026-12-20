@@ -23,3 +23,12 @@
 .v3l-arrow{width:44px;height:44px;border-radius:999px;display:grid;place-items:center;border:1.5px solid #165235;color:#165235;text-decoration:none;font-size:20px}
 .v3l-arrow[aria-disabled="true"]{border-color:#C9C4B5;color:#C9C4B5;pointer-events:none}
 .v3l-empty{padding:32px;text-align:center;background:#fff;border:1px solid #E2DED2;border-radius:8px;color:#4B5851}
+/* BK-16: phones. Header form, tabs and table stay inside the screen width. */
+@media (max-width:767px){
+  .v3l{padding:16px 16px 48px;max-width:100vw;overflow-x:hidden}
+  .v3l-h1{font-size:28px;line-height:36px}
+  .v3l-head>*{min-width:0;max-width:100%}
+  .v3l-tabs{flex-wrap:nowrap;overflow-x:auto}
+  .v3l-cal{margin-left:0}
+  .v3l-table{display:block;overflow-x:auto}
+}

@@ -3092,3 +3092,13 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests first | `tests/integration/ait-manual-sheet-2012.test.ts`: 13 tests, seen failing before each fix (AI-12 returned 503). No test of another author was edited |
 | Checks | `tsc` OK. Full suite: 1 failure (`ait-budget-and-suggestions`, model-first "Gợi ý thêm"), fixed by keeping the model first; then all AIT tests (70 files, 495 tests) pass |
 | Not done | The blank card image of AI-04 (needs the deployed site). No browser retest on the deployed site |
+
+### Entry 191: 20/12 Claude Code + human — cross-team test 20/12 Fail cases (`fix/cross-test-2012`, `origin/main` `c7a1a65e` merged in)
+
+| Field | Content |
+|---|---|
+| Request | jade: fix the Fail cases of the cross-team test sheets (tabs Hoàng and Ng Thư), then the remaining EX-01 photo / list items, EX-21, BK-16 and BK-01 |
+| Changed | Login `next` (EX-14), slot weekdays on hours save (EX-07), experience form, delete and messages (EX-01), photo field, list order and provider page (EX-01), phone CSS for chat (EX-21) and booking history (BK-16), message polling (BK-01). Details and causes: `docs/build/audit-test-cheo-2012.md` |
+| AI cases | AI-04, 06, 10, 12, 13, 14, 17, 22 were also fixed by PR #416 (entry 190), merged first. On the merge this branch takes `main`'s AI code and drops its own AI changes and AI tests |
+| Tests | New: `test-cheo-2012-regressions`, `test-cheo-2012-flows`, `test-cheo-2012-mobile-layout` (non-AI cases); each failed on `main`. Changed with reason in the audit file: `dsc124-guest-locked-actions`, `xuong-h3/e1-experience-form`, `v3-provider-page`. Full suite 4393 passed, 203 skipped; `tsc` and `next build` pass |
+| Not checked | Phone layouts not tried on a device; BK-01 cause not reproduced |

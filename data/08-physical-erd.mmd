@@ -78,3 +78,13 @@ erDiagram
         varchar key "hashed email; not a UserAccount FK"
         bigint at "epoch milliseconds"
     }
+    hab_runtime_ai_quota_cooldowns {
+        uuid cooldown_id PK
+        varchar provider_name
+        varchar model_name
+        bigint exhausted_at "epoch milliseconds"
+        bigint cooldown_until "epoch milliseconds"
+        text reason
+        boolean is_active
+        timestamptz created_at
+    }

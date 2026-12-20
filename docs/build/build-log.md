@@ -2978,3 +2978,12 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Changed | `spec-BKG.md` (BR-004, US-3, FR-003, FR-004, SC-002, AC-BKG-HOLD, new AC-BKG-HOLD-SHORT and AC-BKG-HOLD-MOVE, question #88), function list, consistency contract, sequence, usage and system diagrams, BKG134, BKG138 (experience link, message button), BKG144, PRD line, test plan, user guide. The four BKG snapshots refreshed |
 | Open questions | #89: moving to a later start. #90: moving an existing hold to a start fewer than 24 hours away. The decision does not cover them |
 | Not done here | The code is a separate change. Until it is on `main`, the web still holds every booking for exactly 72 hours, so this branch merges with or after it. The two new criteria have no test yet |
+
+### Entry 187: 20/12 Claude Code + human — spec-BKG questions #89 and #90 closed (`member/docs-bkg-hold-questions`)
+
+| Field | Content |
+|---|---|
+| Request | Ng Thu, owner of `docs/spec/`: close #89 and #90 the way the code of PR #408 already works |
+| Decisions | #89: moving to a later start never extends the hold. #90: a move to a start fewer than 24 hours away is refused and nothing changes |
+| Changed | `spec-BKG.md` (BR-004, US-3 scenario 8, new AC-BKG-HOLD-LATER and AC-BKG-HOLD-MOVE-SHORT, #89, #90) and the four BKG snapshots. No code, no test |
+| Evidence | `holdAfterMove` in `src/lib/provider/hold-hours.ts`, used by `update-booking.ts`; tests in `tests/unit/h27-hold-before-start.test.ts` |

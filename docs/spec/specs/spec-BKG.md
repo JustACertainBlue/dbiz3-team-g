@@ -169,7 +169,7 @@ UC-BOOK-03 maps to F-SCHED-07.
 
 7.  Given fewer than 24 hours remain before start_at, when the Provider creates a Booking, then creation is refused, nothing is written and the slot stays free; the parties arrange it by message.
 
-8.  Given an On hold Booking, when the Provider moves it to an earlier date or time, then hold_expires_at becomes start_at − 24 hours if that is earlier than the current deadline.
+8.  Given an On hold Booking, when the Provider moves it to an earlier date or time, then hold_expires_at becomes start_at − 24 hours if that is earlier than the current deadline. A later start leaves the deadline unchanged, and a new start fewer than 24 hours away is refused.
 
 F-SCHED-03 explicitly states that **every newly created Booking MUST have initial status On hold**. The hold length follows BR-004.
 
@@ -273,6 +273,8 @@ UC-BOOK-05 maps to F-SCHED-05, F-SCHED-07 and F-SCHED-08.
 | AC-BKG-HOLD | Provider creates valid negotiated booking | On hold; the hold ends at the earlier of 72h after creation and 24h before the start; own Agency schedule includes hold immediately. |
 | AC-BKG-HOLD-SHORT | Provider creates a Booking fewer than 24 hours before the start | Refused; no Booking, history or occupancy is written. |
 | AC-BKG-HOLD-MOVE | Provider moves an On hold Booking to an earlier date | The deadline shortens to 24h before the new start when that is earlier; it is never extended by this change. |
+| AC-BKG-HOLD-LATER | Provider moves an On hold Booking to a later date | The deadline stays the same. |
+| AC-BKG-HOLD-MOVE-SHORT | Provider moves an On hold Booking to a start fewer than 24 hours away | Refused with Slot Unavailable; the Booking and its deadline are unchanged. |
 | AC-BKG-RACE | Two valid requests try the same occupied interval | At most one permitted booking commits; failed request creates no block. |
 | AC-BKG-EXPIRY | Confirm competes with worker at hold deadline | One conditional transition wins; expired hold is Cancelled; no duplicate event/message. |
 | AC-BKG-HOURS | Provider has no configured operating hours and no bookings | No available periods, not fully available. |
@@ -400,7 +402,7 @@ sequenceDiagram
 | **BR-001**  | Only the Local Provider creates, edits, confirms and completes a Booking. The Tour Agency of the Booking may only cancel it.                                                                        | Preserves the agreed business ownership model.                 |
 | **BR-002**  | Tour Agency may view only its own Booking/schedule information. It can report its payment, cancel its own On hold or Booked Booking and confirm a refund; no other action.                           | Protects ownership and prevents Agency-side manipulation.      |
 | **BR-003**  | Every newly created Booking starts in On hold.                                                                                 | Provides a consistent Booking entry state.                     |
-| **BR-004**  | An On hold Booking expires **72 hours** after creation, but never later than **24 hours before `start_at`**. A Booking cannot be created when fewer than 24 hours remain before `start_at`. Moving an On hold Booking to an earlier start shortens its expiry by the same rule.                                                                              | The Provider must check the bank transfer and prepare materials before the group arrives.                  |
+| **BR-004**  | An On hold Booking expires **72 hours** after creation, but never later than **24 hours before `start_at`**. A Booking cannot be created when fewer than 24 hours remain before `start_at`. Moving an On hold Booking to an earlier start shortens its expiry by the same rule; moving to a later start never extends it. A move is refused when the new start is fewer than 24 hours away.                                                                              | The Provider must check the bank transfer and prepare materials before the group arrives.                  |
 | **BR-005**  | Creating an On hold Booking immediately blocks the relevant Provider time slot.                                                | Prevents double allocation.                                    |
 | **BR-006**  | On hold and Booked schedule blocks originate from Booking records and are not manually edited anywhere; the only other availability input, operating hours, is edited on `F-PROFILE-04` (PRF module), not within this module. | Keeps schedule state consistent with Bookings and avoids a duplicate editor.                 |
 | **BR-007**  | Booking detail changes and Booking status changes are separate functions.                                                      | Prevents accidental lifecycle modification during field edits. |
@@ -634,8 +636,8 @@ sequenceDiagram
 | 86 | Which Booking events write to Chat, and in what form? | No | BA | **Closed** | One card per event, as listed in FR-008 (decisions of Vũ Khánh Linh, 2026-12-12 and 2026-12-13). Supersedes the text template of #49. Written into the spec by Ng Thu, 2026-12-20. |
 | 87 | What order does BKG133 use? | No | BA | **Closed** | Upcoming first (nearest first), then past (newest first). The API keeps #60 unless the grouped order is asked for (decision of Vũ Khánh Linh, 2026-12-09). Written into the spec by Ng Thu, 2026-12-20. |
 | 88 | May a hold last beyond the tour, for example until 23 December for a tour on 21 December? | Yes (US-3) | BA | **Closed** | No. The hold ends 72 hours after creation but never later than 24 hours before the start; with fewer than 24 hours left no hold can be created; moving to an earlier start shortens the hold (BR-004). Amends #6. Decided by the team, written into the spec by Ng Thu, 2026-12-20. |
-| 89 | When an On hold Booking moves to a later start, is its hold extended again, up to the original 72 hours? | No | BA | **Open** | The decision in #88 only covers an earlier start. |
-| 90 | May an On hold Booking be moved to a start fewer than 24 hours away, where the deadline would already have passed? | Yes (F-SCHED-04) | BA | **Open** | The decision in #88 covers creation only. |
+| 89 | When an On hold Booking moves to a later start, is its hold extended again, up to the original 72 hours? | No | BA | **Closed** | No. Moving to a later start never extends the hold; the current deadline stays (BR-004, #6). Matches the code of PR #408. Decided by Ng Thu, 2026-12-20. |
+| 90 | May an On hold Booking be moved to a start fewer than 24 hours away, where the deadline would already have passed? | Yes (F-SCHED-04) | BA | **Closed** | No. The move is refused with Slot Unavailable and nothing changes; the Provider picks another slot or arranges it with the Tour Agency by message (BR-004). Matches the code of PR #408. Decided by Ng Thu, 2026-12-20. |
 
 **11. Traceability to DBIZ2**
 

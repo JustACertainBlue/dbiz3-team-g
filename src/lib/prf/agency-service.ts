@@ -28,7 +28,7 @@ export async function getAgencyProfile(
   const repository = demoRepository()
   const agency = (await repository.find('agency_profiles', row => row.agency_id === agencyId))
   if (!agency) throw new AgencyError('Agency profile not found', 404)
-  const account = (await repository.find('user_accounts', row => row.user_id === agency.user_id))
+  const account = (await repository.findBy('user_accounts', { user_id: agency.user_id }, ['account_status']))
 
   const parseObject = <T>(value: string, fallback: T): T => {
     try { return value ? JSON.parse(value) as T : fallback } catch { return fallback }
@@ -135,7 +135,7 @@ export async function updateAgencyProfile(
     success: true,
     agency_id: agencyId,
     requires_hdt_rereview: hasMajorChange,
-    account_status: (await repository.find('user_accounts', row => row.user_id === existing.user_id))?.account_status || 'Unknown',
+    account_status: (await repository.findBy('user_accounts', { user_id: existing.user_id }, ['account_status']))?.account_status || 'Unknown',
   }
 
   })

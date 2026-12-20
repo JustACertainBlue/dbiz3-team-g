@@ -49,7 +49,8 @@ export async function createMatchingSession(
 }
 
 export async function getMatchingSession(sessionId: string): Promise<MatchingSession | null> {
-  const row = (await demoRepository().find('matching_sessions', item => item.matching_session_id === sessionId))
+  // Egress round 7: one row by key, without conversation_context (loadConversationState reads that column on its own).
+  const row = (await demoRepository().findBy('matching_sessions', { matching_session_id: sessionId }, ['matching_session_id', 'agency_id', 'started_at', 'last_activity_at', 'status']))
   if (!row) return null
   return {
     matching_session_id: row.matching_session_id,
@@ -74,7 +75,7 @@ export async function addMessage(
   }
 
   const repository = demoRepository()
-  const session = (await repository.find('matching_sessions', row => row.matching_session_id === sessionId))
+  const session = (await repository.findBy('matching_sessions', { matching_session_id: sessionId }, ['matching_session_id']))
   if (!session) throw new Error('Matching session not found')
   const now = new Date().toISOString()
   ;(await repository.updateWhere('matching_sessions', { matching_session_id: sessionId }, { last_activity_at: now }))

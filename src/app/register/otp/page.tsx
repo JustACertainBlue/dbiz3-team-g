@@ -131,7 +131,7 @@ export default function OtpPage() {
         setOtpCode("");
         setAttemptsUsed(0);
         setSecondsLeft(600);
-        setSuccessMessage("Đã gửi mã 6 số mới. Kiểm tra hộp thư (hoặc dev-outbox).");
+        setSuccessMessage("Đã gửi mã 6 số mới. Kiểm tra hộp thư và mục Thư rác.");
       }
     } catch (err: any) {
       setErrorMessage(err.message || "Không thể gửi lại mã.");

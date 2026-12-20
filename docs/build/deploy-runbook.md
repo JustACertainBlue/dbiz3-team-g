@@ -104,7 +104,7 @@ after the real run, the chosen user is found again by its tester email. The dry 
    | Set | Do **not** set |
    |---|---|
    | `DATABASE_APP_URL` | `DATABASE_URL` (owner login, migrations only) |
-   | `SUPABASE_URL` | `HAB_EMAIL_MODE` |
+   | `SUPABASE_URL` | `HAB_EMAIL_MODE=dev-outbox` (laptops only; real email: [email.md](../env/email.md)) |
    | `SUPABASE_SECRET_KEY` | `HAB_TEST_*` (only needed where `db:set-test-passwords` runs) |
    | `SUPABASE_STORAGE_BUCKET` (`hab-private`) | anything with `NEXT_PUBLIC_` holding a secret |
    | `DATABASE_SSL_CA_FILE` only if step 1.3 needed it (and the file is available to the service) | `NODE_ENV` (set by `next start`) |
@@ -123,7 +123,8 @@ On a phone over 4G/mobile data and on a laptop (record results in the test-plan 
       development-only demo login is off).
 - [ ] Each role account from step 2.10 logs in to its workspace (Agency `/explore`, Provider dashboard,
       UBND `/admin/providers`, HDT `/admin`).
-- [ ] `/register` submit → "Email chưa được cấu hình …" and nothing created; `/forgot-password` → same message.
+- [ ] Email not connected: `/register` and `/forgot-password` say "chưa được cấu hình" and their buttons are disabled.
+      Email connected ([email.md](../env/email.md)): an OTP and a recovery link arrive in a mailbox you can open.
 - [ ] Browser dev tools: the `hab_session` cookie is `Secure; HttpOnly`; no secret in page source or network
       responses.
 - [ ] Render logs: no startup error; Supabase logs: connections from `hab_app` only.

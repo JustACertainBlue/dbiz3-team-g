@@ -5,6 +5,7 @@
 .av3 h3 { margin: 0; font: 700 20px/28px var(--font-body); color: var(--c-primary-dark); }
 .av3 p { margin: 0; }
 .av3 a { color: var(--c-primary); }
+.av3 a.hab-btn--primary { color: var(--c-white); }
 .av3-cap { font-size: 14px; line-height: 20px; color: var(--c-muted); }
 .av3-lead { margin-top: 10px; font: 400 16px/24px var(--font-body); color: var(--c-text-3); }
 .av3-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }

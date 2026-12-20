@@ -6,6 +6,7 @@ import { CalendarCheck, MessageSquare, Sparkles, Tag } from "lucide-react";
 import { COMPANY_TYPES, TOUR_TYPES, registrationSchema } from "@/lib/auth/registration-validation";
 import { COMPANY_LABELS, TOUR_LABELS } from "../auth-v3/labels";
 import { useHydrated } from "../auth-v3/useHydrated";
+import { useEmailAvailability } from "../auth-v3/EmailAvailability";
 import "../auth-v3/auth-v3.css";
 
 const FieldContext = React.createContext<{ errors: Record<string, string>; onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void }>({ errors: {}, onChange: () => {} });
@@ -28,6 +29,7 @@ function Field({ id, label, name, type = "text", value, placeholder, hint, full,
 export default function RegisterPage() {
   const router = useRouter();
   const hydrated = useHydrated();
+  const emailReady = useEmailAvailability() !== "none";
   const [agreed, setAgreed] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -113,6 +115,7 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!emailReady) return;
     setGlobalError(null);
     setErrors({});
 
@@ -236,7 +239,7 @@ export default function RegisterPage() {
           <section className="av3-section">
             <h2><span className="av3-num">1</span>Tài khoản đăng nhập</h2>
             <div className="av3-cols">
-              <Field id="email" label="Email đăng nhập" name="email" type="email" value={formData.email} placeholder="agency@example.com" hint="Mã OTP xác minh sẽ gửi về email này." autoComplete="email" />
+              <Field id="email" label="Email đăng nhập" name="email" type="email" value={formData.email} placeholder="agency@example.com" hint={emailReady ? "Mã OTP xác minh sẽ gửi về email này." : undefined} autoComplete="email" />
               <Field id="password" label="Mật khẩu" name="password" type="password" value={formData.password} hint="Ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt (!@#…)." autoComplete="new-password" />
               <Field id="confirm_password" label="Nhập lại mật khẩu" name="confirm_password" type="password" value={formData.confirm_password} autoComplete="new-password" />
             </div>
@@ -310,7 +313,7 @@ export default function RegisterPage() {
             <span>Tôi xác nhận thông tin trên là đúng và đồng ý với <span className="av3-link">điều khoản sử dụng</span> và <span className="av3-link">chính sách bảo mật</span>.</span>
           </label>
           <div className="av3-reg__submit">
-            <button type="submit" className="av3-btn av3-btn--primary" disabled={!hydrated || isSubmitting || !agreed}>{isSubmitting ? "Đang gửi…" : "Xác minh email ›"}</button>
+            <button type="submit" className="av3-btn av3-btn--primary" disabled={!hydrated || !emailReady || isSubmitting || !agreed}>{!emailReady ? "Tạm thời chưa dùng được" : isSubmitting ? "Đang gửi…" : "Xác minh email ›"}</button>
           </div>
         </form>
         </FieldContext.Provider>

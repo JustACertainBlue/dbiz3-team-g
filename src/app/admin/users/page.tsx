@@ -1,11 +1,11 @@
 'use client'
 // ADM095 Quản lý tài khoản, mockup v3 screen 39 (png/39): the on/off switch sits in the Trạng thái column; no action
-// column and no "create account" button. The switch asks for confirmation first (screen-spec-ADM118 reason, optional).
+// column. "Tạo tài khoản" (ADM117, not in the mockup) is back since email can deliver the first password (ADR 0004). The switch asks for confirmation first (screen-spec-ADM118 reason, optional).
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { filterAdminUsers, roleOptions } from '@/lib/auth/admin-user-filter'
 import { accountStatusView, filterByStatusGroup, formatLastLogin, roleLabel, switchAction, type StatusGroup } from '@/lib/adm/v3-accounts'
-import { Button, Container, Modal, Pagination, Select, StatusPill, Switch } from '@/app/components/ui'
+import { Button, buttonClass, Container, Modal, Pagination, Select, StatusPill, Switch } from '@/app/components/ui'
 import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 import { accountActionBody } from './account-action'
 import '../_v3/admin-v3.css'
@@ -55,7 +55,7 @@ export default function UsersPage() {
   const profileHref = (u: User) => u.provider_id ? `/admin/providers/${u.provider_id}` : `/admin/agencies?q=${encodeURIComponent(u.organization)}`
 
   return <Container as="main" className="av3">
-    <h1>Quản lý tài khoản</h1>
+    <div className="av3-head"><h1>Quản lý tài khoản</h1><Link href="/admin/create-account" className={buttonClass('primary')}>Tạo tài khoản</Link></div>
     <p className="av3-lead">Bạn thấy mọi tài khoản trên nền tảng. Quản trị viên chỉ bật/tắt tài khoản, không sửa nội dung hồ sơ.</p>
 
     <section className="av3-card av3-filters" aria-label="Bộ lọc tài khoản" style={{ padding: 24 }}>

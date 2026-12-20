@@ -22,10 +22,10 @@ describe('#184 | ADM095 Review submission entry (→ VER146)', () => {
 
   // v3 mockup (png/39): the review queues are reached from the admin navigation ("Duyệt hồ sơ"), so the account list
   // no longer repeats them; the nav targets are in nav-model.ts and tested in app-header.test.ts.
-  it('the v3 account list does not repeat the review links or offer account creation (png/39)', () => {
+  it('the v3 account list does not repeat the review links (png/39) and offers account creation (ADM117, ADR 0004, decision 2026-12-19)', () => {
     const page = readFileSync('src/app/admin/users/page.tsx', 'utf8')
     expect(page).not.toContain('reviewSubmissionLinks')
-    expect(page).not.toContain('/admin/create-account')
+    expect(page).toContain('/admin/create-account')
   })
 })
 

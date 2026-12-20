@@ -4,9 +4,12 @@ import type { SessionContext } from './session'
 import { demoRepository } from '../db/application-store'
 import { INSERT_ONLY, type TableScope } from '../db/scope'
 import { registrationKey, taxKey } from '../db/lock-keys'
-import { authDelivery, issueResubmission, type Delivery } from './lifecycle'
+import { authDelivery, deliveredStatus, issueResubmission, type Delivery } from './lifecycle'
+import { emailMode } from '../email/config'
+import { withDelivery } from '../email/deferred'
+import { logger } from '../log'
+import { isExpectedError } from '../log/route-error'
 
-const EMAIL_FAILED = Symbol('EMAIL_FAILED')
 const CHANGE_RMI_NEXT_STEP = 'Yêu cầu thay đổi này đã đóng. Vui lòng bổ sung theo góp ý của HDT và gửi thay đổi mới từ hồ sơ Agency.'
 
 function authorize(session: SessionContext) {
@@ -53,9 +56,10 @@ export async function reviewAgency(session: SessionContext, id: string, kind: st
     scopes.agency_review_records = { where: { registration_request_id: id } }
     scopes.registration_resubmission_tokens = { where: { registration_request_id: id } }
   }
-  return (await reviewRepo.transaction({ locks, tables: scopes }, tables => {
+  const notificationId = randomUUID()
+  const recipientId = (await reviewRepo.transaction({ locks, tables: scopes }, tables => {
     const table = (name: string) => tables[name] ??= []
-    let recipient = '', version = '', delivered = false, emailFailed = false
+    let recipient = '', version = ''
     if (kind === 'change') {
       const change = table('agency_major_change_requests').find(row => row.major_change_id === id && row.review_status === 'Pending Review')
       if (!change) throw new Error('STALE_REVIEW')
@@ -80,15 +84,7 @@ export async function reviewAgency(session: SessionContext, id: string, kind: st
       recipient = account.user_id; version = registration.current_version_no
       const lastReview = table('agency_review_records').filter(row => row.registration_request_id === id && row.registration_version_no === version).sort((a,b) => b.decided_at.localeCompare(a.decided_at))[0]
       if (lastReview?.decision === 'Request More Information' && decision !== 'Request More Information') throw new Error('STALE_REVIEW')
-      if (decision === 'Request More Information') {
-        if (delivery || (process.env.NODE_ENV !== 'production' && process.env.HAB_EMAIL_MODE === 'dev-outbox')) {
-          // #124: a failing email adapter must not undo the decision; it is recorded as email Fail.
-          // issueResubmission calls the adapter before touching any token, so a failure leaves the tokens as they were.
-          const send = delivery ?? authDelivery()
-          try { issueResubmission(tables, id, message => { try { send(message) } catch { throw EMAIL_FAILED } }); delivered = true }
-          catch (cause) { if (cause !== EMAIL_FAILED) throw cause; emailFailed = true }
-        }
-      } else {
+      if (decision !== 'Request More Information') {
         registration.current_status = decision === 'Approve' ? 'Approved' : 'Rejected'
         account.account_status = registration.current_status; account.updated_at = now
         for (const token of table('registration_resubmission_tokens')) if (token.registration_request_id === id && !token.used_at) token.invalidated_at = now
@@ -96,8 +92,34 @@ export async function reviewAgency(session: SessionContext, id: string, kind: st
       registration.updated_at = now
     } else throw new Error('INVALID_REVIEW')
     table('agency_review_records').push({ review_id: randomUUID(), registration_request_id: kind === 'registration' ? id : '', registration_version_no: version, major_change_id: kind === 'change' ? id : '', hdt_user_id: session.userId!, decision, comments: comment.trim(), decided_at: now })
-    table('notifications').push({ notification_id: randomUUID(), recipient_user_id: recipient, event_type: 'Registration Reviewed', source_type: kind === 'change' ? 'AgencyMajorChange' : 'AgencyRegistration', source_id: id, payload: JSON.stringify(kind === 'change' && decision === 'Request More Information' ? { decision, comment, next_step: CHANGE_RMI_NEXT_STEP } : { decision, comment }), created_at: now, read_at: '', email_delivery_status: delivered ? 'Success' : 'Fail' })
+    table('notifications').push({ notification_id: notificationId, recipient_user_id: recipient, event_type: 'Registration Reviewed', source_type: kind === 'change' ? 'AgencyMajorChange' : 'AgencyRegistration', source_id: id, payload: JSON.stringify(kind === 'change' && decision === 'Request More Information' ? { decision, comment, next_step: CHANGE_RMI_NEXT_STEP } : { decision, comment }), created_at: now, read_at: '', email_delivery_status: 'Fail' })
     table('audit_logs').push({ audit_id: randomUUID(), actor_user_id: session.userId!, action: 'REVIEW_AGENCY', target_type: kind, target_id: id, occurred_at: now, change_or_result: JSON.stringify({ decision, comment }) })
-    return { success: true, email_delivery_status: delivered ? 'Dev outbox' : emailFailed ? 'Fail' : 'Not configured', in_app_status: 'Success' }
+    return recipient
   }))
+  const emailStatus = delivery || emailMode() ? await emailDecision() : 'Not configured'
+  return { success: true, email_delivery_status: emailStatus, in_app_status: 'Success' }
+
+  // #124: the decision above is already saved, and a failing email must not undo it. The email goes out in its own unit of
+  // work: when it fails, the edit link of Request More Information is rolled back and earlier links stay as they were.
+  async function emailDecision(): Promise<string> {
+    try {
+      const send = delivery ?? authDelivery()
+      if (kind === 'registration' && decision === 'Request More Information') {
+        await withDelivery(send, hand => reviewRepo.transaction({ locks: [registrationKey(id)], tables: {
+          agency_registration_requests: { where: { registration_request_id: id }, lock: 'none' },
+          registration_resubmission_tokens: { where: { registration_request_id: id } },
+        } }, tables => issueResubmission(tables, id, hand, comment)))
+      } else {
+        const account = (await reviewRepo.where('user_accounts', { user_id: recipientId }))[0]
+        if (!account) return 'Fail'
+        const outcome = decision === 'Approve' ? 'approved' : decision === 'Reject' ? 'rejected' : 'needs-information'
+        await withDelivery(send, async hand => hand({ kind: `${kind}-${outcome}`, to: account.email, comment }))
+      }
+      await reviewRepo.updateWhere('notifications', { notification_id: notificationId }, { email_delivery_status: 'Success' })
+      return deliveredStatus()
+    } catch (error) {
+      if (!isExpectedError(error)) logger.error('review email failed', { op: 'agency review' }, error)
+      return 'Fail'
+    }
+  }
 }

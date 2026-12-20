@@ -1,13 +1,14 @@
-// The v3 mockup has no "create account" entry (png/39): /admin/create-account sends the visitor to the account list.
-import { describe, expect, it } from 'vitest'
-import { isRedirectError } from 'next/dist/client/components/redirect'
+// /admin/create-account redirected to the account list while no email could deliver the first password (2026-11-22).
+// Decision changed 2026-12-19 (ADR 0004, ethan): the ADM117 form is open again.
+import { describe, expect, it, vi } from 'vitest'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import CreateAccountPage from '@/app/admin/create-account/page'
+;(globalThis as { React?: typeof React }).React = React
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }) }))
 
 describe('/admin/create-account', () => {
-  it('redirects on the server to /admin/users', async () => {
-    let caught: unknown
-    try { await CreateAccountPage() } catch (error) { caught = error }
-    expect(isRedirectError(caught)).toBe(true)
-    expect(String((caught as { digest?: string }).digest)).toContain(';/admin/users;')
+  it('shows the ADM117 form screen instead of redirecting', () => {
+    expect(renderToStaticMarkup(React.createElement(CreateAccountPage))).toContain('<h1>Tạo tài khoản')
   })
 })

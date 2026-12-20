@@ -50,7 +50,8 @@
 .v3a-btn--s{background:#fff;color:#165235;box-shadow:inset 0 0 0 1.5px #165235}
 .v3a-btn--d{background:#fff;color:#8A3A22;box-shadow:inset 0 0 0 1.5px #8A3A22}
 /* H27: full-width secondary button of the left column ("Nhắn xưởng để đổi ngày hoặc số khách"), icon before the text. */
-.v3a-btn--block{display:flex;width:100%;gap:8px;margin-top:16px}
+.v3a-btn--block{display:inline-flex;justify-content:center;gap:8px;width:100%;margin-top:16px;white-space:nowrap}
+.v3a-btn__txt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v3a-btn--block:hover{background:#F0F8F2}
 .v3a-btn--block:focus-visible{outline:2px solid #165235;outline-offset:2px}
 .v3a-btn--block:disabled{opacity:.6;cursor:wait}

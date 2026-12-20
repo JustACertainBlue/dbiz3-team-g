@@ -56,7 +56,8 @@ describe('D15: screen 07 (Booked) displays next steps and ask-more blocks', () =
     // A bare inbox link selects the most recent partner, not this booking's workshop (SYS-01).
     expect(markup).not.toContain('href="/messages"')
     expect(markup).toContain('aria-label="Nhắn tin cho xưởng"')
-    expect(markup).toContain('aria-label="Nhắn xưởng để đổi ngày hoặc số khách"')
+    // H28: the change-date button shows only while On hold (spec: only On hold can be edited).
+    expect(markup).not.toContain('aria-label="Nhắn xưởng để đổi ngày hoặc số khách"')
   })
 
   it('does not show D15 blocks on screen 06 (On hold)', async () => {

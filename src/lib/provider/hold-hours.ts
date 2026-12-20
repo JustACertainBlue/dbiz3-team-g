@@ -27,3 +27,13 @@ export function holdAfterMove(currentHoldMs: number, newStartMs: number, nowMs: 
   if (cutoff <= nowMs) return null
   return Math.min(currentHoldMs, cutoff)
 }
+
+// H28 (derived from BR-004 / FR-003, not stated by the spec for requests): a request for a slot the workshop could not hold is
+// refused, so the Tour Agency cannot send one for a slot starting within 24 h or already started.
+export const REQUEST_TOO_CLOSE = `Ca này bắt đầu trong vòng ${HOLD_CUTOFF_HOURS} giờ nên không gửi được yêu cầu. Hãy nhắn xưởng để trao đổi.`
+
+/** 'started' when the slot has begun, 'soon' when it starts within 24 h (no hold possible), else 'open'. */
+export function slotTiming(nowMs: number, startMs: number): 'started' | 'soon' | 'open' {
+  if (startMs <= nowMs) return 'started'
+  return holdEndsAt(nowMs, startMs) === null ? 'soon' : 'open'
+}

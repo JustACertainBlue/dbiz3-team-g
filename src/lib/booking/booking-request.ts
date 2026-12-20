@@ -7,6 +7,7 @@ import { BookingError, invalid, isPositiveInteger } from './create-booking'
 import { freeSlotsOn } from './free-slots'
 import { encodeBookingRequest } from './request-card'
 import { withChatWriteLock } from '../iac/chat-lock'
+import { REQUEST_TOO_CLOSE, slotTiming } from '../provider/hold-hours'
 
 // "Gửi yêu cầu đặt chỗ" (screens 04, 24; UI v3 decisions #1, #12). The Tour Agency never creates a Booking:
 // it sends the Provider a chat message carrying the request. The Provider then creates the Booking (screen 35).
@@ -49,6 +50,10 @@ export async function createBookingRequest(
   if (groupSize > Number(experience.max_participants)) invalid('group_size exceeds max_participants')
   const note = typeof input.note === 'string' ? input.note.trim() : ''
   if ([...note].length > NOTE_MAX) invalid(`note is longer than ${NOTE_MAX} characters`)
+
+  // H28: a slot starting within 24 h (or already started) can never become a Booking (BR-004), so the request is refused
+  // here, before any slot read.
+  if (slotTiming(now.getTime(), Date.parse(`${date}T${slotStart}:00+07:00`)) !== 'open') throw new BookingError('SLOT_UNAVAILABLE', REQUEST_TOO_CLOSE)
 
   const free = await freeSlotsOn(experienceId, date)
   if (!free.some(slot => slot.start === slotStart && slot.end === slotEnd)) {

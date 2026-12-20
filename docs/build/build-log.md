@@ -3008,4 +3008,5 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 |---|---|
 | Request | The human asked to remove the bar above the registration form |
 | Change | `src/app/register/layout.tsx`: the bar appears only when email is not configured (spec-AUT EARS 2026-11-07) or in the local outbox mode. The page lead already says who can register |
-| Test | One new test in `email-availability-ui.test.ts`, seen failing first |
+| Also | Live test of #412 with a real mailbox: OTP email received, request approved by HDT. Found there and fixed: the HDT review page showed tour types in English and the address out of order; the edit-link form listed company and tour types in English |
+| Test | New tests in `email-availability-ui.test.ts` and `agency-profile-text.test.ts`, seen failing first |

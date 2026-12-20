@@ -1,5 +1,6 @@
 // Screen 17a (png/17a): the supplement form as a plain view, so it can be rendered and tested without a token.
 import React from 'react'
+import { COMPANY_LABELS, TOUR_LABELS } from './labels'
 import './auth-v3.css'
 
 export type Revision = { comments: string; full_name: string; email: string; company_name: string; company_type: string; tax_id: string; team_size: number; tour_types: string[]; location: Record<string,string>; contact_information: Record<string,string> }
@@ -34,11 +35,11 @@ export default function ReviseView({ data, setData, files, setFiles, confirmed, 
           <p className="av3-caption">Email đăng nhập cố định: {data.email}.</p>
           <div className="av3-cols">
             <div className="av3-field"><label htmlFor="rv-name">Họ và tên</label><input id="rv-name" required value={data.full_name} onChange={event => setData({ ...data, full_name: event.target.value })} /></div>
-            <div className="av3-field"><label htmlFor="rv-type">Loại hình</label><select id="rv-type" value={data.company_type} onChange={event => setData({ ...data, company_type: event.target.value })}>{['Travel Agency','Tour Operator','TMC'].map(value => <option key={value}>{value}</option>)}</select></div>
+            <div className="av3-field"><label htmlFor="rv-type">Loại hình</label><select id="rv-type" value={data.company_type} onChange={event => setData({ ...data, company_type: event.target.value })}>{['Travel Agency','Tour Operator','TMC'].map(value => <option key={value} value={value}>{COMPANY_LABELS[value]}</option>)}</select></div>
             <div className="av3-field"><label htmlFor="rv-size">Số nhân viên</label><input id="rv-size" type="number" min={1} required value={data.team_size} onChange={event => setData({ ...data, team_size: Number(event.target.value) })} /></div>
             {(['location','contact_information'] as const).flatMap(group => Object.entries(data[group]).map(([key,value]) => <div className="av3-field" key={`${group}.${key}`}><label htmlFor={`rv-${group}-${key}`}>{LABELS[key] ?? key}</label><input id={`rv-${group}-${key}`} value={value} onChange={event => setData({ ...data, [group]: { ...data[group], [key]: event.target.value } })} /></div>))}
           </div>
-          <div className="av3-field"><label htmlFor="rv-tours">Loại tour (chọn nhiều bằng Ctrl/Cmd)</label><select id="rv-tours" multiple value={data.tour_types} onChange={event => setData({ ...data, tour_types: Array.from(event.target.selectedOptions).map(option => option.value) })}>{['Cultural/Heritage','Craft Village/Experiential','Culinary','Educational/Study Tour','Corporate/MICE','Family/Leisure','Other'].map(value => <option key={value}>{value}</option>)}</select></div>
+          <div className="av3-field"><label htmlFor="rv-tours">Loại tour (chọn nhiều bằng Ctrl/Cmd)</label><select id="rv-tours" multiple value={data.tour_types} onChange={event => setData({ ...data, tour_types: Array.from(event.target.selectedOptions).map(option => option.value) })}>{['Cultural/Heritage','Craft Village/Experiential','Culinary','Educational/Study Tour','Corporate/MICE','Family/Leisure','Other'].map(value => <option key={value} value={value}>{TOUR_LABELS[value]}</option>)}</select></div>
         </details>
       </section>
       <section className="av3-section av3-section--flag">

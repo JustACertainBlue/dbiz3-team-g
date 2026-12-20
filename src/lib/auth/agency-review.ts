@@ -2,6 +2,7 @@ import { objectExists } from '@/lib/storage/object-store'
 import { randomUUID } from 'node:crypto'
 import type { SessionContext } from './session'
 import { demoRepository } from '../db/application-store'
+import { catalogRows } from '../explore/seed-repository'
 import { INSERT_ONLY, type TableScope } from '../db/scope'
 import { registrationKey, taxKey } from '../db/lock-keys'
 import { authDelivery, issueResubmission, type Delivery } from './lifecycle'
@@ -31,6 +32,44 @@ export async function agencyReviews(session: SessionContext) {
     organization: (await repo.find('agency_profiles', profile => profile.user_id === account.user_id))?.company_name || String((item.fields as Record<string, unknown>).company_name || ''),
     created_at: account.created_at, last_login: account.last_login,
   } : null }))))
+}
+/**
+ * Egress round 6: the agency items of the admin review queue (/admin "Hồ sơ cần bạn xem", mockup v3 screen 41): the same id,
+ * kind, name, status, submitted, fields and history as agencyReviews(), read by key and in light columns, without the
+ * documents (no stored_files, no Storage existence check) and without the accounts. /admin/agencies and the API keep agencyReviews.
+ */
+export async function agencyReviewQueueItems(session: SessionContext) {
+  authorize(session)
+  const repo = demoRepository()
+  const [requests, changes, profiles] = await Promise.all([
+    repo.select('agency_registration_requests', { columns: ['registration_request_id', 'current_version_no', 'email', 'current_status', 'created_at'] }),
+    repo.select('agency_major_change_requests', { columns: ['major_change_id', 'agency_id', 'review_status', 'submitted_at', 'proposed_company_name', 'proposed_tax_id'] }),
+    catalogRows('agency_profiles'),
+  ])
+  const current = requests.filter(row => row.registration_request_id && row.current_version_no).map(row => ({ registration_request_id: row.registration_request_id, version_no: row.current_version_no }))
+  const requestIds = requests.map(row => row.registration_request_id).filter(Boolean), changeIds = changes.map(row => row.major_change_id).filter(Boolean)
+  const [versions, requestRecords, changeRecords] = await Promise.all([
+    current.length ? repo.select('registration_submission_versions', { where: current }) : Promise.resolve([]),
+    requestIds.length ? repo.where('agency_review_records', { registration_request_id: requestIds }) : Promise.resolve([]),
+    changeIds.length ? repo.where('agency_review_records', { major_change_id: changeIds }) : Promise.resolve([]),
+  ])
+  const registrations = requests.map(row => {
+    const version = versions.find(item => item.registration_request_id === row.registration_request_id && item.version_no === row.current_version_no)
+    return {
+      id: row.registration_request_id, kind: 'registration', name: version?.company_name || row.email, status: row.current_status, submitted: version?.submitted_at || row.created_at,
+      fields: version ? Object.fromEntries(Object.entries(version).filter(([key]) => !['submitted_by', 'registration_request_id'].includes(key))) : {},
+      history: requestRecords.filter(item => item.registration_request_id === row.registration_request_id),
+    }
+  })
+  const legalChanges = changes.map(row => {
+    const profile = profiles.find(item => item.agency_id === row.agency_id)
+    return {
+      id: row.major_change_id, kind: 'change', name: profile?.company_name || row.agency_id, status: row.review_status, submitted: row.submitted_at,
+      fields: { company_name: profile?.company_name || '', tax_id: profile?.tax_id || '', proposed_company_name: row.proposed_company_name, proposed_tax_id: row.proposed_tax_id },
+      history: changeRecords.filter(item => item.major_change_id === row.major_change_id),
+    }
+  })
+  return [...registrations, ...legalChanges]
 }
 export async function reviewAgency(session: SessionContext, id: string, kind: string, decision: string, comment: string, delivery?: Delivery) {
   authorize(session)

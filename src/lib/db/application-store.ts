@@ -1,4 +1,5 @@
 import { checkRecentQuery,type RecentChatMessagesQuery } from './recent-messages'
+import { adminOverviewIn,firstAgencyMessagesIn,type AdminOverviewQuery,type AdminOverviewTotals } from './admin-overview'
 import { AsyncPostgresStore } from './async-store'
 import { getDbClient } from './client'
 import { demoRepository as fixtureRepository } from '../demo/json-repository'
@@ -26,6 +27,10 @@ export interface ApplicationStore {
   /** Egress round 5: messages of the given Chats, newest first per Chat: at most `limit` per Chat and/or only those sent after
    *  `after` (ISO time); one windowed query. Callers sort in history order (sent_at, message_id; Q6). */
   recentChatMessages?(query:RecentChatMessagesQuery):Promise<DemoRow[]>
+  /** Egress round 6: totals of the admin overview (aggregates over bookings, chats and status history; admin-overview.ts). */
+  adminOverview?(query:AdminOverviewQuery):Promise<AdminOverviewTotals>
+  /** Egress round 6: first Agency message of each AI matching session (matching_session_id, sent_at, text). */
+  firstAgencyMessages?(sessionIds:readonly string[]):Promise<DemoRow[]>
   /** On hold bookings whose hold_expires_at is at or before `at`; the filter runs in SQL. */
   dueHolds?(at:Date,providerId?:string):Promise<DemoRow[]>
   /** H23: On hold bookings with no payment report whose hold_expires_at is after `from` and at or before `to`; the filter runs in SQL. */
@@ -133,6 +138,8 @@ export const fixtures:KeyedStore={
   countBy:async(name,column,where)=>countByIn(async table=>fixtureRepository().all(table),name,column,where),
   exploreQuality:async()=>exploreQualityIn(async table=>fixtureRepository().all(table)),
   recentChatMessages:async query=>recentChatMessagesIn(async table=>fixtureRepository().all(table),query),
+  adminOverview:async query=>adminOverviewIn(async table=>fixtureRepository().all(table),query),
+  firstAgencyMessages:async ids=>firstAgencyMessagesIn(async table=>fixtureRepository().all(table),ids),
   dueHolds:async(at,providerId)=>(await fixtureRepository().all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId)),
   holdsEndingBetween:async(from,to)=>endingBetween(await fixtureRepository().all('bookings'),from,to),
   activeAgencies:async(text,limit)=>activeAgenciesIn(async name=>fixtureRepository().all(name),text,limit),
@@ -153,9 +160,9 @@ const override=new AsyncLocalStorage<ApplicationStore>()
 export function withApplicationStore<T>(store:ApplicationStore,work:()=>Promise<T>):Promise<T>{return override.run(store,work)}
 let postgres:KeyedStore|undefined
 /** Every store the app can run on offers keyed reads; a hand-made test store without them falls back to scanning all(). */
-export type KeyedStore=ApplicationStore&Required<Pick<ApplicationStore,'where'|'project'|'select'|'countBy'|'exploreQuality'|'recentChatMessages'|'dueHolds'|'holdsEndingBetween'|'activeAgencies'|'updateWhere'|'removeWhere'|'providerBookingCounts'|'providerBookingPage'>>
+export type KeyedStore=ApplicationStore&Required<Pick<ApplicationStore,'where'|'project'|'select'|'countBy'|'exploreQuality'|'recentChatMessages'|'adminOverview'|'firstAgencyMessages'|'dueHolds'|'holdsEndingBetween'|'activeAgencies'|'updateWhere'|'removeWhere'|'providerBookingCounts'|'providerBookingPage'>>
 function keyed(store:ApplicationStore):KeyedStore {
-  if(store.where&&store.project&&store.select&&store.countBy&&store.exploreQuality&&store.recentChatMessages&&store.dueHolds&&store.holdsEndingBetween&&store.activeAgencies&&store.updateWhere&&store.removeWhere&&store.providerBookingCounts&&store.providerBookingPage)return store as KeyedStore
+  if(store.where&&store.project&&store.select&&store.countBy&&store.exploreQuality&&store.recentChatMessages&&store.adminOverview&&store.firstAgencyMessages&&store.dueHolds&&store.holdsEndingBetween&&store.activeAgencies&&store.updateWhere&&store.removeWhere&&store.providerBookingCounts&&store.providerBookingPage)return store as KeyedStore
   return Object.assign(Object.create(store),{
     where:store.where??(async(name:string,criteria:Readonly<Record<string,string>>)=>(await store.all(name)).filter(matches(criteria))),
     project:store.project??(async(name:string,columns:readonly string[])=>(await store.all(name)).map(row=>Object.fromEntries(columns.map(column=>[column,row[column]??''])))),
@@ -163,6 +170,8 @@ function keyed(store:ApplicationStore):KeyedStore {
     countBy:store.countBy??((name:string,column:string,where?:RowScope)=>countByIn(table=>store.all(table),name,column,where)),
     exploreQuality:store.exploreQuality??(()=>exploreQualityIn(table=>store.all(table))),
     recentChatMessages:store.recentChatMessages??((query:RecentChatMessagesQuery)=>recentChatMessagesIn(table=>store.all(table),query)),
+    adminOverview:store.adminOverview??((query:AdminOverviewQuery)=>adminOverviewIn(table=>store.all(table),query)),
+    firstAgencyMessages:store.firstAgencyMessages??((ids:readonly string[])=>firstAgencyMessagesIn(table=>store.all(table),ids)),
     dueHolds:store.dueHolds??(async(at:Date,providerId?:string)=>(await store.all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId))),
     holdsEndingBetween:store.holdsEndingBetween??(async(from:Date,to:Date)=>endingBetween(await store.all('bookings'),from,to)),
     activeAgencies:store.activeAgencies??((text:string,limit:number)=>activeAgenciesIn(name=>store.all(name),text,limit)),

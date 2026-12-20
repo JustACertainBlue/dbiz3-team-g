@@ -124,3 +124,67 @@ export function buildOverview(input: OverviewInput) {
     topAgencies: top(byAgency),
   }
 }
+
+/** Egress round 6: the totals an ApplicationStore computes for the overview (src/lib/db/admin-overview.ts). */
+export interface OverviewTotals {
+  monthly: Array<{ month: string; status: string; count: number }>
+  funnel: { chats: number; withBooking: number; paid: number; completed: number }
+  providerTotals: Array<{ provider_id: string; bookings: number; guests: number }>
+  agencyTotals: Array<{ agency_id: string; bookings: number; guests: number }>
+  transactions: { count: number; total: number }
+  bookingsThisMonth: number
+  scopeAgencyIds: string[] | null
+}
+
+/**
+ * Egress round 6: the same result as buildOverview, from SQL totals instead of every booking, chat and status change.
+ * `providers` is already the scope (the village's workshops for UBND); `agencies` is every company (the top-five list names a
+ * company outside the village scope too, as buildOverview did).
+ */
+export function overviewFromTotals(input: { from: string; to: string; today: string; villageId: string | null; providers: OverviewProvider[]; agencies: OverviewAgency[]; totals: OverviewTotals }) {
+  const { from, to, today, totals } = input
+  const scopeAgencies = input.villageId && totals.scopeAgencyIds ? new Set(totals.scopeAgencyIds) : null
+  const agencies = scopeAgencies ? input.agencies.filter(a => scopeAgencies.has(a.agency_id)) : input.agencies
+  const providers = input.providers
+
+  const monthly: MonthStack[] = monthRange(from, to).map(m => ({ ...m, counts: { Completed: 0, Booked: 0, 'On hold': 0, Cancelled: 0 }, total: 0 }))
+  for (const row of totals.monthly) {
+    const slot = monthly.find(m => m.key === row.month)
+    if (!slot || !(STATUS_ORDER as string[]).includes(row.status)) continue
+    slot.counts[row.status as OverviewStatus] += row.count; slot.total += row.count
+  }
+
+  const funnel = {
+    ...totals.funnel,
+    bookingsPer100Chats: totals.funnel.chats === 0 ? 0 : Math.round((totals.funnel.withBooking / totals.funnel.chats) * 100),
+  }
+
+  const byProvider = new Map<string, RankRow>(), byAgency = new Map<string, RankRow>()
+  for (const row of totals.providerTotals) {
+    const p = providers.find(x => x.provider_id === row.provider_id)
+    if (p) byProvider.set(p.provider_id, { id: p.provider_id, name: p.business_name, bookings: row.bookings, guests: row.guests })
+  }
+  for (const row of totals.agencyTotals) {
+    const a = agencies.find(x => x.agency_id === row.agency_id) ?? input.agencies.find(x => x.agency_id === row.agency_id)
+    if (a) byAgency.set(a.agency_id, { id: a.agency_id, name: a.company_name, bookings: row.bookings, guests: row.guests })
+  }
+
+  const txMonth = to.slice(0, 7), month = today.slice(0, 7)
+  return {
+    cards: {
+      agencies: { total: agencies.length, pending: agencies.filter(a => a.account_status === 'Pending Approval').length },
+      providers: {
+        total: providers.length,
+        active: providers.filter(p => p.account_status === 'Active' && p.review_status !== 'Pending Verification').length,
+        pending: providers.filter(p => p.review_status === 'Pending Verification').length,
+      },
+      bookingsThisMonth: totals.bookingsThisMonth,
+      monthNumber: Number(month.slice(5, 7)),
+    },
+    monthly,
+    funnel,
+    transactions: { year: Number(txMonth.slice(0, 4)), month: Number(txMonth.slice(5, 7)), count: totals.transactions.count, total: totals.transactions.total },
+    topProviders: top(byProvider),
+    topAgencies: top(byAgency),
+  }
+}

@@ -19,7 +19,7 @@ The app exposes Prometheus metrics at `GET /api/metrics` (Bearer `METRICS_TOKEN`
 | `hab_hold_expiry_expired_total` | counter | none |
 | `hab_hold_expiry_last_success_timestamp_seconds` | gauge | none; absent until the first success |
 | `hab_db_up` | gauge | none; 1/0 from the last scanner tick or `/readyz`; absent until the first signal |
-| `db_rows_read_total` | counter | `table` (persisted table name), `op` = `all`, `where`, `select`, `project`, `aggregate`, `hold`, `list`, `scoped_tx`, `legacy_tx`, `legacy_write` |
+| `db_rows_read_total` | counter | `table` (persisted table name), `op` = `all`, `where`, `select`, `project`, `find_by`, `aggregate`, `hold`, `list`, `scoped_tx`, `legacy_tx`, `legacy_write` |
 | `db_read_bytes_estimate_total` | counter | `table`; per returned cell 4 bytes + the UTF-8 bytes of the value as text (dates 24, json as JSON text). Column names are not counted (PostgreSQL sends them once per query). Counted in `AsyncPostgresStore.read()`, one pass over the cells |
 | `nodejs_*`, `process_*` | default Node metrics, including `nodejs_eventloop_lag_*` | |
 

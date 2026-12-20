@@ -27,7 +27,7 @@ import { createBookingRequest } from '@/lib/booking/booking-request'
 import { holdEndsAt, slotTiming } from '@/lib/provider/hold-hours'
 import { POST as postRequest } from '@/app/api/bkg/requests/route'
 import SlotTable from '@/app/explore/experiences/[id]/SlotTable'
-import { REQUEST_SLOT_GONE, requestFailure } from '@/app/explore/v3/RequestButton'
+import RequestButton, { REQUEST_SLOT_GONE, requestFailure } from '@/app/explore/v3/RequestButton'
 import { evaluateSameDayCombination } from '@/lib/matching/same-day-availability'
 import type { SlotRow } from '@/lib/explore/v3-detail'
 import { addSlots } from '../helpers/slots'
@@ -110,8 +110,25 @@ describe('H29 | RequestButton after a 409', () => {
     const source = readFileSync('src/app/explore/v3/RequestButton.tsx', 'utf8')
     expect(source.match(/\/api\/bkg\/requests\/slots\?/g)).toHaveLength(1)
     expect(source).toMatch(/if \(failure\.reloadSlots\) setReload\(n => n \+ 1\)/)
-    expect(source).toMatch(/\}, \[open, day, experienceId, initialSlots, reload\]\)/)
-    expect(source).toMatch(/if \(!open \|\| !day \|\| \(initialSlots && reload === 0\)\) return/)
+    // after #333 (SYS-02) merged: its pastDay guard sits in the same condition and dependency list
+    expect(source).toMatch(/\}, \[open, day, pastDay, experienceId, initialSlots, reload\]\)/)
+    expect(source).toMatch(/if \(!open \|\| !day \|\| pastDay \|\| \(initialSlots && reload === 0\)\) return/)
+  })
+
+  it('SYS-02 + H28: a day carried from Ghép tour AI with only slots within 24 h keeps date and guests but stays locked', () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-29T12:00:00+07:00'))
+    try {
+      const markup = renderToStaticMarkup(React.createElement(RequestButton, {
+        experiences: [{ id: 'e1', name: 'Gốm', max: 30 }], date: MONDAY, guests: 20, initialOpen: true, slotTime: '09:00',
+        initialSlots: [{ start: '09:00', end: '10:00', label: 'Ca sáng', soon: true }],
+      }))
+      expect(markup).toContain(`value="${MONDAY}"`)
+      expect(markup).toContain('value="20"')
+      expect(markup).toContain(NOTICE)
+      expect(markup).not.toContain('Ngày đã chọn đã qua')
+      expect(markup).not.toMatch(/<option[^>]*selected[^>]*value="09:00"|<option[^>]*value="09:00"[^>]*selected/)
+      expect(markup).toMatch(/<button type="submit"[^>]*disabled=""/)
+    } finally { vi.useRealTimers() }
   })
 })
 

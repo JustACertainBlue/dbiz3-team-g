@@ -22,7 +22,8 @@ const html = (data: Awaited<ReturnType<typeof filterAgencyFields>>) =>
   renderToStaticMarkup(React.createElement(CompanyProfileView, { agency: data as never, agencyId: SEED_IDS.agency1 }))
 
 describe('H26: fake business e-mail of a company is hidden from everyone but the company itself', () => {
-  it.each([['provider', providerSession], ['UBND', ubndSession], ['HDT', hdtSession], ['another agency', otherAgency]] as const)(
+  // H29 (decision Q2, FR-001): another agency no longer gets the contact at all (tests/unit/h29-agency-profile.test.ts).
+  it.each([['provider', providerSession], ['UBND', ubndSession], ['HDT', hdtSession]] as const)(
     'API for %s leaves a fake business_email out, keeps the rest of the contact', async (_who, session) => {
       const data = await filterAgencyFields(session(), profile('ops@example.invalid'))
       expect(data.contact).toBeDefined()
@@ -33,9 +34,10 @@ describe('H26: fake business e-mail of a company is hidden from everyone but the
       expect(html(data)).not.toContain('example.invalid')
     })
 
-  it('API for a guest still gives no contact at all', async () => {
-    const data = await filterAgencyFields(guestSession(), profile('ops@example.invalid'))
+  it.each([['a guest', guestSession], ['another agency', otherAgency]] as const)('API for %s gives no contact at all', async (_who, session) => {
+    const data = await filterAgencyFields(session(), profile('ops@example.invalid'))
     expect(data.contact).toBeUndefined()
+    expect(html(data)).not.toContain('example.invalid')
   })
 
   it('the company itself still gets the value, and the page shows it with the note', async () => {

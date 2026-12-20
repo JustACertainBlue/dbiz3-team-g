@@ -80,6 +80,14 @@ describe('T006 | filterAgencyFields – BR-004 agency visibility', () => {
       expect(((await result()) as Record<string, unknown>).contact).toBeUndefined()
     })
 
+    // H29 (decision Q2, spec-PRF FR-001 + function list #24): description and images are full-detail fields (own Agency / HDT).
+    it('H29: does NOT expose description or images to Guest; only the four public fields', async () => {
+      const r = (await result()) as Record<string, unknown>
+      expect(r.description).toBeUndefined()
+      expect(r.images).toBeUndefined()
+      expect(Object.keys(r).sort()).toEqual(['agency_name', 'company_type', 'location', 'team_size', 'viewer_is_owner'])
+    })
+
     it('does NOT expose account_status to Guest', async () => {
       expect(((await result()) as Record<string, unknown>).account_status).toBeUndefined()
     })
@@ -136,6 +144,15 @@ describe('T006 | filterAgencyFields – BR-004 agency visibility', () => {
 
     it('does NOT expose tax_id to a different Agency', async () => {
       expect(((await result()) as Record<string, unknown>).tax_id).toBeUndefined()
+    })
+
+    // H29 (decision Q2, FR-001): another Agency sees public information only, so no contact, description or images.
+    it('H29: does NOT expose contact, description or images to a different Agency', async () => {
+      const r = (await result()) as Record<string, unknown>
+      expect(r.contact).toBeUndefined()
+      expect(r.description).toBeUndefined()
+      expect(r.images).toBeUndefined()
+      expect(Object.keys(r).sort()).toEqual(['agency_name', 'company_type', 'location', 'team_size', 'viewer_is_owner'])
     })
   })
 

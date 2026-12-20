@@ -44,6 +44,17 @@ export const VILLAGES: Array<{ name: string; phrases: string[]; craft: string }>
   { name: 'Ngũ Xã', phrases: ['ngu xa'], craft: 'metalwork' },
 ]
 
+/** Real craft villages with no workshop on the platform yet (AI-10, 20/12): answered "chưa có" before other suggestions. */
+export const OFF_PLATFORM_VILLAGES: Array<{ name: string; phrases: string[]; craft?: string }> = [
+  { name: 'Chu Đậu', phrases: ['chu dau'], craft: 'pottery' },
+  { name: 'Phù Lãng', phrases: ['phu lang'], craft: 'pottery' },
+  { name: 'Thổ Hà', phrases: ['tho ha'], craft: 'pottery' },
+  { name: 'Kim Lan', phrases: ['kim lan'], craft: 'pottery' },
+  { name: 'Đồng Kỵ', phrases: ['dong ky'], craft: 'woodcarving' },
+  { name: 'Đông Hồ', phrases: ['dong ho'] },
+  { name: 'Làng Vòng', phrases: ['lang vong', 'com vong'] },
+]
+
 export const ANY_CRAFT = ['lang nghe', 'nghe gi cung duoc', 'gi cung duoc', 'nghe nao cung duoc']
 
 /** Words that make a number a head count ("20 khách", "15 bạn"). */

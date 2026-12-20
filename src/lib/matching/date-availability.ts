@@ -3,13 +3,21 @@
 // Bookings are read fresh on every matching request, so a hold another agency released frees the day at once.
 // A day blocked only by On hold bookings is "held": the hold may lapse or be released, so it is kept (scored lower,
 // with a note) instead of hidden. A weekday without opening hours is "closed": kept, scored lower, with a note. Pure.
+// H29: a day whose remaining slots all start within HOLD_CUTOFF_HOURS (24 h, spec-BKG BR-004, the same rule as booking) is "soon":
+// no slot can be held, so it is kept with a neutral score and the card says to message the workshop.
 import { dayAvailability, type DayInput, type DaySlot } from '@/lib/booking/day-availability'
+import { HOLD_CUTOFF_HOURS } from '@/lib/provider/hold-hours'
+import { SOON_DAY_NOTE } from './soon-day'
 import { hanoiTimestamp } from '@/lib/booking/clock'
 import { parseSlots } from '@/lib/explore/vocabulary'
 import type { DemoRow } from '@/lib/demo/types'
 import type { OperatingHoursRow } from '@/lib/booking/operating-hours'
 
-export type DateState = 'open' | 'held' | 'full' | 'closed' | 'past' | 'unknown'
+export type DateState = 'open' | 'held' | 'full' | 'closed' | 'past' | 'soon' | 'unknown'
+
+/** H29: the card note of a "soon" day; also the several-craft notice for such a day. */
+export { SOON_DAY_NOTE }
+export const dateNoteFor = (state: unknown): string | undefined => (state === 'soon' ? SOON_DAY_NOTE : undefined)
 export interface DateFit { state: DateState; next_open?: string }
 
 export interface MatchingCalendar {
@@ -73,11 +81,12 @@ export function dateFitFor(
     now,
     duration,
     guests: Math.max(1, guests),
+    holdCutoffHours: HOLD_CUTOFF_HOURS, // H29: same 24 h rule as booking; also keeps next_open on a day that can still be held
   }
   const day = dayAvailability({ ...input, date })
   if (day.state === 'none') return { state: 'unknown' }
   if (day.state === 'open') return { state: 'open' }
-  if (day.state === 'soon') return { state: 'unknown' } // never: 'soon' needs holdCutoffHours (H27, screen 35 only), not passed here
+  if (day.state === 'soon') return { state: 'soon' }
   if (day.state === 'full') {
     const withoutHolds = dayAvailability({ ...input, bookings: bookings.filter(row => row.status !== 'On hold'), date })
     if (withoutHolds.state === 'open') return { state: 'held' }

@@ -10,6 +10,19 @@ import { useHydrated } from '@/app/auth-v3/useHydrated'
 import { hanoiDate } from '@/lib/time/hanoi-time'
 import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 import SoonNotice, { SOON_LABEL } from './SoonNotice'
+import { REQUEST_SLOT_GONE } from '@/lib/booking/request-messages'
+
+export { REQUEST_SLOT_GONE }
+
+/** H29: a refused request. 409 SLOT_UNAVAILABLE reloads the day's slots (one that just became "soon" shows locked) and keeps the
+ * server sentence only when it is Vietnamese (the 24 h refusal); other failures keep the existing message. */
+export function requestFailure(status: number, body: { error?: { code?: string; message?: string } } | null | undefined): { reloadSlots: boolean; message: string } {
+  const message = body?.error?.message ?? ''
+  if (status === 409 && body?.error?.code === 'SLOT_UNAVAILABLE') {
+    return { reloadSlots: true, message: message && !/^Slot Unavailable/.test(message) ? message : REQUEST_SLOT_GONE }
+  }
+  return { reloadSlots: false, message: message || 'Yêu cầu chưa gửi được' }
+}
 
 /** soon (H28): starts within 24 h; shown locked, cannot be chosen. */
 export interface FreeSlotOption { start: string; end: string; label: string; soon?: boolean }
@@ -38,11 +51,14 @@ export default function RequestButton({ experiences, date = '', guests = null, s
   const [slots, setSlots] = useState<FreeSlotOption[] | null>(initialSlots ?? null)
   const [slotStart, setSlotStart] = useState(clock(slotTime)[0] ?? '')
   const [note, setNote] = useState('')
+  // H29: bumped after a 409 SLOT_UNAVAILABLE so the day's slots are fetched again, once per refusal.
+  const [reload, setReload] = useState(0)
   const max = experiences.find(item => item.id === experienceId)?.max ?? null
   const today = hanoiDate(new Date())
   const pastDay = Boolean(day && day < today)
   useEffect(() => {
-    if (!open || !day || pastDay || initialSlots) return
+    // SYS-02: a past day (e.g. carried from Ghép tour AI) fetches nothing. H29: after a 409 the day is fetched again, also past the test seam.
+    if (!open || !day || pastDay || (initialSlots && reload === 0)) return
     let cancelled = false
     setSlots(null)
     fetch(`/api/bkg/requests/slots?experience_id=${encodeURIComponent(experienceId)}&date=${encodeURIComponent(day)}`)
@@ -50,7 +66,7 @@ export default function RequestButton({ experiences, date = '', guests = null, s
       .then(body => { if (!cancelled) setSlots(body.data?.slots ?? []) })
       .catch(() => { if (!cancelled) setSlots([]) })
     return () => { cancelled = true }
-  }, [open, day, pastDay, experienceId, initialSlots])
+  }, [open, day, pastDay, experienceId, initialSlots, reload])
   const chosen = slots?.find(slot => slot.start === slotStart && !slot.soon) ?? null
   const hasSoon = !pastDay && (slots ?? []).some(slot => slot.soon)
   const noSlots = Boolean(day) && slots !== null && slots.length === 0
@@ -63,7 +79,11 @@ export default function RequestButton({ experiences, date = '', guests = null, s
       const response = await fetch('/api/bkg/requests', { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ experience_id: experienceId, date: day, slot_start: chosen.start, slot_end: chosen.end, group_size: Number(size), note }) })
       const body = await response.json()
-      if (!response.ok) throw new Error(body.error?.message || 'Yêu cầu chưa gửi được')
+      if (!response.ok) {
+        const failure = requestFailure(response.status, body)
+        if (failure.reloadSlots) setReload(n => n + 1)
+        throw new Error(failure.message)
+      }
       router.push(`/messages?chat_session_id=${encodeURIComponent(body.data.chat_session_id)}`)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Yêu cầu chưa gửi được'); setBusy(false) }
   }

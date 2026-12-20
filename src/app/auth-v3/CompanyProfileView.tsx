@@ -41,26 +41,28 @@ export default function CompanyProfileView({ agency, agencyId }: { agency: Agenc
         <h1 className="av3-h1">{agency.agency_name}</h1>
         <p className="av3-lead">{[typeLabel, agency.location?.city_province].filter(Boolean).join(' · ')}</p>
       </div>
-      <Link href={`/agency/${agencyId}/edit`} className="av3-icon-btn" aria-label="Chỉnh sửa hồ sơ công ty">
+      {/* H29: the pencil only for the company itself (PRF019 #5 "Agency Owner only"); absent flag = older caller, kept. */}
+      {agency.viewer_is_owner !== false && <Link href={`/agency/${agencyId}/edit`} className="av3-icon-btn" aria-label="Chỉnh sửa hồ sơ công ty">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" /></svg>
-      </Link>
+      </Link>}
     </header>
 
     <section className="av3-card av3-card--block">
       <h2>Thông tin công ty</h2>
-      {rows([['Mã số thuế', agency.tax_id ?? ''], ['Địa chỉ', address], ['Số nhân viên', agency.team_size != null ? String(agency.team_size) : ''], ['Giới thiệu', <span key="d" className="av3-plain">{agency.description || 'Công ty chưa cập nhật phần giới thiệu.'}</span>]])}
+      {/* H29: a field the API left out (FR-001 visibility) is not drawn, so a Guest never reads "chưa cập nhật" for a hidden value. */}
+      {rows([['Mã số thuế', agency.tax_id ?? ''], ['Địa chỉ', address], ['Số nhân viên', agency.team_size != null ? String(agency.team_size) : ''], ['Giới thiệu', agency.description === undefined ? '' : <span key="d" className="av3-plain">{agency.description || 'Công ty chưa cập nhật phần giới thiệu.'}</span>]])}
     </section>
 
-    <section className="av3-card av3-card--block">
+    {agency.tour_types !== undefined && <section className="av3-card av3-card--block">
       <h2>Loại tour &amp; khách thường phục vụ</h2>
-      {agency.tour_types && agency.tour_types.length > 0
+      {agency.tour_types.length > 0
         ? <ul className="av3-chips">{agency.tour_types.map(type => <li key={type}>{TOUR_LABELS[type] ?? type}</li>)}</ul>
         : <p className="av3-lead">Chưa cập nhật.</p>}
-    </section>
+    </section>}
 
-    <section className="av3-card av3-card--block">
+    {agency.contact !== undefined && <section className="av3-card av3-card--block">
       <h2>Liên hệ</h2>
-      {rows([['Người liên hệ', agency.contact?.contact_person_name ?? ''], ['Điện thoại', agency.contact?.phone_number ?? ''], ['Email công việc', businessEmail]])}
-    </section>
+      {rows([['Người liên hệ', agency.contact.contact_person_name ?? ''], ['Điện thoại', agency.contact.phone_number ?? ''], ['Email công việc', businessEmail]])}
+    </section>}
   </main>
 }

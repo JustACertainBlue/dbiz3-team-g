@@ -45,12 +45,14 @@ Thanh trên cùng gồm **Khám phá**, **Lịch sử đặt chỗ**, **Lịch**
 ### Đặt chỗ và thanh toán
 
 1. Ở trang trải nghiệm, chọn ngày, ca còn trống và số khách, ghi chú nếu cần, rồi bấm **Gửi yêu cầu đặt chỗ**. Yêu cầu xuất hiện trong **Tin nhắn** với xưởng. Lúc này chưa có chỗ nào được giữ.
-2. Khi xưởng tạo đặt chỗ, bạn nhận một thẻ trong tin nhắn. Đặt chỗ ở trạng thái **Chờ thanh toán** và được giữ 72 giờ.
+2. Khi xưởng tạo đặt chỗ, bạn nhận một thẻ trong tin nhắn. Đặt chỗ ở trạng thái **Chờ thanh toán** và được giữ 72 giờ, nhưng không muộn hơn 24 giờ trước giờ bắt đầu ca. Ví dụ ca 10:00 ngày 21/12 thì hạn muộn nhất là 10:00 ngày 20/12.
 3. Mở đặt chỗ, kiểm tra điều kiện, điền **Người liên hệ** và **Số điện thoại**.
 4. Chuyển tiền trực tiếp cho xưởng, rồi bấm **Hoàn tất thanh toán**. Web không thu tiền; nút này chỉ báo cho xưởng kiểm tra.
 5. Khi xưởng xác nhận đã nhận tiền, trạng thái đổi thành **Đã thanh toán**. Sau khi đoàn đến, trạng thái là **Hoàn thành**.
 
-Nếu hết 72 giờ mà xưởng chưa xác nhận nhận tiền, đặt chỗ tự huỷ.
+Nếu hết hạn giữ chỗ mà xưởng chưa xác nhận nhận tiền, đặt chỗ tự huỷ. Hạn hiện ở trang chi tiết đặt chỗ.
+
+Ca còn dưới 24 giờ thì xưởng không tạo được đặt chỗ. Hãy nhắn xưởng để trao đổi trực tiếp.
 
 ### Huỷ và nhận hoàn tiền
 
@@ -84,11 +86,11 @@ Thanh trên cùng gồm **Tổng quan**, **Trải nghiệm**, **Lịch sử đ�
 ### Nhận đoàn
 
 1. Mở yêu cầu trong **Tin nhắn**, bấm **Tạo đặt chỗ từ yêu cầu này**. Bạn cũng có thể bấm **Tạo đặt chỗ** và chọn công ty.
-2. Kiểm tra ngày, giờ, số khách, giá mỗi khách và giảm giá, rồi bấm **Tạo và giữ chỗ 72 giờ**.
+2. Kiểm tra ngày, giờ, số khách, giá mỗi khách và giảm giá, rồi bấm **Tạo và giữ chỗ 72 giờ**. Hạn giữ chỗ không muộn hơn 24 giờ trước giờ bắt đầu; ca còn dưới 24 giờ thì không tạo được.
 3. Khi tiền đã về tài khoản, mở đặt chỗ và bấm **Đã nhận tiền**.
 4. Từ giờ bắt đầu trở đi, bấm **Đoàn đã đến** để hoàn thành đặt chỗ.
 
-Chỉ sửa được đặt chỗ đang **Chờ thanh toán**. Nếu cần đổi một đặt chỗ **Đã thanh toán**, hãy trao đổi với công ty, huỷ và tạo lại.
+Chỉ sửa được đặt chỗ đang **Chờ thanh toán**. Đổi sang ngày sớm hơn thì hạn giữ chỗ cũng rút ngắn theo. Nếu cần đổi một đặt chỗ **Đã thanh toán**, hãy trao đổi với công ty, huỷ và tạo lại.
 
 ### Huỷ và hoàn tiền
 

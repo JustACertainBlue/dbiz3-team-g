@@ -18,6 +18,7 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+
 ### Entry 183: 20/12 Claude Code + human — Egress round 6: /admin from SQL aggregates and a light agency review queue; screen 22 history reads only the first Agency message of the company's own sessions (`fix/egress-round6`, from `origin/main` `d49b9207`)
 
 | Field | Content |
@@ -39,6 +40,19 @@ did and what the humans decided.
 | Cleanup | After the commit: drop `hab_tmp_egress6`, role `hab_app.egress6`, the `dev-egress6` entry of `.claude/launch.json` in the main checkout. Worktree kept. |
 | Merge with main (20/12) | Merged `origin/main` (`3c2ab33a`: #404, #405, #334) as asked, no rebase: no conflict in any file, `build-log.md` auto-merged (181, 182 untouched at the end of the file, 183 at the top of Run entries; main has no 183, so the number stays). Checks after the merge, under `caffeinate -i`: `npm run lint` pass; `npm run build` pass; `npm run test:postgres:local` x1: 164 pass, 2 fail (H6b, B3/B4, as before); `npm test` 4,381 pass, **1 fail that comes from main**: `tests/unit/h25-no-demo-text.test.ts` flags the heading "Kiểm thử đăng ký" in `src/app/register/page.tsx` (line 327, added by #334); it fails the same way on a detached worktree of `origin/main` `3c2ab33a`. Not touched here (not this branch's file). |
 | Open for the human | Push and PR. The H25 failure above belongs to #334 (wording on `/register`). Delete `/api/adm/dashboard`, metrics-service and the unused dashboard components in a separate PR after moving their BR evidence to v3 tests. Round 7: the `find()` list above (AI turns first). After deploy, read the Grafana panel `db_read_bytes_estimate_total` again for `matching_messages`, `bookings`, `booking_status_history`. |
+
+### Entry 184: 20/12 Claude Code + human — H25 green again: the local-outbox heading on `/register` no longer reads as test wording (`fix/h25-register-wording`, from `origin/main` `3c2ab33a`)
+
+| Field | Content |
+|---|---|
+| Path and agent | Claude Code (Claude Opus 5.5), requested by linhkhanh-vu: phase 1 read-only report, then "DUYỆT phương án A". Worktree `../dbiz3-h25-register`. Committed, **not pushed, no PR**. Number 184: `origin/main` ends at Entry 182 (checked just before writing); 183 is reserved for `fix/egress-round6`. No `.env*` read, no Supabase connection. |
+| Problem | Since #334 (SYS-03) `main` fails `tests/unit/h25-no-demo-text.test.ts`: the heading `"Kiểm thử đăng ký"` (`src/app/register/page.tsx:327`) matches the marker `(^|[.!?]\s+)kiểm thử`. |
+| Phase 1 findings | `registrationAvailable` = `registrationEmailAvailable()` = `NODE_ENV !== 'production' && HAB_EMAIL_MODE === 'dev-outbox'`: true only on a developer machine with the local outbox. PROD (`next start`, so `NODE_ENV=production`) always shows the unavailable branch ("Trong khi chờ đăng ký", disabled submit), also with `HAB_EMAIL_MODE=brevo`, because the Brevo adapter of #405 serves only the admin "Tạo tài khoản" email (inferred from code, not checked on PROD). `/register` is screen REG003 (not REG115/REG116); the spec has no right-hand panel and no Vietnamese copy (the panel comes from the v3 mockup, screen 17); spec-AUT EARS 2026-11-07 is met by the unavailable branch. #334 added seven strings with "kiểm thử / thử nghiệm / cục bộ / không gửi email thật", all in the local-outbox branch only; H25 matches only the heading. The layout note "Chế độ kiểm thử cục bộ: …" must stay: `sys03-registration-availability.test.ts` requires it. |
+| Change (option A, human decision 20/12) | One string: the local-outbox heading `"Kiểm thử đăng ký"` → `"Các bước với hộp thư cục bộ"`. No other string, no behaviour, no test, no `docs/spec/` changed. PROD output is unchanged (that branch is never rendered there). |
+| Tests | Red first: `npx vitest run tests/unit/h25-no-demo-text.test.ts` → 1 failed / 29 passed, the only hit `src/app/register/page.tsx: Kiểm thử đăng ký`. After the change: H25 + `sys03-registration-availability` + `v3-account-mockup` 51/51 pass. |
+| Runs | `npx tsc --noEmit` pass; `npm run lint` pass; `npm test` 544 files / 4,369 tests pass (198 skipped, opt-in), including `tests/unit/egress-budget.test.ts` 30/30; `npm run build` pass. Not run: `test:postgres:local` (no store or SQL change). Not clicked in a browser: the heading shows only with `HAB_EMAIL_MODE=dev-outbox`; checked by the rendered-markup tests above. |
+| Open for the human | Push and PR. Optional follow-up (option B, not approved): align the other local-outbox strings with REG003/REG115. |
+
 
 ### Entry 180: 19/12 Claude Code + human — Egress round 5: `/messages` list and polls read only what changed; header badge from a summary; agency booking detail without blocking bookings (`fix/egress-round5`, from `origin/main` `0fb92385`)
 
@@ -2933,3 +2947,12 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Other documents | `README.md` rewritten with the steps from a clean clone; new `docs/user-guide.md` for the four roles; `docs/UI_VERIFICATION_GUIDE.md` marked as old; `docs/test/test-plan.md` corrected; status note in `ui-v3-spec-deviations.md` |
 | Source of each change | The running code and migrations, and the decisions already recorded in `ui-v3-spec-deviations.md`. Where they were silent nothing was added |
 | Not checked | The README steps were not run from a clean clone; the user guide was written from the screen texts in the code, not by clicking through the live site |
+
+### Entry 185: 20/12 Claude Code + human — hold deadline rule written into the documents (`member/docs-hold-deadline`)
+
+| Field | Content |
+|---|---|
+| Request | Ng Thu, owner of `docs/spec/`: change the documents to the team's new rule, given as a screenshot: a hold ends 72 hours after creation but never later than 24 hours before the start; no hold within 24 hours of the start; moving to an earlier date shortens the hold |
+| Changed | `spec-BKG.md` (BR-004, US-3, FR-003, FR-004, SC-002, AC-BKG-HOLD, new AC-BKG-HOLD-SHORT and AC-BKG-HOLD-MOVE, question #88), function list, consistency contract, sequence, usage and system diagrams, BKG134, BKG138 (experience link, message button), BKG144, PRD line, test plan, user guide. The four BKG snapshots refreshed |
+| Open questions | #89: moving to a later start. #90: moving an existing hold to a start fewer than 24 hours away. The decision does not cover them |
+| Not done here | The code is a separate change. Until it is on `main`, the web still holds every booking for exactly 72 hours, so this branch merges with or after it. The two new criteria have no test yet |

@@ -378,6 +378,17 @@ function wishParts(item: any, wishes: ReasonIntent['wishes']): string[] {
   return parts
 }
 
+const WISH_CRITERIA: Array<[keyof NonNullable<ReasonIntent['wishes']>, string]> = [
+  ['photo', 'có không gian để chụp ảnh'],
+  ['take_home', 'có sản phẩm mang về'],
+  ['storytelling', 'nghe nghệ nhân kể chuyện nghề'],
+]
+
+function wishCriteria(wishes: ReasonIntent['wishes']): CriterionEntry[] {
+  if (!wishes) return []
+  return WISH_CRITERIA.filter(([key]) => wishes[key] === true).map(([key, label]) => ({ id: `wish_${key}`, label }))
+}
+
 export function prepareReasonJob(items: any[], profile: any, intent: ReasonIntent = {}): ReasonJob {
   const crafts = currentCrafts(profile)
   const audience = intent.audience && intent.audience !== 'general' ? INTENT_NEEDS[intent.audience] : undefined
@@ -393,6 +404,8 @@ export function prepareReasonJob(items: any[], profile: any, intent: ReasonInten
     ...(typeof requirements.group_size === 'number' ? [{ id: 'group_size', label: `số khách ${requirements.group_size}` }] : []),
     ...(typeof requirements.budget_per_person === 'number' ? [{ id: 'budget', label: `ngân sách tối đa ${requirements.budget_per_person.toLocaleString('vi-VN')}` }] : []),
     ...(audience ? [{ id: 'audience', label: `phù hợp ${audience.label_vi}` }] : []),
+    // Each wish is a criterion the reason must answer, or the card says it is not confirmed (AI-22).
+    ...wishCriteria(intent.wishes),
   ]
   return {
     crafts,

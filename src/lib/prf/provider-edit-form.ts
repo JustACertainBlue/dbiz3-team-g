@@ -156,9 +156,15 @@ const byDayThenTime = (a: OperatingHourRow, b: OperatingHourRow) => a.weekday - 
 
 export const dayRow = (rows: readonly OperatingHourRow[], weekday: number): OperatingHourRow | undefined => rows.find(row => row.weekday === weekday)
 
-export function setDayOpen(rows: readonly OperatingHourRow[], weekday: number, open: boolean): OperatingHourRow[] {
+export function setDayOpen(rows: readonly OperatingHourRow[], weekday: number, open: boolean, previous: readonly OperatingHourRow[] = []): OperatingHourRow[] {
   const has = rows.some(row => row.weekday === weekday)
-  if (open) return has ? [...rows] : [...rows, { weekday, ...DEFAULT_OPEN }].sort(byDayThenTime)
+  // EX-07: a day closed and opened again in the same form gets back the hours it had when the form was opened, so its
+  // slots still fit; a day that was closed before opens with 08:00-17:00.
+  if (open) {
+    if (has) return [...rows]
+    const before = previous.filter(row => row.weekday === weekday)
+    return [...rows, ...(before.length ? before.map(row => ({ ...row })) : [{ weekday, ...DEFAULT_OPEN }])].sort(byDayThenTime)
+  }
   return rows.filter(row => row.weekday !== weekday)
 }
 

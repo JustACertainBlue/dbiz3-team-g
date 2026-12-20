@@ -437,6 +437,10 @@ body:has(.hab-nav--hidden):has(.v3d-tabs--agency) .v3d-sec { scroll-margin-top: 
 @media (max-width: 899px) { .v3p-kv dl { grid-template-columns: 1fr; } .v3p-kvr { grid-template-columns: 1fr; gap: 4px; } .v3p-mosaic { height: 260px; } .v3p-cal__side { max-width: none; } }
 /* Screen 24 per mockup 19/11: experiences as result cards, contact info as icon rows. */
 .v3p-exlist { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+.v3p-allex { margin-top: 12px; }
+.v3p-allex > summary { list-style: none; cursor: pointer; text-align: right; }
+.v3p-allex > summary::-webkit-details-marker { display: none; }
+.v3p-allex[open] > summary { display: none; }
 .v3p-kvg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
 .v3p-kvi { display: flex; gap: 14px; align-items: flex-start; padding: 20px 0; border-top: 1px solid var(--c-border-soft); }
 .v3p-kvi:nth-child(-n+2) { border-top: 0; }

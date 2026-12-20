@@ -3101,3 +3101,13 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Change | `src/app/register/layout.tsx`: the bar appears only when email is not configured (spec-AUT EARS 2026-11-07) or in the local outbox mode. The page lead already says who can register |
 | Also | Live test of #412 with a real mailbox (clicked by the human): OTP email received, password reset through the emailed link, request approved by HDT. README, user guide and runbook updated to match. Found there and fixed: the HDT review page showed tour types in English and the address out of order; the edit-link form listed company and tour types in English |
 | Test | New tests in `email-availability-ui.test.ts` and `agency-profile-text.test.ts`, seen failing first |
+
+### Entry 192: 20/12 Claude Code + human — cross-team test 20/12 Fail cases (`fix/cross-test-2012`, `origin/main` `c7a1a65e` merged in)
+
+| Field | Content |
+|---|---|
+| Request | jade: fix the Fail cases of the cross-team test sheets (tabs Hoàng and Ng Thư), then the remaining EX-01 photo / list items, EX-21, BK-16 and BK-01 |
+| Changed | Login `next` (EX-14), slot weekdays on hours save (EX-07), experience form, delete and messages (EX-01), photo field, list order and provider page (EX-01), phone CSS for chat (EX-21) and booking history (BK-16), message polling (BK-01). Details and causes: `docs/build/audit-test-cheo-2012.md` |
+| AI cases | AI-04, 06, 10, 12, 13, 14, 17, 22 were also fixed by PR #416 (entry 190), merged first. On the merge this branch takes `main`'s AI code and drops its own AI changes and AI tests |
+| Tests | New: `test-cheo-2012-regressions`, `test-cheo-2012-flows`, `test-cheo-2012-mobile-layout` (non-AI cases); each failed on `main`. Changed with reason in the audit file: `dsc124-guest-locked-actions`, `xuong-h3/e1-experience-form`, `v3-provider-page`. Full suite 4393 passed, 203 skipped; `tsc` and `next build` pass |
+| Not checked | Phone layouts not tried on a device; BK-01 cause not reproduced |

@@ -440,8 +440,11 @@ export async function deleteExperience(
     throw new ExperienceError('Cannot delete experience with active bookings (BR-019)', 409)
   }
 
+  // EX-01 (test 20/12): rows of these tables point at the experience with ON DELETE RESTRICT, so a hard delete failed with
+  // "Internal Server Error" once an agency had viewed, chatted about or asked a quote for it. Such an experience is archived.
+  const referenced = stored ? await isReferenced(experienceId) : false
   // Historical bookings archive
-  if (experienceId === 'exp-with-historical-booking' || bookings.length > 0) {
+  if (experienceId === 'exp-with-historical-booking' || bookings.length > 0 || referenced) {
     const archivedAt = new Date().toISOString()
     if (stored) (await repository.updateWhere('experiences', { experience_id: experienceId }, { archived_at: archivedAt, updated_at: archivedAt }))
     ;(await recordAuditLog(
@@ -449,7 +452,7 @@ export async function deleteExperience(
       'ARCHIVE_EXPERIENCE',
       'Experience',
       experienceId,
-      { reason: 'has_historical_bookings' },
+      { reason: bookings.length > 0 ? 'has_historical_bookings' : 'has_references' },
     ))
     return {
       action: 'archived',
@@ -468,6 +471,7 @@ export async function deleteExperience(
   if (stored) {
     ;(await repository.removeWhere('profile_media', { experience_id: experienceId }))
     ;(await repository.removeWhere('experience_discount_rules', { experience_id: experienceId }))
+    try { await repository.removeWhere('experience_slots', { experience_id: experienceId }) } catch { /* no slots table in this runtime */ }
     ;(await repository.removeWhere('experiences', { experience_id: experienceId }))
   }
   return {
@@ -475,6 +479,21 @@ export async function deleteExperience(
   }
 
   })
+}
+
+/** Tables whose rows keep an experience from being deleted (data/schema.sql, ON DELETE RESTRICT). */
+const RESTRICTING_TABLES = ['quote_requests', 'chat_sessions', 'chat_messages', 'explore_interactions', 'recommendation_results', 'preference_signals'] as const
+
+async function isReferenced(experienceId: string): Promise<boolean> {
+  const repository = demoRepository()
+  for (const table of RESTRICTING_TABLES) {
+    try {
+      if ((await repository.where(table, { experience_id: experienceId })).length) return true
+    } catch {
+      // a table this runtime does not have holds no reference
+    }
+  }
+  return false
 }
 
 export async function getExperienceById(experienceId: string, options: ClockOptions = {}): Promise<unknown> {

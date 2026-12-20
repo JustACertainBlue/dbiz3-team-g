@@ -370,7 +370,7 @@ export default function EditProviderProfilePage({
                 return (
                   <div key={day} className="xe-day">
                     <span className="xe-day__name">{name}</span>
-                    <Switch checked={Boolean(row)} label={`Mở cửa ${name}`} onChange={open => setFormData(prev => ({ ...prev, operating_hours: setDayOpen(prev.operating_hours, day, open) }))} />
+                    <Switch checked={Boolean(row)} label={`Mở cửa ${name}`} onChange={open => setFormData(prev => ({ ...prev, operating_hours: setDayOpen(prev.operating_hours, day, open, initial.operating_hours) }))} />
                     {row
                       ? <span className="xe-range">
                         <input type="time" className="xe-in xe-time" aria-label="Từ giờ" value={row.local_start} onChange={e => setFormData(prev => ({ ...prev, operating_hours: setDayTime(prev.operating_hours, day, 'local_start', e.target.value) }))} />

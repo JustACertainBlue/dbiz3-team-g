@@ -20,6 +20,7 @@ import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
 import { extraInfoError } from '@/lib/prf/extra-info'
 import { faqError } from '@/lib/prf/faq'
 import useExperienceChanges from '../useExperienceChanges'
+import { userMessage } from '@/lib/prf/user-message'
 
 export default function AddExperiencePage({
   params,
@@ -111,7 +112,7 @@ export default function AddExperiencePage({
       toast.success('Đã lưu thay đổi', 'Công ty lữ hành thấy ngay.')
       leaveAfterSave(`/provider/${params.providerId}/experiences`)
     } catch (err: unknown) {
-      fail(err instanceof Error ? err.message : 'Đã có lỗi xảy ra', true)
+      fail(userMessage(err instanceof Error ? err.message : '', 'Đã có lỗi xảy ra'), true)
     }
   }
   const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); if (!saving) void save() }

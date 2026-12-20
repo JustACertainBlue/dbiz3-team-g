@@ -26,8 +26,10 @@ describe('#202 | DSC124 Guest sees locked Request Quote / Chat', () => {
   it('the Guest detail page leads restricted actions to /login and offers registration (UI v3, mockup 23)', () => {
     const page = readFileSync('src/app/explore/v3/ExperienceDetailBody.tsx', 'utf8')
     expect(page).not.toContain('GuestLockedActions')
-    expect(page).toMatch(/<Link className="hab-btn hab-btn--primary" href="\/login">Đăng nhập để đặt chỗ<\/Link>/)
-    expect(page).toMatch(/<Link href="\/login" className="v3r__lock">(<Lock aria-hidden="true" \/>)?Đăng nhập để xem giá đoàn<\/Link>/)
+    // EX-14 (test chéo 20/12): the /login link carries ?next= back to this experience (login-href.ts).
+    expect(page).toMatch(/<Link className="hab-btn hab-btn--primary" href=\{loginHref\}>Đăng nhập để đặt chỗ<\/Link>/)
+    expect(page).toMatch(/<Link href=\{loginHref\} className="v3r__lock">(<Lock aria-hidden="true" \/>)?Đăng nhập để xem giá đoàn<\/Link>/)
+    expect(page).toMatch(/const loginHref = experienceLoginHref\(view\.id, query\)/)
     expect(page).toMatch(/href="\/register">Đăng ký tài khoản công ty lữ hành<\/Link>/)
   })
 })

@@ -3102,3 +3102,12 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | AI cases | AI-04, 06, 10, 12, 13, 14, 17, 22 were also fixed by PR #416 (entry 190), merged first. On the merge this branch takes `main`'s AI code and drops its own AI changes and AI tests |
 | Tests | New: `test-cheo-2012-regressions`, `test-cheo-2012-flows`, `test-cheo-2012-mobile-layout` (non-AI cases); each failed on `main`. Changed with reason in the audit file: `dsc124-guest-locked-actions`, `xuong-h3/e1-experience-form`, `v3-provider-page`. Full suite 4393 passed, 203 skipped; `tsc` and `next build` pass |
 | Not checked | Phone layouts not tried on a device; BK-01 cause not reproduced |
+
+### Entry 192: 20/12 Claude Code + human — cross-team test 20/12, sheets of Vũ Thư and KLinh (`fix/cross-test-2012-r3`, from `origin/main` `6e8376e8`)
+
+| Field | Content |
+|---|---|
+| Request | jade: fix the Fail rows of the two new sheets |
+| Changed | BK-25: `src/middleware.ts` and `src/lib/routing/canonical-path.ts` send a case variant of a page address to the real page. HC-11: past day cells dimmed in `schedule-v3.css`. Details: `docs/build/audit-test-cheo-2012.md` round 3 |
+| Tests | New `tests/unit/test-cheo-2012-r3-routing.test.ts` (4), failed on `main`. No test of another author changed |
+| Not checked | BK-25 404 not reproduced on a build (only the case variant gives it); not tried on the deployed site. AI-04 blank image not fixed (needs the failing URL) |

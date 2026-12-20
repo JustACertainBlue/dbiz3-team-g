@@ -38,3 +38,15 @@ Round 2 tests changed: `xuong-h3-experience-form` and `xuong-e1-experience-form`
 
 Not checked: the phone layouts were checked against the CSS only, not on a real iOS / Android device. BK-01 may still have a cause on the deployed database that this branch does not touch.
 PR #333 already covers the AI card link date/guests (AI-17 part).
+
+## Round 3 (`fix/cross-test-2012-r3`, from `main` after #418)
+
+Sheets of Vũ Thư and KLinh. Every other Fail row is already on `main` (#416, #418).
+
+| Case | What the tester saw | Cause | Fix |
+|---|---|---|---|
+| BK-25 | a Guest typing `/ai-matching` got "This page could not be found" | not reproduced: dev and production builds answer 307 to `/login`. The only 404 found is a case variant (`/Ai-matching`, a phone keyboard capitalises the first letter); Next.js routes are case-sensitive | `src/middleware.ts` + `lib/routing/canonical-path.ts`: a first path segment of a known page with a capital letter is sent (308) to the lower-case page, which applies its own rule. Only paths with a capital letter in the first segment run the middleware |
+| HC-11 (Blocked, low) | a past day with a paid trip cannot be clicked but is not dimmed | the cell keeps the trip colour class; only `k-past` (no trip) was grey | `.v3s-cell[aria-disabled="true"]` is dimmed, after the trip colours |
+
+Not fixed: AI-04 blank card image. The matching route only lists experiences with an image, so a grey box is an image URL that failed to load on the deployed site; the failing URL is needed.
+Tests: `tests/unit/test-cheo-2012-r3-routing.test.ts` (4), failed on `main`. No existing test changed.

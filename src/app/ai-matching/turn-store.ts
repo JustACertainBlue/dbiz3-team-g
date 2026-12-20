@@ -5,7 +5,9 @@
  * missing storage never breaks the screen.
  */
 export const MAX_STORED_SESSIONS = 20
-const PREFIX = 'hab.ai-matching.v1'
+// v1 cards had no booking date/guest context. Rebuild them from server messages on first reopen;
+// never infer a missing date from display chips or attach a later turn's criteria to an earlier card.
+const PREFIX = 'hab.ai-matching.v2'
 
 export interface StorageLike {
   readonly length: number

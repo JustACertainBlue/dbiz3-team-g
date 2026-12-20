@@ -2,8 +2,24 @@
 import type { RecommendationView } from './matching-view'
 import type { PriceView } from '@/lib/explore/v3-search'
 
+export interface BookingContext { date?: string; guests?: number }
+
+/** Carry only a concrete, valid day and a group size accepted by the destination form. */
+export function bookingContextFromProfile(profile: unknown): BookingContext {
+  const hard = (profile as { hard_constraints?: { group_size?: unknown; target_date_or_range?: { start_date?: unknown; end_date?: unknown; date?: unknown } } } | null)?.hard_constraints
+  const range = hard?.target_date_or_range
+  const day = range?.date ?? (!range?.end_date || range.end_date === range.start_date ? range?.start_date : undefined)
+  const parsed = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(day + 'T00:00:00Z') : null
+  const date = parsed && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day ? day as string : undefined
+  const guests = typeof hard?.group_size === 'number' && Number.isInteger(hard.group_size) && hard.group_size > 0 && hard.group_size <= 500 ? hard.group_size : undefined
+  return { ...(date ? { date } : {}), ...(guests ? { guests } : {}) }
+}
+
 export function recommendationCardView(rec: Partial<RecommendationView> & Pick<RecommendationView, 'experience_id' | 'provider_id'>) {
-  const href = `/explore/experiences/${encodeURIComponent(rec.experience_id)}`
+  const params = new URLSearchParams()
+  if (rec.bookingContext?.date) params.set('date', rec.bookingContext.date)
+  if (rec.bookingContext?.guests) params.set('guests', String(rec.bookingContext.guests))
+  const href = `/explore/experiences/${encodeURIComponent(rec.experience_id)}${params.size ? `?${params}` : ''}`
   const card = rec.card
   const tags = card?.tags ?? []
   const duration = tags[0] ?? ''

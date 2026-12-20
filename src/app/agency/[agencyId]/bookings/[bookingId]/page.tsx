@@ -79,7 +79,8 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
           {view.holdUntil && <p className="v3a-sm" style={{ marginTop: 12 }}>Giữ chỗ còn <b className="v3a-warn">{view.holdLeft}</b>, đến {view.holdUntil}</p>}
           <p className="v3a-lbl">Bạn đã chọn</p><p className="v3a-sm">1 ca, {view.price.guests} khách</p><p className="v3a-sm">{view.experienceName} · {view.period}</p>
           <p className="v3a-cap">Mã đặt chỗ: {view.code}</p>
-          <ChatOpenButton className="v3a-btn v3a-btn--s v3a-btn--block" bookingId={booking.booking_id} label="Nhắn xưởng để đổi ngày hoặc số khách"><MessageCircle size={18} aria-hidden="true" />Nhắn xưởng để đổi ngày hoặc số khách</ChatOpenButton>
+          {/* H28: only an On hold Booking can be changed (F-SCHED-04); other states keep "Cần hỏi gì thêm?" for messages. */}
+          {view.status === 'On hold' && <ChatOpenButton className="v3a-btn v3a-btn--s v3a-btn--block" bookingId={booking.booking_id} label="Nhắn xưởng để đổi ngày hoặc số khách"><MessageCircle size={18} aria-hidden="true" /><span className="v3a-btn__txt">Đổi ngày hoặc số khách</span></ChatOpenButton>}
         </div>
         <div className="v3a-card">
           <p className="v3a-ct">Tóm tắt giá</p>

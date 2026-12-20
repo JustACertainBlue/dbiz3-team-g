@@ -70,6 +70,18 @@ export function countingStore(): { store: ApplicationStore; meter: Meter } {
   store.countBy = async (name: string, column: string, where?: RowScope) => { const counts = await inner.countBy!(name, column, where); charge(name, Object.keys(counts).map(value => ({ value })) as unknown as DemoRow[], false); return counts }
   // Egress round 5: one windowed SELECT of chat_messages, charged by the rows that come back.
   store.recentChatMessages = async (query: any) => { const rows = await inner.recentChatMessages!(query); charge('chat_messages', rows, false); return rows }
+  // Egress round 6: aggregate statements over bookings (charged by the rows they return) and the first Agency message per session.
+  store.adminOverview = async (query: any) => {
+    const totals = await inner.adminOverview!(query)
+    charge('bookings', [...totals.monthly, ...totals.providerTotals, ...totals.agencyTotals, ...(totals.scopeAgencyIds ?? []).map((value: string) => ({ value })), {}, {}, {}] as unknown as DemoRow[], false)
+    return totals
+  }
+  store.firstAgencyMessages = async (ids: any) => { const rows = await inner.firstAgencyMessages!(ids); charge('matching_messages', rows, false); return rows }
+  // Egress round 7: one keyed SELECT … LIMIT 1, charged by the row that comes back (none for '' values: no query).
+  store.findBy = async (name: string, where: RowScope, columns?: readonly string[]) => {
+    if (Object.values(where).some(value => value === '' || (Array.isArray(value) && value.length === 0))) return undefined
+    const row = await inner.findBy!(name, where, columns); charge(name, row ? [row] : [], false); return row
+  }
   store.exploreQuality = async () => { const rows = await inner.exploreQuality!(); charge('explore_interactions', rows, false); return rows }
   for (const method of ['where', 'dueHolds', 'holdsEndingBetween', 'project', 'select'] as const) {
     store[method] = async (...args: any[]) => {

@@ -70,7 +70,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
     {view.status === 'Cancelled' && <div className="v3a-banner v3a-banner--x" role="status" style={{ margin: '20px 0' }}><b>Đặt chỗ đã huỷ</b><p className="v3a-sm">Lý do: {cancelled?.reason || '—'}</p></div>}
     <div className="v3a-grid">
       <aside className="v3a-left">
-        <ExperienceCard name={view.experienceName} image={card?.images[0] ?? null} providerLine={card?.providerLine ?? view.providerName}
+        <ExperienceCard experienceId={booking.experience_id} name={view.experienceName} image={card?.images[0] ?? null} providerLine={card?.providerLine ?? view.providerName}
           address={view.address} tags={card?.highlights.map(item => item.title).slice(0, 4) ?? []} />
         <div className="v3a-card">
           <p className="v3a-ct">Chi tiết đặt chỗ của bạn</p>
@@ -79,7 +79,8 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
           {view.holdUntil && <p className="v3a-sm" style={{ marginTop: 12 }}>Giữ chỗ còn <b className="v3a-warn">{view.holdLeft}</b>, đến {view.holdUntil}</p>}
           <p className="v3a-lbl">Bạn đã chọn</p><p className="v3a-sm">1 ca, {view.price.guests} khách</p><p className="v3a-sm">{view.experienceName} · {view.period}</p>
           <p className="v3a-cap">Mã đặt chỗ: {view.code}</p>
-          <ChatOpenButton className="v3a-sm v3a-chat-link" bookingId={booking.booking_id} label="Nhắn xưởng để đổi ngày hoặc số khách" />
+          {/* H28: only an On hold Booking can be changed (F-SCHED-04); other states keep "Cần hỏi gì thêm?" for messages. */}
+          {view.status === 'On hold' && <ChatOpenButton className="v3a-btn v3a-btn--s v3a-btn--block" bookingId={booking.booking_id} label="Nhắn xưởng để đổi ngày hoặc số khách"><MessageCircle size={18} aria-hidden="true" /><span className="v3a-btn__txt">Đổi ngày hoặc số khách</span></ChatOpenButton>}
         </div>
         <div className="v3a-card">
           <p className="v3a-ct">Tóm tắt giá</p>

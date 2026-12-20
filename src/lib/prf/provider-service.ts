@@ -103,7 +103,7 @@ export async function getProviderProfile(
   if (!isOwner && !isUBND && !isHDT) {
     const repo=demoRepository()
     const published=(await repo.find('provider_profile_versions',row=>row.provider_id===providerId && row.version_no===String(provider.published_version_no) && row.version_status==='Verified'))
-    const activeAccount=(await repo.find('user_accounts',row=>row.user_id===provider.user_id && row.account_status==='Active'))
+    const activeAccount=(await repo.findBy('user_accounts',{user_id:provider.user_id,account_status:'Active'},['user_id']))
     const activeVillage=(await repo.find('villages',row=>row.village_id===provider.village_id && row.is_active==='true'))
     if (provider.verification_status!=='Verified' || !published || !activeAccount || !activeVillage) return null
   }

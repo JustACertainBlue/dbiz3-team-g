@@ -287,10 +287,10 @@ function MessagesContent() {
             <p className="ch9-day__label">{group.label}</p>
             {group.items.map(message => {
               const time = hanoiClock(message.sent_at)
-              // H19 B: automatic booking card, wording of this reader's role; buttons follow the booking's CURRENT state.
+              // H19 B: automatic booking card, wording of this reader's role; buttons (and, H27, the hold line while On hold) follow the booking's CURRENT state.
               const event = message.message_kind === 'Booking Update' ? parseBookingEvent(message.text) : null
               if (event) {
-                const view = eventCardView(event, viewer)
+                const view = eventCardView(event, viewer, message.booking_state)
                 const Icon = TONE_ICON[view.tone]
                 return <div key={message.message_id} className={`ch9-cardrow ch9-cardrow--${view.side}`}>
                   <span className="ch9-card__tag"><Clock size={12} aria-hidden="true" />{view.label}</span>

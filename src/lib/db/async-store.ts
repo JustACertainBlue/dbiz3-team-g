@@ -7,6 +7,7 @@ import { isLegacyLockKey,orderLockKeys } from './lock-keys'
 import { EMPTY,assertScope,lockOrderOf,scopeColumn,scopeList,type RowScope,type TableScope,type TxScope } from './scope'
 import { logger } from '../log'
 import { checkRecentQuery,type RecentChatMessagesQuery } from './recent-messages'
+import { checkOverviewQuery,overviewBounds,type AdminOverviewQuery,type AdminOverviewTotals } from './admin-overview'
 import { recordDbRead,type DbReadOp } from '../observability/metrics'
 import { containsPattern,PROVIDER_LIST_COLUMNS,type ProviderBookingFilter,type ProviderBookingPageQuery } from './booking-list-query'
 
@@ -192,6 +193,16 @@ export class AsyncPostgresStore {
     try{return await this.read(query.where?'select':'project',name,`SELECT ${columns} FROM ${qualified(table)}${filter?` WHERE ${filter.sql}`:''}`,filter?.values)}
     catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid from a request matches nothing
   }
+  /** Egress round 7: the first row matching `where`, ordered by primary key, LIMIT 1; only `columns` (all when omitted). '' matches nothing (no query). */
+  async findBy(name:string,where:RowScope,columns?:readonly string[]):Promise<DemoRow|undefined> {
+    if(Object.values(where).some(value=>value===''||(Array.isArray(value)&&value.length===0)))return undefined
+    const table=await this.table(name),known=new Set(table.columns.map(column=>column.name))
+    for(const column of columns??[])if(!known.has(column))throw new Error(`Unmapped persisted field: ${name}.${column}`)
+    const {sql,values}=this.filter(table,where)
+    const order=table.keys.length?` ORDER BY ${table.keys.map(quote).join(',')}`:''
+    try{return(await this.read('find_by',name,`SELECT ${columns?columns.map(quote).join(','):'*'} FROM ${qualified(table)} WHERE ${sql}${order} LIMIT 1`,values))[0]}
+    catch(error){if((error as {code?:string})?.code==='22P02')return undefined;throw error} // a malformed uuid from a request matches nothing
+  }
   /** Egress round 4: one count per value of `column` among the rows matching `where` (GROUP BY in SQL); NULL values are skipped. */
   async countBy(name:string,column:string,where?:RowScope):Promise<Record<string,number>> {
     const table=await this.table(name)
@@ -220,6 +231,54 @@ export class AsyncPostgresStore {
     if(query.limit!==undefined){values.push(query.limit);sql=`SELECT * FROM (SELECT m.*,row_number() OVER (PARTITION BY chat_session_id ORDER BY sent_at DESC, message_id DESC) AS rn FROM ${qualified(table)} m WHERE ${where}) ranked WHERE rn <= $${values.length}`}
     try{return (await this.read('list','chat_messages',sql,values)).map(({rn:_rank,...row})=>row as DemoRow)}
     catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid from a request matches nothing
+  }
+  /** Egress round 6: the admin overview totals in six aggregate statements (Hanoi days and months: AT TIME ZONE
+   *  'Asia/Ho_Chi_Minh'); each returns a handful of rows (months × statuses, one per workshop / company, one count row).
+   *  The range filter on created_at uses bookings_created_status_idx; "latest move to Booked" uses booking_status_history_asof_idx. */
+  async adminOverview(query:AdminOverviewQuery):Promise<AdminOverviewTotals> {
+    checkOverviewQuery(query)
+    const [bookings,chats,history]=await Promise.all([this.table('bookings'),this.table('chat_sessions'),this.table('booking_status_history')])
+    const b=qualified(bookings),c=qualified(chats),h=qualified(history),bounds=overviewBounds(query)
+    const scoped=query.providerIds!==null,ids=[...(query.providerIds??[])]
+    // Range statements: $1 range start, $2 range end (exclusive), $3 the workshops of the village when scoped.
+    const scope=(alias:string,at:number)=>scoped?` AND ${alias}.provider_id = ANY($${at}::uuid[])`:''
+    const range=[bounds.rangeStart,bounds.rangeEnd,...(scoped?[ids]:[])]
+    const inRange=`b.created_at >= $1::timestamptz AND b.created_at < $2::timestamptz${scope('b',3)}`
+    const number=(value:unknown)=>Number(value??0)
+    const [monthly,providers,agencies,funnel,money,scopeAgencies]=await Promise.all([
+      this.read('aggregate','bookings',`SELECT to_char(b.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM') AS month,b.status,count(*)::int AS n FROM ${b} b WHERE ${inRange} GROUP BY 1,2`,range),
+      this.read('aggregate','bookings',`SELECT b.provider_id,count(*)::int AS bookings,sum(b.group_size)::int AS guests FROM ${b} b WHERE ${inRange} AND b.status <> 'Cancelled' GROUP BY b.provider_id`,range),
+      this.read('aggregate','bookings',`SELECT b.agency_id,count(*)::int AS bookings,sum(b.group_size)::int AS guests FROM ${b} b WHERE ${inRange} AND b.status <> 'Cancelled' GROUP BY b.agency_id`,range),
+      this.read('aggregate','chat_sessions',`WITH c AS (SELECT s.chat_session_id FROM ${c} s WHERE s.started_at >= $1::timestamptz AND s.started_at < $2::timestamptz${scope('s',3)}),
+        f AS (SELECT b.source_chat_session_id AS chat,b.status FROM ${b} b WHERE ${inRange} AND b.source_chat_session_id IN (SELECT chat_session_id FROM c))
+        SELECT (SELECT count(*) FROM c)::int AS chats,count(DISTINCT chat)::int AS with_booking,
+          count(DISTINCT chat) FILTER (WHERE status IN ('Booked','Completed'))::int AS paid,count(DISTINCT chat) FILTER (WHERE status = 'Completed')::int AS completed FROM f`,range),
+      // $1/$2 month of `to`, $3/$4 month of today, $5 the workshops when scoped.
+      this.read('aggregate','bookings',`WITH paid AS (SELECT b.booking_id,b.agreed_price_total FROM ${b} b WHERE b.status = 'Booked'${scope('b',5)}),
+        latest AS (SELECT x.booking_id,max(x.changed_at) AS at FROM ${h} x WHERE x.to_status = 'Booked' AND x.booking_id IN (SELECT booking_id FROM paid) GROUP BY x.booking_id),
+        month AS (SELECT p.agreed_price_total FROM paid p JOIN latest l USING (booking_id) WHERE l.at >= $1::timestamptz AND l.at < $2::timestamptz)
+        SELECT (SELECT count(*) FROM month)::int AS tx_count,(SELECT coalesce(sum(agreed_price_total),0) FROM month)::text AS tx_total,
+          (SELECT count(*) FROM ${b} b WHERE b.created_at >= $3::timestamptz AND b.created_at < $4::timestamptz${scope('b',5)})::int AS this_month`,
+        [bounds.txStart,bounds.txEnd,bounds.monthStart,bounds.monthEnd,...(scoped?[ids]:[])]),
+      scoped?this.read('aggregate','bookings',`SELECT b.agency_id FROM ${b} b WHERE b.provider_id = ANY($1::uuid[]) UNION SELECT s.agency_id FROM ${c} s WHERE s.provider_id = ANY($1::uuid[])`,[ids]):Promise.resolve([] as DemoRow[]),
+    ])
+    const f:DemoRow=funnel[0]??{},m:DemoRow=money[0]??{}
+    return {
+      monthly:monthly.map(row=>({month:String(row.month),status:String(row.status),count:number(row.n)})),
+      funnel:{chats:number(f.chats),withBooking:number(f.with_booking),paid:number(f.paid),completed:number(f.completed)},
+      providerTotals:providers.map(row=>({provider_id:String(row.provider_id),bookings:number(row.bookings),guests:number(row.guests)})),
+      agencyTotals:agencies.map(row=>({agency_id:String(row.agency_id),bookings:number(row.bookings),guests:number(row.guests)})),
+      transactions:{count:number(m.tx_count),total:parseFloat(String(m.tx_total??'0'))},
+      bookingsThisMonth:number(m.this_month),
+      scopeAgencyIds:scoped?scopeAgencies.map(row=>String(row.agency_id)):null,
+    }
+  }
+  /** Egress round 6 (screen 22 history): the first Agency message of each of these sessions, three columns. */
+  async firstAgencyMessages(sessionIds:readonly string[]):Promise<DemoRow[]> {
+    if(!sessionIds.length)return []
+    const table=await this.table('matching_messages')
+    try{return await this.read('list','matching_messages',`SELECT DISTINCT ON (matching_session_id) matching_session_id, sent_at, text FROM ${qualified(table)} WHERE matching_session_id = ANY($1::uuid[]) AND sender = 'Agency' ORDER BY matching_session_id, sent_at, message_id`,[[...sessionIds]])}
+    catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid matches nothing
   }
   /** Sweeper query: only the due On hold rows leave the database (optionally one Provider's). Index: bookings_status_hold_expires_idx when the optional migration is applied. */
   async dueHolds(at:Date,providerId?:string):Promise<DemoRow[]> {

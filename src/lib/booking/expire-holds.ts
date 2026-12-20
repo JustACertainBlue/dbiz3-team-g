@@ -9,7 +9,7 @@ import { withBookingLocks } from './write-lock'
 import { bookingEventMessageId, bookingEventOperations } from './booking-events'
 import { findActivePairChat } from '../iac/chat-pairs'
 
-// Automatic expiry after HOLD_HOURS (72 h, one constant in lib/provider/hold-hours.ts) (BR-004, #40, #45, #46, #50, AC-BKG-EXPIRY).
+// Automatic expiry at hold_expires_at = min(created + HOLD_HOURS, start − 24 h) (H27; constants in lib/provider/hold-hours.ts) (BR-004, #40, #45, #46, #50, AC-BKG-EXPIRY).
 export const EXPIRY_REASON = 'Hết hạn giữ chỗ'
 const TIMER_MS = 60_000
 

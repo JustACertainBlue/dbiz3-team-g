@@ -38,7 +38,7 @@ export default async function AdminProviderDetail({ params }: { params: { id: st
   const mediaRows = (await repository.all('provider_version_media')).filter(row => row.provider_id === params.id && row.version_no === version?.version_no).sort((a, b) => Number(a.display_order) - Number(b.display_order))
   const images = (await Promise.all(mediaRows.map(async row => { const file = await repository.find('stored_files', item => item.file_id === row.file_id); return file ? [file] : [] }))).flat()
   const state = providerReviewState(provider, await repository.all('provider_profile_versions'))
-  const account = await repository.find('user_accounts', row => row.user_id === provider.user_id)
+  const account = await repository.findBy('user_accounts', { user_id: provider.user_id }, ['user_id'])
   let contact: Record<string, unknown> = {}; try { contact = JSON.parse(String(version?.contact_information || '{}')) } catch { /* keep empty */ }
   const pending = state.review_status === 'Pending Verification'
   const canDecide = pending && session.adminType === 'UBND'

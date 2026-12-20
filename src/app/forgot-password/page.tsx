@@ -5,11 +5,14 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useHydrated } from "../auth-v3/useHydrated";
+import { accountMessage } from "../auth-v3/messages";
+import { useEmailAvailability } from "../auth-v3/EmailAvailability";
 import "../auth-v3/auth-v3.css";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
   const hydrated = useHydrated();
+  const emailReady = useEmailAvailability() !== "none";
 
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
@@ -17,6 +20,7 @@ export default function ForgotPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!emailReady) return;
     setErrorMessage("");
 
     if (!email.trim()) {
@@ -36,7 +40,7 @@ export default function ForgotPasswordPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setErrorMessage(data.error_message || "Không thể gửi đường dẫn đặt lại.");
+        setErrorMessage(res.status === 429 ? "Bạn đã yêu cầu quá nhiều lần. Vui lòng thử lại sau 15 phút." : accountMessage(data.error_message, "Không thể gửi đường dẫn đặt lại."));
         return;
       }
 
@@ -53,7 +57,7 @@ export default function ForgotPasswordPage() {
     <main className="av3-center">
       <section className="av3-card av3-card--narrow">
         <h1 className="av3-h1 av3-h1--card">Quên mật khẩu?</h1>
-        <p className="av3-lead">Nhập email bạn dùng để đăng nhập. Chúng tôi sẽ gửi đường dẫn đặt lại mật khẩu.</p>
+        <p className="av3-lead">{emailReady ? "Nhập email bạn dùng để đăng nhập. Chúng tôi sẽ gửi đường dẫn đặt lại mật khẩu." : "Chưa đặt lại mật khẩu qua email được vì email chưa được cấu hình. Vui lòng liên hệ quản trị viên."}</p>
 
         {errorMessage && <div role="alert" className="av3-alert av3-alert--danger"><strong>{errorMessage}</strong></div>}
 
@@ -61,9 +65,9 @@ export default function ForgotPasswordPage() {
           <div className="av3-field">
             <label htmlFor="email">Email đã đăng ký</label>
             <input id="email" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com" autoComplete="email" disabled={loading} />
+              placeholder="name@example.com" autoComplete="email" disabled={!emailReady || loading} />
           </div>
-          <button type="submit" disabled={!hydrated || loading} className="av3-btn av3-btn--primary">{loading ? "Đang gửi…" : "Gửi đường dẫn đặt lại"}</button>
+          <button type="submit" disabled={!hydrated || !emailReady || loading} className="av3-btn av3-btn--primary">{!emailReady ? "Tạm thời chưa dùng được" : loading ? "Đang gửi…" : "Gửi đường dẫn đặt lại"}</button>
         </form>
 
         <Link href="/login" className="av3-link av3-card__back">‹ Quay lại đăng nhập</Link>

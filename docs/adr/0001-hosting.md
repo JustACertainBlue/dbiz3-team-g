@@ -32,7 +32,8 @@ lives inside the server process: the timer that cancels expired On hold Bookings
    "any non-empty password" login stays off in production.
 5. **Email**: no email service. Registration OTP, password recovery, account creation and admin password
    reset show "Email chưa được cấu hình" and create no OTP, token, account or temporary password (EARS line in
-   spec-AUT).
+   spec-AUT). Amended 2026-12-20: account creation sends real email through the Brevo HTTPS API when `HAB_EMAIL_MODE=brevo`;
+   the other flows are unchanged.
 
 ## Environment variables on the web service (names only)
 
@@ -43,7 +44,9 @@ lives inside the server process: the timer that cancels expired On hold Bookings
 | `SUPABASE_STORAGE_BUCKET` | Optional (default `hab-private`) |
 | `DATABASE_SSL_CA_FILE` | Optional (repo CA file used when empty) |
 | `DATABASE_URL` | **Not** on the web service (owner login, migrations only) |
-| `HAB_EMAIL_MODE` | **Not** set in production |
+| `HAB_EMAIL_MODE` | `brevo` for account creation emails (2026-12-20); never `dev-outbox` in production |
+| `BREVO_API_KEY`, `HAB_EMAIL_FROM` | Required with `brevo`; server only. The sender is verified in Brevo |
+| `NEXT_PUBLIC_APP_URL` | Public address of the web, used for the login link in the email |
 
 The test-account passwords are needed only where `db:set-test-passwords` runs (a laptop with the production
 `DATABASE_APP_URL`), not on the web service.

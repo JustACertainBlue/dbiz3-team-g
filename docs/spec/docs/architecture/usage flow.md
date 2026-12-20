@@ -46,7 +46,7 @@ graph TD
   A4 -- "Yes (HDT)" --> A5
   A5 -- "Action: Manage Agency" --> A6 --> A7
   A5 -- "Action: Create PC" --> A8 --> A9
-  A5 -- "Action: Create LP" --> A10 --> A11
+  A10 --> A11
   %% UBND Branch
   A4 -- "No (UBND)" --> A10
   %% Convergence
@@ -81,7 +81,9 @@ graph TD
   TA15[/"11b. Input Message\n[F-CHAT-02]"/]
   TA16["12b. Communicate via Chat\n[F-CHAT-01\nF-EXPLORE-12\nF-CHAT-03]"]
   TA17["13. Receive Booking Sync\n(From Local Provider)\n[F-SCHED-08]"]
-  TA18["14. View Private Booking Details\n[F-SCHED-07\nF-SCHED-02]"]
+  TA18["14. View Private Booking Details,\nReport Payment or Cancel\n[F-SCHED-07\nF-SCHED-02\nF-SCHED-05]"]
+  TA19{"14a. Refund due\nafter cancellation?\n[F-SCHED-05]"}
+  TA20["14b. Confirm Refund Received\n[F-SCHED-05]"]
   TA_End(["15. End: Logout\n[F-AUTH-09]"])
   TA_Start --> TA1 --> TA2 --> TA3
   TA3 -- "No (Pending/Rejected)" --> TA4 --> TA2
@@ -91,7 +93,9 @@ graph TD
   TA11 --> TA12
   TA12 -- "Need Quote" --> TA13 --> TA14 --> TA17
   TA12 -- "Need Info" --> TA15 --> TA16 --> TA17
-  TA17 --> TA18 --> TA_End
+  TA17 --> TA18 --> TA19
+  TA19 -- "Yes" --> TA20 --> TA_End
+  TA19 -- "No" --> TA_End
   class TA_Start,TA_End startend;
 ```
 
@@ -109,9 +113,8 @@ graph TD
   LP4["4. Update Tour & Experience Profile\n[F-PROFILE-06]"]
   LP5["5. View Public Schedule\n[F-SCHED-01]"]
   LP6["6. Receive Request Quote & Chat\n[F-CHAT-01\nF-CHAT-03]"]
-  LP7{"7. Initial Booking Action:\nHold or Confirm?\n[F-SCHED-03]"}
-  LP8["8a. Hold Spot\n[State: On hold]\n[F-SCHED-03]"]
-  LP9["8b. Confirm Booking \n[State: Booked]\n[F-SCHED-03\nF-SCHED-05]"]
+    LP8["7. Create Booking\n[State: On hold]\n[F-SCHED-03]"]
+  LP9["8. Confirm Payment Received \n[State: Booked]\n[F-SCHED-05]"]
   LP_Sync1["9. Auto-Sync to Agency Schedule\n[F-SCHED-08]"]
   LP10{"10. Decision on 'On hold':\nConfirm or Cancel?\n[F-SCHED-07\nF-SCHED-05]"}
   LP11["11. Cancel Booking\n[State: Cancelled]\n[F-SCHED-05]"]
@@ -120,16 +123,16 @@ graph TD
   LP13["14a. Mark Group Arrival\n[State: Completed]\n[F-SCHED-06]"]
   LP14["14b. Cancel Booking\n[State: Cancelled]\n[F-SCHED-05]"]
   LP_Sync3["15. Auto-Sync to Agency Schedule\n[F-SCHED-08]"]
+  LP16{"15a. Refund due\nafter cancellation?\n[F-SCHED-05]"}
+  LP17["15b. Confirm Refund Sent\n[F-SCHED-05]"]
   LP15["16. View Private Booking Details (History)\n[F-SCHED-10\nF-SCHED-07]"]
   LP_End(["17. End: Logout\n[F-AUTH-09]"])
   %% --- FLOW CONNECTIONS ---
-  LP_Start --> LP1 --> LP2 --> LP3 --> LP4 --> LP5 --> LP6 --> LP7
+  LP_Start --> LP1 --> LP2 --> LP3 --> LP4 --> LP5 --> LP6 --> LP8
   %% Initial Creation Routing
-  LP7 -- "Need time / Hold" --> LP8
-  LP7 -- "Ready to host" --> LP9
   %% On Hold Flow
   LP8 --> LP_Sync1 --> LP10
-  LP10 -- "Agree to host" --> LP9
+  LP10 -- "Payment received" --> LP9
   LP10 -- "Cannot host" --> LP11
   %% Booked Flow
   LP9 --> LP_Sync2 --> LP12
@@ -139,9 +142,12 @@ graph TD
   LP11 --> LP_Sync3
   LP13 --> LP_Sync3
   LP14 --> LP_Sync3
-  LP_Sync3 --> LP15 --> LP_End
+  LP_Sync3 --> LP16
+  LP16 -- "Yes" --> LP17 --> LP15
+  LP16 -- "No" --> LP15
+  LP15 --> LP_End
   class LP_Start,LP_End startend;
-  class LP7,LP10,LP12 decision;
+  class LP10,LP12,LP16 decision;
 ```
 
 ## 5. Explore ranking and handoff
@@ -169,13 +175,15 @@ graph TD
   H --> S["Sync Agency SCH141/BKG137 + Chat"]
   S --> D{"Confirm / Cancel / Expiry"}
   D -->|Confirm before expiry| B["Booked"]
-  D -->|Cancel or72h reached| C["Cancelled"]
+  D -->|Either side cancels or72h reached| C["Cancelled"]
   B --> A{"Mark Arrival on/after start or Cancel"}
   A -->|Mark Arrival| F["Completed; current approved rule"]
   A -->|Cancel| C
-  C --> U["Sync status/occupancy/history"]
+  C --> R{"Was it Booked and is a refund due?"}
+  R -->|Yes| RS["Provider confirms refund sent"] --> RR["Agency confirms refund received"] --> U
+  R -->|No| U["Sync status/occupancy/history"]
   F --> U
-  U --> AG["Agency read-only BKG138/SCH141"]
+  U --> AG["Agency BKG138/SCH141"]
 ```
 
 ## ADM

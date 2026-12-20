@@ -283,6 +283,14 @@ sequenceDiagram
     Note over API,DB: At expiry boundary confirmation fails#59; only one transition wins. Repeated worker does not duplicate events/messages.
     API->>DB: Synchronize resulting schedule and occupancy
     API->>API: Deliver linked chat update#59; retry without duplicating the committed booking event
+    Note over Agency,API: Cancel and refund (F-SCHED-05)
+    Agency->>UI: Cancel own Booking with reason
+    UI->>API: Preview refund
+    API-->>UI: Paid amount, percentage, refund, deadline
+    UI->>API: Cancel
+    API->>DB: Recalculate, then save Cancelled, refund amount and card together
+    Provider->>API: Confirm refund sent
+    Agency->>API: Confirm refund received
     Note over Provider,UI: F-SCHED-06 BKG136#59; retain current arrival/completion requirement
     Provider->>UI: Mark Group Arrival
     UI->>API: markArrival(booking_id)

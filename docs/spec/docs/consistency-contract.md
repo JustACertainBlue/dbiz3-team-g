@@ -23,7 +23,9 @@ Admin is ONE actor. Its stored role is ADMIN and admin_type is HDT or UBND. HDT_
 | Review Provider profile | Monitoring only | Assigned village, read-only content; Approve/Request Revision | No | Submit own profile |
 | Disable/enable/reset account password | Platform scope | Provider accounts in assigned village | No | No |
 | Edit business profile | No | No | Own Agency Owner authorization | Own Provider |
-| Create/update/cancel booking or mark arrival | No | No | Read own bookings only | Own Provider bookings |
+| Create/update/confirm booking or mark arrival | No | No | No; read own bookings | Own Provider bookings |
+| Cancel booking (reason required) | No | No | Own On hold/Booked bookings | Own Provider bookings |
+| Refund of a cancelled paid booking | No | No | Confirm received | Confirm sent |
 | Dashboard analytics | Platform-wide | Fixed assigned village | No | No |
 | Chat | No | No | With Provider; direct initiation allowed | With Agency; existing Quote/Booking context required |
 | My Account/Change Password | Own account | Own account | Own account | Own account |
@@ -91,7 +93,7 @@ Quote Request is once per Agency–Experience, not Experience–date or once per
 
 Every create starts On hold and expires72h after original creation. No direct Booked creation. Edits do not reset expiry. Input includes registered agency_id and editable agreed_price total VND. Experience, operating hours, notice period, capacity and overlap are checked before a single atomic commit. Failed validation/conflict/authorization creates no booking or occupancy.
 
-Confirmation and expiry conditionally transition the current state in one transaction. At the expiry boundary confirm is rejected; expiry cancels once. Worker retry does not duplicate events/messages. Each accepted booking event updates both schedule views and the related Active Chat, with delivery retry separate from the committed business state. Agency is read-only. No operating hours means no available periods, even with zero bookings. No manual blackout/availability editor is added.
+Confirmation and expiry conditionally transition the current state in one transaction. At the expiry boundary confirm is rejected; expiry cancels once. Worker retry does not duplicate events/messages. Each accepted booking event updates both schedule views and the related Active Chat, with delivery retry separate from the committed business state. The Agency may report its payment and cancel its own booking; it cannot create, edit or confirm one. Refunds follow spec-BKG BR-021 to BR-024. Only On hold bookings can be edited. No operating hours means no available periods, even with zero bookings. No manual blackout/availability editor is added.
 
 This consistency revision preserves the current arrival→Completed requirement and its occupancy consequences. Separating arrival from service completion, changing hold duration near service time and adding new no-show rules are deferred business decisions, not silently changed here.
 

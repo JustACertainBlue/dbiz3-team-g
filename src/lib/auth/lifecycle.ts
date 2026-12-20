@@ -33,7 +33,7 @@ function audit(tables: Record<string, DemoRow[]>, actor: string, action: string,
 function revoke(tables: Record<string, DemoRow[]>, user: string) {
   for (const row of rows(tables, 'sessions')) if (row.user_id === user && !row.revoked_at) row.revoked_at = new Date().toISOString()
 }
-function passwordInput(password: string, confirmation: string) {
+export function passwordInput(password: string, confirmation: string) {
   if (password !== confirmation) fail('Passwords do not match')
   if (password.length < 8 || password.length > 64 || /\s/.test(password) || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) fail('Password must contain 8–64 characters, uppercase, lowercase, number and special character, with no whitespace')
 }
@@ -130,18 +130,20 @@ const newVillageCode = (taken: Set<string>) => { for (;;) { const code = `HDT-${
 // #170: ADM117 Contact (F-AUTH-20 element #10, Required): a Provider account needs contact
 // { contact_person_name, phone_number } (decision 09/11: enforced on the server).
 const contactSchema = z.object({ contact_person_name: z.string().trim().min(1).max(100), phone_number: z.string().trim().regex(/^\+?[0-9]{10,15}$/) })
-export async function createManagedAccount(session: SessionContext, kind: string, input: unknown, delivery?: Delivery) {
+// chosenPassword (admin-create-account.ts): the admin typed the password, so only name, email and village are asked for;
+// phone, address and contact are then optional. Without it the F-AUTH-19/20 contract is unchanged.
+export async function createManagedAccount(session: SessionContext, kind: string, input: unknown, delivery?: Delivery, chosenPassword?: string) {
   if (!session.authenticated || session.role !== 'ADMIN' || !session.permissions.includes('manage_users') || (kind === 'ubnd' ? session.adminType !== 'HDT' : kind !== 'provider' || session.adminType !== 'UBND')) fail('Forbidden', 403)
-  if (kind === 'ubnd') return createUbndAccount(session, input, delivery)
-  const parsed = accountSchema.safeParse(input)
+  if (kind === 'ubnd') return createUbndAccount(session, input, delivery, chosenPassword)
+  const parsed = (chosenPassword ? accountSchema.partial({ phone: true }) : accountSchema).safeParse(input)
   if (!parsed.success) fail('Check name, email, phone and assigned village')
   const data = parsed.data
   // F-AUTH-20 unchanged (spec-AUT OQ #22): a Provider only in its UBND's assigned, ACTIVE village (checked below).
-  if (kind === 'provider' && (!data.address || session.assignedVillageId !== data.village_id)) fail('Provider must belong to your assigned village', 403)
-  const contact = kind === 'provider' ? contactSchema.safeParse(input && typeof input === 'object' ? (input as { contact?: unknown }).contact : undefined) : undefined
+  if (kind === 'provider' && ((!data.address && !chosenPassword) || session.assignedVillageId !== data.village_id)) fail('Provider must belong to your assigned village', 403)
+  const contact = kind === 'provider' && !chosenPassword ? contactSchema.safeParse(input && typeof input === 'object' ? (input as { contact?: unknown }).contact : undefined) : undefined
   if (contact && !contact.success) fail('Check contact person and contact phone')
-  const contactInformation = contact?.success ? contact.data : null
-  const deliver = delivery ?? authDelivery(), temporary = `Aa1!${tokenValue()}`, hash = await hashPassword(temporary)
+  const contactInformation = contact?.success ? contact.data : {}
+  const deliver = delivery ?? authDelivery(), temporary = chosenPassword ?? `Aa1!${tokenValue()}`, hash = await hashPassword(temporary)
   const emailLower = data.email.trim().toLowerCase()
   try {
   return (await demoRepository().transaction({
@@ -162,11 +164,11 @@ export async function createManagedAccount(session: SessionContext, kind: string
     if (rows(tables, 'user_accounts').some(row => row.email.toLowerCase() === email) || rows(tables, 'agency_registration_requests').some(row => row.email.toLowerCase() === email)) fail('Email already exists', 409)
     const user = randomUUID(), profile = randomUUID(), now = new Date().toISOString()
     deliver({ kind: 'account-created', to: email, temporary_password: temporary })
-    rows(tables, 'user_accounts').push({ user_id: user, email, password_hash: hash, role_code: kind === 'ubnd' ? 'ADMIN' : 'Local_Provider', admin_type: kind === 'ubnd' ? 'UBND' : '', account_status: 'Active', full_name: data.name, title: '', phone: data.phone, avatar_file_id: '', must_change_password: 'true', password_changed_at: '', last_login: '', created_at: now, updated_at: now })
+    rows(tables, 'user_accounts').push({ user_id: user, email, password_hash: hash, role_code: kind === 'ubnd' ? 'ADMIN' : 'Local_Provider', admin_type: kind === 'ubnd' ? 'UBND' : '', account_status: 'Active', full_name: data.name, title: '', phone: data.phone ?? '', avatar_file_id: '', must_change_password: 'true', password_changed_at: '', last_login: '', created_at: now, updated_at: now })
     if (kind === 'ubnd') rows(tables, 'ubnd_village_assignments').push({ ubnd_user_id: user, village_id: data.village_id, assigned_by: session.userId!, assigned_at: now })
     else {
       rows(tables, 'provider_profiles').push({ provider_id: profile, user_id: user, village_id: data.village_id, verification_status: 'Draft', current_version_no: '1', published_version_no: '', created_at: now, updated_at: now })
-      rows(tables, 'provider_profile_versions').push({ provider_id: profile, version_no: '1', version_status: 'Draft', business_registration_number: '', business_name: data.name, craft_type: '', artisan_names: '[]', location_address: data.address!, description: '', contact_information: JSON.stringify(contactInformation), booking_conditions: '', submitted_at: '', published_at: '' })
+      rows(tables, 'provider_profile_versions').push({ provider_id: profile, version_no: '1', version_status: 'Draft', business_registration_number: '', business_name: data.name, craft_type: '', artisan_names: '[]', location_address: data.address ?? '', description: '', contact_information: JSON.stringify(contactInformation), booking_conditions: '', submitted_at: '', published_at: '' })
     }
     audit(tables, session.userId!, kind === 'ubnd' ? 'UBND_ACCOUNT_CREATED' : 'LOCAL_PROVIDER_ACCOUNT_CREATED', user, { village_id: data.village_id })
     return { user_id: user, provider_id: kind === 'provider' ? profile : null, account_status: 'Active', must_change_password: true, email_delivery_status: 'Dev outbox' }
@@ -176,11 +178,11 @@ export async function createManagedAccount(session: SessionContext, kind: string
 
 // F-AUTH-19 by village name (spec-AUT FR-019, US-7 AS-1/1a/1b/1c, OQ #22; ADM117 §3 #5). Same order as before: validate,
 // email adapter (503 when not configured), then one transaction, so a delivery failure also rolls back a new village.
-async function createUbndAccount(session: SessionContext, input: unknown, delivery?: Delivery) {
-  const parsed = ubndAccountSchema.safeParse(input)
+async function createUbndAccount(session: SessionContext, input: unknown, delivery?: Delivery, chosenPassword?: string) {
+  const parsed = (chosenPassword ? ubndAccountSchema.partial({ phone: true }) : ubndAccountSchema).safeParse(input)
   if (!parsed.success) fail('Check name, email, phone and village name')
   const data = parsed.data
-  const deliver = delivery ?? authDelivery(), temporary = `Aa1!${tokenValue()}`, hash = await hashPassword(temporary)
+  const deliver = delivery ?? authDelivery(), temporary = chosenPassword ?? `Aa1!${tokenValue()}`, hash = await hashPassword(temporary)
   const wantedName = data.village_name.trim().toLocaleLowerCase('vi'), emailLower = data.email.trim().toLowerCase()
   // The village is looked up INSIDE the name lock (a village created by the writer ahead of us must be seen), on reference
   // data of a few dozen rows matched in JS with the Vietnamese lower-casing; the write itself is scoped to that one village.
@@ -208,7 +210,7 @@ async function createUbndAccount(session: SessionContext, input: unknown, delive
     // 1a: no village has this name → a new ACTIVE village with only its name (system source_code, Hanoi-only MVP).
     const villageId = match?.village_id ?? randomUUID()
     if (!match) villages.push({ village_id: villageId, source_code: newVillageCode(new Set(knownVillages.map(row => row.source_code))), name: data.village_name, district: '', city_province: 'Hà Nội', is_active: 'true' })
-    rows(tables, 'user_accounts').push({ user_id: user, email, password_hash: hash, role_code: 'ADMIN', admin_type: 'UBND', account_status: 'Active', full_name: data.name, title: '', phone: data.phone, avatar_file_id: '', must_change_password: 'true', password_changed_at: '', last_login: '', created_at: now, updated_at: now })
+    rows(tables, 'user_accounts').push({ user_id: user, email, password_hash: hash, role_code: 'ADMIN', admin_type: 'UBND', account_status: 'Active', full_name: data.name, title: '', phone: data.phone ?? '', avatar_file_id: '', must_change_password: 'true', password_changed_at: '', last_login: '', created_at: now, updated_at: now })
     rows(tables, 'ubnd_village_assignments').push({ ubnd_user_id: user, village_id: villageId, assigned_by: session.userId!, assigned_at: now })
     audit(tables, session.userId!, 'UBND_ACCOUNT_CREATED', user, { village_id: villageId, village_created: !match })
     return { user_id: user, provider_id: null, account_status: 'Active', must_change_password: true, email_delivery_status: 'Dev outbox' }

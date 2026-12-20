@@ -25,7 +25,7 @@ stays editable while it has bookings (rows 4 and 52 of the [deviation list](../b
 
 F-AUTH-19 (create a UBND account) and F-AUTH-20 (create a workshop account) stay. Their server code exists, but no
 screen opens it since 2026-11-22. The team will reopen the screen when the email service that sends the first password
-is connected. Until then the team issues these accounts with `npm run db:provision-role-accounts`.
+is connected. Reopened on 2026-12-20 as a popup on the account list, with email through Brevo (spec-AUT §10 #23); before that the team issued these accounts with `npm run db:provision-role-accounts`.
 
 ## Consequences
 

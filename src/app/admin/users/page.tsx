@@ -1,13 +1,14 @@
 'use client'
 // ADM095 Quản lý tài khoản, mockup v3 screen 39 (png/39): the on/off switch sits in the Trạng thái column; no action
-// column and no "create account" button. The switch asks for confirmation first (screen-spec-ADM118 reason, optional).
-import { useEffect, useMemo, useState } from 'react'
+// column. "Tạo tài khoản" (human decision 2026-12-19, not in the mockup) opens CreateAccountModal. The switch asks for confirmation first (screen-spec-ADM118 reason, optional).
+import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { filterAdminUsers, roleOptions } from '@/lib/auth/admin-user-filter'
 import { accountStatusView, filterByStatusGroup, formatLastLogin, roleLabel, switchAction, type StatusGroup } from '@/lib/adm/v3-accounts'
 import { Button, Container, Modal, Pagination, Select, StatusPill, Switch } from '@/app/components/ui'
 import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 import { accountActionBody } from './account-action'
+import CreateAccountModal from './CreateAccountModal'
 import '../_v3/admin-v3.css'
 
 type User = { user_id: string; name: string; email: string; organization: string; role: string; admin_type: string; status: string; last_login: string | null; created_date: string; provider_id?: string; agency_id?: string }
@@ -25,6 +26,8 @@ export default function UsersPage() {
   const [target, setTarget] = useState<User | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [notice, setNotice] = useState('')
 
   async function load() {
     try {
@@ -55,9 +58,10 @@ export default function UsersPage() {
   const profileHref = (u: User) => u.provider_id ? `/admin/providers/${u.provider_id}` : `/admin/agencies?q=${encodeURIComponent(u.organization)}`
 
   return <Container as="main" className="av3">
-    <h1>Quản lý tài khoản</h1>
-    <p className="adm-lead">Bạn thấy mọi tài khoản trên nền tảng. Quản trị viên chỉ bật/tắt tài khoản, không sửa nội dung hồ sơ.</p>
+    <div className="av3-head"><h1>Quản lý tài khoản</h1><Button onClick={() => { setNotice(''); setCreating(true) }}>Tạo tài khoản</Button></div>
+    <p className="adm-lead">Bạn thấy mọi tài khoản trên nền tảng. Quản trị viên tạo và bật/tắt tài khoản, không sửa nội dung hồ sơ.</p>
 
+    {notice && <p className="av3-notice" role="status">{notice}</p>}
     {error && <p className="adm-alert" role="alert">{error}</p>}
     <div className="adm-card av3-panel">
     <section className="av3-filters" aria-label="Bộ lọc tài khoản">
@@ -82,6 +86,8 @@ export default function UsersPage() {
     <div className="av3-panel__foot"><Pagination loading={loading} from={(current - 1) * PAGE + 1} to={(current - 1) * PAGE + rows.length} total={filtered.length} unit="tài khoản"
       prev={current > 1 ? { onClick: () => setPage(current - 1) } : undefined} next={current < pages ? { onClick: () => setPage(current + 1) } : undefined} /></div>
     </div>
+
+    {creating && <CreateAccountModal onClose={() => setCreating(false)} onCreated={message => { setCreating(false); setNotice(message); void load() }} />}
 
     <Modal open={target !== null} onClose={() => setTarget(null)} closeDisabled={busy} tone={turningOff ? 'danger' : 'default'} width={500}
       title={turningOff ? 'Tắt tài khoản này?' : 'Bật lại tài khoản này?'}

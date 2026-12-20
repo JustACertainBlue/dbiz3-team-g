@@ -140,13 +140,17 @@ function MessagesContent() {
       if (selectedId) await fullLatestPage(selectedId)
       return
     }
-    const [sessionContext, listResponse] = await Promise.all([
-      readSessionContext(),
+    // BK-01 (test chéo 20/12): a failed session read no longer drops the whole poll (the new request card then waited for the
+    // 5-minute full reload); and when the list says the open Chat changed, its latest page is read in full.
+    const [sessionResult, listResponse] = await Promise.all([
+      readSessionContext().then(value => ({ ok: true as const, value }), () => ({ ok: false as const })),
       fetch(`/api/iac/chats?since=${encodeURIComponent(listCursor.current)}`, { cache: 'no-store' }),
     ])
-    setSession(sessionContext)
+    if (sessionResult.ok) setSession(sessionResult.value)
+    let openChanged = false
     if (listResponse.ok) {
       const changes = (await listResponse.json()).data
+      openChanged = Boolean(selectedId && changes?.changed_chats?.some((chat: { chat_session_id: string }) => chat.chat_session_id === selectedId))
       if (mergeChatChanges(chatsNow.current, changes)) {
         setChats(list => mergeChatChanges(list, changes) ?? list)
         listCursor.current = changes.poll_cursor
@@ -154,7 +158,7 @@ function MessagesContent() {
     } else await loadList()
     if (!selectedId) return
     const known = threadCursor.current
-    if (!known || known.chatId !== selectedId) return fullLatestPage(selectedId)
+    if (!known || known.chatId !== selectedId || openChanged) return fullLatestPage(selectedId)
     const response = await fetch(`/api/iac/chats/${encodeURIComponent(selectedId)}/messages?after_cursor=${encodeURIComponent(known.cursor)}`, { cache: 'no-store' })
     if (!response.ok) return
     const updates = (await response.json()).data

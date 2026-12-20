@@ -66,3 +66,13 @@
 .v3a-ask{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .v3a-chat-icon{width:42px;height:42px;border-radius:999px;border:1px solid #C9C4B5;display:inline-flex;align-items:center;justify-content:center;color:#1F2A25!important;flex:none;background:#fff}
 .v3a-chat-icon:hover{background:#F0F8F2;border-color:#165235}
+/* BK-16: phones. The 300px left column and the 168px QR plus details overflowed on 360px screens. */
+@media (max-width:767px){
+  .v3a{padding:16px 16px 48px;max-width:100vw;overflow-x:hidden}
+  .v3a-left,.v3a-right{flex:1 1 100%;min-width:0}
+  .v3a-card{padding:16px}
+  .v3a-step{white-space:normal;font-size:15px}
+  .v3a-qr{justify-content:center}
+  .v3a-qr dl{width:100%}
+  .v3a-qr dd{overflow-wrap:anywhere;min-width:0}
+}

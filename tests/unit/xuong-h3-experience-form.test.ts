@@ -121,17 +121,10 @@ describe('Ảnh: one grid', () => {
     expect(area).toContain('>Không gian</option>')
     expect(area).not.toContain('trash')
   })
-  it('the only photo of a group: ✕ is aria-disabled with the reason', () => {
-    expect(area).toContain('aria-disabled="true"')
-    expect(area).toContain('Không xoá được: mỗi nhóm ảnh cần ít nhất một ảnh.')
-  })
-  it('a spare photo of a group can be removed (✕ not aria-disabled)', () => {
-    const spare = body({ images: [image('Activity', 'a.jpg'), image('Activity', 'a2.jpg'), image('Space', 's.jpg'), image('Product', 'p.jpg')] })
-    const tiles = spare.slice(spare.indexOf('>Ảnh<'), spare.indexOf('Giới thiệu')).split('v3x-photo"').slice(1)
-    expect(tiles).toHaveLength(4)
-    expect(tiles[0]).not.toContain('aria-disabled')
-    expect(tiles[1]).not.toContain('aria-disabled')
-    expect(tiles[2]).toContain('aria-disabled="true"')
+  // EX-01 (test chéo 20/12): every photo can be removed, the last one of a group too; the empty group turns red and the save stops.
+  it('every ✕ can be pressed, also on the only photo of a group', () => {
+    expect(area).not.toContain('aria-disabled="true"')
+    expect(area).not.toContain('Không xoá được: mỗi nhóm ảnh cần ít nhất một ảnh.')
   })
   it('the file rules live in one line under the grid', () => {
     expect(area).toContain('JPEG, PNG, WEBP; tối thiểu 1280×720, tối đa 10 MB. Bấm + hoặc kéo thả ảnh vào đây; kéo để đổi thứ tự.')

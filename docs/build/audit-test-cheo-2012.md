@@ -22,5 +22,18 @@ Tests changed (behaviour asked for by the sheet, not to make a test pass):
 - `tests/unit/dsc124-guest-locked-actions.test.ts`: the guest links are `href={loginHref}` instead of `href="/login"` (EX-14).
 - `tests/integration/ait-budget-and-suggestions.test.ts`: the hidden-model-context test of a "Gợi ý thêm" tap runs on `AIT_BRAIN=v1`, the only brain that still uses it (AI-12).
 
-Not fixed here: EX-01 image upload rules (multi-select, delete all, progress), new experience on top, "Xem tất cả" scope;
-EX-21 / BK-16 mobile layout; BK-01 request card without reload. PR #333 already covers the AI card link date/guests (AI-17 part).
+Round 2 (same branch), tests in `tests/unit/test-cheo-2012-mobile-layout.test.ts` and the updated photo / provider-page tests:
+
+| Case | What the tester saw | Cause | Fix |
+|---|---|---|---|
+| EX-01 photos | could not remove the last photo of a group; no sign of upload progress | ✕ was disabled on the last photo (`LAST_IMAGE`) | every ✕ works; an empty group shows "Nhóm ảnh này đang trống…" and saving is still blocked by BR-008; "Đang tải ảnh X/N" with a progress bar. The picker already allowed several files (`multiple`); the 1280×720 minimum is BR-008 and stays |
+| EX-01 list | a new experience was not at the top | the list kept repository order | `providerExperienceRows` sorts by `created_at`, newest first |
+| EX-01 "Xem tất cả" | the button led to the workshop's management page | public link pointed at `/provider/<id>/experiences` | on the public profile it opens the remaining experience cards in place; the owner preview keeps the management link |
+| EX-21 | phone chat: white band under the composer, keyboard hides the input | mobile height was `100dvh - 70px - 56px` with `min-height: 420px` (no bottom bar exists) | on phones the chat fills the space under the nav bar (flex, `min-height: 0`), composer pads for the home bar |
+| BK-16 | booking history and detail scroll sideways on phones | fixed minimums (400px search, 260px photo + 240px side, 6-column row, 300/320px columns) and no phone rules | phone rules for `list-h14.css`, `list-v3.css`, `card-v3.css`, `agency-booking-v3.css`, `provider-booking-h9.css`: stacked rows and cards, no fixed minimums |
+| BK-01 | request card only after reload | not reproduced on the server: the new message is in `listChatChanges` / `getChatUpdates` | client robustness: a failing session-context read no longer aborts the poll, and a change to the open conversation reloads its latest page |
+
+Round 2 tests changed: `xuong-h3-experience-form` and `xuong-e1-experience-form` expected the last ✕ to be disabled; EX-01 asks that every photo can be removed. `v3-provider-page` expected the "Xem tất cả" link; it now expects the in-place list.
+
+Not checked: the phone layouts were checked against the CSS only, not on a real iOS / Android device. BK-01 may still have a cause on the deployed database that this branch does not touch.
+PR #333 already covers the AI card link date/guests (AI-17 part).

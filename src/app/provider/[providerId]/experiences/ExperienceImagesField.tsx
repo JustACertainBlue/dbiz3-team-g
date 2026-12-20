@@ -15,7 +15,7 @@ import AddButton from '@/app/ui-v3/AddButton'
 import RemoveButton from '@/app/ui-v3/RemoveButton'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
 import Select from '@/app/ui-v3/Select'
-import { EXPERIENCE_IMAGE_CATEGORIES, canRemoveImage, imageMetadataError, missingCategories } from '@/lib/prf/experience-images'
+import { EXPERIENCE_IMAGE_CATEGORIES, imageMetadataError, missingCategories } from '@/lib/prf/experience-images'
 import './experience-form.css'
 import { userMessage } from '@/lib/prf/user-message'
 
@@ -52,7 +52,9 @@ async function readDimensions(file: File): Promise<{ width: number; height: numb
 
 // Names of the design (short); the stored values are the three of the data model.
 const GROUP_NAMES: Record<string, string> = { Activity: 'Hoạt động', Space: 'Không gian', Product: 'Sản phẩm' }
-const LAST_IMAGE = 'Không xoá được: mỗi nhóm ảnh cần ít nhất một ảnh.'
+// EX-01 (test chéo 20/12): every photo can be removed, also the last one of a group, so a workshop can clear the grid and
+// upload again; the check line turns the group red and the page stops the save until each group has a photo (BR-009).
+const GROUP_EMPTY = 'Nhóm ảnh này đang trống, hãy thêm ảnh trước khi lưu.'
 
 export default function ExperienceImagesField({ images, onChange, onBusyChange }: {
   images: ExperienceImageItem[]
@@ -61,6 +63,8 @@ export default function ExperienceImagesField({ images, onChange, onBusyChange }
 }) {
   const params = useParams<{ providerId: string }>()
   const [uploading, setUploading] = useState(false)
+  // EX-01: "Đang tải ảnh 2/5" while a batch uploads (one request per photo).
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [dropFiles, setDropFiles] = useState(false)
@@ -73,8 +77,10 @@ export default function ExperienceImagesField({ images, onChange, onBusyChange }
     if (files.length === 0) return
     setError(null)
     setUploading(true); onBusyChange?.(true)
+    setProgress({ done: 0, total: files.length })
     try {
-      for (const file of files) {
+      for (const [index, file] of files.entries()) {
+        setProgress({ done: index, total: files.length })
         let dimensions = { width: 0, height: 0 }
         try { dimensions = await readDimensions(file) } catch { setError(`${file.name}: không đọc được ảnh (JPG/JPEG/PNG/WEBP).`); continue }
         const item: ExperienceImageItem = {
@@ -92,16 +98,15 @@ export default function ExperienceImagesField({ images, onChange, onBusyChange }
           onChange([...latest.current, { ...data, file_id: undefined, category, previewUrl: data.url }])
         } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể tải ảnh.') }
       }
-    } finally { setUploading(false); onBusyChange?.(false) }
+    } finally { setUploading(false); setProgress(null); onBusyChange?.(false) }
   }
 
   const srcOf = (image: ExperienceImageItem) => image.previewUrl || (image.url?.startsWith('/api/prf/media/') || /^https?:\/\//.test(image.url ?? '') ? image.url : undefined)
   const isBroken = (image: ExperienceImageItem) => Boolean(image.broken) || !srcOf(image) || failed.has(image.file_id ?? image.url ?? '')
   const remove = (index: number) => {
-    // aria-disabled (not disabled): the button can still be focused and pressed, so the reason shows on hover, focus and press.
-    if (!isBroken(images[index]) && !canRemoveImage(images, index)) { setError(LAST_IMAGE); return }
-    setError(null)
-    onChange(images.filter((_, i) => i !== index))
+    const next = images.filter((_, i) => i !== index)
+    setError(!isBroken(images[index]) && (missingCategories(next) as string[]).includes(images[index].category) ? GROUP_EMPTY : null)
+    onChange(next)
   }
   const regroup = (index: number, category: string) => onChange(images.map((image, i) => i === index ? { ...image, category } : image))
   const move = (from: number, to: number) => {
@@ -123,6 +128,10 @@ export default function ExperienceImagesField({ images, onChange, onBusyChange }
       <span className="v3h3-hint">(Mỗi nhóm cần ít nhất 1 ảnh)</span>
     </div>
     {error && <div role="alert" className="v3h3-photo-error">{error}</div>}
+    {progress && <div role="status" className="v3h3-photo-progress">
+      <span>Đang tải ảnh {Math.min(progress.done + 1, progress.total)}/{progress.total}…</span>
+      <progress max={progress.total} value={progress.done} aria-label="Tiến trình tải ảnh" />
+    </div>}
     <input ref={fileInput} type="file" className="v3h3-photo-file" aria-label="Chọn ảnh" tabIndex={-1} multiple accept="image/jpeg,image/png,image/webp"
       onChange={event => { void addFiles(Array.from(event.target.files ?? [])); event.target.value = '' }} />
     <div className={`v3h3-grid-photos${dropFiles ? ' v3h3-grid-photos--drop' : ''}`}
@@ -131,7 +140,6 @@ export default function ExperienceImagesField({ images, onChange, onBusyChange }
       onDrop={event => { setDropFiles(false); if (hasFiles(event)) { event.preventDefault(); if (!uploading) void addFiles(Array.from(event.dataTransfer.files)) } }}>
       {images.map((image, index) => {
         const broken = isBroken(image)
-        const removable = broken || canRemoveImage(images, index)
         const key = image.file_id ?? image.url ?? ''
         return <div key={key} className={`v3x-photo${dragFrom === index ? ' v3x-photo--drag' : ''}${broken ? ' v3x-photo--broken' : ''}`} draggable
           onDragStart={event => { setDragFrom(index); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', String(index)) }}
@@ -142,7 +150,7 @@ export default function ExperienceImagesField({ images, onChange, onBusyChange }
             ? <span className="v3x-photo__broken" role="img" aria-label={`Ảnh không tải được: ${image.file_name}`}>Ảnh không tải được</span>
             : <img src={srcOf(image)} alt="" draggable={false} onError={() => setFailed(previous => new Set(previous).add(key))} />}
           {index === 0 ? <span className="v3x-photo__main">Ảnh chính</span> : null}
-          <RemoveButton variant="onImage" label="Xoá ảnh" aria-disabled={removable ? undefined : true} tooltip={removable ? undefined : LAST_IMAGE} onClick={() => remove(index)} />
+          <RemoveButton variant="onImage" label="Xoá ảnh" onClick={() => remove(index)} />
           <span className="v3x-photo__group">
             <Select size="sm" aria-label="Nhóm ảnh" value={image.category} onChange={event => regroup(index, event.target.value)}>
               {EXPERIENCE_IMAGE_CATEGORIES.map(category => <option key={category.value} value={category.value}>{GROUP_NAMES[category.value]}</option>)}

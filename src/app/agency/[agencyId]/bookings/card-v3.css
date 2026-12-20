@@ -32,3 +32,15 @@
 .v3g-side{min-width:0}
 
 .v3l-head form{flex:0 1 440px;min-width:400px}
+/* BK-16: phones. The 400px search and the 260px photo + 240px side column overflowed; stack the card. */
+@media (max-width:767px){
+  .v3l-head form,.v3g-search{flex:1 1 100%;min-width:0;width:100%}
+  .v3g-card{flex-direction:column}
+  .v3g-photo{flex:none;height:180px}
+  .v3g-body{flex-direction:column;gap:12px;padding:16px}
+  .v3g-side{flex:none;align-items:flex-start;text-align:left}
+  .v3g-name{font-size:20px;line-height:28px}
+  .v3g-total{font-size:22px;line-height:30px}
+  .v3g-links{flex-wrap:wrap}
+  .v3g-pay,.v3g-cal{width:100%;justify-content:center}
+}

@@ -97,7 +97,10 @@ export default function ProviderProfileBody({ view, mode, searchParams = {}, pen
       <div className="v3p-exlist">{view.experiences.slice(0, 3).map(item => preview
         ? <OwnerExperienceCard key={item.id} item={item} href={`/provider/${id}/experiences/${item.id}`} />
         : <ResultCard key={item.id} item={item} query={searchParams} variant="provider" />)}</div>
-      {showAllExperiences(view.experiences.length) && <div className="v3-more-row">{preview ? <Link href={`/provider/${id}/experiences`} className="v3-more">Xem tất cả trải nghiệm ›</Link> : <Link href="/explore/search" className="v3-more">Xem tất cả trải nghiệm ›</Link>}</div>}
+      {/* EX-01 (test chéo 20/12): "Xem tất cả" opens the rest of this workshop's experiences here, not the search of every workshop. */}
+      {showAllExperiences(view.experiences.length) && (preview ? <div className="v3-more-row"><Link href={`/provider/${id}/experiences`} className="v3-more">Xem tất cả trải nghiệm ›</Link></div>
+        : <details className="v3p-allex"><summary className="v3-more">Xem tất cả trải nghiệm ({view.experiences.length}) ›</summary>
+          <div className="v3p-exlist">{view.experiences.slice(3).map(item => <ResultCard key={item.id} item={item} query={searchParams} variant="provider" />)}</div></details>)}
     </section>
 
     {info.length > 0 && <section id="thong-tin" className="hab-band v3d-sec">

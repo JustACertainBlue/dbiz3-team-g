@@ -43,3 +43,17 @@
 .h14-arrow{width:36px;height:36px;border-radius:50%;border:1px solid #CFCAC0;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#3F4D46;text-decoration:none}
 .h14-arrow[aria-disabled="true"]{opacity:.45;pointer-events:none}
 @media (max-width:1100px){.h14-row{grid-template-columns:64px minmax(0,1fr) 150px 130px 110px 16px;gap:14px}}
+/* BK-16: phones. The 6-column row and the 240px search pushed the page sideways; stack them instead. */
+@media (max-width:767px){
+  .v3l{padding:16px 16px 48px;max-width:100vw;overflow-x:hidden}
+  .h14-head{gap:12px}
+  .h14-search{flex:1 1 100%;min-width:0}
+  .h14-create{width:100%}
+  .h14-tabs{flex-wrap:nowrap;overflow-x:auto;margin-top:16px;padding-bottom:4px}
+  .h14-row{grid-template-columns:56px minmax(0,1fr) 16px;grid-template-areas:"day main chev" "day when chev" "day status chev" "day money chev";gap:4px 12px;padding:14px 16px}
+  .h14-day{grid-area:day;align-self:start}
+  .h14-main{grid-area:main}.h14-when{grid-area:when;white-space:normal}.h14-status{grid-area:status;flex-direction:row;flex-wrap:wrap;gap:6px;align-items:center}
+  .h14-money{grid-area:money;text-align:left}.h14-chev{grid-area:chev;align-self:center}
+  .h14-note{margin:0;white-space:normal}
+  .h14-when span{display:inline}.h14-when span+span::before{content:" · "}
+}

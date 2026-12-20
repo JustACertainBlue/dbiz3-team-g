@@ -30,6 +30,8 @@ export function providerExperienceRows(seed: ExperienceListSeed, providerId: str
   const files = new Map(seed.stored_files.map(file => [file.file_id, file]))
   return seed.experiences
     .filter(row => row.provider_id === providerId && (options.includeArchived || !row.archived_at))
+    // EX-01 (test chéo 20/12): the newest experience first, so the one just created is at the top of the list.
+    .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
     .map(row => {
       const id = row.experience_id as string
       const media = seed.profile_media.filter(item => item.experience_id === id && files.get(item.file_id as string)?.media_type?.startsWith('image/'))

@@ -2932,3 +2932,12 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Changed | `spec-BKG.md` (BR-004, US-3, FR-003, FR-004, SC-002, AC-BKG-HOLD, new AC-BKG-HOLD-SHORT and AC-BKG-HOLD-MOVE, question #88), function list, consistency contract, sequence, usage and system diagrams, BKG134, BKG138 (experience link, message button), BKG144, PRD line, test plan, user guide. The four BKG snapshots refreshed |
 | Open questions | #89: moving to a later start. #90: moving an existing hold to a start fewer than 24 hours away. The decision does not cover them |
 | Not done here | The code is a separate change. Until it is on `main`, the web still holds every booking for exactly 72 hours, so this branch merges with or after it. The two new criteria have no test yet |
+
+### Entry 187: 20/12 Claude Code + human — cross-team test 20/12 Fail cases (`fix/cross-test-2012`)
+
+| Field | Content |
+|---|---|
+| Request | jade: fix the Fail cases of the cross-team test sheets (tabs Hoàng and Ng Thư), then the remaining EX-01 photo / list items, EX-21, BK-16 and BK-01 |
+| Changed | AI v2 parse/brain (AI-04, 06, 10, 12, 13, 14), handoff group details (AI-17), reason wishes (AI-22), login `next` (EX-14), slot weekdays on hours save (EX-07), experience form, delete and messages (EX-01), photo field, list order and provider page (EX-01), phone CSS for chat (EX-21) and booking history (BK-16), message polling (BK-01). Details and causes: `docs/build/audit-test-cheo-2012.md` |
+| Tests | New: `test-cheo-2012-regressions`, `test-cheo-2012-flows`, `test-cheo-2012-mobile-layout`; each failed on `main`. Changed with reason in the audit file: `dsc124-guest-locked-actions`, `ait-budget-and-suggestions`, `xuong-h3/e1-experience-form`, `v3-provider-page`. Full suite 4393 passed, 203 skipped; `tsc` and `next build` pass |
+| Not checked | Phone layouts not tried on a device; BK-01 cause not reproduced |

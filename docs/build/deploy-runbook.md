@@ -123,7 +123,7 @@ On a phone over 4G/mobile data and on a laptop (record results in the test-plan 
       development-only demo login is off).
 - [ ] Each role account from step 2.10 logs in to its workspace (Agency `/explore`, Provider dashboard,
       UBND `/admin/providers`, HDT `/admin`).
-- [ ] Email not connected: `/register` and `/forgot-password` say "chưa được cấu hình" and their buttons are disabled.
+- [ ] Email connected: `/register` and `/forgot-password` open without "chưa được cấu hình" (if they show it, check the variables in [email.md](../env/email.md)).
       Email connected ([email.md](../env/email.md)): an OTP and a recovery link arrive in a mailbox you can open.
 - [ ] Browser dev tools: the `hab_session` cookie is `Secure; HttpOnly`; no secret in page source or network
       responses.

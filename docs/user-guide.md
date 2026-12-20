@@ -31,7 +31,7 @@ Giá cho cả đoàn, thông tin liên hệ của xưởng, nhắn tin, gửi y�
 
 Công ty lữ hành đăng ký tại **Đăng ký tài khoản công ty lữ hành**: điền tài khoản, thông tin công ty, người liên hệ, tải giấy tờ lên, xác minh email bằng mã OTP rồi chờ Sở Du lịch duyệt. Xưởng nghề không tự đăng ký; UBND xã tạo tài khoản cho xưởng.
 
-> Trên bản web công khai, đăng ký và **Quên mật khẩu** báo "Email chưa được cấu hình" vì hai luồng này chưa có dịch vụ gửi email. Hãy dùng tài khoản được cấp.
+> Mã OTP có hiệu lực 10 phút. Nếu quên mật khẩu, bấm **Quên mật khẩu** ở màn hình đăng nhập để nhận đường dẫn đặt lại qua email; đường dẫn có hiệu lực 15 phút và chỉ dùng được một lần. Không thấy thư thì xem mục Thư rác.
 
 ## 3. Công ty lữ hành
 
@@ -123,7 +123,7 @@ Sở và UBND không sửa hồ sơ của doanh nghiệp và không thao tác tr
 | Bạn thấy | Cách xử lý |
 | --- | --- |
 | Trang tải rất lâu ở lần đầu | Chờ khoảng một phút rồi tải lại |
-| "Email chưa được cấu hình" | Chức năng này cần dịch vụ email chưa bật; dùng tài khoản được cấp |
+| "Email chưa được cấu hình" | Dịch vụ gửi email đang tắt (thường gặp khi chạy trên máy cá nhân); dùng tài khoản được cấp |
 | Không chọn được ca | Ca đã có đoàn, đã qua hoặc xưởng nghỉ; chọn ngày khác |
 | Không đăng nhập được | Kiểm tra email, mật khẩu; tài khoản có thể đang chờ duyệt hoặc đã bị tắt |
 | Không thấy nút sửa đặt chỗ | Đặt chỗ không còn ở trạng thái **Chờ thanh toán** |

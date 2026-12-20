@@ -3093,7 +3093,16 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Checks | `tsc` OK. Full suite: 1 failure (`ait-budget-and-suggestions`, model-first "Gợi ý thêm"), fixed by keeping the model first; then all AIT tests (70 files, 495 tests) pass |
 | Not done | The blank card image of AI-04 (needs the deployed site). No browser retest on the deployed site |
 
-### Entry 191: 20/12 Claude Code + human — cross-team test 20/12 Fail cases (`fix/cross-test-2012`, `origin/main` `c7a1a65e` merged in)
+### Entry 191: 20/12 Claude Code + human — no notice bar on `/register` when email works (`member/remove-registration-banner`, from `origin/main` `b8838811`)
+
+| Field | Content |
+|---|---|
+| Request | The human asked to remove the bar above the registration form |
+| Change | `src/app/register/layout.tsx`: the bar appears only when email is not configured (spec-AUT EARS 2026-11-07) or in the local outbox mode. The page lead already says who can register |
+| Also | Live test of #412 with a real mailbox (clicked by the human): OTP email received, password reset through the emailed link, request approved by HDT. README, user guide and runbook updated to match. Found there and fixed: the HDT review page showed tour types in English and the address out of order; the edit-link form listed company and tour types in English |
+| Test | New tests in `email-availability-ui.test.ts` and `agency-profile-text.test.ts`, seen failing first |
+
+### Entry 192: 20/12 Claude Code + human — cross-team test 20/12 Fail cases (`fix/cross-test-2012`, `origin/main` `c7a1a65e` merged in)
 
 | Field | Content |
 |---|---|

@@ -8,7 +8,7 @@ import { hanoiClock } from '@/lib/time/hanoi-time'
 import { adminGuestRedirect } from '../../admin-page-access'
 import { formatDate } from '@/lib/adm/v3-accounts'
 import { agencyStatus } from '@/lib/adm/v3-review-queue'
-import { COMPANY_TYPE, fileSize, readable } from '../../_v3/profile-format'
+import { agencyAddress, COMPANY_TYPE, fileSize, readable, tourTypes } from '../../_v3/profile-format'
 import DecisionForm from '../../_v3/DecisionForm'
 import { Button, Container, StatusPill } from '@/app/components/ui'
 import '../../_v3/admin-v3.css'
@@ -30,8 +30,8 @@ export default async function AgencyProfilePage({ params }: { params: { id: stri
   const rows: Array<[string, React.ReactNode]> = item.kind === 'change'
     ? [['Tên công ty', f.proposed_company_name ? <><span className="av3-old">{String(f.company_name)}</span><span className="av3-new">{String(f.proposed_company_name)}</span></> : String(f.company_name || '')],
       ['Mã số thuế', f.proposed_tax_id ? <><span className="av3-old">{String(f.tax_id)}</span><span className="av3-new">{String(f.proposed_tax_id)}</span></> : String(f.tax_id || '')]]
-    : [['Mã số thuế', readable(f.tax_id)], ['Loại hình', COMPANY_TYPE[String(f.company_type)] ?? readable(f.company_type)], ['Địa chỉ', readable(f.location)],
-      ['Người liên hệ', readable(f.full_name)], ['Loại tour', readable(f.tour_types, '; ')]]
+    : [['Mã số thuế', readable(f.tax_id)], ['Loại hình', COMPANY_TYPE[String(f.company_type)] ?? readable(f.company_type)], ['Địa chỉ', agencyAddress(f.location)],
+      ['Người liên hệ', readable(f.full_name)], ['Loại tour', tourTypes(f.tour_types)]]
   const submitted = `gửi ${hanoiClock(item.submitted)}, ${formatDate(item.submitted)}`
 
   const hasSide = status.canDecide || item.history.length > 0

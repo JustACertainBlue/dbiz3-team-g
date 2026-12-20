@@ -1,4 +1,6 @@
 // Screen 41a: text formatting of submitted profile fields (stored as strings, JSON strings or arrays).
+import { TOUR_LABELS } from '../../auth-v3/labels'
+
 export function readable(value: unknown, sep = ', '): string {
   if (value === null || value === undefined || value === '') return ''
   if (typeof value === 'string') {
@@ -8,6 +10,17 @@ export function readable(value: unknown, sep = ', '): string {
   if (Array.isArray(value)) return value.map(v => readable(v, sep)).filter(Boolean).join(sep)
   if (typeof value === 'object') return Object.values(value as Record<string, unknown>).map(v => readable(v, sep)).filter(Boolean).join(sep)
   return String(value)
+}
+
+export const tourTypes = (value: unknown) => readable(value, '\n').split('\n').map(type => TOUR_LABELS[type] ?? type).join('; ')
+
+/** Street, ward, district, city: PostgreSQL jsonb returns the keys in its own order. */
+export function agencyAddress(value: unknown): string {
+  let place = value
+  if (typeof value === 'string') try { place = JSON.parse(value) } catch { /* plain text */ }
+  if (!place || typeof place !== 'object') return readable(value)
+  const { street, ward, district, city_province, ...rest } = place as Record<string, unknown>
+  return readable([street, ward, district, city_province, ...Object.values(rest)])
 }
 
 export const COMPANY_TYPE: Record<string, string> = { 'Travel Agency': 'Công ty lữ hành', 'Tour Operator': 'Nhà điều hành tour', TMC: 'Công ty quản lý du lịch (TMC)' }

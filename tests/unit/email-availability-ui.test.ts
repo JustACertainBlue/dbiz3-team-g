@@ -34,5 +34,6 @@ describe('email configured', () => {
     expect(register).toContain('Xác minh email ›'); expect(register).toContain('Nhận email kết quả')
     expect(done).not.toContain('Chúng tôi đã gửi')
   })
+  it('a real provider shows no notice bar above the registration form', () => { mode('brevo'); expect(inside(RegistrationLayout, RegisterPage)).not.toContain('role="note"') })
   it('the local outbox is named as a test mode', () => { mode('dev-outbox'); expect(inside(RegistrationLayout, RegisterPage)).toContain('thử nghiệm') })
 })

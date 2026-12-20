@@ -193,6 +193,16 @@ export class AsyncPostgresStore {
     try{return await this.read(query.where?'select':'project',name,`SELECT ${columns} FROM ${qualified(table)}${filter?` WHERE ${filter.sql}`:''}`,filter?.values)}
     catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid from a request matches nothing
   }
+  /** Egress round 7: the first row matching `where`, ordered by primary key, LIMIT 1; only `columns` (all when omitted). '' matches nothing (no query). */
+  async findBy(name:string,where:RowScope,columns?:readonly string[]):Promise<DemoRow|undefined> {
+    if(Object.values(where).some(value=>value===''||(Array.isArray(value)&&value.length===0)))return undefined
+    const table=await this.table(name),known=new Set(table.columns.map(column=>column.name))
+    for(const column of columns??[])if(!known.has(column))throw new Error(`Unmapped persisted field: ${name}.${column}`)
+    const {sql,values}=this.filter(table,where)
+    const order=table.keys.length?` ORDER BY ${table.keys.map(quote).join(',')}`:''
+    try{return(await this.read('find_by',name,`SELECT ${columns?columns.map(quote).join(','):'*'} FROM ${qualified(table)} WHERE ${sql}${order} LIMIT 1`,values))[0]}
+    catch(error){if((error as {code?:string})?.code==='22P02')return undefined;throw error} // a malformed uuid from a request matches nothing
+  }
   /** Egress round 4: one count per value of `column` among the rows matching `where` (GROUP BY in SQL); NULL values are skipped. */
   async countBy(name:string,column:string,where?:RowScope):Promise<Record<string,number>> {
     const table=await this.table(name)

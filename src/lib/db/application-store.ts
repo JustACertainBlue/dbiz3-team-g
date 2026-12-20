@@ -20,6 +20,9 @@ export interface ApplicationStore {
   project?(name:string,columns:readonly string[]):Promise<DemoRow[]>
   /** Egress round 4: rows matching `where` (every row when omitted) with only the named `columns` (all when omitted); both run in SQL. */
   select?(name:string,query:{where?:RowScope|readonly RowScope[];columns?:readonly string[]}):Promise<DemoRow[]>
+  /** Egress round 7: the first row matching `where` (by primary key), only the named `columns` (all when omitted); one SQL query with LIMIT 1.
+   *  A '' or empty-list value matches nothing and runs no query (what find() with === gave). Use it instead of find() for a keyed lookup. */
+  findBy?(name:string,where:RowScope,columns?:readonly string[]):Promise<DemoRow|undefined>
   /** Egress round 4: one count per value of `column` among the rows matching `where`; a GROUP BY in SQL. Empty values are skipped. */
   countBy?(name:string,column:string,where?:RowScope):Promise<Record<string,number>>
   /** Egress round 4: Explore popularity points per experience ({ experience_id, points }), summed in SQL (explore/quality.ts). */
@@ -112,6 +115,14 @@ const selectIn=async(read:(name:string)=>Promise<DemoRow[]>,name:string,query:{w
   for(const one of scopes??[])assertScope(one)
   return(await read(name)).filter(row=>!scopes||scopes.some(one=>matchesScope(row,one))).map(pick(query.columns))
 }
+/** No row can match a '' or empty-list value (find() compared with ===); RowScope itself refuses them, so findBy answers undefined first. */
+export const matchesNothing=(where:RowScope)=>Object.values(where).some(value=>value===''||(Array.isArray(value)&&value.length===0))
+const findByIn=async(read:(name:string)=>Promise<DemoRow[]>,name:string,where:RowScope,columns?:readonly string[])=>{
+  if(matchesNothing(where))return undefined
+  assertScope(where)
+  const row=(await read(name)).find(item=>matchesScope(item,where))
+  return row&&pick(columns)(row)
+}
 const countByIn=async(read:(name:string)=>Promise<DemoRow[]>,name:string,column:string,where?:RowScope)=>{
   const counts:Record<string,number>={}
   for(const row of (await read(name)))if(row[column]&&(!where||matchesScope(row,where)))counts[row[column]]=(counts[row[column]]??0)+1
@@ -135,6 +146,7 @@ export const fixtures:KeyedStore={
   where:async(name,criteria)=>(await fixtureRepository().all(name)).filter(matches(criteria)),
   project:async(name,columns)=>(await fixtureRepository().all(name)).map(row=>Object.fromEntries(columns.map(column=>[column,row[column]??'']))),
   select:async(name,query)=>selectIn(async table=>fixtureRepository().all(table),name,query),
+  findBy:async(name,where,columns)=>findByIn(async table=>fixtureRepository().all(table),name,where,columns),
   countBy:async(name,column,where)=>countByIn(async table=>fixtureRepository().all(table),name,column,where),
   exploreQuality:async()=>exploreQualityIn(async table=>fixtureRepository().all(table)),
   recentChatMessages:async query=>recentChatMessagesIn(async table=>fixtureRepository().all(table),query),
@@ -160,13 +172,14 @@ const override=new AsyncLocalStorage<ApplicationStore>()
 export function withApplicationStore<T>(store:ApplicationStore,work:()=>Promise<T>):Promise<T>{return override.run(store,work)}
 let postgres:KeyedStore|undefined
 /** Every store the app can run on offers keyed reads; a hand-made test store without them falls back to scanning all(). */
-export type KeyedStore=ApplicationStore&Required<Pick<ApplicationStore,'where'|'project'|'select'|'countBy'|'exploreQuality'|'recentChatMessages'|'adminOverview'|'firstAgencyMessages'|'dueHolds'|'holdsEndingBetween'|'activeAgencies'|'updateWhere'|'removeWhere'|'providerBookingCounts'|'providerBookingPage'>>
+export type KeyedStore=ApplicationStore&Required<Pick<ApplicationStore,'where'|'project'|'select'|'findBy'|'countBy'|'exploreQuality'|'recentChatMessages'|'adminOverview'|'firstAgencyMessages'|'dueHolds'|'holdsEndingBetween'|'activeAgencies'|'updateWhere'|'removeWhere'|'providerBookingCounts'|'providerBookingPage'>>
 function keyed(store:ApplicationStore):KeyedStore {
-  if(store.where&&store.project&&store.select&&store.countBy&&store.exploreQuality&&store.recentChatMessages&&store.adminOverview&&store.firstAgencyMessages&&store.dueHolds&&store.holdsEndingBetween&&store.activeAgencies&&store.updateWhere&&store.removeWhere&&store.providerBookingCounts&&store.providerBookingPage)return store as KeyedStore
+  if(store.where&&store.project&&store.select&&store.findBy&&store.countBy&&store.exploreQuality&&store.recentChatMessages&&store.adminOverview&&store.firstAgencyMessages&&store.dueHolds&&store.holdsEndingBetween&&store.activeAgencies&&store.updateWhere&&store.removeWhere&&store.providerBookingCounts&&store.providerBookingPage)return store as KeyedStore
   return Object.assign(Object.create(store),{
     where:store.where??(async(name:string,criteria:Readonly<Record<string,string>>)=>(await store.all(name)).filter(matches(criteria))),
     project:store.project??(async(name:string,columns:readonly string[])=>(await store.all(name)).map(row=>Object.fromEntries(columns.map(column=>[column,row[column]??''])))),
     select:store.select??((name:string,query:{where?:RowScope|readonly RowScope[];columns?:readonly string[]})=>selectIn(table=>store.all(table),name,query)),
+    findBy:store.findBy??((name:string,where:RowScope,columns?:readonly string[])=>findByIn(table=>store.all(table),name,where,columns)),
     countBy:store.countBy??((name:string,column:string,where?:RowScope)=>countByIn(table=>store.all(table),name,column,where)),
     exploreQuality:store.exploreQuality??(()=>exploreQualityIn(table=>store.all(table))),
     recentChatMessages:store.recentChatMessages??((query:RecentChatMessagesQuery)=>recentChatMessagesIn(table=>store.all(table),query)),

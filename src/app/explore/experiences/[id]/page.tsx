@@ -30,7 +30,7 @@ export default async function ExperienceEntry({ params, searchParams }: { params
   const query = dateState.error ? { ...rawQuery, date: '' } : rawQuery;
   const view = detailView(seed, params.id, viewer, { date: query.date, guests: query.guests }, slotData, paymentsEnabled());
   if (!view) notFound();
-  const slots = slotRows(seed, slotData, view.id, query.date, query.guests);
+  const slots = slotRows(seed, slotData, view.id, query.date, query.guests, Date.now());
   const week = query.date ? weekNote(seed, view.providerId, query.date) : '';
   const dateLong = query.date ? `${view.group.dateText.split(' ')[0]} ${view.group.dateText.split(' ')[1]}, ${query.date.slice(8, 10)}/${query.date.slice(5, 7)}/${query.date.slice(0, 4)}` : '';
 

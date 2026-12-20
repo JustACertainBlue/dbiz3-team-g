@@ -12,12 +12,15 @@ type Discounts = { group: DiscountRule[]; special: DiscountRule[]; onGroup: (val
 type Cancellation = { policy: CancellationPolicy; onPolicy: (value: CancellationPolicy) => void }
 
 const num = (value: string) => value === '' ? 0 : Number(value)
+// EX-01 (test 20/12): a box holding 0 showed "0", and typing 10 after it gave "010". An empty box now stays empty (0 is
+// still what is saved), and a click selects the number so typing replaces it.
+const shown = (value: number) => value === 0 ? '' : value
 
 function discounts(id: string, title: string, removeLabel: string, values: DiscountRule[], change: (value: DiscountRule[]) => void, add?: React.ReactNode) {
   return <div className="v3h3-sub" role="group" aria-labelledby={id}>
     <div className="v3h3-lb v3h3-lb--head"><span id={id}>{title}</span>{add ? <span style={{ marginLeft: 'auto' }}>{add}</span> : null}</div>
     {values.map((rule, index) => <div className="v3h3-row" key={index}>
-      Từ <input className="v3h3-num" type="number" min={1} required aria-label="Từ số khách" value={rule.pax_threshold} onChange={e => change(values.map((row, i) => i === index ? { ...row, pax_threshold: num(e.target.value) } : row))} /> khách, giảm <input className="v3h3-num" type="number" min={0} max={100} step="0.01" required aria-label="Phần trăm giảm" value={rule.discount_percentage} onChange={e => change(values.map((row, i) => i === index ? { ...row, discount_percentage: num(e.target.value) } : row))} /> %
+      Từ <input className="v3h3-num" type="number" min={1} required aria-label="Từ số khách" value={shown(rule.pax_threshold)} placeholder="0" onFocus={e => e.currentTarget.select()} onChange={e => change(values.map((row, i) => i === index ? { ...row, pax_threshold: num(e.target.value) } : row))} /> khách, giảm <input className="v3h3-num" type="number" min={0} max={100} step="0.01" required aria-label="Phần trăm giảm" value={shown(rule.discount_percentage)} placeholder="0" onFocus={e => e.currentTarget.select()} onChange={e => change(values.map((row, i) => i === index ? { ...row, discount_percentage: num(e.target.value) } : row))} /> %
       <RemoveButton label={removeLabel} onClick={() => change(values.filter((_, i) => i !== index))} />
     </div>)}
   </div>

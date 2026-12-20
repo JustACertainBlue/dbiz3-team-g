@@ -17,6 +17,7 @@ import SectionHeading from '@/app/ui-v3/SectionHeading'
 import Select from '@/app/ui-v3/Select'
 import { EXPERIENCE_IMAGE_CATEGORIES, canRemoveImage, imageMetadataError, missingCategories } from '@/lib/prf/experience-images'
 import './experience-form.css'
+import { userMessage } from '@/lib/prf/user-message'
 
 export interface ExperienceImageItem {
   file_id?: string
@@ -85,7 +86,7 @@ export default function ExperienceImagesField({ images, onChange, onBusyChange }
         try {
           const form = new FormData(); form.set('file', file); form.set('provider_id', params.providerId)
           const response = await fetch('/api/prf/media', { method: 'POST', body: form }); const data = await response.json()
-          if (!response.ok) throw new Error(data.error)
+          if (!response.ok) throw new Error(userMessage(data.error, 'Chưa tải được ảnh.'))
           // The new photo starts in the first group that has none yet, else in "Hoạt động"; the select on the tile changes it.
           const category = missingCategories(latest.current)[0] ?? EXPERIENCE_IMAGE_CATEGORIES[0].value
           onChange([...latest.current, { ...data, file_id: undefined, category, previewUrl: data.url }])

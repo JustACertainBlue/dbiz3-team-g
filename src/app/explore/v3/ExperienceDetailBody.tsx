@@ -16,6 +16,7 @@ import { DateField, DateSearchForm } from './DateField'
 import { GuestsField } from './GuestsInput'
 import SlotTable from '../experiences/[id]/SlotTable'
 import PreviewLock from '@/app/provider/v3/PreviewLock'
+import { experienceLoginHref } from './login-href'
 
 export type DetailMode = 'guest' | 'agency' | 'preview'
 
@@ -35,7 +36,9 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
   const isAgency = mode !== 'guest'
   const preview = mode === 'preview'
   const lock = (node: React.ReactNode, block = false) => preview ? <PreviewLock block={block}>{node}</PreviewLock> : node
-  const aiHref = (text: string) => isAgency ? `/ai-matching?prompt=${encodeURIComponent(text)}` : '/login'
+  // EX-14 (test 20/12): after signing in, the guest comes back to this experience with the same day and group size.
+  const loginHref = experienceLoginHref(view.id, query)
+  const aiHref = (text: string) => isAgency ? `/ai-matching?prompt=${encodeURIComponent(text)}` : loginHref
   const [providerName, ...placeParts] = view.providerLine.split(' · ')
   // H20: the workshop page of the viewer's side; the owner's preview links to their own page.
   const providerHref = preview ? `/provider/${view.providerId}` : `/explore/providers/${view.providerId}`
@@ -48,7 +51,7 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
   const titleSide = <div className="v3d-titleside">
     {lock(<ShareButton title={view.name} />)}
     <span className="v3d-from"><span className="v3-cap v3-block">Giá từ</span><span><b className="v3d-fromprice">{vnd(view.priceFrom)}</b><span className="v3-cap"> /khách</span></span></span>
-    {isAgency ? lock(<a className="hab-btn hab-btn--primary" href="#lich">Xem lịch &amp; đặt chỗ</a>) : <Link className="hab-btn hab-btn--primary" href="/login">Đăng nhập để đặt chỗ</Link>}
+    {isAgency ? lock(<a className="hab-btn hab-btn--primary" href="#lich">Xem lịch &amp; đặt chỗ</a>) : <Link className="hab-btn hab-btn--primary" href={loginHref}>Đăng nhập để đặt chỗ</Link>}
   </div>
   return <>
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
@@ -104,11 +107,11 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
                 {view.group.price.old !== null && <span className="v3r__old">{vnd(view.group.price.old)}</span>}
                 {view.group.price.old !== null && <span className="v3r__disc v3d-save">Tiết kiệm {view.group.price.note.replace(/\D+/g, '')}% giá đoàn</span>}
                 {view.group.price.old === null && view.group.price.note && <span className="v3r__nodisc">{view.group.price.note}</span>}</>}
-              {view.group.price.kind === 'locked' && <><p className="v3-cap">Giá cho đoàn {view.group.guests} khách</p><Link href="/login" className="v3r__lock"><Lock aria-hidden="true" />Đăng nhập để xem giá đoàn</Link></>}
+              {view.group.price.kind === 'locked' && <><p className="v3-cap">Giá cho đoàn {view.group.guests} khách</p><Link href={loginHref} className="v3r__lock"><Lock aria-hidden="true" />Đăng nhập để xem giá đoàn</Link></>}
               {view.group.price.kind === 'from' && <><span className="v3-cap">Giá từ</span><b className="v3r__total">{vnd(view.group.price.perPerson)}<span className="v3-cap"> /khách</span></b></>}
               {isAgency
                 ? <>{lock(<RequestButton experiences={[{ id: view.id, name: view.name, max: view.maxGuests }]} date={query.date} guests={query.guests} className="hab-btn hab-btn--primary v3d-req" />)}<p className="v3-cap">Đừng lo, gửi yêu cầu chưa mất phí. Xưởng nhận lời mới giữ chỗ.</p></>
-                : <><Link className="hab-btn hab-btn--primary v3d-req" href="/login">Đăng nhập để đặt chỗ</Link><p className="v3-cap">Chưa có tài khoản? <Link className="v3-link" href="/register">Đăng ký tài khoản công ty lữ hành</Link></p></>}
+                : <><Link className="hab-btn hab-btn--primary v3d-req" href={loginHref}>Đăng nhập để đặt chỗ</Link><p className="v3-cap">Chưa có tài khoản? <Link className="v3-link" href="/register">Đăng ký tài khoản công ty lữ hành</Link></p></>}
             </div>
           </div>
         </div>

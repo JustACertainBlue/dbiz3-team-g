@@ -45,6 +45,8 @@ export interface LlmTurn {
     new_request?: boolean
     /** Criteria this turn changed; the page repeats the understood date only when the date changed. */
     changed_slots?: string[]
+    /** Facts the customer must read before the cards (past date, unknown village); shown as written, never rewritten. */
+    notice?: string
   }
   tour_preference_profile: TourPreferenceProfile | null
   tour_preference_profiles: CraftProfile[]

@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button, Modal } from '@/app/components/ui'
+import { userMessage } from '@/lib/prf/user-message'
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 const EYE = 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z'
@@ -25,7 +26,7 @@ export default function ExperienceRowActions({ providerId, experienceId, name, d
     try {
       const response = await fetch(`/api/prf/experience/${experienceId}`, { method: 'DELETE' })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Không thể xử lý.')
+      if (!response.ok) throw new Error(userMessage(data.error, 'Không thể xử lý.'))
       setOpen(false); router.refresh()
     } catch (e) { setError(e instanceof Error ? e.message : 'Không thể xử lý.') } finally { setBusy(false) }
   }

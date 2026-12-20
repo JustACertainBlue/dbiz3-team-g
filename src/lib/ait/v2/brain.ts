@@ -140,6 +140,37 @@ function blank(state: AitConversationState, reply: string, intent: string): LlmT
   }
 }
 
+
+/** Practical details a workshop can write in its profile ("Thông tin thêm", FAQ). Each topic: words in the question and
+ * words of a profile line about it. */
+const PROFILE_TOPICS: Array<{ label: string; ask: RegExp; line: RegExp }> = [
+  { label: 'chỗ đỗ xe', ask: /\b(?:do xe|dau xe|bai xe|bai do|cho do|gui xe|xe (?:\d+ cho|khach|bus|du lich))\b/, line: /do xe|dau xe|bai xe|bai do|gui xe|xe \d+ cho|xe khach|xe du lich/ },
+  { label: 'chỗ ăn trưa', ask: /\b(?:an trua|bua trua|com trua|an uong|an com|bua an|cho an)\b/, line: /an trua|bua trua|com trua|an uong|bua an|an com|nha hang/ },
+  { label: 'nhà vệ sinh', ask: /\b(?:nha ve sinh|wc|toilet|ve sinh)\b/, line: /nha ve sinh|wc|toilet/ },
+  { label: 'wifi', ask: /\bwifi\b/, line: /wifi/ },
+  { label: 'chỗ ngồi chờ', ask: /\b(?:cho ngoi|ngoi cho|phong cho)\b/, line: /cho ngoi|ngoi cho|phong cho/ },
+  { label: 'đường đi', ask: /\b(?:duong di|di the nao|di duong nao|chi duong)\b/, line: /duong di|chi duong/ },
+]
+
+type ProfileTopic = (typeof PROFILE_TOPICS)[number]
+
+function profileTopic(text: string): ProfileTopic | undefined {
+  const n = fold(text)
+  return PROFILE_TOPICS.find(topic => topic.ask.test(n))
+}
+
+/** The workshop's own words about the topic, quoted; when the profile says nothing, say so and point to the chat. */
+function topicAnswer(exp: { name: string; provider_name?: string; experience_extra_info?: string[]; workshop_extra_info?: string[]; experience_faq?: string[]; workshop_faq?: string[] }, topic: ProfileTopic): string {
+  const who = exp.provider_name || exp.name
+  const lines = [...(exp.workshop_extra_info ?? []), ...(exp.experience_extra_info ?? []), ...(exp.workshop_faq ?? []), ...(exp.experience_faq ?? [])]
+  const hits = lines.filter(line => topic.line.test(fold(line))).slice(0, 2)
+  if (hits.length) {
+    const quoted = hits.map(line => line.replace(/^Hỏi: .*? \| Đáp: /, '').trim().replace(/[.\s]+$/, '')).join('; ')
+    return `Theo hồ sơ của ${who}: ${quoted}. Bạn nên nhắn xưởng qua Chat với xưởng để xác nhận cho đoàn mình nhé.`
+  }
+  return `Hồ sơ của ${who} chưa có thông tin về ${topic.label}. Bạn có thể hỏi trực tiếp xưởng qua Chat với xưởng nhé.`
+}
+
 /** Answers a question from the saved state, the shown cards, or the platform knowledge base. No search. */
 async function answerQuestion(kind: MergeResult['question'], state: AitConversationState, text: string): Promise<string> {
   const what = summary(state)
@@ -160,6 +191,9 @@ async function answerQuestion(kind: MergeResult['question'], state: AitConversat
     const order = /thu (?:hai|2)/.test(n) ? 1 : /thu (?:ba|3)/.test(n) ? 2 : /thu (?:tu|4)/.test(n) ? 3 : 0
     const id = state.referenced_experience_id ?? state.last_shown_experience_ids[order]
     const exp = id ? (await loadExperiences()).find(row => row.experience_id === id) : undefined
+    // AI-13: a question about a practical detail (parking, lunch, toilets…) is answered from the workshop's own profile.
+    const topic = exp ? profileTopic(text) : undefined
+    if (exp && topic) return topicAnswer(exp, topic)
     if (exp) {
       return `Xưởng đó là ${exp.name}${exp.provider_name ? ` của ${exp.provider_name}` : ''}, địa chỉ ${exp.experience_location_address}. Bạn bấm vào thẻ để xem quãng đường và chi tiết, hoặc hỏi thêm xưởng qua Chat với xưởng nhé.`
     }
@@ -167,6 +201,12 @@ async function answerQuestion(kind: MergeResult['question'], state: AitConversat
   if (kind === 'platform') {
     const hit = queryKnowledgeBase(text)[0]
     if (hit) return hit.contentVi
+  }
+  const topic = profileTopic(text)
+  const shownId = state.referenced_experience_id ?? state.last_shown_experience_ids?.[0]
+  if (topic && shownId) {
+    const exp = (await loadExperiences()).find(row => row.experience_id === shownId)
+    if (exp) return topicAnswer(exp, topic)
   }
   if (kind === 'knowledge') {
     return 'Mình chưa có thêm dữ liệu ngoài thông tin trên thẻ xưởng. Bạn có thể hỏi trực tiếp xưởng qua Chat với xưởng nhé.'
@@ -195,9 +235,9 @@ export async function runBrainV2(
   }
 
   const parseStartedAt = performance.now()
-  const parsed = parseTurn(latest, now)
   const villageRows = await loadVillages()
   const catalog = villageRows.map(row => ({ village_id: row.village_id, name: row.name }))
+  const parsed = parseTurn(latest, now, catalog.map(row => row.name))
   let merged: MergeResult = options.isRetry
     ? { state: current, kind: 'more', search: true, changed: [] }
     : mergeTurn(current, parsed, now, catalog)
@@ -259,6 +299,32 @@ export async function runBrainV2(
     return blank(state, await answerQuestion(merged.question, state, latest), 'platform_guidance')
   }
 
+  // AI-14: a very low budget with a premium / full-day wish cannot both be met: say so and ask which comes first,
+  // without showing cards that meet neither.
+  if (!options.isRetry && parsed.premium && state.budget_per_person && (merged.changed.includes('budget') || parsed.budget)) {
+    const prices = (await loadExperiences()).map(row => Number(row.price_per_person)).filter(price => Number.isFinite(price) && price > 0)
+    const cheapest = prices.length ? Math.min(...prices) : undefined
+    if (cheapest !== undefined && state.budget_per_person < cheapest) {
+      const ask = 'Đoàn muốn ưu tiên giữ ngân sách hay ưu tiên chương trình cao cấp?'
+      state.pending_field = 'budget'
+      state.previous_follow_up_texts = [...(state.previous_follow_up_texts ?? []), ask].slice(-30)
+      await saveConversationState(sessionId, state)
+      const turn = blank(state, `Ngân sách ${money(state.budget_per_person)}/người chưa đi cùng được yêu cầu chương trình cao cấp, trọn ngày: trải nghiệm rẻ nhất hiện có là ${money(cheapest)}/người.`, 'tour_matching')
+      turn.extraction.follow_up_text = ask
+      return turn
+    }
+  }
+
+  // Facts shown before the cards exactly as written (the natural reply may be rewritten, these are not).
+  const notices: string[] = []
+  if (!options.isRetry && parsed.unknownVillage) {
+    const crafts = state.crafts?.length ? state.crafts.map(craftLabelVi).join(' và ').toLowerCase() : ''
+    notices.push(`Hiện chưa có làng ${parsed.unknownVillage} trên nền tảng${crafts ? `, mình gợi ý các xưởng ${crafts} ở làng khác` : ''}.`)
+  }
+  if (!options.isRetry && parsed.pastDate && !parsed.date) {
+    notices.push(`Ngày ${dmy(parsed.pastDate)} đã qua nên mình không tìm lịch cho ngày này.`)
+  }
+
   // The reply: what was understood (or what changed), then one question.
   const lines: string[] = []
   if (state.craft_no_data && state.craft && merged.changed.includes('craft')) {
@@ -298,7 +364,10 @@ export async function runBrainV2(
 
   let follow = ''
   let pending: AitConversationState['pending_field']
-  if (merged.unplacedNumber !== undefined) {
+  if (!options.isRetry && parsed.pastDate && !parsed.date) {
+    follow = 'Đoàn dự kiến đi ngày nào khác (từ hôm nay trở đi)?'
+    pending = 'date'
+  } else if (merged.unplacedNumber !== undefined) {
     follow = `Số ${merged.unplacedNumber} bạn gửi là số khách hay ngân sách mỗi người?`
   } else if (state.craft_no_data) {
     follow = askText('craft', state)
@@ -365,6 +434,7 @@ export async function runBrainV2(
       missing_primary: [],
       ...(merged.kind === 'new_request' ? { new_request: true } : {}),
       changed_slots: merged.changed,
+      ...(notices.length ? { notice: notices.join(' ') } : {}),
     },
     tour_preference_profile: profiles[0]?.profile ?? null,
     tour_preference_profiles: profiles,
@@ -374,4 +444,42 @@ export async function runBrainV2(
 function hasPrevious(state: AitConversationState): boolean {
   return Boolean(state.crafts?.length || state.villages?.length || state.group_size || state.budget_per_person || state.budget_amount_raw
     || state.date || state.origin || state.audience)
+}
+
+/** The catalog facts of the experience the Agency picked under "Gợi ý thêm". */
+export interface SelectedExperienceFacts {
+  name: string
+  provider_name?: string
+  village_name?: string
+  description?: string
+  price_per_person?: number
+  base_price_per_person?: number
+  group_discount_pct?: number
+}
+
+const firstSentence = (text: string | undefined) => {
+  const clean = (text ?? '').replace(/\s+/g, ' ').trim()
+  if (!clean) return ''
+  const end = clean.search(/[.!?](?:\s|$)/)
+  const sentence = end >= 0 ? clean.slice(0, end + 1) : clean
+  return sentence.length > 220 ? `${sentence.slice(0, 217).trimEnd()}…` : /[.!?]$/.test(sentence) ? sentence : `${sentence}.`
+}
+
+/**
+ * AI-12: a tap on a "Gợi ý thêm" line. v2 answers it from the catalog facts (no model is needed, so it never fails when
+ * the model is off) and searches again with the saved criteria, so the page shows the card of that experience.
+ */
+export async function runBrainV2Selected(sessionId: string, messages: ConversationMessage[], facts: SelectedExperienceFacts): Promise<LlmTurn> {
+  const turn = await runBrainV2(sessionId, messages, { isRetry: true })
+  const where = [facts.provider_name, facts.village_name ? `làng ${facts.village_name}` : ''].filter(Boolean).join(', ')
+  const price = typeof facts.price_per_person === 'number' && facts.price_per_person > 0
+    ? ` Giá cho đoàn là ${money(Math.round(facts.price_per_person))}/người${facts.group_discount_pct ? ` (đã giảm ${facts.group_discount_pct}% giá đoàn)` : ''}.`
+    : ''
+  const lead = `${facts.name}${where ? ` (${where})` : ''}: ${firstSentence(facts.description) || 'bạn xem chi tiết trên thẻ bên dưới.'}`
+  turn.extraction.conversational_reply = postCheckReply(`${lead}${price}`).message
+  turn.extraction.follow_up_text = ''
+  turn.extraction.is_complete = true
+  turn.extraction.changed_slots = []
+  delete turn.extraction.notice
+  return turn
 }

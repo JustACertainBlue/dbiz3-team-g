@@ -9,6 +9,7 @@ import type { PriceView } from '@/lib/explore/v3-search'
 import { HOLD_HOURS } from '@/lib/provider/hold-hours'
 import RequestButton from '../../v3/RequestButton'
 import PreviewLock from '@/app/provider/v3/PreviewLock'
+import { experienceLoginHref } from '../../v3/login-href'
 
 const vnd = (value: number) => `${value.toLocaleString('vi-VN')} ₫`
 
@@ -35,7 +36,7 @@ export default function SlotTable({ experienceId, date, name, slots, guests, max
             ? <>{price.old !== null && <span className="v3r__old">{vnd(price.old)}</span>}<p className="v3d-tprice">{vnd(price.total)}</p>
                 {guide && <p className="v3-cap">Đã gồm vật liệu và người hướng dẫn</p>}{price.old !== null && <span className="v3r__disc">Tiết kiệm {price.note.replace(/\D+/g, '')}%</span>}</>
             : price.kind === 'locked'
-              ? <><p className="v3-cap">Giá dành cho công ty lữ hành</p><Link href="/login" className="v3r__lock"><Lock aria-hidden="true" />Đăng nhập để xem giá</Link>{guide && <p className="v3-cap">Đã gồm vật liệu và người hướng dẫn</p>}</>
+              ? <><p className="v3-cap">Giá dành cho công ty lữ hành</p><Link href={experienceLoginHref(experienceId, { date, guests })} className="v3r__lock"><Lock aria-hidden="true" />Đăng nhập để xem giá</Link>{guide && <p className="v3-cap">Đã gồm vật liệu và người hướng dẫn</p>}</>
               : <><span className="v3-cap">Giá từ</span><p className="v3d-tprice">{vnd(price.perPerson)}<span className="v3-cap"> /khách</span></p></>}</td>
           <td>{guide && <p className="v3d-rl v3d-rl--ok"><Check aria-hidden="true" />Có nghệ nhân hướng dẫn cả buổi</p>}
             {cancel && <p className="v3d-rl"><Info aria-hidden="true" /><span><b>{cancel.split(':')[0]}:</b>{cancel.slice(cancel.indexOf(':') + 1)}</span></p>}
@@ -48,7 +49,7 @@ export default function SlotTable({ experienceId, date, name, slots, guests, max
           ? (preview
             ? <PreviewLock><RequestButton experiences={[{ id: experienceId, name, max }]} date={date} guests={guests} slotTime={selected?.time ?? ''} /></PreviewLock>
             : <RequestButton experiences={[{ id: experienceId, name, max }]} date={date} guests={guests} slotTime={selected?.time ?? ''} />)
-          : <Link className="hab-btn hab-btn--primary" href="/login">Đăng nhập để đặt chỗ</Link>}
+          : <Link className="hab-btn hab-btn--primary" href={experienceLoginHref(experienceId, { date, guests })}>Đăng nhập để đặt chỗ</Link>}
         {selected && <p className="v3d-chosen">Đã chọn: <b>{selected.label}, {selected.time}</b></p>}
         {isAgency
           ? <ul className="v3d-perks"><li><Check aria-hidden="true" />Chỉ mất khoảng 1 phút</li><li><Check aria-hidden="true" />Gửi yêu cầu chưa mất phí</li><li><Check aria-hidden="true" />Xưởng nhận lời thì giữ chỗ {HOLD_HOURS} giờ</li></ul>

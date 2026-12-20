@@ -34,7 +34,7 @@ export function combineCraftProfiles(profiles: CraftProfileView[]): TourPreferen
 
 export type MessageOutcome =
   | { kind: 'clarify'; followUpText?: string; reply?: string }
-  | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[]; followUpText?: string; reply?: string }
+  | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[]; followUpText?: string; reply?: string; notice?: string }
   | { kind: 'failure'; text: string; retry: 'reanalyze' | 'resend' }
   | { kind: 'answer'; text: string }
 
@@ -71,14 +71,15 @@ export function messageOutcome(result: ApiResult): MessageOutcome {
   }
   const followUpText = typeof extraction.follow_up_text === 'string' ? extraction.follow_up_text : ''
   const profile = result.body.tour_preference_profile
+  // A past date or an unknown village (test 20/12, AI-06 / AI-10): said first and never rewritten.
+  const notice = typeof extraction.notice === 'string' && extraction.notice.trim() ? extraction.notice.trim() : undefined
   if (!profile && !extraction.is_complete) {
-    if (!followUpText && !(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply)) return AI_FAILURE
+    const reply = [notice, typeof extraction.conversational_reply === 'string' ? extraction.conversational_reply : ''].filter(Boolean).join(' ')
+    if (!followUpText && !reply) return AI_FAILURE
     return {
       kind: 'clarify',
       ...(followUpText ? { followUpText } : {}),
-      ...(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply
-        ? { reply: extraction.conversational_reply }
-        : {}),
+      ...(reply ? { reply } : {}),
     }
   }
   if (!profile) return AI_FAILURE
@@ -89,6 +90,7 @@ export function messageOutcome(result: ApiResult): MessageOutcome {
     ...(profiles.length > 1 ? { profiles } : {}),
     ...(followUpText ? { followUpText } : {}),
     ...(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply ? { reply: extraction.conversational_reply } : {}),
+    ...(notice ? { notice } : {}),
   }
 }
 

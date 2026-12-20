@@ -324,9 +324,9 @@ export default function AiMatchingScreen() {
             addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
             return
           }
-          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
+          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown, outcome.notice)
         } else {
-          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
+          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown, outcome.notice)
         }
       } else if (outcome.kind === 'answer') {
         const assistantId = addAssistant({ text: '' })
@@ -388,6 +388,7 @@ export default function AiMatchingScreen() {
     selectedExperienceId?: string,
     introId?: string,
     excludeShown = true,
+    notice?: string,
   ) => {
     const epoch = epochRef.current
     const result = await postJsonWithTimeout('/api/ait/matching', {
@@ -438,6 +439,8 @@ export default function AiMatchingScreen() {
           await typeOut(assistantId, typed, epoch, { from: before, hold: true })
         })
       }
+      // A past date or an unknown village is said first, as written (the reply after it may be rewritten).
+      if (notice) say(notice)
       let cardsReady!: () => void
       const cardsDone = new Promise<void>(resolve => { cardsReady = resolve })
       const finishIntro = (written: boolean) => {
@@ -512,7 +515,7 @@ export default function AiMatchingScreen() {
       const view = noMatchView(result.body)
       // The reply first (a few words at a time), then the no-match explanation's options.
       const assistantId = settleAssistant(introId, { text: '' })
-      await typeOut(assistantId, [intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '), epoch)
+      await typeOut(assistantId, [notice, intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '), epoch)
       if (epoch !== epochRef.current) return
       setMessages(prev => prev.map(message => message.id === assistantId
         ? { ...message, relaxationLines: view.lines, nextOptions: nextOptionsView(result.body), additionalSuggestions: [] }

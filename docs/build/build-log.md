@@ -18,6 +18,21 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 193: 20/12 Claude Code + human — documents compared with `main` and corrected (`docs/align-main-2026-12-20`, from `origin/main` `f9392bdd`)
+
+| Field | Content |
+|---|---|
+| Path and agent | Claude Code, requested by jade: check the documents against `main` and update them for the final criteria. Documents only; no file in `src/`, `tests/`, `supabase/` changed |
+| Specification | BKG, EXP, BKG134, DSC033, consistency contract, function list: a start in exactly 24 hours is also refused, as the code does (spec-BKG #91); booking requests have the same limit (spec-EXP #37, AC-EXP-REQUEST-SOON). PRF019: the actor row now names Guest and another Agency, as spec-PRF FR-001. Snapshots refreshed for BKG, EXP and ADM |
+| Open question | spec-ADM #23: the live `/admin` overview has no booking table, status chart or top-10 pair list; those exist in `GET /api/adm/dashboard` only. Not decided here |
+| Traceability and data | Matrix: new column with the main code files for all 86 functions (paths checked), test links corrected. Data dictionary and physical ERD: learning columns, `client_event_id`, rate-limit and AI-quota tables, new hold rule |
+| PRD | Booking request, cancellation and refund written out; online payment listed as out of scope; F-EXPLORE-11, F-EXPLORE-12 and F-CHAT-05 moved from Could to Should, as in the function list |
+| Process | AGENTS.md rule 5 and CLAUDE.md say that the agent never pushes, as the hook has done since Entry 176 and constitution V requires |
+| Tests and results | Test report: CI of `f9392bdd`, 35 acceptance criteria, failed cases of the cross-test of 20/12 with their fixes. Open AUT, PRF and EXP tasks checked against the code and annotated |
+| New file | `docs/team-allocation.md`, from Git and the checklist; each member still has to confirm it |
+| Left for humans | Marked TODO: cross-test totals and testers, retest on the live site, feedback from a real agency or workshop, demo video, member confirmation, spec-ADM #23, AI tool of some log rows, "Checked by" |
+| Checks | Snapshot check OK for all 21 feature folders; seed validation and `tsc --noEmit` pass. Full suite on this laptop, three parts at once: 4,587 passed, 225 skipped, 3 timed out at 30 s under load (`egress-budget`, `h24-speed`, `ai-matching-render`); these three files pass when run again alone (43 tests) |
+
 ### Entry 190: 20/12 Claude Code + human — H29: chat entry for Guests and non-Agency actors, company profile fields per spec-PRF FR-001, PROD scripts for leftover sentences, AI matching "còn dưới 24 giờ", AI matching layout like Tin nhắn, SoonNotice for non-Agency viewers, request dialog after a 409 (`fix/H29-guest-and-leftovers`, from `origin/main` `bb198061`, `origin/main` `053d0ff9` (#411 H28, #412) and `f86dd6cb` (#333 SYS-02, egress round 7) merged in)
 
 | Field | Content |

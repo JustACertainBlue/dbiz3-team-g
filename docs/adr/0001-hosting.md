@@ -57,8 +57,8 @@ The test-account passwords are needed only where `db:set-test-passwords` runs (a
   current free-plan behaviour and limits of Render and of Supabase (database size, pausing of inactive
   projects, storage, egress) are **to re-check** before deploying; no numbers are assumed here.
 - **One instance**: no horizontal scaling until the expiry timer moves out of the process.
-- **No email**: outside users cannot self-register or recover a password; they use the "[T-Khach]" test
-  Agency account.
+- **Email** (updated 2026-12-20): registration and password recovery send real emails through Brevo. Until then outside
+  users could only use the "[T-Khach]" test Agency account.
 - **Shared test data**: data created by testers persists; testers prefix it with `[T-<name>]`.
 
 ## Flow for outside testers (Session 11 public link)
@@ -72,8 +72,8 @@ Use a Must flow from `docs/prd.md`, not Request Quote (Could):
 ## Notice for testers (copy into the message that shares the link)
 
 > This is a test version. Use only the test account you were given and do not enter real personal data.
-> Start anything you create with [T-<your name>]. Registration and "forgot password" need email, which is not
-> set up: you will see "Email chưa được cấu hình". The first page may take a while if the server was asleep.
+> Start anything you create with [T-<your name>]. Registration and "forgot password" send a real
+> email: use a mailbox you can open and check the Spam folder. The first page may take a while if the server was asleep.
 
 ## Alternatives not chosen
 

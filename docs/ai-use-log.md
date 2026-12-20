@@ -163,9 +163,10 @@ by the person who actually checked the change; an agent never fills it in for a 
 | 2026-12-19 | `member/ai-process-evidence` | `docs/test/test-report.md`, `docs/test/manual/ai-tour-matching*.csv` | Claude Code (Claude Opus 5.5) | Recorded the AI Tour Matching retest results as reported by Ng Thư; first-run results kept | | |
 | 2026-12-19 | `member/ai-process-evidence` | `docs/test/test-report.md` | Claude Code (Claude Opus 5.5) | Corrected the guest price row to the team decision after checking the live site, and drafted the final cross-test cases mapped to all 91 functions | | |
 
-## Backfilled on 2026-12-19: merged PRs #264 to #399
+## Backfilled on 2026-12-19 and 2026-12-20: merged PRs #264 to #419
 
 These rows were missing. An agent rebuilt them on 2026-12-19 from GitHub pull requests, commit co-author lines and the build log.
+The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20.
 "AI tool" is what the commits state. Where they state nothing, the PR author must write the tool used, or "none".
 "Checked by" is empty on purpose: only the person who checked the change fills it in. PR #398 also has the four detailed rows of 17 and 18 December above.
 
@@ -298,3 +299,22 @@ These rows were missing. An agent rebuilt them on 2026-12-19 from GitHub pull re
 | 2026-12-20 | `member/docs-sync-final` | `README.md`, `docs/user-guide.md`, `docs/spec`, `specs/*/spec.md`, `data/*.md`, `data/*.mmd`, `docs/test/test-plan.md` | Claude Code (Claude Opus 5.5) | Brought the documents in line with the live web: refund rules, booking request, slots, data columns, README from a clean clone, user guide by role | nguyenthu-0505 | | |
 | 2026-12-20 | `member/docs-hold-deadline` | `docs/spec`, `docs/prd.md`, `docs/user-guide.md`, `docs/test/test-plan.md`, `specs/*bkg*/spec.md` | Claude Code (Claude Opus 5.5) | Wrote the new hold deadline rule (72 hours, never later than 24 hours before the start) into the documents | nguyenthu-0505 | | |
 | 2026-12-20 | `member/docs-bkg-hold-questions` | `docs/spec/specs/spec-BKG.md`, `specs/*bkg*/spec.md` | Claude Code (Claude Opus 5.5) | Closed questions #89 and #90 on moving an On hold booking, matching the merged code | nguyenthu-0505 | | |
+| 2026-12-19 | #401 `fix/admin-ui-layout` | `src/app/admin`, `src/lib/adm`, `tests` (15 files) | Claude Code (Claude Opus 5.5) | Admin pages line up again; overview date filter limited to 31 days (build log Entry 179) | nguyenthu-0505 | | |
+| 2026-12-19 | #402 `fix/egress-round4` | 52 files | Claude Code (Claude Opus 5.5) | Less database traffic, round 4 (build log Entry 179) | linhkhanh-vu | | |
+| 2026-12-19 | #403 `fix/egress-round5` | 17 files | Claude Code (Claude Opus 5.5) | Less database traffic, round 5 (build log Entry 180) | linhkhanh-vu | | |
+| 2026-12-19 | #404 `member/admin-31-day-docs` | docs (7 files) | Claude Code (Claude Opus 5.5) | Wrote the 31-day limit of #401 into the spec | nguyenthu-0505 | | |
+| 2026-12-20 | #333 `codex/fix-SYS02-ai-booking-context` | 11 files | _author to state_ | Keep the date and group size from the AI chat in booking links | JustACertainBlue | | |
+| 2026-12-20 | #334 `codex/fix-SYS03-registration-availability` | 8 files | _author to state_ | Registration page no longer promises an email that cannot be sent | JustACertainBlue | | |
+| 2026-12-20 | #407 `fix/h25-register-wording` | 2 files | Claude Code (Claude Opus 5.5) | Wording of the local mailbox heading (build log Entry 184) | linhkhanh-vu | | |
+| 2026-12-20 | #408 `fix/H27-hold-before-start` | 40 files | Claude Code (Claude Opus 5.5) | Hold ends 24 hours before the start at the latest (build log Entry 186) | linhkhanh-vu | | |
+| 2026-12-20 | #409 `fix/egress-round6` | 15 files | Claude Code (Claude Opus 5.5) | Less database traffic, round 6 (build log Entry 183) | linhkhanh-vu | | |
+| 2026-12-20 | #411 `fix/H28-request-cutoff` | 19 files | Claude Code (Claude Opus 5.5) | No booking request for a start in 24 hours or less (build log Entry 187) | linhkhanh-vu | | |
+| 2026-12-20 | #412 `member/account-email` | `src/lib/email`, `src/lib/auth` (36 files) | Claude Code (Claude Opus 5.5) | Real account emails through Brevo (build log Entry 189) | JustACertainBlue | | |
+| 2026-12-20 | #413 `fix/egress-round7` | 20 files | Claude Code (Claude Opus 5.5) | Less database traffic, round 7 (build log Entry 188) | linhkhanh-vu | | |
+| 2026-12-20 | #414 `member/remove-registration-banner` | 10 files | Claude Code (Claude Opus 5.5) | No notice bar on the registration page when email works (build log Entry 191) | JustACertainBlue | | |
+| 2026-12-20 | #415 `fix/c1-h19-concurrency` | 2 files | Claude Code (Claude Opus 5.5) | Corrected two outdated concurrency tests (build log Entry 190) | linhkhanh-vu | | |
+| 2026-12-20 | #416 `fix/ai-test-2012` | 9 files | Claude Code (Claude Opus 5.5) | Fixed the 8 failed AI cases of the cross-test (build log Entry 190) | JustACertainBlue | | |
+| 2026-12-20 | #417 `fix/H29-guest-and-leftovers` | 44 files | Claude Code (Claude Opus 5.5) | Chat entry for guests, public agency profile fields, "under 24 hours" in AI matching (build log Entry 190) | linhkhanh-vu | | |
+| 2026-12-20 | #418 `fix/cross-test-2012` | 34 files | Claude Code (Claude Opus 5.5) | Fixed failed booking and Explore cases of the cross-test (build log Entry 192) | nguyenthu-0505 | | |
+| 2026-12-20 | #419 `fix/cross-test-2012-r3` | 6 files | Claude Code (Claude Opus 5.5) | Booking request shows without a reload; past days dimmed (build log Entry 192) | nguyenthu-0505 | | |
+| 2026-12-20 | `docs/align-main-2026-12-20` | `README.md`, `docs`, `data/*.md`, `data/*.mmd`, `specs/*/tasks.md`, `specs/*/spec.md`, `AGENTS.md`, `CLAUDE.md` | Claude Code (Claude Opus 5.5) | Compared the documents with `main` and corrected the differences (build log Entry 193). No code change | nguyenthu-0505 | | |

@@ -4,7 +4,7 @@
 |---|---|
 | Screen ID | `PRF019` |
 | Screen name | Agency Profile |
-| Actor | Tour Agency |
+| Actor | Tour Agency (own profile, full view); other Members and Guest see only the fields allowed by PRF FR-001 |
 | Priority | Must |
 | Belongs to module | `spec-PRF.md` |
 | Mockup image | `img/PRF019.png` |

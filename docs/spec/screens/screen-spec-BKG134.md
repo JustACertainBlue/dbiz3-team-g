@@ -64,7 +64,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
 | SR-003 | Agency selector resolves an Approved Agency ID; an earlier chat is not required. Contact email alone is not identity. Prefill from authorized chat context is allowed, then Provider confirms details. | Function List and shared consistency contract |
-| SR-004 | The agreed total is price per guest × guests × (1 − discount %), in whole VND. Create always On hold with the deadline of spec-BKG BR-004; a start fewer than 24 hours away is refused; atomic conflict check before commit. | Function List and shared consistency contract |
+| SR-004 | The agreed total is price per guest × guests × (1 − discount %), in whole VND. Create always On hold with the deadline of spec-BKG BR-004; a start 24 hours away or less is refused; atomic conflict check before commit. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 

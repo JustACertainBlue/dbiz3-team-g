@@ -1,4 +1,4 @@
-<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-ADM.md sha256=b9f9ba2ff49f1ffae2fcf07434685de4b37a1e3f65bcd0f10dbd18d3f9addf98 taken=2026-12-19T15:39Z -->
+<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-ADM.md sha256=9025b76b3206eff3a85d396d9a132e8628730bdd6296920a086faa7d7822defb taken=2026-12-20T15:07Z -->
 <!-- Read-only copy for Spec Kit. Do not edit here. Edit docs/spec/specs/spec-ADM.md, then run:
      uv run tools/start_feature.py --refresh -->
 
@@ -293,6 +293,7 @@ sequenceDiagram
 | 19 | Should Provider activity count Chat interactions, Bookings, or both? F-ADMIN-08 mentions both. | No | BA | Closed | Quote Request, Chat and Booking are separate Provider activity types. A Provider is Active when at least one of these activities occurs during the selected reporting period. |
 | 20 | Should the Module 6 Sequence Diagram be expanded to include the time filter and F-ADMIN-07–10 metric retrieval? | No | BA | Closed | Yes. Current sequence includes period requests, metrics, booking trend/list and top10 pairs. |
 | 22 | BR-008 limits UBND Agency metrics to Agencies "relevant to/interacting with" the assigned village. Which interactions count? | No | BA | **Closed** | An Agency is relevant to the village when it has at least one Booking, Quote Request or Chat with a Provider in that village (the same activity types as BR-015). A Quote Request is linked to the Provider of its Experience. Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-04. |
+| 23 | The live overview (`/admin`) differs from FR-003, FR-009, FR-010 and ADM079: it shows monthly bookings, a chat-to-completion funnel, the five workshops and the five agencies with most bookings, and the confirmed bookings of the month. It has no booking table, no status chart and no top-10 pair list. `GET /api/adm/dashboard` still returns those. Change the spec to the live screen, or add them to the screen? | Yes (F-ADMIN-03, F-ADMIN-09, F-ADMIN-10) | BA / UI/UX | **Open** | Found on 2026-12-20 while comparing the documents with `main` `f9392bdd`. Needs a team decision. |
 
 **11. Traceability to DBIZ2**
 

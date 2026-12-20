@@ -32,7 +32,7 @@ The controls and decisions below define the current screen specification.
 | 6 | Request Quote | Button / navigation | Once per Agency–Experience; opens chat and sends initial message; optional dates/group | No | Enabled only when the linked permission/validation guard succeeds |
 | 7 | Chat | Button / navigation | Direct chat allowed | No | Enabled only when the linked permission/validation guard succeeds |
 | 8 | Provider | Button / navigation | View profile | No | Enabled only when the linked permission/validation guard succeeds |
-| 9 | Send booking request | Form | Date, free slot, group size, optional note (max 500) — F-EXPLORE-11; opens COM048 with a request card | No | Slot must be free; group size at most max_participants |
+| 9 | Send booking request | Form | Date, free slot, group size, optional note (max 500) — F-EXPLORE-11; opens COM048 with a request card | No | Slot must be free and start more than 24 hours from now (a nearer slot is shown locked with a "Nhắn xưởng" button); group size at most max_participants |
 | 10 | Provider schedule | Button / navigation | Authenticated masked calendar | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States

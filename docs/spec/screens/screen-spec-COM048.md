@@ -26,14 +26,13 @@ The controls and decisions below define the current screen specification.
 |---|---|---|---|---|---|
 | 1 | Chat | Heading | Chat | No | Static screen title |
 | 2 | Message text | Input | `message_text` — F-CHAT-02 | Yes | message_text (Text, plain text + bold/italic markdown, max 4000 characters; Required) |
-| 3 | Provider conversation list with unread count | Read-only panel | F-CHAT-01, F-CHAT-02, F-CHAT-03, F-CHAT-04 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 4 | Chronological messages and contextual references | Read-only panel | F-CHAT-01, F-CHAT-02, F-CHAT-03, F-CHAT-04 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 5 | Active / Closed status | Read-only panel | F-CHAT-01, F-CHAT-02, F-CHAT-03, F-CHAT-04 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 3 | Provider conversation list with unread count | Read-only panel | F-CHAT-01, F-CHAT-02, F-CHAT-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 4 | Chronological messages, attachments, booking request cards and automatic booking cards | Read-only panel | F-CHAT-01, F-CHAT-02, F-CHAT-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 5 | Active / Closed status | Read-only panel | F-CHAT-01, F-CHAT-02, F-CHAT-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 6 | Send | Button / navigation | Active participant, text<=4000 | No | Enabled only when the linked permission/validation guard succeeds |
 | 7 | Attach | Button / navigation | Active participant | No | Enabled only when the linked permission/validation guard succeeds |
-| 8 | Close Chat | Button / navigation | Explicit F-CHAT-04; Closed terminal | No | Enabled only when the linked permission/validation guard succeeds |
-| 9 | Bookings | Button / navigation | Leaving does not close chat | No | Enabled only when the linked permission/validation guard succeeds |
-| 10 | Schedule | Button / navigation | Leaving does not close chat | No | Enabled only when the linked permission/validation guard succeeds |
+| 8 | Bookings | Button / navigation | Leaving does not close chat | No | Enabled only when the linked permission/validation guard succeeds |
+| 9 | Schedule | Button / navigation | Leaving does not close chat | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States
 
@@ -51,11 +50,10 @@ The controls and decisions below define the current screen specification.
 |---|---|---|---|---|
 | 1 | Send | Select | Active participant, text<=4000 | stay |
 | 2 | Attach | Select | Active participant | COM125 |
-| 3 | Close Chat | Select | Explicit F-CHAT-04; Closed terminal | stay |
-| 4 | Bookings | Select | Leaving does not close chat | BKG137 |
-| 5 | Schedule | Select | Leaving does not close chat | SCH141 |
+| 3 | Bookings | Select | Leaving does not close chat | BKG137 |
+| 4 | Schedule | Select | Leaving does not close chat | SCH141 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 
@@ -73,7 +71,6 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | IAC | FR-001 | F-CHAT-01 | Open Chat Session |
 | IAC | FR-002 | F-CHAT-02 | Send Message |
 | IAC | FR-003 | F-CHAT-03 | View Chat List & Message History |
-| IAC | FR-004 | F-CHAT-04 | Close Chat Session |
 
 ## 8. Responsive and accessibility notes
 

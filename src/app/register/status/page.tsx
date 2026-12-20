@@ -38,7 +38,7 @@ export default function StatusPage() {
         <h1 className="av3-h1 av3-h1--card">Hồ sơ đăng ký{company ? <> của {company}</> : null}</h1>
         <div className="av3-banner av3-banner--warn">
           <strong>Đang chờ Sở Du lịch Hà Nội duyệt</strong>
-          <p>Bạn sẽ nhận email khi có kết quả. Trong lúc chờ, bạn chưa đăng nhập để đặt trải nghiệm được. Email chỉ được gửi khi dịch vụ gửi email đã được cấu hình.</p>
+          <p>Bạn sẽ nhận email khi có kết quả. Trong lúc chờ, bạn chưa đăng nhập để đặt trải nghiệm được.</p>
         </div>
         <h2 className="av3-sub">Lịch sử hồ sơ</h2>
         <ul className="av3-history">

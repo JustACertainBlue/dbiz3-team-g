@@ -17,6 +17,8 @@ import type { DiscountRule } from '@/lib/booking/group-price'
 import { changedFields, holdUntilText, slotChoices, slotMinutes, type EditSlot, type EditValues } from '@/lib/booking/edit-form-logic'
 import { policyLine, vnd } from '@/lib/booking/provider-detail-view'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
+import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
+import { HOLD_CUTOFF_HOURS } from '@/lib/provider/hold-hours'
 
 type ApiError = { error?: { code: string; message: string } }
 export type { EditSlot }
@@ -92,7 +94,7 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
         <section className="h12-card" aria-labelledby="h12-s1">
           <h2 id="h12-s1" className="h12-h2">Đoàn và lịch</h2>
           <div className="h12-grid">
-            <div className="v3b-f"><label htmlFor="dt">Ngày <span className="v3b-req">*</span></label><input id="dt" type="date" value={values.date} onChange={event => set('date', event.target.value)} required /></div>
+            <div className="v3b-f"><label htmlFor="dt">Ngày <span className="v3b-req">*</span></label><LocalizedDateInput id="dt" value={values.date} onChange={nextDate => set('date', nextDate)} required /></div>
             <div className="v3b-f"><label htmlFor="tm">Ca <span className="v3b-req">*</span></label>
               {choices.length
                 ? <Select id="tm" className="h12-wide" value={values.slotStart} onChange={event => set('slotStart', event.target.value)} required>{choices.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</Select>
@@ -101,7 +103,7 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
               <ExperienceUnitInput id="gs" unit="khách" value={values.guests} onValue={value => set('guests', value)} />
               {guestsError(String(values.guests), maxGuests) && <p className="v3b-note v3b-note--err" role="alert">{guestsError(String(values.guests), maxGuests)}</p>}</div>
           </div>
-          <p className="v3b-help">{maxGuests ? `Tối đa ${maxGuests} khách mỗi ca. ` : ''}Đổi ngày giờ không gia hạn thời gian giữ chỗ.</p>
+          <p className="v3b-help">{maxGuests ? `Tối đa ${maxGuests} khách mỗi ca. ` : ''}Đổi ngày giờ không gia hạn thời gian giữ chỗ; nếu ca mới sớm hơn, hạn rút về {HOLD_CUTOFF_HOURS} giờ trước ca mới.</p>
         </section>
         <section className="h12-card" aria-labelledby="h12-s2">
           <h2 id="h12-s2" className="h12-h2">Giá đã thống nhất</h2>

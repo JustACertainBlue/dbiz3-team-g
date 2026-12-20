@@ -5,6 +5,9 @@ import { buildTourPreferenceProfile } from '@/lib/ai/extractor'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 const candidates = [
   { experience_id: 'fit', craft_type: 'Ceramics', price_per_person: 400000, distance_km: 15 },

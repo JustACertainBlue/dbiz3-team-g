@@ -1,12 +1,13 @@
 // UI v3 Đợt 1, screen 02 /explore/search (human decision 2026-11-18 #1; deviation from spec-EXP Q8/Q11 recorded in
-// docs/build/ui-v3-spec-deviations.md #2). Keyword without diacritics over experience name, craft label and village;
+// docs/build/ui-v3-spec-deviations.md #2). Keywords match exact Vietnamese accents when present and allow folded input without marks;
 // guests → max_participants >= guests; date → lib/explore/availability.ts; filters, sort and pagination as mockup 02.
 import type { CsvRow, ExploreSeed, Viewer } from './catalog'
 import { eligibleRows } from './catalog'
 import { calculateAvailability } from './availability'
 import { cardFallbackImage, cardImage, durationLabel, listableRows, placeLine } from './v3-home'
 import type { ImageRef } from '../prf/media-urls'
-import { craftLabel, parseDistance, parseHighlights, parseInclusions, rowCraft } from './vocabulary'
+import { craftLabel, parseDistance, parseHighlights, parseInclusions, parseStringList, rowCraft } from './vocabulary'
+import { effectivePrice, groupDiscountRules, reachedGroupDiscount } from '../matching/effective-price'
 
 type Row = ReturnType<typeof eligibleRows>[number]
 export const PAGE_SIZE = 7
@@ -76,17 +77,16 @@ export function priceFor(seed: ExploreSeed, experience: CsvRow, guests: number |
   const perPerson = Number(experience.price_per_person)
   if (!guests) return { kind: 'from', perPerson }
   if (!isAgency) return { kind: 'locked', perPerson }
-  const rules = (seed.experience_discount_rules ?? []).filter(rule => rule.experience_id === experience.experience_id && rule.rule_kind === 'Group Discount')
-    .map(rule => ({ pax: Number(rule.pax_threshold), pct: Number(rule.discount_percentage) })).sort((a, b) => a.pax - b.pax)
+  const rules = groupDiscountRules(experience.experience_id, seed.experience_discount_rules ?? [])
   const full = perPerson * guests
-  const reached = rules.filter(rule => guests >= rule.pax).sort((a, b) => b.pct - a.pct)[0]
-  if (reached) return { kind: 'group', guests, total: Math.round(full * (100 - reached.pct) / 100), old: full, note: `Giảm ${reached.pct}% giá đoàn` }
+  const reached = reachedGroupDiscount(rules, guests)
+  if (reached) return { kind: 'group', guests, total: effectivePrice(perPerson, guests, rules).total ?? full, old: full, note: `Giảm ${reached.pct}% giá đoàn` }
   const next = rules.find(rule => guests < rule.pax)
   return { kind: 'group', guests, total: full, old: null, note: next ? `Đoàn từ ${next.pax} khách giảm ${next.pct}%` : '' }
 }
 
 export interface ResultView {
-  id: string; name: string; image: ImageRef | null; fallbackImage?: ImageRef | null; villageId: string; villageLine: string; providerName: string
+  id: string; name: string; image: ImageRef | null; fallbackImage?: ImageRef | null; villageId: string; villageLine: string; providerName: string; providerId?: string
   distance: string; craft: string; tags: string[]; highlights: string[]; included: boolean
   availability: Availability | null; price: PriceView
 }
@@ -98,7 +98,7 @@ export function resultView(seed: ExploreSeed, row: Row, query: Pick<SearchQuery,
   const notice = Number(experience.notice_period_hours)
   return {
     id: experience.experience_id, name: experience.name, image: cardImage(seed, row), fallbackImage: cardFallbackImage(seed, row),
-    villageId: village.village_id, villageLine: [village.name, village.district].filter(Boolean).join(', '), providerName: version.business_name,
+    villageId: village.village_id, villageLine: [village.name, village.district].filter(Boolean).join(', '), providerName: version.business_name, providerId: row.provider.provider_id,
     distance: km === null ? '' : `Cách trung tâm Hà Nội khoảng ${km.toLocaleString('vi-VN')} km`,
     craft: rowCraft(version.craft_type, village, version.craft_name),
     tags: [durationLabel(Number(experience.duration_minutes)), `Tối đa ${Number(experience.max_participants)} khách/ca`,
@@ -110,10 +110,141 @@ export function resultView(seed: ExploreSeed, row: Row, query: Pick<SearchQuery,
   }
 }
 
-function matches(row: Row, folded: string): number {
-  if (!folded) return 1
-  const name = foldText(row.experience.name), craft = foldText(`${rowCraft(row.version.craft_type, row.village, row.version.craft_name)} ${craftLabel(row.version.craft_type ?? '')}`), village = foldText(row.village.name)
-  return name.includes(folded) ? 3 : craft.includes(folded) ? 2 : village.includes(folded) ? 1 : 0
+const PLACE_PREFIX_RE = /^(?:lang nghe|lang|xa|phuong|thi tran|huyen|quan|thi xa)\s+/
+const PLACE_PREFIXES = [[], ['lang', 'nghe'], ['lang'], ['huyen'], ['quan'], ['xa'], ['phuong'], ['thi', 'tran'], ['thon'], ['o'], ['tai']]
+
+const normalizeSearch = (value: string) => foldText(value).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+const exactWords = (value: string) => value.normalize('NFC').toLocaleLowerCase('vi').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).filter(Boolean)
+
+interface QueryWord { value: string; folded: string; accented: boolean }
+const queryWords = (value: string): QueryWord[] => exactWords(value).map(word => {
+  const folded = normalizeSearch(word)
+  return { value: word, folded, accented: folded !== word }
+})
+const matchesQueryWord = (candidate: string, query: QueryWord) => query.accented ? candidate === query.value : normalizeSearch(candidate) === query.folded
+const hasQueryToken = (value: string, query: QueryWord) => exactWords(value).some(word => matchesQueryWord(word, query))
+const hasQueryPhrase = (value: string, query: QueryWord[]) => {
+  if (!query.length) return false
+  const words = exactWords(value)
+  return words.some((_, start) => start + query.length <= words.length
+    && query.every((term, offset) => matchesQueryWord(words[start + offset], term)))
+}
+
+function collectPlacePhrases(rows: Row[]): string[] {
+  const seen = new Set<string>()
+  for (const row of rows) {
+    const village = row.village as CsvRow
+    for (const raw of [village.name, village.commune, village.ward, village.district]) {
+      const norm = normalizeSearch(raw ?? '')
+      if (norm.length >= 2) seen.add(norm)
+      const stripped = norm.replace(PLACE_PREFIX_RE, '').trim()
+      if (stripped.length >= 2) seen.add(stripped)
+    }
+  }
+  return [...seen].sort((a, b) => b.split(' ').length - a.split(' ').length || b.length - a.length)
+}
+
+function splitSearchQuery(rawQuery: string, placePhrases: string[]): { locationTerms: QueryWord[][]; craftTokens: QueryWord[] } {
+  const remaining = queryWords(rawQuery)
+  const locationTerms: QueryWord[][] = []
+  for (const phrase of placePhrases) {
+    const phraseWords = normalizeSearch(phrase).split(' ').filter(Boolean)
+    let removed = true
+    while (removed) {
+      removed = false
+      for (let start = 0; start < remaining.length && !removed; start += 1) {
+        for (const prefix of PLACE_PREFIXES) {
+          const phraseStart = start + prefix.length
+          if (prefix.some((word, index) => remaining[start + index]?.folded !== word)) continue
+          const candidate = remaining.slice(phraseStart, phraseStart + phraseWords.length)
+          if (candidate.length !== phraseWords.length || candidate.some((word, index) => word.folded !== phraseWords[index])) continue
+          locationTerms.push(candidate)
+          remaining.splice(start, prefix.length + phraseWords.length)
+          removed = true
+          break
+        }
+      }
+    }
+  }
+  return { locationTerms, craftTokens: remaining }
+}
+
+function scoreRow(row: Row, parsed: { locationTerms: QueryWord[][]; craftTokens: QueryWord[] }): number {
+  const { locationTerms, craftTokens } = parsed
+  if (!locationTerms.length && !craftTokens.length) return 1
+
+  const village = row.village as CsvRow
+  const exp = row.experience as CsvRow
+  const primaryLoc = [village.name, village.commune, village.ward, village.district].filter(Boolean).join(' ')
+  const addressLoc = [exp.experience_location_address, row.version.location_address].filter(Boolean).join(' ')
+
+  let locPoints = 0
+  let locMatchedCount = 0
+  for (const term of locationTerms) {
+    if (hasQueryPhrase(primaryLoc, term)) {
+      locPoints += 25
+      locMatchedCount += 1
+    } else if (hasQueryPhrase(addressLoc, term)) {
+      locPoints += 10
+      locMatchedCount += 1
+    }
+  }
+  const hasLocationMatch = locationTerms.length > 0 && locMatchedCount > 0
+
+  let hasCraftMatch = false
+  let craftPoints = 0
+  let partialBonus = 0
+  if (craftTokens.length) {
+    const expName = exp.name ?? ''
+    const craftText = [
+      rowCraft(row.version.craft_type, row.village, row.version.craft_name),
+      craftLabel(row.version.craft_type ?? ''),
+      row.version.craft_name ?? '',
+      row.village.editorial_craft ?? '',
+    ].filter(Boolean).join(' ')
+    const inclusions = parseInclusions(exp.inclusions)
+    const detailText = [
+      exp.description,
+      exp.category,
+      exp.tags,
+      parseStringList(exp.suitable_for).join(' '),
+      parseHighlights(exp.highlights).map(item => `${item.title} ${item.sub}`).join(' '),
+      ...(inclusions ? [...inclusions.included, ...inclusions.per_guest] : []),
+      row.version.business_name,
+    ].filter(Boolean).join(' ')
+    // Single-word searches use the experience name/craft only; generic prose like "có hướng dẫn" is too noisy.
+    const searchableDetails = craftTokens.length > 1 ? detailText : ''
+    const searchable = [expName, craftText, searchableDetails].filter(Boolean).join(' ')
+
+    if (hasQueryPhrase(expName, craftTokens)) craftPoints += 40
+    if (hasQueryPhrase(craftText, craftTokens)) craftPoints += 30
+    if (craftTokens.length > 1 && hasQueryPhrase(detailText, craftTokens)) craftPoints += 15
+
+    const matchedTokens = craftTokens.filter(token => hasQueryToken(searchable, token))
+    const allTokensHit = craftTokens.length > 0 && matchedTokens.length === craftTokens.length
+    if (allTokensHit) {
+      craftPoints += 12
+      for (const token of craftTokens) {
+        if (hasQueryToken(expName, token)) craftPoints += 6
+        else if (hasQueryToken(craftText, token)) craftPoints += 4
+        else craftPoints += 2
+      }
+    } else if (matchedTokens.length > 0) {
+      partialBonus = matchedTokens.reduce((sum, token) => (
+        sum + (hasQueryToken(expName, token) ? 4 : hasQueryToken(craftText, token) ? 3 : 1)
+      ), 0)
+    }
+
+    hasCraftMatch = craftPoints > 0 || allTokensHit
+  }
+
+  if (locationTerms.length > 0 && craftTokens.length > 0) {
+    if (hasLocationMatch && hasCraftMatch) return 1000 + locPoints + craftPoints
+    if (hasLocationMatch || hasCraftMatch) return 100 + locPoints + craftPoints + partialBonus
+    return 0
+  }
+  if (locationTerms.length > 0) return hasLocationMatch ? 100 + locPoints : 0
+  return hasCraftMatch ? 100 + craftPoints : 0
 }
 
 export interface Facet { value: string; label: string; n: number }
@@ -124,8 +255,9 @@ export interface SearchResult {
 
 export function searchExperiences(seed: ExploreSeed, query: SearchQuery, viewer: Viewer, _ranked = true): SearchResult {
   const isAgency = viewer.kind === 'agency'
-  const folded = foldText(query.q)
-  const base = listableRows(seed).map(row => ({ row, score: matches(row, folded) })).filter(item => item.score > 0)
+  const listable = listableRows(seed)
+  const parsedQuery = splitSearchQuery(query.q, collectPlacePhrases(listable))
+  const base = listable.map(row => ({ row, score: scoreRow(row, parsedQuery) })).filter(item => item.score > 0)
   const free = new Map<string, boolean>()
   const isFree = (row: Row) => {
     if (!query.date) return true

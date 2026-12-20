@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { filterDashboardMetrics } from '@/lib/adm/metrics-service'
 import { adminSessionFromRequest } from '@/lib/adm/admin-session'
 import { TimePreset, CollaborationSortBy } from '@/lib/adm/types'
-import { internalErrorBody } from '@/lib/log/route-error'
+import { internalErrorBody, INTERNAL_ERROR_MESSAGE } from '@/lib/log/route-error'
 
 const getSessionFromRequest = adminSessionFromRequest
 
@@ -52,10 +52,12 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(data, { status: 200 })
   } catch (err: any) {
-    const message = err?.message || 'Internal Server Error'
+    // Scope refusals from scope-guard carry "Forbidden" and stay a 403 with their own message; anything else is a 500 that
+    // shows only the generic sentence (the raw message stays in the log, M5).
+    const message = typeof err?.message === 'string' ? err.message : ''
     if (message.includes('Forbidden')) {
       return NextResponse.json({ error: message }, { status: 403 })
     }
-    return NextResponse.json(internalErrorBody(err, { route: '/api/adm/dashboard', op: 'load dashboard' }, { error: message }), { status: 500 })
+    return NextResponse.json(internalErrorBody(err, { route: '/api/adm/dashboard', op: 'load dashboard' }, { error: INTERNAL_ERROR_MESSAGE }), { status: 500 })
   }
 }

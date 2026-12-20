@@ -25,10 +25,10 @@ The controls and decisions below define the current screen specification.
 | # | Element | Type | Content / data source | Required | Validation |
 |---|---|---|---|---|---|
 | 1 | AI Tour Matching | Heading | AI Tour Matching | No | Static screen title |
-| 2 | Tour-requirement conversation and composer | Read-only panel | F-MATCH-01, F-MATCH-02, F-MATCH-03, F-MATCH-04, F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-11, F-MATCH-12, F-MATCH-13, F-MATCH-14, F-MATCH-15, F-MATCH-16 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 3 | Clarification question | Read-only panel | F-MATCH-01, F-MATCH-02, F-MATCH-03, F-MATCH-04, F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-11, F-MATCH-12, F-MATCH-13, F-MATCH-14, F-MATCH-15, F-MATCH-16 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 4 | Top matches and additional suggestions | Read-only panel | F-MATCH-01, F-MATCH-02, F-MATCH-03, F-MATCH-04, F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-11, F-MATCH-12, F-MATCH-13, F-MATCH-14, F-MATCH-15, F-MATCH-16 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 5 | No-match / Temporary AI Failure and Retry | Read-only panel | F-MATCH-01, F-MATCH-02, F-MATCH-03, F-MATCH-04, F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-11, F-MATCH-12, F-MATCH-13, F-MATCH-14, F-MATCH-15, F-MATCH-16 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 2 | Tour-requirement conversation and composer | Read-only panel | F-MATCH-01, F-MATCH-02, F-MATCH-03, F-MATCH-04, F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-11, F-MATCH-12, F-MATCH-14, F-MATCH-15, F-MATCH-16 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 3 | Clarification question | Read-only panel | F-MATCH-01, F-MATCH-02, F-MATCH-03, F-MATCH-04, F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-11, F-MATCH-12, F-MATCH-14, F-MATCH-15, F-MATCH-16 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 4 | Top matches and additional suggestions | Read-only panel | F-MATCH-01, F-MATCH-02, F-MATCH-03, F-MATCH-04, F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-11, F-MATCH-12, F-MATCH-14, F-MATCH-15, F-MATCH-16 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 5 | No-match / Temporary AI Failure and Retry | Read-only panel | F-MATCH-01, F-MATCH-02, F-MATCH-03, F-MATCH-04, F-MATCH-05, F-MATCH-06, F-MATCH-07, F-MATCH-08, F-MATCH-09, F-MATCH-10, F-MATCH-11, F-MATCH-12, F-MATCH-14, F-MATCH-15, F-MATCH-16 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 6 | Send requirements / clarification | Button / navigation | Analyze→clarify loop→build profile→retrieve→filter→rank | No | Enabled only when the linked permission/validation guard succeeds |
 | 7 | View Experience | Button / navigation | Matched candidate | No | Enabled only when the linked permission/validation guard succeeds |
 | 8 | Chat / Request Quote | Button / navigation | Retain Experience context; no separate quote form | No | Enabled only when the linked permission/validation guard succeeds |
@@ -51,7 +51,7 @@ The controls and decisions below define the current screen specification.
 | 2 | View Experience | Select | Matched candidate | DSC033 |
 | 3 | Chat / Request Quote | Select | Retain Experience context; no separate quote form | COM048 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 
@@ -78,7 +78,6 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | AIT | FR-010 | F-MATCH-10 | Save Agency Preference Profile |
 | AIT | FR-011 | F-MATCH-11 | Initiate Quote Request / Chat |
 | AIT | FR-012 | F-MATCH-12 | Display Fallback Options |
-| AIT | FR-013 | F-MATCH-13 | Supporting background process — no direct UI control |
 | AIT | FR-014 | F-MATCH-14 | Supporting background process — no direct UI control |
 | AIT | FR-015 | F-MATCH-15 | Supporting background process — no direct UI control |
 | AIT | FR-016 | F-MATCH-16 | Supporting background process — no direct UI control |

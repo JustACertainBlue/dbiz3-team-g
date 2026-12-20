@@ -14,7 +14,7 @@ by different module authors into one canonical set; it does not re-examine the b
 
 ```
 INPUT MAP
-  FUNCTIONS = Function List, 92 stable IDs (docs/spec/docs/function-list.md)
+  FUNCTIONS = Function List, 86 stable IDs (docs/spec/docs/function-list.md)
   FIELDS    = Function List Input/Output columns + §5.1 IO tables of the 7 module specs
   ENTITIES  = §6 "Key entities" of AUT, PRF, AIT, EXP, BKG, IAC, ADM
   RULES     = module §5.2 BR tables + docs/spec/docs/consistency-contract.md
@@ -55,7 +55,7 @@ with a design guess.
 | Provider Operating Hours | Recurring weekly local windows that feed availability calculation. | THING | PRF | working hours, opening hours | F-PROFILE-04; F-SCHED-09 |
 | Experience | Provider-owned experience with pricing, capacity, location and booking policy. | THING | PRF | activity, offering | F-PROFILE-06 |
 | Profile/Experience Media | Media reference plus category and its single owner (Agency / Provider / Experience). | THING | PRF | image, photo, gallery item | F-PROFILE-02/04/06 |
-| AI Description Draft | Generated description proposal for a Provider or Experience, never auto-published. | EVENT | PRF | AI refine draft | F-PROFILE-07 |
+| AI Description Draft | Generated description proposal for a Provider or Experience, never auto-published. | EVENT | PRF | AI refine draft | Table kept in the schema; no screen uses it |
 | Matching Session | Agency AI-matching conversation and context. | EVENT | AIT | matching conversation | F-MATCH-01/02/09 |
 | Matching Message | One user/assistant utterance inside a matching session. | EVENT | AIT | chat turn (matching) | F-MATCH-02/09 |
 | Tour Preference Profile | Extracted constraints and weights for one matching session. | THING | AIT | requirement profile | F-MATCH-03/04/09 |

@@ -1,3 +1,5 @@
+import { parseBookingRequest } from '@/lib/booking/request-card'
+
 // Pure helpers of the message thread (H6a, design 07/12 screen 04 "Tin nhắn"): attachment size and kind, and who gets a name label.
 
 /** "86 KB", "240 KB", "1,3 MB": KB without decimals, MB with one decimal and a decimal comma (Vietnamese). */
@@ -23,39 +25,47 @@ export function attachmentTone(label: string): 'pdf' | 'doc' | 'xls' | 'other' {
   return 'other'
 }
 
+type RunItem = { message_id: string; sender_user_id: string; message_kind: string; text: string | null }
+
 /**
- * Ids of the messages that show the other side's initials on their left: the last message of each run of the same
- * counterpart (same run rule as senderLabelIds). Own and system messages never show it.
+ * A message the thread draws as a chat bubble: a User Text, an Attachment, or a Quote Request whose text is not a booking-request
+ * card (the page draws that one as a normal bubble too, so name, avatar and runs must treat it like any other bubble).
+ * A real request card and a Booking Update pill are not bubbles.
  */
-export function avatarIds(
-  items: readonly { message_id: string; sender_name: string; message_kind: string }[],
-  participantName: string,
-): Set<string> {
+export function isTextBubble(item: { message_kind: string; text: string | null }): boolean {
+  if (item.message_kind === 'User Text' || item.message_kind === 'Attachment') return true
+  return item.message_kind === 'Quote Request' && parseBookingRequest(item.text) === null
+}
+
+/** A bubble of the counterpart: not the viewer's own and not a system message (no sender_user_id). */
+const fromCounterpart = (item: RunItem, viewerUserId: string | null): boolean =>
+  isTextBubble(item) && Boolean(item.sender_user_id) && item.sender_user_id !== viewerUserId
+
+/**
+ * Ids of the messages that show the other side's initials on their left: the last bubble of each run of the same
+ * counterpart sender (a run never crosses a day: the caller passes one day). Own and system messages never show it.
+ */
+export function avatarIds(items: readonly RunItem[], viewerUserId: string | null): Set<string> {
   const shown = new Set<string>()
   items.forEach((item, index) => {
-    const text = (entry: { message_kind: string }) => entry.message_kind === 'User Text' || entry.message_kind === 'Attachment'
-    if (!text(item) || item.sender_name !== participantName) return
+    if (!fromCounterpart(item, viewerUserId)) return
     const next = items[index + 1]
-    if (!(next && text(next) && next.sender_name === item.sender_name)) shown.add(item.message_id)
+    if (!(next && fromCounterpart(next, viewerUserId) && next.sender_user_id === item.sender_user_id)) shown.add(item.message_id)
   })
   return shown
 }
 
 /**
- * Ids of the messages that show the sender's name above the bubble: the first message of each run of the same
- * counterpart (the name is the participant's own name). Own messages and system messages never show it, and a
- * message of another kind (Quote Request card) ends the run.
+ * Ids of the messages that show the sender's name above the bubble: the first bubble of each run of the same
+ * counterpart sender (one day). Own and system messages never show it, and a real request card ends the run.
  */
-export function senderLabelIds(
-  items: readonly { message_id: string; sender_name: string; message_kind: string }[],
-  participantName: string,
-): Set<string> {
+export function senderLabelIds(items: readonly RunItem[], viewerUserId: string | null): Set<string> {
   const shown = new Set<string>()
-  let previous: { sender_name: string; message_kind: string } | undefined
+  let previous: RunItem | undefined
   for (const item of items) {
-    const text = item.message_kind === 'User Text' || item.message_kind === 'Attachment'
-    if (text && item.sender_name === participantName && !(previous && previous.sender_name === item.sender_name)) shown.add(item.message_id)
-    previous = text ? item : undefined
+    const counterpart = fromCounterpart(item, viewerUserId)
+    if (counterpart && !(previous && previous.sender_user_id === item.sender_user_id)) shown.add(item.message_id)
+    previous = counterpart ? item : undefined
   }
   return shown
 }

@@ -1,0 +1,23 @@
+{
+ "_note": "Texts of the team mockup v3 screen 22 that tests/unit/ai-matching-mockup22.test.ts needs, copied from hab-mockup-v3/source/GhepTourAI.dc.html (mockup v3 bản 19/11/2026; file sha256 7cff2bd8…, read 2026-12-13, H22). Only these strings, not the drawing.",
+ "source": "hab-mockup-v3/source/GhepTourAI.dc.html",
+ "texts": [
+  "Cuộc ghép tour mới",
+  "Gần đây",
+  "đoàn tiếp theo cần gì?",
+  "25 học sinh, muốn tự làm sản phẩm",
+  "Khách Hàn Quốc 15 người",
+  "Team building 30 người",
+  "Tour nửa ngày, dưới 200.000 ₫/khách",
+  "AI đã hiểu:",
+  "Cuộc trò chuyện với AI",
+  "Xem lịch trống",
+  "Tin nhắn cho Ghép tour AI",
+  "Hỏi thêm hoặc sửa yêu cầu…",
+  "Gửi",
+  "AI có thể gợi ý chưa đúng. Kiểm tra lịch và giá ở trang trải nghiệm trước khi gửi yêu cầu."
+ ],
+ "v2_deviations": {
+  "Xin báo giá": "Not in mockup v3: screen 22 uses the v2 interface (docs/build/ui-v3-spec-deviations.md, 'Màn 22 dùng giao diện v2', row V2-6: buttons Chat, Xem lịch trống, Xin báo giá)"
+ }
+}

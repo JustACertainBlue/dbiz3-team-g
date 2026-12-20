@@ -46,14 +46,14 @@ export async function getProviderSchedule(
   const calendar_blocks = view === 'owner'
     ? (await calculateAvailability(providerId, range, now)).availability_calendar
     : buildCalendarBlocks(
-        (await repository.all('provider_operating_hours')).filter(row => row.provider_id === providerId),
-        (await repository.all('bookings')).filter(row => row.provider_id === providerId),
+        await repository.where('provider_operating_hours', { provider_id: providerId }),
+        await repository.where('bookings', { provider_id: providerId }), // egress round 4: was the whole table
         range.date_from, range.date_to, 'public',
       ).map(({ start_at, end_at, status }) => ({ start_at, end_at, status }))
 
   // #78: the seven ISO weekdays, each with its windows.
   const operating_hours: OperatingHours = Object.fromEntries(['1', '2', '3', '4', '5', '6', '7'].map(day => [day, []]))
-  for (const row of (await repository.all('provider_operating_hours')).filter(item => item.provider_id === providerId)) {
+  for (const row of await repository.where('provider_operating_hours', { provider_id: providerId })) {
     operating_hours[String(Number(row.weekday))]?.push({ local_start: row.local_start, local_end: row.local_end })
   }
   return { calendar_blocks, operating_hours }

@@ -4,7 +4,9 @@ import { cookies } from 'next/headers';
 import { eligibleRows, resolveViewer } from '../../lib/explore/catalog';
 import { demoRuntime } from '../../lib/explore/demo-runtime';
 import { loadExploreRuntime } from '../../lib/explore/seed-repository';
-import { applyQuickFilter, cardView, holdBanner, listableRows, preferenceKeys, QUICK_FILTERS, villageTiles } from '../../lib/explore/v3-home';
+import { personalScore } from '../../lib/explore/learning';
+import { agencyWeights, applyQuickFilter, rankableRow, cardView, discoveryRow, discoveryWhy, holdBanner, listableRows, preferenceKeys, QUICK_FILTERS, villageTiles } from '../../lib/explore/v3-home';
+import { hanoiDate } from '../../lib/time/hanoi-time';
 import ExploreTracker from './ExploreTracker';
 import { currentServerSession } from '../../lib/auth/server-session';
 import AppFooter from '../components/footer/AppFooter';
@@ -27,14 +29,14 @@ type Params = { loc?: string };
 // from docs/spec are listed in docs/build/ui-v3-spec-deviations.md). Four cards (Agency: personal ranking order),
 // quick filters by duration and capacity, villages with an image, the hold banner for an Agency On hold booking.
 export default async function ExplorePage({ searchParams }: { searchParams: Params }) {
-  const seed = (await loadExploreRuntime({ sessions: true }));
-  const session = (await currentServerSession());
+  // H24: catalog and session are independent; read them in parallel (one round trip less to wait for).
+  const [seed, session] = await Promise.all([loadExploreRuntime({ exploreSession: cookies().get('explore_session')?.value, ranking: true }), currentServerSession()]);
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true);
   const isAgency = viewer.kind === 'agency';
   const agencyId = viewer.kind === 'agency' ? viewer.agencyId : null;
   const engine = await demoRuntime(seed);
   const tracked = await engine.sessionFor(cookies().get('explore_session')?.value ?? '');
-  const rankOrder = tracked && tracked.agency_id === agencyId ? (await engine.resultsFor(tracked.session_id)).map(row => row.experience_id) : undefined;
+  const rankOrder = tracked && tracked.agency_id === agencyId ? (await engine.currentResultsFor(tracked.session_id)).map(row => row.experience_id) : undefined;
 
   const quick = QUICK_FILTERS.some(item => item.key === searchParams.loc) ? searchParams.loc : undefined;
   let rows = applyQuickFilter(listableRows(seed), quick);
@@ -42,9 +44,16 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
     const positions = new Map(rankOrder.map((id, index) => [id, index]));
     rows = [...rows].sort((a, b) => (positions.get(a.experience.experience_id) ?? Number.MAX_SAFE_INTEGER) - (positions.get(b.experience.experience_id) ?? Number.MAX_SAFE_INTEGER));
   }
+  const weights = agencyWeights(seed, agencyId);
+  // No tracked Explore session yet: the agency's own weights still order the list (learning loop).
+  if (!rankOrder && agencyId) rows = [...rows].sort((a, b) => personalScore(rankableRow(b), weights) - personalScore(rankableRow(a), weights));
   const keys = preferenceKeys(seed, agencyId);
-  const cards = rows.slice(0, 4).map(row => cardView(seed, row, keys));
-  const tiles = villageTiles(seed);
+  // Learning loop: 3 cards the agency's preferences rank first, then one "khám phá mới" card (discoveryRow), if any.
+  const discovery = agencyId ? discoveryRow(rows, rows.slice(0, 3), weights, agencyId, hanoiDate(new Date())) : null;
+  const cards = discovery
+    ? [...rows.slice(0, 3).map(row => cardView(seed, row, keys)), { ...cardView(seed, discovery, keys), why: discoveryWhy(discovery) }]
+    : rows.slice(0, 4).map(row => cardView(seed, row, keys));
+  const tiles = villageTiles(seed, weights);
   const agency = agencyId ? seed.agency_profiles.find(row => row.agency_id === agencyId) : undefined;
   const person = session.userId ? seed.user_accounts.find(row => row.user_id === session.userId)?.full_name : '';
   const banner = agencyId ? holdBanner(seed, agencyId, new Date()) : null;
@@ -57,6 +66,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
   const allExperiences = <Link href="/explore/search" className="v3-more">Xem tất cả trải nghiệm ›</Link>;
   const allVillages = <Link href="/villages" className="v3-more">Xem tất cả làng nghề ›</Link>;
 
+  // H24: the hero is the LCP image of /explore: eager + fetchpriority high (@types/react 18 lacks the prop; Next's React reads it, as in CoverImage).
   return <div className="v3x">
     <section className="v3x-hero" aria-label="Giới thiệu">
       <img
@@ -67,12 +77,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
         height={682}
         loading="eager"
         decoding="async"
+        {...{ fetchPriority: 'high' }}
       />
       <div className="v3x-hero__shade" aria-hidden="true" />
       <div className="v3x-hero__in">
         {isAgency && person && <p className="v3x-hero__eb">Chào {person},</p>}
         {isAgency
-          ? <h1 className="v3x-hero__h">Đoàn tiếp theo của bạn<br />muốn làm nghề gì?</h1>
+          ? <h1 className="v3x-hero__h">Bạn muốn khám phá<br />làng nghề nào?</h1>
           : <h1 className="v3x-hero__h">Tự tay làm nghề<br />cùng nghệ nhân làng</h1>}
         <p className="v3x-hero__sub">{isAgency ? 'Tìm theo nghề, ngày đi và số khách. Giá từng trải nghiệm hiện ngay trên kết quả.' : 'Gốm, lụa, nón lá, mây tre… cho đoàn khách của bạn, đặt thẳng với xưởng.'}</p>
         <Link className="v3x-hero__btn" href="/villages">Khám phá làng nghề</Link>

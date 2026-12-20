@@ -8,9 +8,10 @@ export interface CandidateExperience extends Experience {
 }
 
 export async function retrieveCandidates(
-  profile?: TourPreferenceProfile | any
+  profile?: TourPreferenceProfile | any,
+  suppliedExperiences?: Experience[],
 ): Promise<CandidateExperience[]> {
-  const experiences = await loadExperiences()
+  const experiences = suppliedExperiences ?? await loadExperiences()
 
   const candidates: CandidateExperience[] = experiences
     .filter(exp => exp.provider_verification_status === 'Approved' && exp.has_published_profile_version)

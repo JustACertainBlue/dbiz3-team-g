@@ -84,6 +84,15 @@ describe('plan', () => {
     expect(work.updates.find(u => u.table === 'villages')!.set).toMatchObject({ distance_km: 13.2, highlights: '[{"title":"Làng gốm","sub":"x"}]', tour_suggestion: 'Hợp cho tour nửa ngày.' })
     expect(work.slots[E]).toEqual([{ label: 'Ca sáng', start_time: '08:30', end_time: '09:30', weekdays: [1, 2, 3] }])
   })
+  it('H22: a slot starting 11:00–13:59 with the old automatic label ("Ca sáng" < 12:00, "Ca chiều" from 12:00) is planned as "Ca trưa"; other labels stay', () => {
+    const slot = (label: string, start: string, end: string) => ({ label, start, end, weekdays: [1] })
+    const slots = [slot('Ca sáng', '10:00', '10:59'), slot('Ca sáng', '11:00', '11:30'), slot('Ca đặc biệt', '11:40', '11:50'), slot('Ca chiều', '12:00', '12:20'),
+      slot('Ca sáng', '12:25', '12:40'), slot('Ca chiều', '13:59', '14:20'), slot('Ca chiều', '14:30', '15:30')]
+    const work = plan(readDraft(draftDir({ slots: JSON.stringify(slots) })))
+    expect(work.slots[E].map(row => [row.start_time, row.label])).toEqual([
+      ['10:00', 'Ca sáng'], ['11:00', 'Ca trưa'], ['11:40', 'Ca đặc biệt'], ['12:00', 'Ca trưa'], ['12:25', 'Ca sáng'], ['13:59', 'Ca trưa'], ['14:30', 'Ca chiều'],
+    ])
+  })
   it('keeps the old name and description when the draft leaves them empty', () => {
     const set = plan(readDraft(draftDir({ new_name: '', new_description: '' }))).updates[0].set
     expect(set).not.toHaveProperty('name')

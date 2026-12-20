@@ -11,11 +11,14 @@ body { background: var(--c-white); color: var(--c-text); }
   position: relative; z-index: 1000; min-height: var(--nav-h); padding: 10px var(--gx); display: flex; align-items: center; gap: 8px;
   color: var(--c-white); font-family: var(--font-body);
 }
+.hab-nav--sticky { position: sticky; top: 0; z-index: 1100; transition: transform 180ms ease; }
 .hab-nav--green { background: var(--c-primary-dark); }
 .hab-nav--admin { background: var(--c-admin-nav); }
 .hab-nav--agency { position: sticky; top: 0; transition: transform 180ms ease; }
-.hab-nav--agency:focus-within { transform: translateY(0); }
+.hab-nav--sticky:focus-within, .hab-nav--agency:focus-within { transform: translateY(0); }
 .hab-nav--hidden { transform: translateY(-100%); }
+/* H19 (design 10): the messages screen of the Tour Agency and the Local Provider; every other screen keeps the framed bar. */
+.hab-nav--full { padding: 0 24px 0 16px; }
 .hab-nav__brand { margin-right: 12px; color: var(--c-white); text-decoration: none; font: 800 21px/1.2 var(--font-body); white-space: nowrap; }
 .hab-nav__brand--guest { font-size: 18px; font-weight: 700; }
 .hab-nav__items { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -47,6 +50,25 @@ body { background: var(--c-white); color: var(--c-text); }
   box-shadow: 0 0 0 2px var(--c-primary-dark);
 }
 .hab-nav :is(a, button):focus-visible { outline: 3px solid var(--color-brand-300); outline-offset: 2px; }
+
+.hab-date-input { position: relative; display: flex; width: 100%; min-width: 0; min-height: 44px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; border: 1px solid var(--c-input-border); border-radius: 6px; background: var(--c-white); box-sizing: border-box; }
+.v3-seg .hab-date-input { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.hab-date-input__display { display: inline-flex; flex: none; align-items: center; justify-content: flex-start; flex-wrap: nowrap; gap: .9px; width: max-content; min-width: max-content; box-sizing: border-box; padding: 0 !important; white-space: nowrap; }
+.hab-date-input .hab-date-input__segment { flex: none; width: 2.5ch; min-width: 2.5ch; max-width: 2.5ch; min-height: 26px; margin: 0; padding: 0 !important; border: 0 !important; outline: 0; background: transparent; color: var(--c-text); font: 500 18px/26px var(--font-body); letter-spacing: normal; text-align: center; appearance: none; -webkit-appearance: none; }
+.hab-date-input .hab-date-input__segment[data-date-part="month"] { width: 3ch; min-width: 3ch; max-width: 3ch; }
+.hab-date-input .hab-date-input__segment[data-date-part="year"] { width: 4.4ch; min-width: 4.4ch; max-width: 4.4ch; }
+.hab-date-input .hab-date-input__segment::placeholder { color: var(--c-text-3); opacity: 1; }
+.hab-date-input__separator { flex: none; margin: 0; padding: 0; color: var(--c-text); font: 500 18px/26px var(--font-body); white-space: nowrap; }
+.hab-date-input__display:has([data-date-part="month"]:placeholder-shown) .hab-date-input__separator:first-of-type { margin-right: 2.7px; }
+.hab-date-input__display:has([data-date-part="month"]:placeholder-shown) .hab-date-input__separator:last-of-type { margin-left: 2.7px; }
+.hab-date-input__display:has([data-date-part="month"]:not(:placeholder-shown)) .hab-date-input__separator:first-of-type { margin-right: -1.8px; }
+.hab-date-input__display:has([data-date-part="month"]:not(:placeholder-shown)) .hab-date-input__separator:last-of-type { margin-left: -1.8px; }
+.hab-date-input__display:has([data-date-part="year"]:placeholder-shown) .hab-date-input__separator:last-of-type { margin-right: -.7px; }
+.hab-date-input__display:has([data-date-part="year"]:not(:placeholder-shown)) .hab-date-input__separator:last-of-type { margin-right: 1.2px; }
+.hab-date-input__native { position: absolute; z-index: -1; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; }
+.hab-date-input__button { position: static; flex: none; width: 36px; height: 36px; margin-left: auto; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-2); cursor: pointer; }
+.hab-date-input__button:hover { background: var(--c-border-soft); }
+.hab-date-input__button:disabled { cursor: not-allowed; opacity: .5; }
 
 /* ---- Account chip and menu (png/20) ---- */
 .hab-nav--simple { justify-content: space-between; }
@@ -131,4 +153,20 @@ body { background: var(--c-white); color: var(--c-text); }
 
 @media (prefers-reduced-motion: reduce) {
   .hab-nav, .hab-nav *, .hab-menu * { transition: none !important; }
+}
+/* H19: the chat cards lead to these two; keep them clear of the sticky bar. */
+#hoan-tat-thanh-toan, #da-nhan-tien { scroll-margin-top: calc(var(--nav-h) + 16px); }
+
+/* H24: thin progress bar under the nav while a client navigation loads (components/NavProgress.tsx); replaces the
+ * full-page skeletons. Under the nav when it is shown, at the very top when the nav is hidden or absent. */
+.hab-progress { position: fixed; z-index: 1150; top: var(--nav-h); left: 0; right: 0; height: 3px; pointer-events: none; opacity: 0; transition: opacity 200ms ease; }
+body:has(.hab-nav--hidden) .hab-progress, body:not(:has(.hab-nav)) .hab-progress { top: 0; }
+.hab-progress__bar { display: block; height: 100%; width: 0; background: var(--c-accent); transform-origin: left; }
+.hab-progress--loading { opacity: 1; }
+.hab-progress--loading .hab-progress__bar { width: 85%; transition: width 8s cubic-bezier(.08, .7, .2, 1); }
+.hab-progress--done { opacity: 0; transition: opacity 250ms ease 100ms; }
+.hab-progress--done .hab-progress__bar { width: 100%; transition: width 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .hab-progress--loading .hab-progress__bar { width: 100%; transition: none; opacity: .7; }
+  .hab-progress--done .hab-progress__bar { transition: none; }
 }

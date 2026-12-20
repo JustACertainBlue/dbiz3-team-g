@@ -26,16 +26,14 @@ The controls and decisions below define the current screen specification.
 |---|---|---|---|---|---|
 | 1 | Edit Booking Detail | Heading | Edit Booking Detail | No | Static screen title |
 | 2 | Booking id | System context (not editable) | `booking_id` — F-SCHED-04 | Yes | booking_id (ID; Required) |
-| 3 | Start at | Input | `start_at` — F-SCHED-04 | No | start_at (DateTime; Optional — changing date/time does NOT reset hold_expires_at; an On hold Booking retains its original 72-hour expiry) |
-| 4 | Duration | Input | `duration` — F-SCHED-04 | No | duration (see F-PROFILE-06; Optional) |
+| 3 | Start at | Input | `start_at` — F-SCHED-04 | No | start_at (DateTime; Optional — changing date/time never restarts the 72 hours; moving to an earlier start_at shortens hold_expires_at to start_at − 24h when that is earlier) |
+| 4 | Slot (sets the duration) | Select | `duration` — F-SCHED-04 | No | duration (see F-PROFILE-06; Optional) |
 | 5 | Group size | Input | `group_size` — F-SCHED-04 | No | group_size (Integer > 0; Optional) |
-| 6 | Agreed price | Input | `agreed_price` — F-SCHED-04 | No | agreed_price (Decimal; Optional) |
+| 6 | Price per guest and discount % | Input | `price_per_guest`, `discount_percent` — F-SCHED-04 | No | Same rules as BKG134; the server calculates the total |
 | 7 | Booking conditions | Structured input | `booking_conditions` — F-SCHED-04 | No | booking_conditions (Object; Optional) (at least one field must be provided) |
-| 8 | Target status | Select | `target_status` — F-SCHED-05 | Yes | target_status (Enum[Booked, Cancelled]; Required) |
-| 9 | Cancellation reason | Input | `cancellation_reason` — F-SCHED-05 | Conditional | cancellation_reason (Text; Required when target_status = Cancelled; otherwise omitted) |
-| 10 | Current booking and original hold expiry | Read-only panel | F-SCHED-04, F-SCHED-05 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 11 | Save | Button / navigation | Update fields or transition to Booked/Cancelled; Completed is not a dropdown option | No | Enabled only when the linked permission/validation guard succeeds |
-| 12 | Discard | Button / navigation | No mutation | No | Enabled only when the linked permission/validation guard succeeds |
+| 8 | Current booking and hold expiry | Read-only panel | F-SCHED-04 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 9 | Save | Button / navigation | Update fields; disabled until a value differs | No | Enabled only when the linked permission/validation guard succeeds |
+| 10 | Discard | Button / navigation | No mutation | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States
 
@@ -51,10 +49,10 @@ The controls and decisions below define the current screen specification.
 
 | # | Element | User action | System response | Goes to screen |
 |---|---|---|---|---|
-| 1 | Save | Select | Update fields or transition to Booked/Cancelled; Completed is not a dropdown option | BKG135 |
+| 1 | Save | Select | Update fields; disabled until a value differs | BKG135 |
 | 2 | Discard | Select | No mutation | BKG135 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 
@@ -62,14 +60,13 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | Completed is not a target_status option; completion uses F-SCHED-06. Date/time edits do not reset hold_expires_at. Organization ownership governs permission; no undefined Director/creator-only hierarchy. | Function List and shared consistency contract |
+| SR-003 | Only an On hold Booking can be edited; any other status returns to BKG135. Status changes happen on BKG135. Date/time edits never restart the 72 hours; an earlier start can shorten hold_expires_at (spec-BKG BR-004). Organization ownership governs permission; no undefined Director/creator-only hierarchy. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 
 | Module | FR ID | Function ID | Screen responsibility |
 |---|---|---|---|
 | BKG | FR-004 | F-SCHED-04 | Update Booking Details |
-| BKG | FR-005 | F-SCHED-05 | Confirm/Manage Booking Status |
 
 ## 8. Responsive and accessibility notes
 

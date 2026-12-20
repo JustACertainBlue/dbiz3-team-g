@@ -58,7 +58,8 @@ describe('PRF BR-017 | major Agency changes wait for HDT review', () => {
   })
 })
 
-describe('PRF BR-014 | Experience fields locked by real active Bookings', () => {
+// H17 (decision of Khánh Linh 09/12, deviation row 52): BR-014 no longer locks these fields; each Booking keeps its own terms.
+describe('PRF BR-014 (H17) | Experience fields are editable although real active Bookings exist', () => {
   beforeEach(() => demoRepository().reset())
   const BOOKED_EXPERIENCE = 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69'
   const COMPLETED_ONLY_EXPERIENCE = 'b70bd0fa' // Chuông "Làm nón lá": only a Completed seed Booking
@@ -66,10 +67,9 @@ describe('PRF BR-014 | Experience fields locked by real active Bookings', () => 
   const experience = (id: string) => demoRepository().find('experiences', row => row.experience_id.startsWith(id))!
 
   for (const [field, value] of [['price_per_person', 99000], ['max_participants', 3], ['duration_minutes', 30], ['experience_location_address', 'Địa chỉ khác']] as const) {
-    it(`refuses a ${field} change while Booked Bookings exist and changes nothing`, async () => {
-      const before = experience(BOOKED_EXPERIENCE)
-      await expect(updateExperience(BOOKED_EXPERIENCE, batTrang, { [field]: value })).rejects.toMatchObject({ statusCode: 409 })
-      expect(experience(BOOKED_EXPERIENCE)).toEqual(before)
+    it(`accepts a ${field} change while Booked Bookings exist`, async () => {
+      await expect(updateExperience(BOOKED_EXPERIENCE, batTrang, { [field]: value })).resolves.toMatchObject({ updated: true })
+      expect(experience(BOOKED_EXPERIENCE)[field]).toBe(String(value))
     })
   }
 

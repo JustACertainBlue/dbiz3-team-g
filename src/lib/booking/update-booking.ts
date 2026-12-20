@@ -11,7 +11,10 @@ import { BookingError, invalid, isPositiveInteger, validateConditions } from './
 import { expireDueHoldsLocked } from './expire-holds'
 import { fitsOperatingHours } from './operating-hours'
 import { assertSlotAndCapacity } from './slot-rules'
+import { bookingEventOperations, bookingEventMessageId, timeValue } from './booking-events'
+import type { BookingEventChange } from './booking-event-card'
 import { withBookingLocks } from './write-lock'
+import { MOVE_TOO_CLOSE_TO_HOLD, holdAfterMove } from '../provider/hold-hours'
 
 // F-SCHED-04 Update Booking details (spec-BKG US-5). Contract: specs/011-bkg-manage/contracts/manage-booking-api.md
 
@@ -78,7 +81,10 @@ export async function updateBooking(
     const computed = parsePriceFields(input, groupSize)
     if (computed && 'error' in computed) invalid(computed.error)
     const price = computed ? computed.total : 'agreed_price' in input ? (input.agreed_price as number) : Number(booking.agreed_price_total)
-    const currentConditions = JSON.parse(booking.conditions_snapshot) as { notice_period_hours: number; cancellation_policy: Record<string, unknown> }
+    // H17: the snapshot also holds the Booking's own price, discounts and address (booking-terms.ts); only the two condition
+    // keys are compared and replaced here, every other key is written back unchanged.
+    const storedSnapshot = JSON.parse(booking.conditions_snapshot) as Record<string, unknown>
+    const currentConditions = { notice_period_hours: storedSnapshot.notice_period_hours, cancellation_policy: storedSnapshot.cancellation_policy } as { notice_period_hours: number; cancellation_policy: Record<string, unknown> }
     const conditions = 'booking_conditions' in input
       ? (() => {
           const value = validateConditions(input.booking_conditions)
@@ -87,7 +93,9 @@ export async function updateBooking(
       : currentConditions
 
     const experience = (await repository.where('experiences', { experience_id: booking.experience_id }))[0]
-    if (experience && groupSize > Number(experience.max_participants)) invalid('group_size exceeds max_participants') // #7
+    // #7, H17: only a changed group size is checked against max_participants; a Booking made before the workshop lowered the
+    // maximum keeps its group and stays editable.
+    if (experience && groupSize !== Number(booking.group_size) && groupSize > Number(experience.max_participants)) invalid('group_size exceeds max_participants')
 
     const changes: Changes = {}
     if (start !== Date.parse(booking.start_at)) changes.start_at = { before: booking.start_at, after: hanoiTimestamp(start) }
@@ -108,6 +116,14 @@ export async function updateBooking(
     const startAt = hanoiTimestamp(start)
     const endAt = hanoiTimestamp(start + duration * 60_000) // BR-020
     const timeChanged = 'start_at' in changes || 'duration' in changes
+    // H27: a new start keeps the hold at most until 24 h before it (never longer); refused when that moment has passed.
+    let holdExpiresAt = booking.hold_expires_at
+    if ('start_at' in changes) {
+      const moved = holdAfterMove(Date.parse(booking.hold_expires_at), start, now)
+      if (moved === null) throw new BookingError('SLOT_UNAVAILABLE', MOVE_TOO_CLOSE_TO_HOLD)
+      if (moved < Date.parse(booking.hold_expires_at)) holdExpiresAt = hanoiTimestamp(moved)
+    }
+    const holdCut = holdExpiresAt !== booking.hold_expires_at
     if (timeChanged) {
       // #47: the whole new interval must fit the hours and not overlap another Booking, excluding itself.
       const hours = (await repository.where('provider_operating_hours', { provider_id: booking.provider_id }))
@@ -130,9 +146,10 @@ export async function updateBooking(
       end_at: endAt,
       group_size: String(groupSize),
       agreed_price_total: price.toFixed(2),
-      conditions_snapshot: JSON.stringify(conditions),
+      conditions_snapshot: JSON.stringify({ ...storedSnapshot, ...conditions }),
       ...('agreed_conditions' in changes ? { agreed_conditions: nextNote } : {}),
-      updated_at: at, // hold_expires_at is never touched (#6)
+      updated_at: at, // hold_expires_at is never extended (#6); H27 only shortens it when the start moves earlier
+      ...(holdCut ? { hold_expires_at: holdExpiresAt } : {}),
     }
     const updated: DemoRow = { ...booking, ...bookingChanges } as DemoRow
     const auditId = randomUUID()
@@ -142,17 +159,29 @@ export async function updateBooking(
         table: 'audit_logs',
         row: {
           audit_id: auditId, actor_user_id: session.userId ?? '', action: 'booking.update', target_type: 'booking',
-          target_id: booking.booking_id, occurred_at: at, change_or_result: JSON.stringify(changes),
+          target_id: booking.booking_id, occurred_at: at, change_or_result: JSON.stringify(holdCut ? { ...changes, hold_expires_at: { before: booking.hold_expires_at, after: holdExpiresAt } } : changes),
         },
       }, // #27
     ]
+    // H19 B: "Bạn đã cập nhật đặt chỗ" with old → new lines, only when guests, time, total or the agreed conditions really changed.
+    const eventChanges: BookingEventChange[] = []
+    if (timeChanged) eventChanges.push({ field: 'time', before: timeValue(booking.start_at, booking.end_at), after: timeValue(startAt, endAt) })
+    if (changes.group_size) eventChanges.push({ field: 'group_size', before: String(changes.group_size.before), after: String(changes.group_size.after) })
+    if (changes.agreed_price) eventChanges.push({ field: 'total', before: String(changes.agreed_price.before), after: String(changes.agreed_price.after) })
+    if (changes.agreed_conditions) eventChanges.push({ field: 'conditions', before: String(changes.agreed_conditions.before), after: String(changes.agreed_conditions.after) })
+    // H27: the card footnote says "Hạn giữ chỗ mới" when this edit cut the hold (not a change line of its own).
+    if (eventChanges.length && holdCut) eventChanges.push({ field: 'hold', before: booking.hold_expires_at, after: holdExpiresAt })
+    const eventOperations = eventChanges.length
+      ? await bookingEventOperations({ booking: updated, event: 'updated', version: auditId, actorUserId: session.userId ?? '', at, changes: eventChanges })
+      : []
+    operations.push(...eventOperations)
     ;(await repository.applyBatch(operations)) // #44: one persist for the whole event
 
     return {
       updated_booking: (await toBookingDetail(updated, 'provider', new Date(now))),
       private_schedule_synced: true,
       public_schedule_updated: timeChanged,
-      agency_notification_message_id: '', // H6b: no chat message any more (deviation on spec-BKG #55)
+      agency_notification_message_id: eventOperations.length ? bookingEventMessageId(booking.booking_id, 'updated', auditId) : '', // H19: the message of this edit
       audit_log_id: auditId,
     }
   }))

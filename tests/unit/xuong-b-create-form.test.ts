@@ -65,9 +65,13 @@ describe('#3 discount percent', () => {
 })
 
 describe('#4 day note and default date', () => {
-  it('defaults to the nearest day with a free slot: Monday 30/11 (09:00 still ahead) with the green note', () => {
+  // H27: the slots of Monday 30/11 (09:00, 14:00) start within 24 h of NOW and cannot be held, so the nearest is Tuesday 01/12 (was 30/11).
+  it('defaults to the nearest day with a free slot that can be held: Tuesday 01/12 with the green note', () => {
     const markup = render()
-    expect(markup).toMatch(/<input[^>]*id="dt"[^>]*value="2026-11-30"/)
+    expect(markup).toMatch(/<input[^>]*data-date-part="day"[^>]*value="01"|<input[^>]*value="01"[^>]*data-date-part="day"/)
+    expect(markup).toMatch(/<input[^>]*data-date-part="month"[^>]*value="12"|<input[^>]*value="12"[^>]*data-date-part="month"/)
+    expect(markup).toMatch(/<input[^>]*data-date-part="year"[^>]*value="2026"|<input[^>]*value="2026"[^>]*data-date-part="year"/)
+    expect(markup).toMatch(/<input[^>]*type="date"[^>]*value="2026-12-01"/)
     expect(markup).toContain('Ngày này xưởng còn trống')
   })
   it('a Sunday: red note, no bold, submit locked', () => {

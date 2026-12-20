@@ -98,8 +98,8 @@ export interface AvailabilityResult {
 // F-SCHED-09 (#77): internal System function, no HTTP route; date_to defaults to date_from.
 export async function calculateAvailability(providerId: string, range: { date_from: string; date_to?: string }, now: Date): Promise<AvailabilityResult> {
   const repository = demoRepository()
-  const hours = (await repository.all('provider_operating_hours')).filter(row => row.provider_id === providerId)
-  const bookings = (await repository.all('bookings')).filter(row => row.provider_id === providerId)
+  // Egress round 4: one provider's rows by key (was both whole tables).
+  const [hours, bookings] = await Promise.all([repository.where('provider_operating_hours', { provider_id: providerId }), repository.where('bookings', { provider_id: providerId })])
   const calendar = buildCalendarBlocks(hours, bookings, range.date_from, range.date_to ?? range.date_from, 'owner')
   return {
     availability_calendar: calendar,

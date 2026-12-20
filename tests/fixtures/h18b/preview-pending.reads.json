@@ -1,0 +1,18 @@
+{
+  "queries": 16,
+  "rows": 196,
+  "scans": {
+    "experiences": 1,
+    "provider_profiles": 1,
+    "provider_profile_versions": 1,
+    "villages": 1,
+    "profile_media": 1,
+    "stored_files": 1,
+    "provider_operating_hours": 1,
+    "experience_discount_rules": 1,
+    "provider_version_media": 1,
+    "ranking_parameter_versions": 1,
+    "agency_profiles": 1,
+    "agency_preference_profiles": 1
+  }
+}

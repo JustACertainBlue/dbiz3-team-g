@@ -4,6 +4,9 @@ import { resetAiRateLimiter } from '@/lib/ai/ai-rate-limit'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import { installFakeModel, restoreRealClients, type FakeModelAnswer } from '../helpers/ait-fake-clients'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 // Mục 2 at turn level: unknown place, detail the facts do not hold, contradictory requests.
 // Fake client only: no test calls a real model.

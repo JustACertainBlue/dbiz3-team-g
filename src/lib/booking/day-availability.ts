@@ -7,7 +7,8 @@ import { fitsOperatingHours, isoWeekdayInHanoi, type OperatingHoursRow } from '.
 // (operating hours, time slots of the weekday, overlap with On hold / Booked bookings, capacity, not in the past).
 // Pure and client-safe: screen 35 uses it for the note under "Ngày" and for the list of start times.
 
-export type DayState = 'none' | 'open' | 'closed' | 'past' | 'full'
+/** 'soon' (H27, only with holdCutoffHours): every slot still ahead starts within that many hours, so none can be held. */
+export type DayState = 'none' | 'open' | 'closed' | 'past' | 'full' | 'soon'
 export interface DaySlot { label: string; start: string; end: string; weekdays: number[] }
 export interface DayInput {
   experience: { experience_id: string; max_participants: number }
@@ -18,12 +19,16 @@ export interface DayInput {
   now: number
   duration: number
   guests: number
+  /** H27, screen 35 only: slots starting within this many hours cannot be held; they come back in `soon`. AIT leaves it out. */
+  holdCutoffHours?: number
 }
 
 const DAY = 86_400_000
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00+07:00`))
 
-export function dayAvailability(input: DayInput & { date: string }): { state: DayState; starts: string[] } {
+/** `soon` only when holdCutoffHours is given (H27): slots still ahead that start within that many hours. */
+export interface DayResult { state: DayState; starts: string[]; soon?: string[] }
+export function dayAvailability(input: DayInput & { date: string }): DayResult {
   const { date } = input
   if (!isDate(date)) return { state: 'none', starts: [] }
   const dayStart = Date.parse(`${date}T00:00:00+07:00`)
@@ -35,15 +40,19 @@ export function dayAvailability(input: DayInput & { date: string }): { state: Da
   if (!candidates.length) return { state: 'closed', starts: [] }
   const future = candidates.filter(start => dayStart + (Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5))) * 60_000 > input.now)
   if (!future.length) return { state: 'past', starts: [] }
+  const lead = (input.holdCutoffHours ?? 0) * 3_600_000
+  const soon = lead ? future.filter(start => dayStart + (Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5))) * 60_000 - lead <= input.now) : []
+  if (lead && soon.length === future.length) return { state: 'soon', starts: [], soon }
   const providerId = input.bookings[0]?.provider_id ?? ''
-  const starts = future.filter(start => {
+  const starts = future.filter(start => !soon.includes(start)).filter(start => {
     const from = dayStart + (Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5))) * 60_000
     const startAt = hanoiTimestamp(from), endAt = hanoiTimestamp(from + input.duration * 60_000)
     return fitsOperatingHours(input.hours, startAt, endAt)
       && !findConflict(input.bookings, providerId, startAt, endAt)
       && slotOccupancy(input.bookings, input.experience.experience_id, startAt, endAt) + input.guests <= input.experience.max_participants
   })
-  return starts.length ? { state: 'open', starts } : { state: 'full', starts: [] }
+  const extra = lead ? { soon } : {}
+  return starts.length ? { state: 'open', starts, ...extra } : { state: 'full', starts: [], ...extra }
 }
 
 /** The nearest date, today included, within `days` days (default 30) on which the Experience can still take a booking; '' when none. */

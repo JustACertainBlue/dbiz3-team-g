@@ -12,7 +12,6 @@ class FakeStorage implements StorageLike {
   removeItem(k: string) { this.data.delete(k) }
 }
 const turns = (n: number) => ({
-  chips: ['20 khách'],
   messages: Array.from({ length: n }, (_, i) => [
     { id: `a${i}`, sender: 'Agency' as const, text: `${20 + i * 5} khách`, sent_at: '09:00' },
     { id: `s${i}`, sender: 'Assistant' as const, text: 'Gợi ý', sent_at: '09:01', recommendations: [{ experience_id: `e${i}`, card: { name: 'Gốm', price: { kind: 'group', guests: 20 + i * 5, total: 1 } } }] },
@@ -43,7 +42,18 @@ describe('turn store', () => {
     const back = loadTurns(storage, 'AG', 'S1')
     expect(back?.messages.map(m => m.text).filter(t => t.includes('khách'))).toEqual(['20 khách', '25 khách'])
     expect((back?.messages[3] as any).recommendations[0].card.price.guests).toBe(25)
-    expect(back?.chips).toEqual(['20 khách'])
+    expect(back).not.toHaveProperty('chips')
+  })
+  it('ignores interpreted-criteria chips in previously saved turns', () => {
+    const storage = new FakeStorage()
+    storage.setItem(turnKey('AG', 'S1'), JSON.stringify({
+      messages: [{ id: 'm1', sender: 'Agency', text: '15 khách', sent_at: '09:00' }],
+      chips: ['15 khách', 'Gốm sứ'],
+    }))
+
+    expect(loadTurns(storage, 'AG', 'S1')).toEqual({
+      messages: [{ id: 'm1', sender: 'Agency', text: '15 khách', sent_at: '09:00' }],
+    })
   })
   it('another agency or another session reads nothing', () => {
     const storage = new FakeStorage()

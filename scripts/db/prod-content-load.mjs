@@ -38,6 +38,7 @@ import { projectRefFromDatabaseUrl } from './lecturer-accounts.mjs'
 import { DEV_PROJECT_REF, PROD_PROJECT_REF, changedSql, replaceSlots, selectSql, slotKey, updateSql, vocabulary } from './dev-load-content.mjs'
 import { resolveNotesDir } from '../storage/refresh-catalog-copies.mjs'
 import { assertNoRetiredRef } from './project-refs.mjs'
+import { relabelSlots } from './slot-label.mjs'
 
 export { DEV_PROJECT_REF, PROD_PROJECT_REF }
 export const DEFAULT_DIR = '.demo-data/prod-content'
@@ -200,6 +201,8 @@ export async function run(options, deps) {
 
 async function load(options, { client, work, now, log, outDir, projectRef }) {
   await assertReady(client)
+  // H22: a snapshot exported before the relabel (20261208110100) still says "Ca sáng"/"Ca chiều" for 11:00–13:59: write "Ca trưa".
+  work = { ...work, slots: relabelSlots(work.slots) }
   const before = await countRows(client)
   const olds = [], missing = [], present = []
   for (const update of work.updates) {

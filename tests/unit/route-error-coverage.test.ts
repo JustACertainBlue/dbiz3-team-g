@@ -15,6 +15,7 @@ const EXCEPTIONS: Record<string, string> = {
 }
 // Shared helpers that build a 500 for several routes; they must call the logger themselves.
 const SHARED = ['src/lib/ai/safe-error.ts', 'src/lib/iac/chat-http.ts']
+const RAW_MESSAGE = /\b\w+\??\.message\s*\|\||instanceof Error\s*\?\s*\w+\??\.message\b/
 const GUARD = /internalErrorBody\(|logRouteError\(|errorResponse\(|chatErrorResponse\(/
 
 function routes(dir: string): string[] {
@@ -48,6 +49,30 @@ describe('route error logging | every 500 branch is logged', () => {
       })
     }
     expect(missing, `500 branches without logRouteError/internalErrorBody:\n${missing.join('\n')}`).toEqual([])
+  })
+  // M5 A: the 500 body must not carry the raw error message (it can hold a connection string, SQL or a path). These are the two
+  // shapes that leaked: `err.message || 'fallback'` and `error instanceof Error ? error.message : ...` (any Error, not one typed
+  // business error with its own status). Use INTERNAL_ERROR_MESSAGE from '@/lib/log/route-error' instead.
+  it('no 500 branch in src/app/api hands the raw error message to the user', () => {
+    const leaks: string[] = []
+    for (const file of routes(API)) {
+      const rel = relative(ROOT, file)
+      if (EXCEPTIONS[rel]) continue
+      const lines = readFileSync(file, 'utf8').split('\n')
+      lines.forEach((line, index) => {
+        if (!isHttp500(line)) return
+        const window = lines.slice(Math.max(0, index - 8), index + 2).join('\n')
+        if (RAW_MESSAGE.test(window)) leaks.push(`${rel}:${index + 1}  ${line.trim().slice(0, 90)}`)
+      })
+    }
+    expect(leaks, `500 branches that return err.message:\n${leaks.join('\n')}`).toEqual([])
+  })
+  it('the raw-message rule tells the leaking shapes from typed business errors', () => {
+    expect(RAW_MESSAGE.test("{ error: err.message || 'Internal error' }")).toBe(true)
+    expect(RAW_MESSAGE.test("const message = err?.message || 'Internal Server Error'")).toBe(true)
+    expect(RAW_MESSAGE.test("{ error: error instanceof Error ? error.message : 'Internal Server Error' }")).toBe(true)
+    expect(RAW_MESSAGE.test("{ error: error instanceof MediaError ? error.message : 'Không thể đọc file.' }")).toBe(false)
+    expect(RAW_MESSAGE.test('{ error: INTERNAL_ERROR_MESSAGE }')).toBe(false)
   })
   it('the shared 500 builders call the logger', () => {
     for (const file of SHARED) expect(readFileSync(join(ROOT, file), 'utf8'), file).toMatch(/internalErrorBody\(|logRouteError\(/)

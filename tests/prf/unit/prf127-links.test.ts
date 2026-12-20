@@ -35,7 +35,8 @@ describe('#217 | PRF127 Experiences → EXP067 and Village → VIL030', () => {
 
   // Mockup v3 (approved, screen 30): the owner sees a new page; the view-based links stay on the page everyone else gets.
   it('the owner page links to EXP067 (Experiences) and to the village (VIL030)', () => {
-    const page = readFileSync('src/app/provider/[providerId]/page.tsx', 'utf8')
+    // H18b: screen 30 renders ProviderProfileBody in mode "preview"; its links live there.
+    const page = readFileSync('src/app/explore/v3/ProviderProfileBody.tsx', 'utf8')
     expect(page).toMatch(/<Link href=\{`\/provider\/\$\{id\}\/experiences`\}[^>]*>Xem tất cả trải nghiệm ›<\/Link>/)
     expect(page).toMatch(/<Link href=\{`\/village\/\$\{view\.villageId\}`\}>\{view\.villageTitle\}<\/Link>/)
   })

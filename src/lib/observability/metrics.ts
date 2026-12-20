@@ -17,6 +17,8 @@ export interface Observability {
   expiryRuns: Counter<'result'>
   expiryExpired: Counter
   expiryLastSuccess: Gauge
+  dbRowsRead: Counter<'table' | 'op'>
+  dbReadBytes: Counter<'table'>
   pairs: Set<string>
 }
 const holder = globalThis as { __habObservability?: Observability; __habPostgresPool?: PoolLike }
@@ -40,6 +42,10 @@ function create(): Observability {
     expiryRuns: new Counter({ name: 'hab_hold_expiry_runs_total', help: 'Hold-expiry scanner ticks by result.', labelNames: ['result'], registers: [registry] }),
     expiryExpired: new Counter({ name: 'hab_hold_expiry_expired_total', help: 'On hold bookings cancelled by the scanner.', registers: [registry] }),
     expiryLastSuccess: new Gauge({ name: 'hab_hold_expiry_last_success_timestamp_seconds', help: 'Unix time of the last successful scanner tick; absent until the first one.', registers: [registry] }),
+    // Egress round 4: what the app pulls from PostgreSQL (Supabase bills it as Shared Pooler Egress). `table` is a persisted
+    // table name (bounded by the schema, about 60), `op` one of DB_READ_OPS.
+    dbRowsRead: new Counter({ name: 'db_rows_read_total', help: 'Rows returned to the app by SELECTs, by table and store operation.', labelNames: ['table', 'op'], registers: [registry] }),
+    dbReadBytes: new Counter({ name: 'db_read_bytes_estimate_total', help: 'Estimated bytes of those rows (UTF-8 length of each value, 4 bytes per cell framing), by table.', labelNames: ['table'], registers: [registry] }),
   }
   initialise(observability)
   return observability
@@ -70,6 +76,39 @@ export function observeHttp(method: string, route: string, status: number, secon
   const statusLabel = Number.isInteger(status) && status >= 100 && status <= 599 ? String(status) : 'other'
   o.httpRequests.inc({ method: methodLabel, route: routeLabel, status: statusLabel })
   o.httpDuration.observe({ method: methodLabel, route: routeLabel }, seconds)
+}
+
+/** Store operations a read is labelled with (fixed list: anything else is `other`). */
+export const DB_READ_OPS = ['all', 'where', 'select', 'project', 'aggregate', 'hold', 'list', 'scoped_tx', 'legacy_tx', 'legacy_write'] as const
+export type DbReadOp = typeof DB_READ_OPS[number]
+const TABLE_LABEL = /^[a-z][a-z0-9_]{0,62}$/
+
+/** Cheap wire-size estimate of returned rows, close to PostgreSQL's text-protocol DataRow: per cell a 4-byte length plus
+ *  the UTF-8 bytes of the value as text (numbers and booleans by their text length, json/arrays by their JSON text, dates
+ *  as 24 bytes). Column names travel once per query and are not counted. One pass over the cells, no row serialisation. */
+export function estimateRowBytes(rows: readonly Record<string, unknown>[]): number {
+  let bytes = 0
+  for (const row of rows) for (const key in row) {
+    const value = row[key]
+    bytes += 4
+    if (value === null || value === undefined) continue
+    if (typeof value === 'string') bytes += Buffer.byteLength(value)
+    else if (value instanceof Date) bytes += 24
+    else if (typeof value === 'object') bytes += Buffer.byteLength(JSON.stringify(value))
+    else bytes += String(value).length
+  }
+  return bytes
+}
+
+/** Counts one SELECT result. Never throws: metrics must not break a read. */
+export function recordDbRead(table: string, op: DbReadOp, rows: readonly Record<string, unknown>[]): void {
+  try {
+    const o = getMetrics()
+    const tableLabel = TABLE_LABEL.test(table) ? table : 'other'
+    const opLabel = (DB_READ_OPS as readonly string[]).includes(op) ? op : 'other'
+    o.dbRowsRead.inc({ table: tableLabel, op: opLabel }, rows.length)
+    if (rows.length) o.dbReadBytes.inc({ table: tableLabel }, estimateRowBytes(rows))
+  } catch { /* metrics are best effort */ }
 }
 
 export function setDbUp(up: boolean): void { getMetrics().dbUp.set(up ? 1 : 0) }

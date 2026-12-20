@@ -33,3 +33,6 @@
 .v3b-note--err{color:#B3261E;font-weight:400}
 .v3b-note--ok{color:#165235}
 .v3b-f .v3-gerr{font-weight:400}
+/* H19 C: company and experience locked by the request or the chat (read-only, same box as the design's ".lock" of 12/12). */
+.v3b-locked{box-sizing:border-box;min-height:44px;margin:0;padding:10px 14px;display:flex;align-items:center;border:1px solid #E2DED5;border-radius:10px;background:#F4F3EF;color:#1E2F27;font-size:15px;line-height:22px}
+.v3b-request-note{margin:0;padding:10px 14px;border-radius:10px;background:#F7F5F0;color:#3F4D46;font-size:15px;line-height:22px;white-space:pre-wrap;overflow-wrap:anywhere}

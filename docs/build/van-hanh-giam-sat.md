@@ -99,6 +99,12 @@ Quy ước: **page** = xử lý ngay, kể cả ngoài giờ; **ticket** = xử 
 - **Kiểm trước:** Render Logs có dòng `hold-expiry scanner on` sau lần khởi động gần nhất không? App có đang được kéo metrics (`up`)? App vừa khởi động trong 10 phút qua?
 - **Xử lý:** xem mục "Bộ quét dừng" bên dưới.
 
+### DbReadsHigh
+
+- **Ý nghĩa:** `sum(rate(db_read_bytes_estimate_total[1h])) > 1500` trong 30 phút: app đọc từ PostgreSQL với tốc độ đủ để vượt khoảng 3,9 GB trong 30 ngày (Supabase Free cho 5 GB egress mỗi kỳ). Mức **ticket**. Số byte là ước lượng của app (giá trị + 4 byte mỗi ô), không phải đồng hồ của Supabase; so lại với Supabase > Usage khi cần.
+- **Kiểm trước:** ô 14 "DB read bytes per day by table" chỉ ra bảng nào; ô 13 cho số dòng. Tách theo thao tác: `sum by (table, op) (rate(db_rows_read_total[1h]))`. `op="all"` hay `legacy_*` tăng theo lượt xem trang là có chỗ đọc cả bảng; `select`/`where` tăng theo số tab đang mở là do AutoRefresh / polling.
+- **Xử lý:** tìm chỗ đọc trong code (`grep -rn "all('<bảng>')" src`), đổi sang `where` / `select` / `countBy` hoặc `catalogRows` (cache 5 phút). Supabase > Reports > Query Performance cho câu SQL cụ thể. Egress đã vượt quota: xem 4.1.
+
 ## 4. Bốn tình huống riêng
 
 ### 4.1 DB/Supabase không kết nối hoặc hết egress
@@ -163,14 +169,18 @@ Người dùng báo một mã (hoặc bạn thấy `reference` trong phản hồ
 
 | Người dùng báo | Là gì | Cách tìm trong Render Logs |
 |---|---|---|
-| `reference` trong body JSON của một API 500 (hoặc header `X-Request-Id`) | `request_id` | Gõ giá trị đó vào ô tìm. Thấy dòng `"message":"api route failed"` (có `route`, `op`, `error.type`, `error.message`, `error.stack` đã che) và dòng `"message":"http request"` của cùng request |
+| `reference` trong body JSON của một API 500 (hoặc header `X-Request-Id`) | `request_id` | Gõ giá trị đó vào ô tìm. Thấy dòng `"message":"api route failed"` (có `route`, `op`, `error.type`, `error.message`, `error.stack` đã che) và dòng `"message":"http request"` của cùng request. Từ M5, người dùng chỉ thấy câu chung "Đã có lỗi hệ thống. Vui lòng thử lại." kèm `reference`; chi tiết lỗi **chỉ** nằm trong dòng log này |
 | "Mã lỗi: 1234567890" trên trang "Không thể tải nội dung" | `digest` của Next | Gõ số đó vào ô tìm: Next in `digest: '1234567890'` kèm message và stack ra stderr, đúng một mã cho một lỗi (một lần tải có thể in nhiều lần). **Không có `request_id`** và dòng này **không phải JSON, không được che**: không dán nguyên dòng vào chat hay ticket |
 
 Ba giới hạn cần biết:
 
 1. Lỗi server component trả **HTTP 200** (trang truyền dần), nên dòng truy cập là INFO và **không vào số 5xx** của `HighErrorRate`. Chỉ tìm được bằng `digest`.
 2. 16 route không có try/catch (`explore`, `auth/*-password`, `adm/villages`, …) không đi qua helper: stack do Next in ra **không che, không `request_id`**. Tìm bằng thời gian của dòng truy cập ERROR (`request_id`, `status` 500) rồi xem dòng ` ⨯ Error:` ngay gần nó. Chưa bọc vì đổi nhiều file; ghi nhận là việc sau.
-3. Lỗi nghiệp vụ (409, 403, 503 "Email chưa được cấu hình", lỗi nhập liệu) **không** có dòng `api route failed`; chúng là câu trả lời bình thường, chỉ có dòng truy cập.
+3. Lỗi nghiệp vụ (409, 403, 503 "Email chưa được cấu hình", lỗi nhập liệu) **không** có dòng `api route failed`; chúng là câu trả lời bình thường, chỉ có dòng truy cập. Từ M5, phiên Explore hết hạn (`Unknown Explore session`, 400 ở `/api/explore/events`) cũng thuộc nhóm này (`ExploreSessionError`), nên không còn dòng ERROR cho cookie `explore_session` cũ.
+
+### 5.2 Người dùng thấy gì khi API lỗi 500 (M5)
+
+Mọi nhánh 500 trong `src/app/api` trả câu chung **"Đã có lỗi hệ thống. Vui lòng thử lại."** (hằng `INTERNAL_ERROR_MESSAGE` trong `src/lib/log/route-error.ts`), giữ nguyên tên field, `code`, status, và thêm `reference`. Không bao giờ trả `err.message` thô (có thể chứa chuỗi kết nối, SQL, đường dẫn). Lỗi nghiệp vụ có status khác 500 (ví dụ `AgencyError` 404, `HandoffError` 403, "Forbidden" của dashboard ADM 403) giữ nguyên message của nó. Riêng AIT `errorResponse` và IAC `chatErrorResponse` đã có câu chung riêng từ trước, giữ nguyên. Test giữ luật này: `tests/unit/route-error-no-leak.test.ts` (ném `Error("postgres://…")` ở 9 nhánh của 7 route: body không chứa chuỗi đó, có `reference`, log có stack đã che) và luật quét thứ hai trong `route-error-coverage.test.ts` (in `file:dòng` nếu một nhánh 500 dùng `err.message || …` hoặc `error instanceof Error ? error.message : …`).
 
 ## 6. Thời hạn lưu
 
@@ -208,3 +218,13 @@ Hệ quả: truy vấn 30 ngày (SLO) ở Grafana Free chỉ có dữ liệu th�
 - Còn dưới 25%: ô chuyển cam; không đưa thay đổi rủi ro cao (migration, đổi pipeline đăng nhập) trong giai đoạn này.
 
 **Hạn chế (nói thẳng):** counter về 0 mỗi lần restart/deploy, `increase()` xử lý được điều đó, nhưng khoảng thời gian app ngủ hoặc không được kéo metrics không có số; Grafana Free chỉ giữ 14 ngày nên ô 30 ngày chỉ phản ánh tối đa 14 ngày dữ liệu; và 503 do chủ ý ("Hệ thống đang bận") cũng tính là 5xx.
+
+## 8. Giới hạn còn lại (sau M5, 13/12)
+
+Những điểm dưới đây đã biết và **chưa** sửa; ghi để người trực không đi tìm sai chỗ.
+
+1. **stderr của Next không được che.** Route không có try/catch và lỗi server component được Next in ra stderr dạng văn bản thường, không qua `src/lib/log/redact.ts`, không có `request_id` (mục 5.1). Muốn che phải có hook `onRequestError`, chỉ có từ Next 15; dự án ở lại Next 14.2.35 đến sau MVP RC theo `docs/adr/0002-next14-advisories.md`, nên chỉ sửa được khi nâng cấp. Đến lúc đó: không dán nguyên dòng ` ⨯ Error:` vào chat hay ticket.
+2. **Lỗi server component trả HTTP 200.** Trang truyền dần nên dòng truy cập là INFO, không vào số 5xx của `HighErrorRate` và SLO. Bù bằng `/readyz` (503 khi DB lỗi) và luật `DatabaseUnavailable`; lỗi trang lẻ chỉ tìm được bằng `digest` (mục 5.1).
+3. **Grafana: việc làm tay.** Luật thứ 7 `HoldExpiryStalledAbsent` (trong `tools/observability/alert-rules.yaml`) và hai ô SLO "SLO: requests without 5xx (30 d)" và "Error budget left (30 d)" của dashboard cần Khánh Linh tạo hoặc kiểm tay trên Grafana Cloud; repo không đẩy được cấu hình lên Grafana.
+4. **Explore còn vài lỗi nhập liệu không có kiểu.** `ExploreRuntime.recordEvent` vẫn ném `Error` thường cho "Experience is not eligible for discovery", "Protected action requires Agency permission" và "Invalid duration"; `/api/explore/events` trả 400 với message đó (không đổi) nhưng vẫn ghi một dòng ERROR. M5 chỉ đổi phiên hết hạn (trường hợp hay gặp nhất). Cũng ở route này: một lỗi lạ (ví dụ DB) vẫn trả **400 kèm message thô**, vì nhánh đó không phải 500 nên nằm ngoài phạm vi M5.
+5. **`authResult`** (AUT) trả 400 "Không thể hoàn tất yêu cầu." cho lỗi lạ: không lộ message, nhưng lỗi hạ tầng bị tính là 4xx, không vào 5xx.

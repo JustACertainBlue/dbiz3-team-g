@@ -12,10 +12,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { demoRepository } from '@/lib/demo/json-repository'
 import { getProviderProfile, updateProviderProfile } from '@/lib/prf/provider-service'
-import { getExperienceById, updateExperience } from '@/lib/prf/experience-service'
+import { createExperience, getExperienceById, updateExperience } from '@/lib/prf/experience-service'
 import { ProviderProfilePatchSchema } from '@/lib/prf/validators'
 import { buildProviderPatch, countChanges, profileToForm } from '@/lib/prf/provider-edit-form'
-import { contentFormFromRow, contentPayload } from '@/lib/prf/experience-content-form'
+import { contentFormFromRow, contentPayload, emptyContentForm } from '@/lib/prf/experience-content-form'
 import { parseExperienceContent } from '@/lib/prf/experience-content'
 import {
   EXPERIENCE_FAQ_SUGGESTIONS, PROVIDER_FAQ_SUGGESTIONS, cleanFaq, effectiveFaq, faqFacts, faqRowErrors, parseFaq, sameFaq, validateFaq,
@@ -206,6 +206,22 @@ describe('H15 | experience: save and public detail', () => {
     await updateExperience(id, owner, { faq: [] } as never)
     expect(await experienceFaq(id)).toEqual([])
   })
+  // H22 item 4 (missing since H15): the add page sends contentPayload(form) with the list it opened with ([]); with no question
+  // added the payload carries no faq, and the new row keeps faq NULL (so the public page shows the generated questions).
+  it('a new experience created without any question keeps faq NULL (not "[]")', async () => {
+    const payload = contentPayload(emptyContentForm())
+    expect('faq' in payload).toBe(false)
+    const image = (category: string) => ({ url: `upload://test/${category}.jpg`, file_name: `${category}.jpg`, category, media_type: 'image/jpeg', file_size_bytes: 2_000_000, width_px: 1920, height_px: 1080 })
+    const created = await createExperience(owner, {
+      name: 'Trải nghiệm chưa có hỏi đáp', description: 'Tạo mới mà không thêm câu hỏi thường gặp nào.', category: 'Workshop/Hands-on',
+      duration_minutes: 90, price_per_person: 200000, max_participants: 10, notice_period_hours: 24, slots: [{ start: '09:00' }],
+      images: [image('Activity'), image('Space'), image('Product')], ...payload,
+    } as never)
+    const row = demoRepository().all('experiences').find(candidate => candidate.experience_id === created.experience_id)!
+    expect(row.faq ?? '').toBe('') // '' / absent = SQL NULL in the fixture store
+    expect(((await getExperienceById(created.experience_id)) as Record<string, any>).faq ?? null).toBeNull()
+    expect((await experienceFaq(created.experience_id)).length).toBeGreaterThan(0) // NULL = the generated questions
+  })
   it('GET gives faq (the raw column) and faq_default = exactly the generated questions of the public page', async () => {
     const id = experienceRow().experience_id
     const row = await getExperienceById(id) as Record<string, any>
@@ -293,8 +309,8 @@ describe('H15 | FaqField (design 09)', () => {
 
 describe('H15 | public pages hide the section and its tab when the list is empty', () => {
   const pages = [
-    'src/app/provider/[providerId]/page.tsx',
-    'src/app/explore/providers/[id]/page.tsx',
+    // H18b: both workshop pages (/provider/[providerId] and /explore/providers/[id]) render ProviderProfileBody.
+    'src/app/explore/v3/ProviderProfileBody.tsx',
     'src/app/explore/experiences/[id]/page.tsx',
     'src/app/provider/[providerId]/experiences/[experienceId]/page.tsx',
   ]
@@ -304,8 +320,8 @@ describe('H15 | public pages hide the section and its tab when the list is empty
       expect(source).toContain('hoi-dap')
       const tabLine = source.split('\n').find(line => line.includes("href: '#hoi-dap'") || line.includes('"#hoi-dap"')) ?? ''
       expect(tabLine, 'the tab must be conditional').toMatch(/faq\.length/)
-      // The workshop pages draw their own section; the three experience pages share ExperienceDetailBody (checked below).
-      if (path.includes('/providers/') || path === 'src/app/provider/[providerId]/page.tsx') expect(source.match(/faq\.length/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
+      // The workshop pages share ProviderProfileBody (tab + section); the three experience pages share ExperienceDetailBody (checked below).
+      if (path.endsWith('ProviderProfileBody.tsx')) expect(source.match(/faq\.length/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
     })
   }
   it('ExperienceDetailBody draws the FAQ section only when there are questions', () => {

@@ -23,7 +23,9 @@ Admin is ONE actor. Its stored role is ADMIN and admin_type is HDT or UBND. HDT_
 | Review Provider profile | Monitoring only | Assigned village, read-only content; Approve/Request Revision | No | Submit own profile |
 | Disable/enable/reset account password | Platform scope | Provider accounts in assigned village | No | No |
 | Edit business profile | No | No | Own Agency Owner authorization | Own Provider |
-| Create/update/cancel booking or mark arrival | No | No | Read own bookings only | Own Provider bookings |
+| Create/update/confirm booking or mark arrival | No | No | No; read own bookings | Own Provider bookings |
+| Cancel booking (reason required) | No | No | Own On hold/Booked bookings | Own Provider bookings |
+| Refund of a cancelled paid booking | No | No | Confirm received | Confirm sent |
 | Dashboard analytics | Platform-wide | Fixed assigned village | No | No |
 | Chat | No | No | With Provider; direct initiation allowed | With Agency; existing Quote/Booking context required |
 | My Account/Change Password | Own account | Own account | Own account | Own account |
@@ -71,27 +73,27 @@ Whitespace or letter-spacing variants in labels must not become new persisted en
 
 PRF128 saves incomplete initial data as Draft; first complete save submits Pending Verification. Operating hours are optional, but absent hours mean no available periods. No autosave or additional six-gallery-photo submission requirement overrides F-PROFILE-04.
 
-Experience operations remain Create/Update/Delete, with archive selected by history references. Draft/Published/Listed controls are removed rather than introducing a new lifecycle. Active On hold/Booked references lock price, capacity, duration, location and related pricing fields. Historical references preserve the archived Experience. No booking references permits hard delete. A single description field is saved; short preview is derived, not separately persisted.
+Experience operations remain Create/Update/Delete, with archive selected by history references. Draft/Published/Listed controls are removed rather than introducing a new lifecycle. All fields stay editable while On hold/Booked references exist; each Booking keeps the price, discounts, duration, location and policy it was created with. Historical references preserve the archived Experience. No booking references permits hard delete. A single description field is saved; short preview is derived, not separately persisted.
 
-Group discounts/special rates use the existing PRF Q23 array schema: pax_threshold and discount_percentage. Validate positive thresholds and percentages0–100. These optional rules are editable except while active bookings lock pricing. No new automatic price-selection/stacking rule is invented; agreed booking price is entered independently. If calculation/stacking is needed later, obtain a decision before implementation.
+Group discounts/special rates use the existing PRF Q23 array schema: pax_threshold and discount_percentage. Validate positive thresholds and percentages0–100. These optional rules are always editable and apply to new Bookings only. No new automatic price-selection/stacking rule is invented; agreed booking price is entered independently. If calculation/stacking is needed later, obtain a decision before implementation.
 
 ## Guest visibility and catalog ownership
 
-Guest sees basic public profile/Experience data, participant capacity and a public availability summary. Price, contact and other Agencies' booking details remain restricted. Full interactive Provider schedule remains authenticated under F-SCHED-01; an availability summary does not grant access to private schedule records. AI interface/nav is hidden for Guest, and a direct URL requires Login.
+Guest sees basic public profile/Experience data, participant capacity and a public availability summary. The starting price per guest is public; the group price, contact and other Agencies' booking details remain restricted. Full interactive Provider schedule remains authenticated under F-SCHED-01; an availability summary does not grant access to private schedule records. AI interface/nav is hidden for Guest, and a direct URL requires Login.
 
 Village catalog is seeded/source-provided reference data in this MVP; the only addition is a name-only active village created by F-AUTH-19 (spec-AUT §10 #22); no Village edit/delete/review feature is introduced. Unknown rating/review values are omitted, not synthesized.
 
 ## Chat and Quote Request
 
-At most one Active Chat per Agency–Provider pair; Experience/Quote/Booking identify context inside the conversation. Reuse Active; never reopen Closed. Navigation does not close a chat. F-CHAT-04 is an explicit authorized action. Historical Closed messages/files remain readable by participants. No Provider–Provider Chat.
+At most one Active Chat per Agency–Provider pair; Experience/Quote/Booking identify context inside the conversation. Reuse Active; never reopen Closed. Navigation does not close a chat. The app has no action to close a chat. Historical Closed messages/files remain readable by participants. No Provider–Provider Chat.
 
 Quote Request is once per Agency–Experience, not Experience–date or once per session. It opens Chat and sends the initial message; optional group/date context is not a separate required form. Conversation unread_count is visible. F-SCHED-08 recipient_read_status is internal tracking of the booking system message, not a visible message read receipt.
 
 ## Booking contract and exceptions
 
-Every create starts On hold and expires72h after original creation. No direct Booked creation. Edits do not reset expiry. Input includes registered agency_id and editable agreed_price total VND. Experience, operating hours, notice period, capacity and overlap are checked before a single atomic commit. Failed validation/conflict/authorization creates no booking or occupancy.
+Every create starts On hold and expires 72h after original creation, but never later than 24h before start_at. With fewer than 24h left, creation is refused. No direct Booked creation. Edits never restart the 72h; moving to an earlier start shortens the expiry to 24h before it. Input includes registered agency_id and editable agreed_price total VND. Experience, operating hours, notice period, capacity and overlap are checked before a single atomic commit. Failed validation/conflict/authorization creates no booking or occupancy.
 
-Confirmation and expiry conditionally transition the current state in one transaction. At the expiry boundary confirm is rejected; expiry cancels once. Worker retry does not duplicate events/messages. Each accepted booking event updates both schedule views and the related Active Chat, with delivery retry separate from the committed business state. Agency is read-only. No operating hours means no available periods, even with zero bookings. No manual blackout/availability editor is added.
+Confirmation and expiry conditionally transition the current state in one transaction. At the expiry boundary confirm is rejected; expiry cancels once. Worker retry does not duplicate events/messages. Each accepted booking event updates both schedule views and the related Active Chat, with delivery retry separate from the committed business state. The Agency may report its payment and cancel its own booking; it cannot create, edit or confirm one. Refunds follow spec-BKG BR-021 to BR-024. Only On hold bookings can be edited. No operating hours means no available periods, even with zero bookings. No manual blackout/availability editor is added.
 
 This consistency revision preserves the current arrival→Completed requirement and its occupancy consequences. Separating arrival from service completion, changing hold duration near service time and adding new no-show rules are deferred business decisions, not silently changed here.
 
@@ -105,7 +107,7 @@ Ranking parameter versions use Draft / Active / Retired. F-EXPLORE-17 is the sol
 
 ## Dashboard
 
-ADM079 contains time/village filters, Agency/Provider filters (they apply to the result lists, the charts and, since 2026-11-10, the four cards; spec-ADM §10 #21), four cards, booking status chart, trend, booking table and top10 collaboration pairs. UBND village is fixed. Distinct Active Collaboration pairs have On hold/Booked bookings. Frequency ranking counts Booked/Completed only. These are separate from total bookings. Account status, profile verification and activity are separate dimensions. No additional drill-down is implied.
+ADM079 contains a time filter, four cards, booking status chart, trend, booking table and top10 collaboration pairs. UBND data is limited to its assigned village. Distinct Active Collaboration pairs have On hold/Booked bookings. Frequency ranking counts Booked/Completed only. These are separate from total bookings. Account status, profile verification and activity are separate dimensions. No additional drill-down is implied.
 
 Dashboard KPI time basis is fixed: Agency and Provider totals are snapshots at the selected end date; Booking totals, status breakdowns and trends use Booking created_at within the selected period; Active Collaborations are unique Agency–Provider pairs with at least one On hold or Booked Booking at the selected end date; activity metrics use events occurring within the selected period; top collaboration frequency counts Booked and Completed Bookings created within the selected period.
 

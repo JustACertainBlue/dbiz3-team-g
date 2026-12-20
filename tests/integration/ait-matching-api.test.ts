@@ -10,6 +10,9 @@ import * as matchingRoute from '@/app/api/ait/matching/route'
 import * as quoteRoute from '@/app/api/ait/sessions/[id]/quote/route'
 import * as chatRoute from '@/app/api/ait/sessions/[id]/chat/route'
 import { addVillageCovers } from '../helpers/village-covers'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 // Round 3 (specs/001-ait-core/tasks.md Phase 5): AIT through the route handlers the UI calls.
 // T034 (D8), T055 (D11) and the route-level parts of T035, T037, T039, T041, T043, T051.
@@ -79,8 +82,10 @@ describe('T034 | D8 AIT journey through the route handlers (FR-009, BR-008, AS-8
     const fifteen = await turn(id, 'Change to 15 pax')
     expect(villages(fifteen.matching)).toEqual([])
 
+    // jade 18/12: only the cards of the last two answers are skipped; the silk card was shown three answers ago and takes
+    // 13 guests, so it is shown again.
     const thirteen = await turn(id, 'Change to 13 pax')
-    expect(thirteen.matching?.top_matches).toEqual([])
+    expect(villages(thirteen.matching)).toEqual(['Vạn Phúc'])
 
     const twoHundred = await turn(id, 'Change to 200 pax')
     expect(twoHundred.matching?.top_matches).toEqual([])
@@ -292,10 +297,11 @@ describe('Round 3 route-level checks for D6, D5, D4, D2 (#23, #24, #25, #29, #34
     const tightId = await openSession()
     const tight = await turn(tightId, 'Silk weaving, 10 pax on 2027-11-20 from Hoàn Kiếm, budget 20,000 VND per person')
     expect(tight.matching!.top_matches).toEqual([])
-    expect(budgetSuggestion(tight.matching)?.suggested_value).toBe(175000)
+    // 175,000 ₫ base price with the 6% group discount the 10-guest group reaches: 164,500 ₫ is what each guest pays.
+    expect(budgetSuggestion(tight.matching)?.suggested_value).toBe(164500)
 
     const relaxedId = await openSession()
-    const relaxed = await turn(relaxedId, 'Silk weaving, 10 pax on 2027-11-20 from Hoàn Kiếm, budget 175,000 VND per person')
+    const relaxed = await turn(relaxedId, 'Silk weaving, 10 pax on 2027-11-20 from Hoàn Kiếm, budget 165,000 VND per person')
     expect(villages(relaxed.matching)).toContain('Vạn Phúc')
 
     const large = await turn(await openSession(), 'Silk weaving, 200 pax on 2027-11-20 from Hoàn Kiếm')

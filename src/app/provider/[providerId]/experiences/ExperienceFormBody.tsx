@@ -15,7 +15,7 @@ import HighlightsField from '@/app/ui-v3/HighlightsField'
 import { parseWholeNumber } from '@/lib/prf/number-format'
 import { CATEGORY_OTHER_MAX } from '@/lib/prf/experience-categories'
 import ExperienceSlotsField, { type SlotLine } from './ExperienceSlotsField'
-import { PROVIDER_HOLD_HOURS } from '@/lib/provider/hold-hours'
+import { HOLD_CUTOFF_HOURS, PROVIDER_HOLD_HOURS } from '@/lib/provider/hold-hours'
 import type { ContentForm } from '@/lib/prf/experience-content-form'
 import type { CancellationPolicy, DiscountRule } from '@/lib/prf/experience-terms'
 import './experience-form.css'
@@ -25,7 +25,7 @@ export interface ExperienceFormData {
   experience_location_address: string; cancellation_rules_text: string; description: string
 }
 interface Props {
-  formData: ExperienceFormData; setFormData: (next: ExperienceFormData) => void; hasActiveBookings: boolean
+  formData: ExperienceFormData; setFormData: (next: ExperienceFormData) => void
   images: ExperienceImageItem[]; setImages: (next: ExperienceImageItem[]) => void; setUploading: (busy: boolean) => void
   content: ContentForm; setContent: (next: ContentForm) => void
   slots: SlotLine[]; setSlots: (next: SlotLine[]) => void; slotMode: 'create' | 'edit'
@@ -50,7 +50,7 @@ export const DESCRIPTION_COUNTER = 1000 // shown as n/1000; counted, not enforce
 const Req = () => <span className="v3x-req">*</span>
 
 export default function ExperienceFormBody(p: Props) {
-  const { formData, setFormData, hasActiveBookings: locked } = p
+  const { formData, setFormData } = p
   const set = <K extends keyof ExperienceFormData>(key: K, value: ExperienceFormData[K]) => setFormData({ ...formData, [key]: value })
   const number = (key: 'price_per_person' | 'duration_minutes' | 'max_participants' | 'notice_period_hours') => (event: React.ChangeEvent<HTMLInputElement>) => set(key, parseWholeNumber(event.target.value))
   return <>
@@ -68,7 +68,7 @@ export default function ExperienceFormBody(p: Props) {
         </div>
         {formData.category_other !== null && <input className="v3h3-in v3h3-in--other" aria-label="Loại hoạt động khác" placeholder="Nhập loại hoạt động khác" maxLength={CATEGORY_OTHER_MAX} value={formData.category_other} onChange={e => set('category_other', e.target.value)} />}
       </div>
-      <ExperienceLocationField value={formData.experience_location_address} locked={locked} onChange={value => set('experience_location_address', value)} />
+      <ExperienceLocationField value={formData.experience_location_address} onChange={value => set('experience_location_address', value)} />
     </section>
 
     <ExperienceImagesField images={p.images} onChange={p.setImages} onBusyChange={p.setUploading} />
@@ -89,13 +89,13 @@ export default function ExperienceFormBody(p: Props) {
       <SectionHeading id="price-title">Giá và ca</SectionHeading>
       <div className="v3h3-grid3">
         <label className="v3h3-field"><span className="v3h3-lb">Giá mỗi khách <Req /></span>
-          <ExperienceUnitInput id="experience-field-4" unit="₫" disabled={locked} value={formData.price_per_person} onValue={value => set('price_per_person', value)} /></label>
+          <ExperienceUnitInput id="experience-field-4" unit="₫" value={formData.price_per_person} onValue={value => set('price_per_person', value)} /></label>
         <label className="v3h3-field"><span className="v3h3-lb">Thời lượng mỗi ca <Req /></span>
-          <ExperienceUnitInput id="experience-field-3" unit="phút" disabled={locked} value={formData.duration_minutes} onValue={value => set('duration_minutes', value)} /></label>
+          <ExperienceUnitInput id="experience-field-3" unit="phút" value={formData.duration_minutes} onValue={value => set('duration_minutes', value)} /></label>
         <label className="v3h3-field"><span className="v3h3-lb">Tối đa mỗi ca <Req /></span>
-          <ExperienceUnitInput id="experience-field-5" unit="khách" disabled={locked} value={formData.max_participants} onValue={value => set('max_participants', value)} /></label>
+          <ExperienceUnitInput id="experience-field-5" unit="khách" value={formData.max_participants} onValue={value => set('max_participants', value)} /></label>
       </div>
-      <ExperienceDiscountsField group={p.group} special={p.special} onGroup={p.onGroup} onSpecial={p.onSpecial} disabled={locked} />
+      <ExperienceDiscountsField group={p.group} special={p.special} onGroup={p.onGroup} onSpecial={p.onSpecial} />
       <ExperienceSlotsField slots={p.slots} onChange={p.setSlots} duration={Number(formData.duration_minutes)} mode={p.slotMode} />
     </section>
 
@@ -107,7 +107,7 @@ export default function ExperienceFormBody(p: Props) {
       <ExperienceCancellationField policy={p.policy} onPolicy={p.onPolicy} />
       <ExtraInfoPolicyField value={p.content} onChange={p.setContent} showErrors={p.showExtraErrors} />
       <div className="v3h3-grid2">
-        <div className="v3x-fact"><span>Giữ chỗ chờ thanh toán</span><strong>{PROVIDER_HOLD_HOURS} giờ</strong></div>
+        <div className="v3x-fact"><span>Giữ chỗ chờ thanh toán</span><strong>Tối đa {PROVIDER_HOLD_HOURS} giờ, đến {HOLD_CUTOFF_HOURS} giờ trước ca</strong></div>
         <div className="v3x-fact"><span>Thanh toán</span><strong>Trực tiếp cho xưởng</strong></div>
       </div>
     </section>

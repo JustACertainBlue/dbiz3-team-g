@@ -14,3 +14,15 @@ export async function freeSlotsOn(experienceId: string, date: string): Promise<F
     return { start, end, label: row.label }
   })
 }
+
+export interface RequestSlot extends FreeSlot { soon: boolean }
+
+/** H28: the slots the request form offers at `nowMs`: started slots dropped, slots within 24 h kept with soon = true (locked). */
+export async function requestSlotsOn(experienceId: string, date: string, nowMs: number): Promise<RequestSlot[]> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return []
+  const [seed, slotData] = await Promise.all([loadExploreRuntime(), loadExperienceSlots()])
+  return slotRows(seed, slotData, experienceId, date, null, nowMs).map(row => {
+    const [start, end] = row.time.split(' – ')
+    return { start, end, label: row.label, soon: row.soon === true }
+  })
+}

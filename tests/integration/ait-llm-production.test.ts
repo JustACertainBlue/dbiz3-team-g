@@ -3,6 +3,9 @@ import { demoRepository } from '@/lib/demo/json-repository'
 import { createMatchingSession } from '@/lib/matching/session-service'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
 import { installUnavailableModel, restoreRealClients } from '../helpers/ait-fake-clients'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 // Auth reads NODE_ENV on every call and only accepts the demo cookie under "test", so the agency is mocked.
 const AGENCY_ID = 'agency-production-test'

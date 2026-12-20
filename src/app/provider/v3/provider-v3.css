@@ -106,8 +106,17 @@ div.pv3-cal__day { cursor: default; } .pv3-cal__day:disabled { cursor: default; 
 .pv3-lock__in > * { pointer-events: none; opacity: .5; }
 .pv3-lock--plain > .pv3-lock__in > * { opacity: 1; }
 .v3p-head__acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.v3d-titlebar--preview { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: end; }
-.v3d-titlebar--preview > .v3d-eyebrowrow { grid-column: 1 / -1; }
+/* H20d: two classes, so these beat explore-v3.css `.v3d-titlebar` (align-items: flex-end) whatever order Next loads the files in
+   (a client navigation from a page with only provider-v3.css appends explore-v3.css after it). */
+.v3d-titlebar.v3d-titlebar--preview { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.v3d-titlebar.v3d-titlebar--preview > .v3d-tb__row, .v3d-titlebar.v3d-titlebar--preview > .v3d-provider { align-self: stretch; justify-content: flex-start; }
+.v3d-titlebar.v3d-titlebar--preview > .v3d-titleside { align-self: flex-end; }
+/* H20 (design 12/12, screen 14): name left, status chip + pencil right on the same row; they wrap under the name on a narrow screen. */
+.v3d-tb__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.v3d-tb__row > .v3d-h1 { min-width: 0; margin: 0 auto 0 0; }
+.v3d-titlebar--preview > .v3d-provider { margin: 0; }
+.v3d-tb__ctl { display: flex; align-items: center; gap: 12px; flex: none; }
+.v3d-tb__ctl .pv3-iconbtn { flex: none; }
 .v3d-eyebrowrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .v3d-eyebrowrow > .v3d-eyebrow { margin-right: auto; }
 .v3d-eyebrowrow .pv3-iconbtn { flex: none; }
@@ -193,3 +202,6 @@ div.pv3-cal__day { cursor: default; } .pv3-cal__day:disabled { cursor: default; 
 .pv3-h5-sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; } .pv3-h5-sw--open { background: #DCEBD6; } .pv3-h5-sw--closed { background: #fff; border: 1px solid #E2DED5; }
 .pv3-h5-hrow { display: flex; justify-content: space-between; font-size: 14px; } .pv3-h5-hrow strong { font-weight: 600; } .pv3-h5-hrow.is-off { color: #5F6B65; } .pv3-h5-hrow.is-off strong { font-weight: 400; }
 @media (max-width: 640px) { .pv3-h5-stats { grid-template-columns: 1fr; } .pv3-h5-trip { grid-template-columns: 56px minmax(0, 1fr); } .pv3-h5-pill { grid-column: 2; justify-self: start; } }
+
+/* H18 B2: a revision of the workshop profile waits for UBND; the page below is still the published version. */
+.pv3-pending { margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-warn-soft); color: var(--c-warn); font: 600 16px/24px var(--font-body); }

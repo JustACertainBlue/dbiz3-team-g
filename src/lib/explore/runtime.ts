@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { readCategories } from '../prf/experience-categories';
 import type { DemoRow } from '../demo/types';
 import { resolveViewer, type ExploreSeed, type Viewer } from './catalog';
-import { listableRows } from './v3-home';
+import { listableRows, rankableRow } from './v3-home';
+import { chatWeightsFromContext, withChatWeights } from '../preferences/chat-learning';
+import { explorePoints, qualityFromPoints } from './quality';
 import { analyzeSession, rankCatalog, updatePreferenceWeights, type ExploreAction, type ExploreEvent, type RankingVersion } from './learning';
 
 type TrackingScope = 'Personalized' | 'Anonymous Analytics' | 'No Non-essential Tracking';
@@ -27,6 +28,13 @@ function parseObject(value: string | undefined): Record<string, number> {
   } catch { return {}; }
 }
 
+/** The session id (cookie) names no Explore session, usually because it expired. An expected answer, not an incident: it
+ * declares status 400 (what /api/explore/events already returns), so logRouteError writes no ERROR line (M5). */
+export class ExploreSessionError extends Error {
+  readonly status = 400;
+  constructor(message = 'Unknown Explore session') { super(message); this.name = 'ExploreSessionError'; }
+}
+
 /** Local prototype state. A process restart discards new interactions; use data/schema.sql for durable deployment. */
 export class ExploreRuntime {
   private sessions = new Map<string, RuntimeSession>();
@@ -42,17 +50,9 @@ export class ExploreRuntime {
     const version = activeVersions[0];
     this.activeVersion = { version_id: version.version_id, parameter_map: parseObject(version.parameter_map) as RankingVersion['parameter_map'] };
     for (const profile of seed.agency_preference_profiles) this.agencyWeights.set(profile.agency_id, parseObject(profile.preference_weights));
-    const totals = new Map<string, number>();
-    const tracked = new Set((seed.explore_sessions ?? [])
-      .filter(row => row.tracking_scope === 'Personalized' || (row.tracking_scope === 'Anonymous Analytics' && row.analytics_consent === 'true'))
-      .map(row => row.session_id));
-    for (const row of seed.explore_interactions ?? []) {
-      if (!row.experience_id || !tracked.has(row.session_id)) continue;
-      const points = ['request_quote', 'open_chat'].includes(row.action_type) ? 3 : row.action_type === 'click_card' ? 2 : row.action_type === 'view_detail' ? 1 : 0;
-      totals.set(row.experience_id, (totals.get(row.experience_id) ?? 0) + points);
-    }
-    const maximum = Math.max(1, ...totals.values());
-    this.historicalQuality = Object.fromEntries([...totals].map(([id, points]) => [id, points / maximum]));
+    // Egress round 4: loadExploreRuntime() brings the points already summed by PostgreSQL (explore_quality) and only the
+    // request's own session; a snapshot that still carries the raw tables (fixtures) is summed here the same way.
+    this.historicalQuality = qualityFromPoints(seed.explore_quality ?? explorePoints(seed.explore_sessions ?? [], seed.explore_interactions ?? []));
     if (hydrate) {
       for (const row of seed.explore_sessions ?? []) {
         if (row.ended_at) continue;
@@ -95,10 +95,7 @@ export class ExploreRuntime {
   }
 
   private catalog() {
-    return listableRows(this.seed).map(({ experience, provider }) => ({
-      id: experience.experience_id, provider_id: provider.provider_id, type: readCategories(experience)[0] ?? experience.category, types: readCategories(experience),
-      price: Number(experience.price_per_person), name: experience.name
-    }));
+    return listableRows(this.seed).map(rankableRow);
   }
 
   startSession(viewer: Viewer, analyticsConsent: boolean) {
@@ -126,13 +123,25 @@ export class ExploreRuntime {
   eventsFor(id: string) { return this.events.get(id) ?? []; }
   resultsFor(id: string) {
     const session = this.sessions.get(id);
-    if (!session) throw new Error('Unknown Explore session');
+    if (!session) throw new ExploreSessionError();
     return session.ranked_results.at(-1)?.results ?? this.snapshot(session);
+  }
+
+  /** The ranking shown now: a new snapshot when the agency's weights (e.g. learned in AI matching) changed the order
+   *  since the last one, so Explore reflects the chat without waiting for an explore event. */
+  currentResultsFor(id: string) {
+    const session = this.sessions.get(id);
+    if (!session) throw new ExploreSessionError();
+    const last = session.ranked_results.at(-1)?.results;
+    if (!last || session.tracking_scope === 'No Non-essential Tracking') return this.resultsFor(id);
+    const ranked = rankCatalog(this.catalog(), session.agency_id ? this.agencyWeights.get(session.agency_id) ?? {} : {}, this.historicalQuality, this.activeVersion);
+    if (ranked.map(row => row.experience_id).join() === last.map(row => row.experience_id).join()) return last;
+    return this.snapshot(session);
   }
 
   recordEvent(sessionId: string, input: { event_id: string; action_type: ExploreAction; experience_id?: string; provider_id?: string; filter_values?: Record<string, string>; duration_on_previous_screen?: number }) {
     const session = this.sessions.get(sessionId);
-    if (!session) throw new Error('Unknown Explore session');
+    if (!session) throw new ExploreSessionError();
     if (session.tracking_scope === 'No Non-essential Tracking') return { logged: false, interaction_log_id: null, results_refreshed_indicator: false };
     if (this.seenEventIds.get(sessionId)!.has(input.event_id)) return { logged: false, interaction_log_id: null, results_refreshed_indicator: false };
     const catalog = this.catalog();
@@ -155,7 +164,8 @@ export class ExploreRuntime {
       if (patterns.some(pattern => pattern.signals.length)) {
         // Recalculate from the shared initial profile plus all Agency sessions, avoiding duplicate event application.
         const initial = this.seed.agency_preference_profiles.find(row => row.agency_id === session.agency_id);
-        const baseline = parseObject(initial?.baseline_preference_weights || initial?.preference_weights);
+        // Learning loop: what the agency asked for in AI matching (matching_context.chat_learning) stays on top of the baseline.
+        const baseline = withChatWeights(parseObject(initial?.baseline_preference_weights || initial?.preference_weights), chatWeightsFromContext(initial?.matching_context));
         const next = updatePreferenceWeights(baseline, patterns.flatMap(pattern => pattern.signals));
         if (JSON.stringify(next) !== JSON.stringify(this.agencyWeights.get(session.agency_id) ?? {})) {
           this.agencyWeights.set(session.agency_id, next);

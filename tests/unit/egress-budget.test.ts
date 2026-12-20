@@ -18,6 +18,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh:
 // from PostgreSQL. AsyncPostgresStore.all / find / update read whole tables, so the budget is counted in rows.
 const ON_HOLD = '54d7a276-90a2-5c70-be22-cb59ea95ea14' // hold until 2026-10-01 08:00 +07:00
 const BEFORE_ANY_HOLD_ENDS = new Date('2026-09-20T00:00:00+07:00')
+const EXPLORE_SESSION = '2263c184-fffd-5c77-81ec-f67614cbfe4d' // demo Agency's seed Explore session
 const report = (label: string, meter: { rows: number; bytes: number; queries: number; scans: Record<string, number> }) => {
   if (process.env.HAB_EGRESS_REPORT) console.info(`EGRESS ${label}: rows=${meter.rows} bytes=${meter.bytes} queries=${meter.queries} scans=${JSON.stringify(meter.scans)}`)
 }
@@ -94,17 +95,19 @@ describe('egress | page data (/explore, /villages, /provider, /agency bookings)'
   it('/explore loads the catalog once: demoRuntime reuses the page snapshot', async () => {
     const { store, meter } = countingStore()
     await withApplicationStore(store, async () => {
-      const seed = await loadExploreRuntime({ sessions: true })
+      const seed = await loadExploreRuntime({ exploreSession: EXPLORE_SESSION, ranking: true })
       meter.reset()
       await demoRuntime(seed)
     })
     expect(meter.queries).toBe(0)
   })
 
-  it('/explore still sees sessions and interactions when the runtime asks for them', async () => {
-    const seed = await loadExploreRuntime({ sessions: true })
-    expect(seed.explore_sessions!.length).toBeGreaterThan(0)
+  // Egress round 4: the runtime asks for the request's own session only (was every session and interaction).
+  it('/explore still sees its own session and that session\'s interactions when the runtime asks for them', async () => {
+    const seed = await loadExploreRuntime({ exploreSession: EXPLORE_SESSION, ranking: true })
+    expect(seed.explore_sessions!.map(row => row.session_id)).toEqual([EXPLORE_SESSION])
     expect(seed.explore_interactions!.length).toBeGreaterThan(0)
+    expect(seed.explore_interactions!.every(row => row.session_id === EXPLORE_SESSION)).toBe(true)
   })
 })
 
@@ -171,10 +174,13 @@ describe('egress | short-lived read cache', () => {
     const { store, meter } = countingStore()
     await withApplicationStore(store, async () => {
       await loadExploreRuntime()
-      const first = { ...meter.scans }
+      const first = { ...meter.scans }, firstBookings = meter.byTable.bookings ?? 0
       await loadExploreRuntime()
       for (const table of catalog) expect(meter.scans[table], table).toBe(first[table])
-      expect(meter.scans.bookings).toBe(first.bookings! + 1)
+      // Egress round 4: bookings are still read on every load, but keyed (On hold / Booked), never as a whole-table scan.
+      expect(firstBookings).toBeGreaterThan(0)
+      expect(meter.byTable.bookings).toBe(2 * firstBookings)
+      expect(meter.scans.bookings ?? 0).toBe(0)
       invalidateReadCache(['villages'])
       await loadExploreRuntime()
       expect(meter.scans.villages).toBe(first.villages! + 1)
@@ -202,10 +208,10 @@ describe('egress | /explore page render (report + budget)', () => {
   it('a warm render reads far fewer rows than a cold one, and a cold one fewer than the old double snapshot', async () => {
     vi.stubEnv('HAB_READ_CACHE_SECONDS', '30')
     const { store, meter } = countingStore()
-    await withApplicationStore(store, async () => { const seed = await loadExploreRuntime({ sessions: true }); await demoRuntime(seed) })
+    await withApplicationStore(store, async () => { const seed = await loadExploreRuntime({ exploreSession: EXPLORE_SESSION, ranking: true }); await demoRuntime(seed) })
     const cold = { rows: meter.rows, bytes: meter.bytes }
     meter.reset()
-    await withApplicationStore(store, async () => { const seed = await loadExploreRuntime({ sessions: true }); await demoRuntime(seed) })
+    await withApplicationStore(store, async () => { const seed = await loadExploreRuntime({ exploreSession: EXPLORE_SESSION, ranking: true }); await demoRuntime(seed) })
     report('/explore cold', { ...meter, rows: cold.rows, bytes: cold.bytes })
     report('/explore warm', meter)
     const OLD_ROWS_PER_RENDER = 2 * 211 // measured before the fix: two 16-table snapshots (see egress-audit.md)
@@ -317,7 +323,7 @@ describe('egress | workshop booking detail (/provider/[id]/bookings/[id], refres
     expect(meter.byTable.booking_status_history ?? 0).toBe(json().all('booking_status_history').filter(row => row.booking_id === BOOKED).length)
     expect(meter.byTable.user_accounts ?? 0).toBeLessThanOrEqual(4) // the people in the history and the agency contact, not the table
     expect(meter.byTable.experience_discount_rules ?? 0).toBeLessThanOrEqual(json().all('experience_discount_rules').filter(row => row.experience_id === 'c9f9faf7-2987-5ae4-b1ed-95c095fcce69').length)
-  })
+  }, 30_000) // dynamic import + render of the whole page takes ~8 s on a cold run, over the 5 s default
 })
 
 describe('egress | H11 "Thông tin thêm" and "Tên nghề" (no new query, no new scan)', () => {

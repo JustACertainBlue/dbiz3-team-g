@@ -3,7 +3,7 @@ import Link from 'next/link'
 import AutoRefresh from '@/app/components/AutoRefresh'
 import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import CoverImage from '@/app/explore/v3/CoverImage'
-import { listAgencyBookings } from '@/lib/booking/agency-bookings'
+import { listAgencyBookingsWithRows } from '@/lib/booking/agency-bookings'
 import { AGENCY_TABS, agencyRowChips, agencyTabCount, parseAgencyTab } from '@/lib/booking/agency-list'
 import { bookingTourPill } from '@/lib/booking/list-tabs'
 import { bookingView } from '@/lib/booking/booking-view'
@@ -11,6 +11,7 @@ import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { BookingError } from '@/lib/booking/create-booking'
 import { demoRepository } from '@/lib/db/application-store'
+import type { DemoRow } from '@/lib/demo/types'
 import { loadExploreRuntime } from '@/lib/explore/seed-repository'
 import { experienceImage } from '@/lib/explore/v3-home'
 import { agencyPageSession } from '../agency-booking-gate'
@@ -30,17 +31,12 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
     return <main className="v3l"><h1 className="v3l-h1">Lịch sử đặt chỗ</h1><p>Chỉ công ty lữ hành của tài khoản này mới xem được lịch sử đặt chỗ.</p><Link href="/login" className="v3l-btn">Đăng nhập</Link></main>
   }
   const base = `/agency/${params.agencyId}/bookings`
-  let all
+  let all, stored: Map<string, DemoRow>
   try {
-    all = (await listAgencyBookings(session, {})).bookings
+    ({ bookings: all, rows: stored } = await listAgencyBookingsWithRows(session, {}))
   } catch (error) {
     return <main className="v3l"><h1 className="v3l-h1">Lịch sử đặt chỗ</h1><p role="alert">{error instanceof BookingError ? error.message : 'Không tải được danh sách đặt chỗ.'}</p></main>
   }
-  const repository = demoRepository()
-  const seed = await loadExploreRuntime()
-  const bookings = new Map((await repository.all('bookings')).filter(row => row.agency_id === params.agencyId).map(row => [row.booking_id, row]))
-  const ruleRows = await repository.all('experience_discount_rules')
-  const experiences = new Map((await repository.all('experiences')).map(row => [row.experience_id, row]))
   const q = (searchParams.q ?? '').trim().toLowerCase()
   const matches = (row: typeof all[number]) => !q || `HAB-${row.booking_id.slice(0, 6)} ${row.provider_name} ${row.experience_name}`.toLowerCase().includes(q)
   const searched = all.filter(matches)
@@ -53,7 +49,18 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
   const pageRows = visible.slice(from, from + PAGE)
   const pending = searched.filter(row => row.status === 'On hold')
   const href = (nextTab: string, nextPage = 1) => `${base}?${new URLSearchParams({ ...(q ? { q: searchParams.q! } : {}), tab: nextTab, page: String(nextPage) })}`
-  const history = await repository.all('booking_status_history')
+  // H24: the reads below are independent. Egress round 4: the bookings rows are the ones listAgencyBookingsWithRows already
+  // read by agency_id (was the whole table twice); catalog tables (experiences, discount rules, images) come from the cache;
+  // the status history is read only for the Cancelled cards of this page.
+  const repository = demoRepository()
+  const cancelledIds = pageRows.filter(row => row.status === 'Cancelled').map(row => row.booking_id)
+  const [seed, history] = await Promise.all([
+    loadExploreRuntime({ bookings: false }),
+    cancelledIds.length ? repository.where('booking_status_history', { booking_id: cancelledIds }) : Promise.resolve([]),
+  ])
+  const ruleRows = (seed.experience_discount_rules ?? []) as unknown as DemoRow[]
+  const bookings = stored
+  const experiences = new Map((seed.experiences as unknown as DemoRow[]).map(row => [row.experience_id, row]))
 
   return <main className="v3l">
     <AutoRefresh />

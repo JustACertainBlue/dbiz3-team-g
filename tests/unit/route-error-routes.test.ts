@@ -56,11 +56,12 @@ describe('route error logging | representative routes', () => {
     expect(await res.json()).toEqual({ error: 'Internal Server Error', reference: 'req-prf-1' })
     expect(errors()).toHaveLength(1); expect(errors()[0].json.error.stack).toContain('db down')
   })
-  it('AIT sessions POST (old style, raw message): same body as before plus reference, and a log line', async () => {
+  // M5 A changed this contract on purpose: the raw message no longer reaches the body (it stays in the log).
+  it('AIT sessions POST: the 500 body has the generic sentence plus reference, the raw message only in the log', async () => {
     vi.mocked(createMatchingSession).mockRejectedValueOnce(new Error('raw internal detail'))
     const res = await runWithRequestId('req-ait-1', () => aitSessions(post('/api/ait/sessions')))
     expect(res.status).toBe(500)
-    expect(await res.json()).toEqual({ error: 'raw internal detail', reference: 'req-ait-1' })
+    expect(await res.json()).toEqual({ error: 'Đã có lỗi hệ thống. Vui lòng thử lại.', reference: 'req-ait-1' })
     expect(errors()[0].json.error.stack).toContain('raw internal detail')
   })
   it('AIT errorResponse: expected error keeps status silent; unknown error logs a stack and adds reference', async () => {

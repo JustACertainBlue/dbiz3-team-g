@@ -79,11 +79,11 @@ describe('G3 audit | BKG133 and DSH018 access (012 M2, #66, #67)', () => {
 describe('G3 audit | navigation links (013 M3, #68, #69)', () => {
   beforeEach(() => demoRepository().reset())
 
-  it('Agency BKG137 links to SCH141 and SCH141 links to BKG137 (#68)', async () => {
+  it('Agency BKG137 links to SCH141, and SCH141 has no back link to BKG137 (#68)', async () => {
     cookie.account = 'agency'
     const history = await html(AgencyBookingHistoryPage({ params: { agencyId: TRANG_AN }, searchParams: {} }))
     expect(history).toContain(`href="/agency/${TRANG_AN}/schedule"`)
     const schedule = await html(AgencySchedulePage({ params: { agencyId: TRANG_AN }, searchParams: {} }))
-    expect(schedule).toContain(`href="/agency/${TRANG_AN}/bookings"`)
+    expect(schedule).not.toContain(`href="/agency/${TRANG_AN}/bookings"`)
   })
 })

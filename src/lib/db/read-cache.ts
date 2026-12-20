@@ -3,7 +3,9 @@ import type { DemoRow } from '../demo/types'
 // Short in-process cache for tables that change rarely (villages, experiences, provider profiles, slots...).
 // Egress audit: every page used to re-read these tables from the pooler on each render and each 10 s refresh.
 // A write made by this process drops the affected tables at once (AsyncPostgresStore); another instance's
-// write is seen after at most the TTL. HAB_READ_CACHE_SECONDS=0 disables it; default 30 s, 0 under tests.
+// write is seen after at most the TTL. HAB_READ_CACHE_SECONDS=0 disables it; default 300 s (egress round 4: was 30 s, and
+// experiences was still read whole 5,806 times in one billing period), 0 under tests. Render runs one instance, so the TTL
+// only matters for writes made outside this process (scripts, SQL by hand).
 const entries = new Map<string, { at: number; rows: DemoRow[] }>()
 const inflight = new Map<string, Promise<DemoRow[]>>()
 let generation = 0
@@ -14,7 +16,7 @@ export function readCacheTtlMs(env: Record<string, string | undefined> = process
     const seconds = Number(raw)
     return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0
   }
-  return env.NODE_ENV === 'test' ? 0 : 30_000
+  return env.NODE_ENV === 'test' ? 0 : 300_000
 }
 
 /** Rows of `name`, loaded at most once per TTL. Callers get their own copy and may mutate it. */

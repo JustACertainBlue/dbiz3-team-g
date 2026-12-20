@@ -1,11 +1,13 @@
 import { filterAsync } from '@/lib/db/async-collections'
 import type { SessionLike } from '../auth/session'
 import { demoRepository } from '../db/application-store'
+import type { DemoRow } from '../demo/types'
 import { authorizeAgencyList } from './booking-access'
 import { hanoiDate, isQueryDate, systemClock, type Clock } from './clock'
 import { invalid } from './create-booking'
 import { expireDueHolds } from './expire-holds'
 import { BOOKING_STATUSES } from './list-bookings'
+import { catalogRows } from '../explore/seed-repository'
 
 // F-SCHED-02 Agency Private Schedule (spec-BKG US-1; screens BKG137, SCH141). Derived from
 // `bookings` (#36). Contract: specs/013-bkg-schedule/contracts/schedule-api.md
@@ -41,6 +43,11 @@ function validate(query: AgencyQuery) {
 }
 
 export async function listAgencyBookings(session: SessionLike, query: AgencyQuery, options: { now?: Clock } = {}): Promise<{ bookings: AgencyBooking[] }> {
+  return { bookings: (await listAgencyBookingsWithRows(session, query, options)).bookings }
+}
+
+/** listAgencyBookings plus the stored rows behind it (keyed by booking_id), so a page does not read bookings a second time. */
+export async function listAgencyBookingsWithRows(session: SessionLike, query: AgencyQuery, options: { now?: Clock } = {}): Promise<{ bookings: AgencyBooking[]; rows: Map<string, DemoRow> }> {
   // #80: authorize, validate, expire, read — a denied or invalid request writes nothing.
   const agencyId = (await authorizeAgencyList(session))
   const valid = validate(query)
@@ -48,9 +55,12 @@ export async function listAgencyBookings(session: SessionLike, query: AgencyQuer
   await expireDueHolds(now)
 
   const repository = demoRepository()
-  const providerOf = async (providerId: string) => (await repository.where('provider_profiles', { provider_id: providerId }))[0]
-  const rows = (await filterAsync((await repository.all('bookings'))
-    .filter(row => row.agency_id === agencyId)
+  // Egress round 4: the agency's bookings by key (was the whole table, twice per AutoRefresh with the page); providers,
+  // villages, versions and experiences from the catalog cache (read-cache.ts).
+  const providers = catalogRows('provider_profiles').then(rows => new Map(rows.map(row => [row.provider_id, row as DemoRow])))
+  const providerOf = async (providerId: string) => (await providers).get(providerId)
+  const own = await repository.where('bookings', { agency_id: agencyId })
+  const rows = (await filterAsync(own
     .filter(row => !valid.status || row.status === valid.status),async row => !valid.village_id || (await providerOf(row.provider_id))?.village_id === valid.village_id))
     .filter(row => {
       const day = hanoiDate(Date.parse(row.start_at))
@@ -58,13 +68,18 @@ export async function listAgencyBookings(session: SessionLike, query: AgencyQuer
     })
     .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at) || (a.booking_id < b.booking_id ? -1 : a.booking_id > b.booking_id ? 1 : 0))
 
+  // H24: villages, versions and experiences were read in full once PER Booking (find() scans the table), one after the
+  // other. Now once per call, in parallel with the Provider reads, and not at all when there is no Booking.
+  const lookups = rows.length
+    ? Promise.all([catalogRows('villages'), catalogRows('provider_profile_versions'), catalogRows('experiences')]) as Promise<DemoRow[][]>
+    : Promise.resolve([[], [], []] as DemoRow[][])
   const bookings = (await Promise.all(rows.map(async row => {
-    const provider = (await providerOf(row.provider_id))
-    const village = provider && (await repository.find('villages', item => item.village_id === provider.village_id))
+    const [provider, [villages, versions, experiences]] = await Promise.all([providerOf(row.provider_id), lookups])
+    const village = provider && villages.find(item => item.village_id === provider.village_id)
     // #79: the public name is the published profile version's (build-log §4, Entry 2).
-    const version = provider && (await repository.find('provider_profile_versions', item =>
-      item.provider_id === row.provider_id && item.version_no === (provider.published_version_no || provider.current_version_no)))
-    const experience = (await repository.find('experiences', item => item.experience_id === row.experience_id))
+    const version = provider && versions.find(item =>
+      item.provider_id === row.provider_id && item.version_no === (provider.published_version_no || provider.current_version_no))
+    const experience = experiences.find(item => item.experience_id === row.experience_id)
     const conditions = JSON.parse(row.conditions_snapshot || '{}') as { notice_period_hours?: number; cancellation_policy?: Record<string, unknown> }
     return {
       booking_id: row.booking_id,
@@ -81,5 +96,5 @@ export async function listAgencyBookings(session: SessionLike, query: AgencyQuer
       last_updated_at: row.updated_at,
     }
   })))
-  return { bookings }
+  return { bookings, rows: new Map(own.map(row => [row.booking_id, row])) }
 }

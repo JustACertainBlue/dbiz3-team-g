@@ -5,7 +5,7 @@ import { matchesAny, matchesScope, type RowScope, type TxScope } from '@/lib/db/
 
 // Egress meter. Wraps the isolated fixture store and charges every call the way AsyncPostgresStore
 // does against the pooler: all / find / update / remove / snapshot / transaction read the WHOLE table
-// (SELECT * with the predicate applied in JS); where / dueHolds / project read only what SQL returns.
+// (SELECT * with the predicate applied in JS); where / dueHolds / holdsEndingBetween / project read only what SQL returns.
 export interface Meter {
   rows: number
   bytes: number
@@ -66,7 +66,19 @@ export function countingStore(): { store: ApplicationStore; meter: Meter } {
   }
   // Keyed reads exist only after the egress fix; before it the production code never calls them.
   void matchesScope
-  for (const method of ['where', 'dueHolds', 'project'] as const) {
+  // Egress round 4: one SQL query each, charged by what comes back (countBy: one row per group; exploreQuality: one per experience).
+  store.countBy = async (name: string, column: string, where?: RowScope) => { const counts = await inner.countBy!(name, column, where); charge(name, Object.keys(counts).map(value => ({ value })) as unknown as DemoRow[], false); return counts }
+  // Egress round 5: one windowed SELECT of chat_messages, charged by the rows that come back.
+  store.recentChatMessages = async (query: any) => { const rows = await inner.recentChatMessages!(query); charge('chat_messages', rows, false); return rows }
+  // Egress round 6: aggregate statements over bookings (charged by the rows they return) and the first Agency message per session.
+  store.adminOverview = async (query: any) => {
+    const totals = await inner.adminOverview!(query)
+    charge('bookings', [...totals.monthly, ...totals.providerTotals, ...totals.agencyTotals, ...(totals.scopeAgencyIds ?? []).map((value: string) => ({ value })), {}, {}, {}] as unknown as DemoRow[], false)
+    return totals
+  }
+  store.firstAgencyMessages = async (ids: any) => { const rows = await inner.firstAgencyMessages!(ids); charge('matching_messages', rows, false); return rows }
+  store.exploreQuality = async () => { const rows = await inner.exploreQuality!(); charge('explore_interactions', rows, false); return rows }
+  for (const method of ['where', 'dueHolds', 'holdsEndingBetween', 'project', 'select'] as const) {
     store[method] = async (...args: any[]) => {
       const rows = (await (inner[method] as (...a: any[]) => Promise<DemoRow[]>)(...args))
       charge(String(args[0] instanceof Date ? 'bookings' : args[0]), rows, false)

@@ -66,12 +66,10 @@ describe('H5 | page header and yellow strip', () => {
     demoRepository().insert('bookings', { ...template, booking_id: id, status, group_size: String(guests), start_at: `${day}T${time}:00+07:00`, end_at: `${day}T${time.slice(0, 2)}:59:00+07:00`, duration_minutes: '90',
       hold_expires_at: new Date(Date.now() + holdHoursLeft * HOUR).toISOString(), arrival_at: '' })
   }
-  it('greets, has the outlined text button "Xem hồ sơ xưởng" (no eye icon) before the primary "Tạo đặt chỗ" button, and no "Xem trải nghiệm" button', async () => {
+  it('greets and has the primary "Tạo đặt chỗ" button, without "Xem hồ sơ xưởng", "Xem trải nghiệm", or "Lịch xưởng"', async () => {
     const html = await render()
     expect(html).toMatch(/<h1[^>]*>Chào /)
-    expect(html).toMatch(new RegExp(`<a [^>]*class="pv3-h5-ghost"[^>]*href="/provider/${BAT_TRANG}"[^>]*>Xem hồ sơ xưởng</a>|<a [^>]*href="/provider/${BAT_TRANG}"[^>]*class="pv3-h5-ghost"[^>]*>Xem hồ sơ xưởng</a>`))
-    expect(html).not.toContain('aria-label="Xem hồ sơ xưởng"')
-    expect(html.indexOf('Xem hồ sơ xưởng')).toBeLessThan(html.indexOf('Tạo đặt chỗ'))
+    expect(html).not.toContain('Xem hồ sơ xưởng')
     expect(html).toMatch(new RegExp(`<a [^>]*href="/provider/${BAT_TRANG}/bookings/new"[^>]*>(?:<svg.*?</svg>)?Tạo đặt chỗ</a>`))
     expect(html).not.toContain('Xem trải nghiệm')
     expect(html).not.toContain('Lịch xưởng')
@@ -117,46 +115,58 @@ describe('H5 | month tiles', () => {
   })
 })
 
-describe('H5 | "Đoàn sắp tới" cards and the right column', () => {
+describe('H5 | Calendar, Selected-Day panel, and Monthly Groups (redesigned overview)', () => {
   beforeEach(() => demoRepository().reset())
-  const add = (id: string, daysAhead: number, time: string, status: 'On hold' | 'Booked', guests = 10) => {
+  const add = (id: string, dayOffset: number, time: string, status: 'On hold' | 'Booked' | 'Completed', guests = 10) => {
     const template = demoRepository().find('bookings', row => row.provider_id === BAT_TRANG)!
-    const day = addDays(hanoiDate(Date.now()), daysAhead)
+    const day = addDays(hanoiDate(Date.now()), dayOffset)
     demoRepository().insert('bookings', { ...template, booking_id: id, status, group_size: String(guests), start_at: `${day}T${time}:00+07:00`, end_at: `${day}T${time.slice(0, 2)}:59:00+07:00`, duration_minutes: '90',
-      hold_expires_at: new Date(Date.now() + 30 * HOUR).toISOString(), arrival_at: '' })
+      hold_expires_at: new Date(Date.now() + 30 * HOUR).toISOString(), arrival_at: status === 'Completed' ? `${day}T${time}:00+07:00` : '' })
   }
-  it('empty: the sentence with the opening hours; the history link sits in the card title', async () => {
+
+  it('removes old Đoàn sắp tới, mini calendar, and Giờ nhận đoàn blocks while keeping Calendar, NGÀY ĐÃ CHỌN, and Monthly Groups', async () => {
     const html = await render()
-    expect(html).toMatch(/Chưa có đoàn sắp tới\. Xưởng đang nhận đoàn [^<]+/)
-    expect(html).toMatch(new RegExp(`<h2[^>]*>Đoàn sắp tới<a [^>]*href="/provider/${BAT_TRANG}/bookings"[^>]*>Lịch sử đặt chỗ ›</a></h2>`))
-    expect(html).not.toContain('Xem lịch sử đặt chỗ ›')
+    expect(html).not.toContain('Đoàn sắp tới')
+    expect(html).not.toContain('pv3-cal--mini')
+    expect(html).not.toContain('Giờ nhận đoàn')
+    expect(html).toContain('pv3-dcal-card')
+    expect(html).toContain('NGÀY ĐÃ CHỌN')
+    expect(html).toContain('Các đoàn trong tháng')
+    expect(html).toContain(`href="/provider/${BAT_TRANG}/bookings"`)
+    expect(html).toContain('Lịch sử đặt chỗ ›')
+    expect(html).not.toContain(`href="/provider/${BAT_TRANG}/edit"`)
   })
-  it('a card shows weekday + day, company, experience · shift range · guests, the payment label and links to the detail', async () => {
-    add('c1', 2, '14:00', 'On hold', 10)
-    add('c2', 3, '08:30', 'Booked', 14)
+
+  it('NGÀY ĐÃ CHỌN shows all four status filter chips with counts, company/tour/time/guest details, and detail links', async () => {
+    add('s1', 0, '09:00', 'On hold', 10)
+    add('s2', 0, '14:00', 'Booked', 14)
+    add('s3', 0, '16:00', 'Completed', 8)
     const html = await render()
-    const cards = [...html.matchAll(/<a [^>]*class="pv3-h5-trip[^"]*"[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)]
-    expect(cards.map(card => card[1])).toEqual([`/provider/${BAT_TRANG}/bookings/c1`, `/provider/${BAT_TRANG}/bookings/c2`])
-    expect(cards[0][2]).toContain('Ca chiều 14:00–15:30 · 10 khách')
-    expect(cards[0][2]).toContain('Chờ thanh toán')
-    expect(cards[1][2]).toContain('Ca sáng 08:30–10:00 · 14 khách')
-    expect(cards[1][2]).toContain('Đã thanh toán')
-    expect(cards[0][2]).toMatch(/>(T[2-7]|CN)<\/span><strong[^>]*>\d{2}<\/strong>/)
-    expect(html).not.toContain('Chưa có đoàn sắp tới')
+    expect(html).toContain('Tất cả (3)')
+    expect(html).toContain('Chờ thanh toán (1)')
+    expect(html).toContain('Đã thanh toán (1)')
+    expect(html).toContain('Hoàn thành tour (1)')
+    expect(html).toContain('09:00 – 10:30')
+    expect(html).toContain('10 khách')
+    expect(html).toContain('14:00 – 15:30')
+    expect(html).toContain('14 khách')
+    expect(html).toContain(`/provider/${BAT_TRANG}/bookings/s1`)
+    expect(html).toContain(`/provider/${BAT_TRANG}/bookings/s2`)
+    expect(html).toContain(`/provider/${BAT_TRANG}/bookings/s3`)
   })
-  it('keeps the limit of 5 cards', async () => {
-    for (let i = 1; i <= 6; i++) add(`m-${i}`, i + 1, '09:30', i % 2 ? 'On hold' : 'Booked')
+
+  it('shows the complete monthly list (>5 groups, no 5-card limit or duplicated upcoming KPI) sorted by date desc, status, and start time asc', async () => {
+    const today = hanoiDate(Date.now())
+    const day = Number(today.slice(8, 10))
+    const sameMonthOffset = day <= 15 ? 1 : -1
+    for (let i = 1; i <= 6; i++) {
+      add(`m-${i}`, i === 1 ? 0 : sameMonthOffset, `${String(8 + i).padStart(2, '0')}:30`, i % 3 === 0 ? 'Completed' : i % 2 === 0 ? 'Booked' : 'On hold', 6 + i)
+    }
     const html = await render()
-    expect([...html.matchAll(/class="pv3-h5-trip"/g)]).toHaveLength(5)
-    expect(html.slice(0, html.indexOf('pv3-h5-side'))).not.toContain('bookings/m-6')
-  })
-  it('right column: mini calendar with its legend, and "Giờ nhận đoàn" with a pencil to the profile editor', async () => {
-    const html = await render()
-    expect(html).toContain('pv3-cal--mini')
-    for (const legend of ['Mở cửa', 'Chờ thanh toán', 'Đã có đoàn', 'Nghỉ']) expect(html).toContain(legend)
-    expect(html).toMatch(/<h2[^>]*>Giờ nhận đoàn<a [^>]*href="[^"]*\/edit"[^>]*aria-label="Sửa giờ nhận đoàn"|<h2[^>]*>Giờ nhận đoàn<a [^>]*aria-label="Sửa giờ nhận đoàn"[^>]*href="[^"]*\/edit"/)
-    expect(html).not.toContain('Giờ mở cửa')
-    expect(html).not.toContain('pv3-stat"')
+    const monthlyHtml = html.slice(html.indexOf('pv3-dcal-monthly'))
+    expect([...monthlyHtml.matchAll(/class="pv3-dcal-mitem/g)].length).toBeGreaterThanOrEqual(6)
+    expect(monthlyHtml).not.toContain('Sắp tới')
+    for (let i = 1; i <= 6; i++) expect(monthlyHtml).toContain(`/provider/${BAT_TRANG}/bookings/m-${i}`)
   })
 })
 

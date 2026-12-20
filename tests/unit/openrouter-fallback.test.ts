@@ -4,6 +4,9 @@ import { CloudflareAiClient } from '@/lib/ai/cloudflare-client'
 import { ConversationalAiService } from '@/lib/ai/llm-service'
 import { QuotaManager } from '@/lib/ai/quota-manager'
 
+// OpenRouter is off by default since 16/12 (jade); these tests cover it as the opt-in last fallback.
+process.env.AIT_OPENROUTER = '1'
+
 describe('OpenRouter Client & Fallback Integration', () => {
   beforeEach(async () => {
     await QuotaManager.resetCooldown()

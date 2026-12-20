@@ -2,6 +2,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { COMPANY_LABELS, TOUR_LABELS } from './labels'
+import { isFakeContact } from '@/lib/contact/fake-contact'
 import './auth-v3.css'
 
 export interface AgencyData {
@@ -15,12 +16,22 @@ export interface AgencyData {
   tour_types?: string[]
   description?: string
   account_status?: string
+  /** H26: true only when the viewer is this company (GET /api/prf/agency/[agencyId]) */
+  viewer_is_owner?: boolean
 }
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(-2).map(part => part[0]).join('').toUpperCase() || 'TA'
 
 export default function CompanyProfileView({ agency, agencyId }: { agency: AgencyData; agencyId: string }) {
   const address = [agency.location?.street, agency.location?.ward && `phường ${agency.location.ward}`, agency.location?.district, agency.location?.city_province].filter(Boolean).join(', ')
   const typeLabel = COMPANY_LABELS[agency.company_type] ?? agency.company_type
+  // H26: a fake business e-mail is shown only to the company itself, with a note; the API already leaves it out for everyone else
+  const email = agency.contact?.business_email ?? ''
+  const fakeEmail = isFakeContact('business_email', email)
+  // (viewer_is_owner absent = an older caller that did not say; the API is the real guard, so only an explicit false hides here)
+  const businessEmail: React.ReactNode = !fakeEmail ? email : agency.viewer_is_owner === false ? ''
+    : agency.viewer_is_owner
+      ? <><span>{email}</span><small className="av3-plain" style={{ display: 'block' }}>Email này chưa phải email thật, hãy cập nhật trong hồ sơ.</small></>
+      : email
   const rows = (items: Array<[string, React.ReactNode]>) => <dl className="av3-rows av3-rows--wide">{items.filter(([, value]) => value !== '' && value != null).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
 
   return <main className="av3-page">
@@ -49,7 +60,7 @@ export default function CompanyProfileView({ agency, agencyId }: { agency: Agenc
 
     <section className="av3-card av3-card--block">
       <h2>Liên hệ</h2>
-      {rows([['Người liên hệ', agency.contact?.contact_person_name ?? ''], ['Điện thoại', agency.contact?.phone_number ?? ''], ['Email công việc', agency.contact?.business_email ?? '']])}
+      {rows([['Người liên hệ', agency.contact?.contact_person_name ?? ''], ['Điện thoại', agency.contact?.phone_number ?? ''], ['Email công việc', businessEmail]])}
     </section>
   </main>
 }

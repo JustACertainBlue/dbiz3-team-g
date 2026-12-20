@@ -48,7 +48,7 @@ describe('EditBookingForm markup', () => {
     expect(markup).not.toMatch(/thay đổi chưa lưu/)
   })
   it('follows the design: sections, slot select with full labels, unit "khách", conditions textarea, total and hold side column', () => {
-    for (const text of ['Đoàn và lịch', 'Giá đã thống nhất', 'Điều kiện đã thống nhất', 'Tổng tiền', 'Giữ chỗ', 'Ca sáng 08:30–10:00', 'Tối đa 14 khách mỗi ca. Đổi ngày giờ không gia hạn thời gian giữ chỗ.', 'Chính sách huỷ'])
+    for (const text of ['Đoàn và lịch', 'Giá đã thống nhất', 'Điều kiện đã thống nhất', 'Tổng tiền', 'Giữ chỗ', 'Ca sáng 08:30–10:00', 'Tối đa 14 khách mỗi ca. Đổi ngày giờ không gia hạn thời gian giữ chỗ; nếu ca mới sớm hơn, hạn rút về 24 giờ trước ca mới.', 'Chính sách huỷ'])
       expect(markup, text).toContain(text)
     expect(markup).toContain('<textarea'); expect(markup).toContain('khách</span>')
   })

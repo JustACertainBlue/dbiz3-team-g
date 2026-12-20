@@ -1,9 +1,10 @@
 import { findPickupLocationByName } from '@/lib/ai/pickup-locations'
-import { resolveStructuredDate, type StructuredDateExpr } from '@/lib/ai/tour-date'
+import { extractTourDate, hanoiTodayInfo, resolveStructuredDate, type StructuredDateExpr } from '@/lib/ai/tour-date'
 import { normalizeCraftPreference } from '@/lib/matching/craft-taxonomy'
 import { normalizeBudgetVnd } from './budget'
 import { type AitConversationState, normalizeConversationState } from './conversation-state'
 import type { StructuredStateUpdate } from './conversation-delta-schema'
+import { applyIntentProfileUpdate } from './intent-profile'
 
 export interface StructuredUpdateOutcome {
   state: AitConversationState
@@ -63,6 +64,7 @@ export function applyStructuredStateUpdate(
   rawUpdate: unknown,
   now: Date,
   allowedCraftEnums: readonly string[],
+  options: { userText?: string; latestUserText?: string } = {},
 ): StructuredUpdateOutcome {
   const next = normalizeConversationState(current)
   const errors: string[] = []
@@ -149,8 +151,13 @@ export function applyStructuredStateUpdate(
     }
   }
 
-  // 3. Date (structured expression resolved purely in code)
-  if (isRecord(update.date)) {
+  // 3. Date. A date phrase in the customer's latest message ("ngày mai", "thứ 7 tuần sau", "cuối tuần này", "20/12") is
+  // resolved in code and wins over the model's expression, which misreads relative days.
+  const phraseDate = options.latestUserText ? extractTourDate(options.latestUserText, now) : undefined
+  if (phraseDate && phraseDate >= hanoiTodayInfo(now).isoDate) {
+    next.date = phraseDate
+    next.relaxed_fields = removeRelaxed(next.relaxed_fields, 'date')
+  } else if (isRecord(update.date)) {
     const action = update.date.action
     if (action === 'set') {
       const expr = update.date.expr as StructuredDateExpr | null | undefined
@@ -272,9 +279,19 @@ export function applyStructuredStateUpdate(
   if (isRecord(update.ranking_preference)) {
     const action = update.ranking_preference.action
     const value = update.ranking_preference.value
+    // "Nearest" / "cheapest" re-order the whole list (nearest even pulls in other crafts), so they need the customer's
+    // own words in the latest message; "ở Hà Nội" or a budget is not a ranking wish.
+    const latest = options.latestUserText === undefined ? undefined : foldVi(options.latestUserText)
+    const saysNearest = latest === undefined || /gan nhat|gan hon|gan day|cang gan|khong xa|do di xa|nearest|closest|close by|nearby/.test(latest)
+    const saysCheapest = latest === undefined || /re nhat|re hon|re thoi|gia re|tiet kiem|gia thap|cheap|lowest price|budget option/.test(latest)
     if (action === 'set') {
-      if (value === 'nearest') next.ranking_preferences = { nearest: true }
-      else if (value === 'cheapest') next.ranking_preferences = { cheapest: true }
+      if (value === 'nearest') {
+        if (saysNearest) next.ranking_preferences = { nearest: true }
+        else errors.push('ranking_nearest_without_words')
+      } else if (value === 'cheapest') {
+        if (saysCheapest) next.ranking_preferences = { cheapest: true }
+        else errors.push('ranking_cheapest_without_words')
+      }
       else if (value === 'none') delete next.ranking_preferences
     }
   }
@@ -292,6 +309,25 @@ export function applyStructuredStateUpdate(
     } else if (action === 'remove') {
       delete next.radius_km
     }
+  }
+
+  // 8. Intent profile (audience / purpose / activity kinds). Inferred values need the customer's own words as evidence.
+  if (update.intent_profile !== undefined) {
+    const intent = applyIntentProfileUpdate({
+      audience: next.audience,
+      purpose: next.purpose,
+      experience_types: next.experience_types,
+      experience_types_defaulted: next.experience_types_defaulted,
+    }, update.intent_profile, options.userText)
+    errors.push(...intent.errors)
+    delete next.audience
+    delete next.purpose
+    delete next.experience_types
+    delete next.experience_types_defaulted
+    if (intent.profile.audience) next.audience = intent.profile.audience
+    if (intent.profile.purpose) next.purpose = intent.profile.purpose
+    if (intent.profile.experience_types?.length) next.experience_types = intent.profile.experience_types
+    if (intent.profile.experience_types_defaulted) next.experience_types_defaulted = true
   }
 
   next.turn_count = turn
@@ -317,4 +353,8 @@ export function applyStructuredStateUpdate(
     ...(pickupAmbiguous ? { pickupAmbiguous: true } : {}),
     errors,
   }
+}
+
+function foldVi(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ')
 }

@@ -16,7 +16,8 @@ describe('clarification questions (Vietnamese)', () => {
 describe('conversation_prompt (Vietnamese)', () => {
   it('default, capacity and budget prompts', async () => {
     const base = await buildRelaxationSuggestions([], {})
-    expect(base.conversation_prompt).toMatch(/Chưa có trải nghiệm nào/)
+    expect(base.conversation_prompt).toMatch(/Chưa có xưởng nào đáp ứng đủ/)
+    expect(base.conversation_prompt).not.toMatch(/\d+\/100|điểm/)
     const cap = await buildRelaxationSuggestions([], { group_size: 200 }, { largest_group_size: 16 })
     expect(cap.conversation_prompt).toMatch(/16 khách/)
     const budget = await buildRelaxationSuggestions([{ price_per_person: 150000, match_score: 80 }], { group_size: 10, max_budget_per_person: 20000 })

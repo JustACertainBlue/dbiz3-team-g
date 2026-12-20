@@ -1,12 +1,11 @@
 // EXP070 §3 #14 (#208): Experience location address, F-PROFILE-06. Same checks as the create form
-// (required text; at most 500 characters, as ExperienceCreateSchema). BR-014 / SR-003: locked while the
-// Experience has an On hold or Booked booking, like price, capacity and duration (the page banner says so; design 07/12 has no badge).
+// (required text; at most 500 characters, as ExperienceCreateSchema). No field lock since H17 (deviation row 52 on BR-014 / SR-003):
+// each Booking keeps its own address in conditions_snapshot.
 import React from 'react'
 import './experience-form.css'
 
-export default function ExperienceLocationField({ value, locked, onChange }: {
+export default function ExperienceLocationField({ value, onChange }: {
   value: string
-  locked: boolean
   onChange: (value: string) => void
 }) {
   return (
@@ -16,7 +15,6 @@ export default function ExperienceLocationField({ value, locked, onChange }: {
         type="text"
         required
         maxLength={500}
-        disabled={locked}
         value={value}
         onChange={e => onChange(e.target.value)}
       />

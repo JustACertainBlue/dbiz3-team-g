@@ -8,7 +8,8 @@ export interface ExploreEvent {
   duration_seconds?: number;
 }
 // H4: `types` lists every activity type; `type` is the first one (items built before H4 only have `type`).
-export interface RankableExperience { id: string; provider_id: string; type: string; types?: string[]; price: number | null; name: string }
+// `craft` (AI matching learning loop): the matching craft preference, e.g. 'pottery'; read through `craft:<craft>` keys.
+export interface RankableExperience { id: string; provider_id: string; type: string; types?: string[]; price: number | null; name: string; craft?: string }
 const typesOf = (item: RankableExperience): string[] => item.types?.length ? item.types : [item.type];
 export type PreferenceSignal = { key: string; kind: 'explicit' | 'implicit' | 'strong' };
 
@@ -75,6 +76,12 @@ export function updatePreferenceWeights(existing: Record<string, number>, signal
   return result;
 }
 
+/** How much the agency's preferences favour one experience: its best matching key (activity type, workshop or craft), 0..1. */
+export function personalScore(item: Pick<RankableExperience, 'provider_id' | 'type' | 'types' | 'craft'>, preferences: Record<string, number>): number {
+  return Math.max(...typesOf(item as RankableExperience).map(type => preferences[`category:${type}`] ?? 0), preferences[`provider:${item.provider_id}`] ?? 0,
+    item.craft ? preferences[`craft:${item.craft}`] ?? 0 : 0);
+}
+
 export interface RankingVersion { version_id: string; parameter_map: { relevance: number; quality: number } }
 export function rankCatalog(catalog: RankableExperience[], preferences: Record<string, number>, qualityByExperience: Record<string, number>, version: RankingVersion) {
   const { relevance, quality } = version.parameter_map;
@@ -82,7 +89,7 @@ export function rankCatalog(catalog: RankableExperience[], preferences: Record<s
     throw new RangeError('Ranking parameter weights must be nonnegative and sum to 1');
   }
   return catalog.map(item => {
-    const personal = Math.max(...typesOf(item).map(type => preferences[`category:${type}`] ?? 0), preferences[`provider:${item.provider_id}`] ?? 0);
+    const personal = personalScore(item, preferences);
     const observedQuality = Math.max(0, Math.min(1, qualityByExperience[item.id] ?? 0));
     return { experience_id: item.id, relevance_score: personal, quality_score: observedQuality,
       score: Math.round(100 * (relevance * personal + quality * observedQuality) * 100) / 100,

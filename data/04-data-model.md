@@ -22,6 +22,9 @@ This revision applies the review punch-list (see `CHANGELOG_SUMMARY.md`): 47 rel
 labels aligned to the spec's English value sets and CHECK-enforced, Experience media required in three
 categories, and per-message chat context plus a Matching→Chat/Quote link.
 
+Attributes and the two relations added after 2026-11-17 (`experience_slots`, `image_sources`) are listed in
+[`07-data-dictionary.md`](07-data-dictionary.md), section "Columns and tables added since 2026-11-17".
+
 ## Logical relations
 
 One subsection per relation: columns, declared type, requiredness, key role (PK / FK / UK) and citation,
@@ -423,14 +426,14 @@ Natural key: provider_id, version_no, file_id
 
 | Column | Type (as declared) | Required | Key | Citation |
 |---|---|---|---|---|
-| draft_id | uuid | Yes | PK | F-PROFILE-07; Q-10 |
-| provider_id | uuid | No | FK→provider_profiles | F-PROFILE-07; Q-10 |
-| experience_id | uuid | No | FK→experiences | F-PROFILE-07; Q-10 |
-| original_description | string | Yes | — | F-PROFILE-07; Q-10 |
-| refined_description_draft | string | Yes | — | F-PROFILE-07; Q-10 |
-| profile_context | object (json) | No | — | F-PROFILE-07; Q-10 |
-| created_at | datetime | Yes | — | F-PROFILE-07; Q-10 |
-| accepted_at | datetime | No | — | F-PROFILE-07; Q-10 |
+| draft_id | uuid | Yes | PK | No screen uses it; Q-10 |
+| provider_id | uuid | No | FK→provider_profiles | No screen uses it; Q-10 |
+| experience_id | uuid | No | FK→experiences | No screen uses it; Q-10 |
+| original_description | string | Yes | — | No screen uses it; Q-10 |
+| refined_description_draft | string | Yes | — | No screen uses it; Q-10 |
+| profile_context | object (json) | No | — | No screen uses it; Q-10 |
+| created_at | datetime | Yes | — | No screen uses it; Q-10 |
+| accepted_at | datetime | No | — | No screen uses it; Q-10 |
 
 Natural key: surrogate draft_id
 
@@ -1162,6 +1165,10 @@ erDiagram
     BOOKING ||--o{ CHAT_SESSION : primary_context
     PROVIDER_PROFILE_VERSION ||--o{ PROVIDER_VERSION_DOCUMENT : supported_by
     STORED_FILE ||--o{ PROVIDER_VERSION_DOCUMENT : backs
+    EXPERIENCE ||--o{ EXPERIENCE_SLOT : runs_in
+    STORED_FILE ||--o| IMAGE_SOURCE : credited_by
+    STORED_FILE |o--o{ VILLAGE : covers
+    CHAT_MESSAGE |o--o| BOOKING : requests
 ```
 
 ## Open questions

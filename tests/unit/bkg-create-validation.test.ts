@@ -63,15 +63,18 @@ describe('T014 | createBooking input validation', () => {
   it('#42: valid adjusted conditions are stored in conditions_snapshot', async () => {
     const adjusted = { notice_period: 48, cancellation_policy: { before_hours: 48, refund_percent: 50 } }
     const result = await createBooking(provider, input({ booking_conditions: adjusted }), options)
-    expect(JSON.parse(bookingRow(result.booking_id).conditions_snapshot)).toEqual({
+    // H17 (deviation row 52): plus the Booking's own price, discounts and address (xuong-h17-bo-khoa.test.ts).
+    expect(JSON.parse(bookingRow(result.booking_id).conditions_snapshot)).toMatchObject({
       notice_period_hours: 48, cancellation_policy: { before_hours: 48, refund_percent: 50 },
     })
   })
 
   it('Clarification #30: no notice-period check at creation', async () => {
-    // start is 1 hour after "now", although the Experience notice period is 24 hours
-    const soon = { now: () => new Date('2026-10-12T08:00:00+07:00') }
-    await expect(createBooking(provider, input({ start_at: '2026-10-12T09:00:00+07:00' }), soon)).resolves.toMatchObject({ status: 'On hold' })
+    // H27: a slot within 24 h can no longer be held (was: start 1 hour after "now"), so the notice period of the booking is 48 h
+    // and the start 25 hours after "now": still created On hold, the notice period is not checked.
+    const soon = { now: () => new Date('2026-10-11T08:00:00+07:00') }
+    const notice48 = { notice_period: 48, cancellation_policy: { before_hours: 24, refund_percent: 80 } }
+    await expect(createBooking(provider, input({ start_at: '2026-10-12T09:00:00+07:00', booking_conditions: notice48 }), soon)).resolves.toMatchObject({ status: 'On hold' })
   })
 
   it('FR-003: source_chat_session_id is stored as given, and empty when absent (analyze H2)', async () => {

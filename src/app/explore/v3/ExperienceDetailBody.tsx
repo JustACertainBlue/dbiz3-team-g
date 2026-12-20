@@ -3,7 +3,7 @@
 // human review 30/11). One component, so the owner always sees what the agency sees.
 import React from 'react'
 import Link from 'next/link'
-import { ArrowUp, Check, CircleCheck, Clock, Info, Lock, MapPin, Sparkles, WandSparkles } from 'lucide-react'
+import { ArrowUp, Check, CircleCheck, Clock, CreditCard, Hourglass, House, Info, Lock, Mail, MapPin, MessageSquare, Phone, Sparkles, Users, WandSparkles, type LucideIcon } from 'lucide-react'
 import type { DetailView, SlotRow } from '@/lib/explore/v3-detail'
 import AiBox from './AiBox'
 import ChatButton from './ChatButton'
@@ -19,16 +19,31 @@ import PreviewLock from '@/app/provider/v3/PreviewLock'
 
 export type DetailMode = 'guest' | 'agency' | 'preview'
 
+// H20 "Thông tin & liên hệ": icons of design 12 (thiet-ke-1212), rows in the `v3p-kv` style of the workshop page.
+const INFO_ICONS: Record<string, LucideIcon> = {
+  'Địa điểm tổ chức': MapPin, 'Xưởng tổ chức': House, 'Giờ nhận đoàn': Clock, 'Thời lượng mỗi ca': Hourglass, 'Sức chứa': Users,
+  'Ngôn ngữ hướng dẫn': MessageSquare, 'Thanh toán': CreditCard, 'Điện thoại': Phone, 'Email': Mail,
+}
+const LOCKED_CONTACT = 'Đăng nhập tài khoản công ty lữ hành để xem'
+
 export default function ExperienceDetailBody({ view, mode, query, slots, week, dateLong, dateError = '', today, controls }: {
   view: DetailView; mode: DetailMode; query: { date: string; guests: number | null }; slots: SlotRow[]; week: string; dateLong: string
   dateError?: string; today?: string
-  /** preview: status chip, "Xem trước" chip and pencil, on the eyebrow row above the price */
+  /** preview: status chip and pencil, right of the name on the title row (H20, design 12/12 screen 14) */
   controls?: React.ReactNode
 }) {
   const isAgency = mode !== 'guest'
   const preview = mode === 'preview'
   const lock = (node: React.ReactNode, block = false) => preview ? <PreviewLock block={block}>{node}</PreviewLock> : node
   const aiHref = (text: string) => isAgency ? `/ai-matching?prompt=${encodeURIComponent(text)}` : '/login'
+  const [providerName, ...placeParts] = view.providerLine.split(' · ')
+  // H20: the workshop page of the viewer's side; the owner's preview links to their own page.
+  const providerHref = preview ? `/provider/${view.providerId}` : `/explore/providers/${view.providerId}`
+  const providerLink = <Link className="v3-wlink" href={providerHref}>{providerName}</Link>
+  const plainProviderLink = <Link className="v3-wlink v3-wlink--plain" href={providerHref}>{providerName}</Link>
+  // H18b: the owner box ("Chủ <Xưởng …>") without underline; links inside sentences keep providerLink.
+  const ownerProviderLink = <Link className="v3-wlink v3-wlink--noline" href={providerHref}>{providerName}</Link>
+  const providerLineNode = <>{plainProviderLink}{placeParts.length > 0 && ` · ${placeParts.join(' · ')}`}</>
   const groupTitle = view.group.guests ? `Gợi ý cho đoàn ${view.group.guests} khách của bạn` : 'Gợi ý cho đoàn của bạn'
   const titleSide = <div className="v3d-titleside">
     {lock(<ShareButton title={view.name} />)}
@@ -39,19 +54,19 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
       {preview
         ? <div className="v3d-titlebar v3d-titlebar--preview">
-          <div className="v3d-eyebrowrow"><p className="v3d-eyebrow">{view.eyebrow}</p>{controls}</div>
-          <div className="v3d-tb__name"><h1 className="v3d-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" />{view.providerLine}</p></div>
+          <div className="v3d-tb__row"><h1 className="v3d-h1">{view.name}</h1><div className="v3d-tb__ctl">{controls}</div></div>
+          <p className="v3d-provider"><MapPin aria-hidden="true" /><span>{providerLineNode}</span></p>
           {titleSide}
         </div>
         : <div className="v3d-titlebar">
-          <div><p className="v3d-eyebrow">{view.eyebrow}</p><h1 className="v3d-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" />{view.providerLine}</p></div>
+          <div><h1 className="v3d-h1">{view.name}</h1><p className="v3d-provider"><MapPin aria-hidden="true" /><span>{providerLineNode}</span></p></div>
           {titleSide}
         </div>}
-      <div className="v3d-hero">
-        <Gallery images={view.images} alt={view.name} maxWidth={804} />
+      <div className={`v3d-hero${view.images.length ? '' : ' v3d-hero--nogal'}`}>
+        {view.images.length > 0 && <Gallery images={view.images} alt={view.name} maxWidth={804} keepOrder />}
         <aside className="v3d-side">
           <div className="v3-card v3d-owner">
-            <div className="v3d-owner__who"><span className="v3d-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title}</p></div></div>
+            <div className="v3d-owner__who"><span className="v3d-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title.startsWith(`Chủ ${providerName}`) ? <>Chủ {ownerProviderLink}{view.owner.title.slice(`Chủ ${providerName}`.length)}</> : view.owner.title}</p></div></div>
             {view.owner.phone && <p className="v3d-owner__phone">Điện thoại <span className="v3-tnum">{view.owner.phone}</span></p>}
             {isAgency ? lock(<ChatButton experienceId={view.id} />) : <Link className="hab-btn hab-btn--secondary hab-btn--sm" href={`/explore/providers/${view.providerId}`}>Xem hồ sơ xưởng</Link>}
           </div>
@@ -75,7 +90,7 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
           <div className="v3d-rec__b">
             <div>
               <p className="v3d-rec__name">{view.group.guests ? `${view.group.guests} × ` : ''}<a href="#lich">{view.name}</a></p>
-              <p className="v3d-rec__sub">{view.providerLine.split(' · ')[0]} · 1 ca {view.durationText}</p>
+              <p className="v3d-rec__sub">{providerLink} · 1 ca {view.durationText}</p>
               {view.group.perGuest.length > 0 && <><p className="v3d-rec__each">Mỗi khách có:</p><div>{view.group.perGuest.map(item => <span key={item} className="v3-mini">{item}</span>)}</div></>}
             </div>
             <div>
@@ -132,12 +147,21 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
     </section>}
 
     <section id="chinh-sach" className="hab-band v3d-sec">
-      <div className="v3-head"><div><h2 className="v3-h2">Chính sách của xưởng</h2><p className="v3-sub">{view.providerLine.split(' · ')[0]} nhận yêu cầu riêng của đoàn, bạn ghi chú khi gửi yêu cầu đặt chỗ.</p></div></div>
+      <div className="v3-head"><div><h2 className="v3-h2">Chính sách của xưởng</h2><p className="v3-sub">{providerLink} nhận yêu cầu riêng của đoàn, bạn ghi chú khi gửi yêu cầu đặt chỗ.</p></div></div>
       <div className="v3-card v3d-pols"><dl>{view.policies.map(policy => <div key={policy.title} className="v3d-pol"><dt>{policy.title}</dt><dd>
         {policy.title === 'Hình thức thanh toán' && <div><span className="v3d-pay v3d-pay--g">Thanh toán QR</span><span className="v3d-pay">Tài khoản của xưởng</span></div>}
         {policy.rows.map((row, index) => <React.Fragment key={index}>{row.when && <span className="v3d-pst">{row.when}</span>}<span className="v3d-pdesc">{row.what}</span></React.Fragment>)}
       </dd></div>)}</dl></div>
     </section>
+
+    {view.info.length > 0 && <section id="thong-tin" className="hab-band v3d-sec">
+      <h2 className="v3-h2 v3d-mb">Thông tin &amp; liên hệ</h2>
+      <div className="v3-card v3p-kv"><div className="v3p-kvg">{view.info.map(row => { const Icon = INFO_ICONS[row.label] ?? Info; return <div key={row.label} className="v3p-kvi"><Icon aria-hidden="true" /><div><b>{row.label}</b>
+        {row.label === 'Xưởng tổ chức'
+          ? <span>{plainProviderLink}{row.note ? ` · ${row.note}` : ''}</span>
+          : <span className={row.label === 'Email' && !row.locked ? 'v3p-brk' : undefined} title={row.label === 'Email' && !row.locked ? row.value : undefined}>{row.locked ? LOCKED_CONTACT : row.value}</span>}
+      </div></div> })}</div></div>
+    </section>}
 
     <section className="hab-band v3d-sec" aria-labelledby="v3d-ai">
       <div className="v3-head"><div><h2 id="v3d-ai" className="v3-h2">Chưa tìm được hoạt động phù hợp tại Làng {view.villageName}?</h2></div></div>

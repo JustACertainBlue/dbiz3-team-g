@@ -145,7 +145,7 @@ sequenceDiagram
     Provider->>UI: Create/Update/Delete Experience
     UI->>API: manageExperience (F-PROFILE-06)
     API->>DB: Check ownership and active/history references
-    alt Invalid fields, locked field or active booking deletion
+    alt Invalid fields or active booking deletion
         API-->>UI: Validation error#59; no mutation
     else Historical references and Delete
         API->>DB: Archive, preserve booking history
@@ -155,14 +155,6 @@ sequenceDiagram
         API->>DB: Persist Experience#59; refresh Explore/matching source
     end
     API-->>UI: Permitted result
-    opt AI description refinement on PRF128/EXP069/070
-        Provider->>UI: AI Refine
-        UI->>API: generateDescription (F-PROFILE-07)
-        API->>AI: Request factual rewrite
-        AI-->>UI: Draft or service failure
-        Provider->>UI: Accept/Edit/Regenerate/Discard
-        Note over UI,DB: Only accepted/edited text may be saved through the owning profile action
-    end
 ```
 
 ## AIT
@@ -178,10 +170,14 @@ sequenceDiagram
     Note over Agency,UI: UC-DIS-05#59; authenticated Agency only
     Agency->>UI: Natural-language requirements
     UI->>API: analyzeRequirements (F-MATCH-02/03)
-    API->>AI: Extract tour context and constraints
-    alt AI unavailable
-        API-->>UI: Temporary AI Failure with Retry#59; no fallback matching result
-    else Extraction succeeds
+    API->>API: Rule parser reads stated values (craft, group size, date, budget, pickup, removals)
+    opt Message unclear or states wishes the rules cannot read
+        API->>AI: Read quoted values and soft preferences (Groq and Gemini in parallel, at most 3 s)
+        Note over API,AI: A model value is kept only when quoted from the message#59; on time-out or error the rule result is used
+    end
+    alt Request cannot be processed (server or network error)
+        API-->>UI: Temporary AI Failure with Retry#59; no recommendation cards
+    else Requirements read
         loop Missing critical fields until sufficient input or user cancels
             API-->>UI: Clarification question
             Agency->>UI: Additional context
@@ -267,7 +263,7 @@ sequenceDiagram
     Provider->>UI: Select Agency ID, Experience, time, group and agreed total price
     UI->>API: createBooking (F-SCHED-03)
     API->>API: Validate ownership, Agency identity and input
-    API->>DB: Atomically recheck availability and create On hold, expires_at=created_at+72h
+    API->>DB: Atomically recheck availability and create On hold, expires_at=min(created_at+72h, start_at-24h)
     alt Conflict/validation/permission failure
         API-->>UI: Defined error#59; no Booking or schedule block committed
     else Commit succeeds
@@ -276,7 +272,7 @@ sequenceDiagram
         API-->>UI: BKG135 On hold
         API-->>Agency: BKG137/SCH141 includes own On hold
     end
-    Note over Provider,Worker: UC-BOOK-05 BKG144#59; confirm vs72h expiry race
+    Note over Provider,Worker: UC-BOOK-05 BKG144#59; confirm vs hold expiry race
     par Provider action
         Provider->>API: Update fields or target_status Booked/Cancelled
         API->>DB: Lock/check current state and original deadline, then permitted atomic transition
@@ -287,6 +283,14 @@ sequenceDiagram
     Note over API,DB: At expiry boundary confirmation fails#59; only one transition wins. Repeated worker does not duplicate events/messages.
     API->>DB: Synchronize resulting schedule and occupancy
     API->>API: Deliver linked chat update#59; retry without duplicating the committed booking event
+    Note over Agency,API: Cancel and refund (F-SCHED-05)
+    Agency->>UI: Cancel own Booking with reason
+    UI->>API: Preview refund
+    API-->>UI: Paid amount, percentage, refund, deadline
+    UI->>API: Cancel
+    API->>DB: Recalculate, then save Cancelled, refund amount and card together
+    Provider->>API: Confirm refund sent
+    Agency->>API: Confirm refund received
     Note over Provider,UI: F-SCHED-06 BKG136#59; retain current arrival/completion requirement
     Provider->>UI: Mark Group Arrival
     UI->>API: markArrival(booking_id)
@@ -308,8 +312,8 @@ sequenceDiagram
     participant API as Backend
     participant DB as Database
     Note over Admin,UI: UC-ADM-01#59; one actor ADMIN, subtype HDT/UBND
-    Admin->>UI: Select time/village/Agency/Provider filters
-    UI->>API: loadDashboardMetrics (F-ADMIN-01..10)
+    Admin->>UI: Select the time period
+    UI->>API: loadDashboardMetrics (F-ADMIN-01..04, 07..10)
     API->>API: Check ADMIN and admin_type#59; force assigned village for UBND
     alt Unauthorized scope or invalid date range
         API-->>UI: Permission/validation error#59; no unauthorized data
@@ -352,9 +356,5 @@ sequenceDiagram
     end
     Party->>UI: Switch page/thread
     Note over UI,DB: Navigation does not close Active Chat
-    Party->>UI: Explicit Close Chat
-    UI->>API: closeChat (F-CHAT-04)
-    API->>DB: Check participant#59; Active→Closed with closed_by/closed_at#59; retain history
-    API-->>UI: Closed read-only history
     Note over UI,DB: New interaction creates a new Active session#59; no reopening Closed session
 ```

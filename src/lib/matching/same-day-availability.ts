@@ -1,6 +1,6 @@
 import { calculateAvailability } from '@/lib/explore/availability'
 import type { ExploreSeed } from '@/lib/explore/catalog'
-import { HOLD_CUTOFF_HOURS } from '@/lib/provider/hold-hours'
+import { HOLD_CUTOFF_HOURS, slotTiming } from '@/lib/provider/hold-hours'
 
 /** 'soon' (H29): a craft fits that day only in slots starting within 24 h of `now` (nothing can be held; message the workshop). */
 export type SameDayCombination = 'conflict' | 'unconfirmed' | 'soon'
@@ -53,9 +53,12 @@ export function evaluateSameDayCombination(
         bookings,
         { from: date, to: date },
       )
-      const fitsFrom = (from: number) => availability.available_slots.some(slot =>
-        Date.parse(slot.end_at) - Math.max(Date.parse(slot.start_at), from) >= duration * 60_000,
-      )
+      // H29: the first start that can still be held, by H28's slotTiming (exactly 24 h away is 'soon'; one minute later is not).
+      const fitsFrom = (from: number) => availability.available_slots.some(slot => {
+        let start = Math.max(Date.parse(slot.start_at), from)
+        if (typeof now === 'number' && from > -Infinity && slotTiming(now, start) !== 'open') start += 60_000
+        return Date.parse(slot.end_at) - start >= duration * 60_000
+      })
       if (fitsFrom(earliest)) hasKnownOpening = true
       else if (fitsFrom(-Infinity)) hasSoonOnly = true
       else hasKnownConflict = true

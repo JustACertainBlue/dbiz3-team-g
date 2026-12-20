@@ -62,8 +62,9 @@ export default function SlotTable({ experienceId, date, name, slots, guests, max
               <p className="v3-cap">Chưa có tài khoản? <Link href="/register" className="v3-link">Đăng ký tài khoản công ty lữ hành</Link></p></>}
       </div>
     </div>}
-    {/* H28: only for a Tour Agency (and the owner preview): a Guest has no chat and keeps "Đăng nhập để đặt chỗ". */}
-    {isAgency && slots.some(slot => slot.soon) && <SoonNotice experienceId={experienceId} lock={lockPreview} />}
+    {/* H28: the "Nhắn xưởng" button only for a Tour Agency (and the owner preview). H29 Q6: any other viewer sees the
+        explanation line only and keeps "Đăng nhập để đặt chỗ". */}
+    {slots.some(slot => slot.soon) && <SoonNotice experienceId={experienceId} lock={lockPreview} chat={isAgency} />}
     {week && <div className="v3-card v3d-week"><Info aria-hidden="true" /><p><b>Tuần này còn ít ngày trống:</b> {week}</p></div>}
   </>
 }

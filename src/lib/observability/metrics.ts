@@ -79,7 +79,7 @@ export function observeHttp(method: string, route: string, status: number, secon
 }
 
 /** Store operations a read is labelled with (fixed list: anything else is `other`). */
-export const DB_READ_OPS = ['all', 'where', 'select', 'project', 'aggregate', 'hold', 'list', 'scoped_tx', 'legacy_tx', 'legacy_write'] as const
+export const DB_READ_OPS = ['all', 'where', 'select', 'project', 'find_by', 'aggregate', 'hold', 'list', 'scoped_tx', 'legacy_tx', 'legacy_write'] as const
 export type DbReadOp = typeof DB_READ_OPS[number]
 const TABLE_LABEL = /^[a-z][a-z0-9_]{0,62}$/
 

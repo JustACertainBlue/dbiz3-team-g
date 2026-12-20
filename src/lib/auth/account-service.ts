@@ -3,16 +3,17 @@ import { demoRepository } from '../db/application-store'
 
 export async function ownAccount(session: SessionContext) {
   if (!session.authenticated || !session.userId) throw new Error('UNAUTHENTICATED')
-  const row = (await demoRepository().find('user_accounts', account => account.user_id === session.userId))
+  // Egress round 7: every lookup is one row by key with only the columns shown (never the password hash).
+  const row = (await demoRepository().findBy('user_accounts', { user_id: session.userId }, ['full_name', 'title', 'phone', 'email', 'account_status', 'created_at']))
   if (!row) throw new Error('UNAUTHENTICATED')
   const repo = demoRepository()
-  const agency = session.agencyId ? (await repo.find('agency_profiles', item => item.agency_id === session.agencyId)) : undefined
-  const provider = session.providerId ? (await repo.find('provider_profiles', item => item.provider_id === session.providerId)) : undefined
-  const version = provider ? (await repo.find('provider_profile_versions', item => item.provider_id === provider.provider_id && item.version_no === provider.current_version_no)) : undefined
+  const agency = session.agencyId ? (await repo.findBy('agency_profiles', { agency_id: session.agencyId }, ['company_name'])) : undefined
+  const provider = session.providerId ? (await repo.findBy('provider_profiles', { provider_id: session.providerId }, ['provider_id', 'current_version_no'])) : undefined
+  const version = provider ? (await repo.findBy('provider_profile_versions', { provider_id: provider.provider_id, version_no: provider.current_version_no }, ['business_name'])) : undefined
   // Admin header (UI v3, human decision 2026-11-18): a UBND admin's unit is "UBND xã <village>" from the village
   // assignment (read only). HDT and unassigned UBND accounts get no organisation.
-  const assignment = session.adminType === 'UBND' ? (await repo.find('ubnd_village_assignments', item => item.ubnd_user_id === session.userId)) : undefined
-  const village = assignment ? (await repo.find('villages', item => item.village_id === assignment.village_id)) : undefined
+  const assignment = session.adminType === 'UBND' ? (await repo.findBy('ubnd_village_assignments', { ubnd_user_id: session.userId }, ['village_id'])) : undefined
+  const village = assignment ? (await repo.findBy('villages', { village_id: assignment.village_id }, ['name'])) : undefined
   const unit = village?.name ? `UBND xã ${village.name}` : ''
   return { full_name: row.full_name, title: row.title, phone: row.phone, email: row.email, account_status: row.account_status, created_at: row.created_at, role: session.role, admin_type: session.adminType, data_scope: session.dataScope, organization: agency?.company_name || version?.business_name || unit, business_href: session.agencyId ? `/agency/${session.agencyId}` : session.providerId ? `/provider/${session.providerId}` : null }
 }

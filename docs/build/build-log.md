@@ -2923,3 +2923,12 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Other documents | `README.md` rewritten with the steps from a clean clone; new `docs/user-guide.md` for the four roles; `docs/UI_VERIFICATION_GUIDE.md` marked as old; `docs/test/test-plan.md` corrected; status note in `ui-v3-spec-deviations.md` |
 | Source of each change | The running code and migrations, and the decisions already recorded in `ui-v3-spec-deviations.md`. Where they were silent nothing was added |
 | Not checked | The README steps were not run from a clean clone; the user guide was written from the screen texts in the code, not by clicking through the live site |
+
+### Entry 185: 20/12 Claude Code + human — hold deadline rule written into the documents (`member/docs-hold-deadline`)
+
+| Field | Content |
+|---|---|
+| Request | Ng Thu, owner of `docs/spec/`: change the documents to the team's new rule, given as a screenshot: a hold ends 72 hours after creation but never later than 24 hours before the start; no hold within 24 hours of the start; moving to an earlier date shortens the hold |
+| Changed | `spec-BKG.md` (BR-004, US-3, FR-003, FR-004, SC-002, AC-BKG-HOLD, new AC-BKG-HOLD-SHORT and AC-BKG-HOLD-MOVE, question #88), function list, consistency contract, sequence, usage and system diagrams, BKG134, BKG138 (experience link, message button), BKG144, PRD line, test plan, user guide. The four BKG snapshots refreshed |
+| Open questions | #89: moving to a later start. #90: moving an existing hold to a start fewer than 24 hours away. The decision does not cover them |
+| Not done here | The code is a separate change. Until it is on `main`, the web still holds every booking for exactly 72 hours, so this branch merges with or after it. The two new criteria have no test yet |

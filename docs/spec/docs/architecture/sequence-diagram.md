@@ -263,7 +263,7 @@ sequenceDiagram
     Provider->>UI: Select Agency ID, Experience, time, group and agreed total price
     UI->>API: createBooking (F-SCHED-03)
     API->>API: Validate ownership, Agency identity and input
-    API->>DB: Atomically recheck availability and create On hold, expires_at=created_at+72h
+    API->>DB: Atomically recheck availability and create On hold, expires_at=min(created_at+72h, start_at-24h)
     alt Conflict/validation/permission failure
         API-->>UI: Defined error#59; no Booking or schedule block committed
     else Commit succeeds
@@ -272,7 +272,7 @@ sequenceDiagram
         API-->>UI: BKG135 On hold
         API-->>Agency: BKG137/SCH141 includes own On hold
     end
-    Note over Provider,Worker: UC-BOOK-05 BKG144#59; confirm vs72h expiry race
+    Note over Provider,Worker: UC-BOOK-05 BKG144#59; confirm vs hold expiry race
     par Provider action
         Provider->>API: Update fields or target_status Booked/Cancelled
         API->>DB: Lock/check current state and original deadline, then permitted atomic transition

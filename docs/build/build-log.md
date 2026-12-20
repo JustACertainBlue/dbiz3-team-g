@@ -2912,7 +2912,7 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Source of each change | The running code and migrations, and the decisions already recorded in `ui-v3-spec-deviations.md`. Where they were silent nothing was added |
 | Not checked | The README steps were not run from a clean clone; the user guide was written from the screen texts in the code, not by clicking through the live site |
 
-### Entry 183: 20/12 Claude Code + human — hold deadline rule written into the documents (`member/docs-hold-deadline`)
+### Entry 185: 20/12 Claude Code + human — hold deadline rule written into the documents (`member/docs-hold-deadline`)
 
 | Field | Content |
 |---|---|

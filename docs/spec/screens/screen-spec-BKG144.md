@@ -26,12 +26,12 @@ The controls and decisions below define the current screen specification.
 |---|---|---|---|---|---|
 | 1 | Edit Booking Detail | Heading | Edit Booking Detail | No | Static screen title |
 | 2 | Booking id | System context (not editable) | `booking_id` — F-SCHED-04 | Yes | booking_id (ID; Required) |
-| 3 | Start at | Input | `start_at` — F-SCHED-04 | No | start_at (DateTime; Optional — changing date/time does NOT reset hold_expires_at; an On hold Booking retains its original 72-hour expiry) |
+| 3 | Start at | Input | `start_at` — F-SCHED-04 | No | start_at (DateTime; Optional — changing date/time never restarts the 72 hours; moving to an earlier start_at shortens hold_expires_at to start_at − 24h when that is earlier) |
 | 4 | Slot (sets the duration) | Select | `duration` — F-SCHED-04 | No | duration (see F-PROFILE-06; Optional) |
 | 5 | Group size | Input | `group_size` — F-SCHED-04 | No | group_size (Integer > 0; Optional) |
 | 6 | Price per guest and discount % | Input | `price_per_guest`, `discount_percent` — F-SCHED-04 | No | Same rules as BKG134; the server calculates the total |
 | 7 | Booking conditions | Structured input | `booking_conditions` — F-SCHED-04 | No | booking_conditions (Object; Optional) (at least one field must be provided) |
-| 8 | Current booking and original hold expiry | Read-only panel | F-SCHED-04 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 8 | Current booking and hold expiry | Read-only panel | F-SCHED-04 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 9 | Save | Button / navigation | Update fields; disabled until a value differs | No | Enabled only when the linked permission/validation guard succeeds |
 | 10 | Discard | Button / navigation | No mutation | No | Enabled only when the linked permission/validation guard succeeds |
 
@@ -60,7 +60,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | Only an On hold Booking can be edited; any other status returns to BKG135. Status changes happen on BKG135. Date/time edits do not reset hold_expires_at. Organization ownership governs permission; no undefined Director/creator-only hierarchy. | Function List and shared consistency contract |
+| SR-003 | Only an On hold Booking can be edited; any other status returns to BKG135. Status changes happen on BKG135. Date/time edits never restart the 72 hours; an earlier start can shorten hold_expires_at (spec-BKG BR-004). Organization ownership governs permission; no undefined Director/creator-only hierarchy. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 

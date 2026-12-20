@@ -34,7 +34,7 @@ Thresholds already used by the automated suite (examples, check the spec before 
 | Module | Threshold examples |
 |---|---|
 | AUT | OTP valid 10 min, 5 attempts, 3 resends in 15 min; reset link 15 min, single use (BR-005, BR-006); edit link 24 h, single use (BR-016); password 8–64 chars with upper/lower/digit/special, no space |
-| BKG | On hold expires after 72 h; arrival not before the start time; Cancel needs a reason; Booking inside Provider operating hours; list `page_size` 1–100 |
+| BKG | On hold expires after 72 h, never later than 24 h before the start; no hold within 24 h of the start; arrival not before the start time; Cancel needs a reason; Booking inside Provider operating hours; list `page_size` 1–100 |
 | IAC | Message 1–4000 characters; at most 5 files, 10 MB each, PDF/DOC/DOCX/XLS/XLSX/JPG/JPEG/PNG; close reason ≤ 500 characters |
 | AIT / EXP | Group size vs Experience capacity (e.g. 12 vs 13 for Bát Tràng); budget per person vs price; only Verified Providers are listed |
 

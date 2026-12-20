@@ -4,7 +4,7 @@ export const HOLD_HOURS = 72
 /** Older name used by the workshop form and its test. */
 export const PROVIDER_HOLD_HOURS = HOLD_HOURS
 
-// H27 (Khánh Linh, approved 20/12; deviation of BR-004, ui-v3-spec-deviations.md row 60): the hold never runs past 24 h before the slot,
+// H27 (spec-BKG BR-004, AC-BKG-HOLD-SHORT, AC-BKG-HOLD-MOVE since #406): the hold never runs past 24 h before the slot,
 // as Booking.com / GetYourGuide close payment before the day:  hold = min(created + 72 h, start − 24 h).
 export const HOLD_CUTOFF_HOURS = 24
 const HOUR = 3_600_000

@@ -243,7 +243,7 @@ export async function createBooking(
 
     const bookingId = randomUUID()
     const createdAt = hanoiTimestamp(now)
-    const holdExpiresAt = hanoiTimestamp(holdEnd) // BR-004, capped at start − 24 h by H27 (deviation row 60)
+    const holdExpiresAt = hanoiTimestamp(holdEnd) // spec-BKG BR-004 / AC-BKG-HOLD-SHORT: capped at start − 24 h (H27)
     const booking: DemoRow = {
       booking_id: bookingId,
       agency_id: request.agency_id,

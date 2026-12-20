@@ -3,7 +3,7 @@
  *   hold_expires_at = min(created + 72 h, start − 24 h); no hold when start − 24 h <= now ("Ca này bắt đầu trong vòng 24 giờ …").
  *   Workshop edit to another start: hold = min(current hold, new start − 24 h), never longer; refused when new start − 24 h <= now.
  *   Chat cards: while the booking is On hold, "Giữ chỗ đến …" and the "updated" footnote show the CURRENT hold.
- * Deviation of spec-BKG BR-004 ("exactly 72 hours"): ui-v3-spec-deviations.md row 60.
+ * spec-BKG BR-004, AC-BKG-HOLD-SHORT, AC-BKG-HOLD-MOVE (#406); open questions #89 (later start: never extended) and #90 (new start within 24 h: refused).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }))

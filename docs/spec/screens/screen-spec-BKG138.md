@@ -31,6 +31,8 @@ The controls and decisions below define the current screen specification.
 | 5 | Complete payment (“Hoàn tất thanh toán”) | Form | `contact_name`, `contact_phone` — F-SCHED-05; On hold only | Yes | Name up to 120 characters; valid phone number. The status does not change |
 | 6 | Cancel (“Huỷ đặt chỗ”) | Button with confirmation | `cancellation_reason` — F-SCHED-05; On hold or Booked. A Booked Booking first shows paid amount, refund % and refund amount | Yes | Reason required |
 | 7 | Refund received | Button | Cancelled, after the Local Provider confirmed the refund was sent — F-SCHED-05 | No | Enabled only when the linked permission/validation guard succeeds |
+| 8 | Experience name | Link | Experience of the Booking — F-SCHED-07 | No | Opens the Experience detail |
+| 9 | Message the workshop to change the date or group size (“Nhắn xưởng để đổi ngày hoặc số khách”) | Button | Agency chat | No | Shown as a button, not as a text link |
 
 ## 4. States
 
@@ -49,6 +51,8 @@ The controls and decisions below define the current screen specification.
 | 1 | Chat (“Nhắn tin”) | Select | Agency chat | COM048 |
 | 2 | Back | Select | Booking History | BKG137 |
 | 3 | Complete payment / Cancel / Refund received | Select | Saves, shows the new state and writes one card in Chat | stay |
+| 4 | Experience name | Select | Experience detail | DSC033 |
+| 5 | Message the workshop to change the date or group size | Select | Agency chat | COM048 |
 
 Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 

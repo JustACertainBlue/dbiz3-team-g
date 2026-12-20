@@ -91,7 +91,7 @@ Quote Request is once per Agency–Experience, not Experience–date or once per
 
 ## Booking contract and exceptions
 
-Every create starts On hold and expires72h after original creation. No direct Booked creation. Edits do not reset expiry. Input includes registered agency_id and editable agreed_price total VND. Experience, operating hours, notice period, capacity and overlap are checked before a single atomic commit. Failed validation/conflict/authorization creates no booking or occupancy.
+Every create starts On hold and expires 72h after original creation, but never later than 24h before start_at. With fewer than 24h left, creation is refused. No direct Booked creation. Edits never restart the 72h; moving to an earlier start shortens the expiry to 24h before it. Input includes registered agency_id and editable agreed_price total VND. Experience, operating hours, notice period, capacity and overlap are checked before a single atomic commit. Failed validation/conflict/authorization creates no booking or occupancy.
 
 Confirmation and expiry conditionally transition the current state in one transaction. At the expiry boundary confirm is rejected; expiry cancels once. Worker retry does not duplicate events/messages. Each accepted booking event updates both schedule views and the related Active Chat, with delivery retry separate from the committed business state. The Agency may report its payment and cancel its own booking; it cannot create, edit or confirm one. Refunds follow spec-BKG BR-021 to BR-024. Only On hold bookings can be edited. No operating hours means no available periods, even with zero bookings. No manual blackout/availability editor is added.
 

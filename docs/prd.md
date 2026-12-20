@@ -69,7 +69,7 @@ The product addresses this by maintaining a verified Provider and Experience cat
 - `ADMIN` is one role with `admin_type = HDT` or `UBND`; permissions and data scope depend on subtype.
 - UBND may create and verify Local Provider accounts/profiles only within its assigned village. HDT approves Agency registration and manages platform-wide administration.
 - A Provider profile must be currently Verified before its Experiences can be eligible for public discovery and AI matching.
-- A Booking has one operating time slot in MVP. Its canonical lifecycle is `On hold → Booked → Completed` or `Cancelled`; a new Booking begins `On hold`, which expires after 72 hours if not resolved.
+- A Booking has one operating time slot in MVP. Its canonical lifecycle is `On hold → Booked → Completed` or `Cancelled`; a new Booking begins `On hold`, which expires after 72 hours if not resolved, and never later than 24 hours before the start.
 - Chat is contextual and access-controlled. At most one Active chat exists for an Agency-Provider pair; Closed chats remain immutable historical records.
 - Public users see only permitted public data. A Guest sees the starting price per guest of an Experience; the group price and contact details need a Tour Agency login.
 - A Local Provider may edit an Experience at any time. Each Booking keeps the terms agreed when it was created. Private schedules, booking detail, account actions and scoped dashboard data require authorization.

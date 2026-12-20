@@ -324,7 +324,7 @@ export default function RegisterPage() {
 
         <aside className="av3-reg__side" aria-label="Thông tin thêm">
           <div className="av3-after">
-            <h2>{registrationAvailable ? "Kiểm thử đăng ký" : "Trong khi chờ đăng ký"}</h2>
+            <h2>{registrationAvailable ? "Các bước với hộp thư cục bộ" : "Trong khi chờ đăng ký"}</h2>
             {registrationAvailable ? <ol>
               <li>Lấy mã xác minh trong hộp thư thử nghiệm cục bộ.</li>
               <li>Nhập mã để tiếp tục kiểm thử hồ sơ và bước duyệt.</li>

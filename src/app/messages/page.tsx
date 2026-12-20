@@ -14,7 +14,7 @@ import { avatarIds, isTextBubble, senderLabelIds } from './message-view'
 import { CalendarDays, Check, ChevronLeft, Clock, CreditCard, MessageSquare, Pencil, Plus, Search, Star, Timer, X } from 'lucide-react'
 import IconButton from '@/app/ui-v3/IconButton'
 import { hanoiClock } from '@/lib/time/hanoi-time'
-import { chatActions, filterChats, groupByDay, initials, listPreview, listTime, mergeChatChanges, mergeLatestPage, mergeUpdates, pollKind } from './chat-view'
+import { chatActions, filterChats, groupByDay, incomingNewChat, initials, listPreview, listTime, mergeChatChanges, mergeLatestPage, mergeUpdates, pollKind } from './chat-view'
 import { parseBookingRequest } from '@/lib/booking/request-card'
 import { eventCardActions, eventCardView, parseBookingEvent, requestCardActions, requestCardView, type BookingState, type CardAction, type CardTone } from '@/lib/booking/booking-event-card'
 import { usePolling } from '@/lib/client/use-polling'
@@ -76,6 +76,8 @@ function MessagesContent() {
   const pollState = useRef<{ count: number; at: number } | null>(null)
   const chatsNow = useRef(chats); chatsNow.current = chats
   const historyNow = useRef(history); historyNow.current = history
+  const messageTextNow = useRef(messageText); messageTextNow.current = messageText
+  const attachOpenNow = useRef(attachOpen); attachOpenNow.current = attachOpen
   const lastMessageId = history?.message_history[history.message_history.length - 1]?.message_id
   // Open a thread at its newest message; loading older messages does not move the view.
   useEffect(() => { const log = logRef.current; if (log) log.scrollTop = log.scrollHeight }, [history?.chat_session_id, lastMessageId])
@@ -94,6 +96,7 @@ function MessagesContent() {
     setChats(body.data.chat_list)
     listCursor.current = body.data.poll_cursor ?? ''
     setSelectedId(current => current || requestedId || body.data.chat_list[0]?.chat_session_id || '')
+    return body.data.chat_list as ChatEntry[]
   }, [requestedId])
 
   // First page: latest 50 and the unread reset (BR-015, BR-017, spec-IAC #23).
@@ -132,11 +135,19 @@ function MessagesContent() {
     setHistory(current => current?.chat_session_id === latest.chat_session_id ? mergeLatestPage(current, latest) : current)
     setChats(list => list.map(chat => chat.chat_session_id === latest.chat_session_id ? { ...chat, unread_count: 0 } : chat))
   }, [])
+  // BK-01: a new Chat with unread messages (a first booking request) is opened as a reload would, unless the user is writing.
+  const openIncoming = (known: ReadonlySet<string>, list: readonly ChatEntry[] | undefined) => {
+    const incoming = list ? incomingNewChat(known, list) : ''
+    if (!incoming || messageTextNow.current.trim() || attachOpenNow.current) return false
+    setSelectedId(incoming)
+    return true
+  }
   usePolling(async () => {
     const plan = pollKind(pollState.current, Date.now())
     pollState.current = plan.next
+    const knownChats = new Set(chatsNow.current.map(chat => chat.chat_session_id))
     if (plan.kind === 'full' || !listCursor.current) {
-      await loadList()
+      if (openIncoming(knownChats, await loadList())) return
       if (selectedId) await fullLatestPage(selectedId)
       return
     }
@@ -154,8 +165,8 @@ function MessagesContent() {
       if (mergeChatChanges(chatsNow.current, changes)) {
         setChats(list => mergeChatChanges(list, changes) ?? list)
         listCursor.current = changes.poll_cursor
-      } else await loadList()
-    } else await loadList()
+      } else if (openIncoming(knownChats, await loadList())) return
+    } else if (openIncoming(knownChats, await loadList())) return
     if (!selectedId) return
     const known = threadCursor.current
     if (!known || known.chatId !== selectedId || openChanged) return fullLatestPage(selectedId)

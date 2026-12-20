@@ -38,3 +38,16 @@ Round 2 tests changed: `xuong-h3-experience-form` and `xuong-e1-experience-form`
 
 Not checked: the phone layouts were checked against the CSS only, not on a real iOS / Android device. BK-01 may still have a cause on the deployed database that this branch does not touch.
 PR #333 already covers the AI card link date/guests (AI-17 part).
+
+## Round 3 (`fix/cross-test-2012-r3`, from `main` after #418)
+
+Sheets of Vũ Thư and KLinh. Every other Fail row is already on `main` (#416, #418). BK-25 needs no change (jade: the tester typed the address wrong).
+
+| Case | What the tester saw | Cause | Fix |
+|---|---|---|---|
+| BK-01 | the workshop had Tin nhắn open; the company's booking request showed only after a reload | reproduced with two browsers on a local PostgreSQL: a first request between a company and a workshop opens a NEW Chat. The poll put it at the top of the list within 15 s, but the screen stayed on the Chat already open, so the card was not seen; a reload opens the newest Chat. In an already open Chat the card arrived in the next poll | `incomingNewChat` (chat-view.ts): when a poll brings a Chat the page did not know and it has unread messages, the page opens it, as a reload would, unless the user is writing (text in the box or the attachment dialog open) |
+| HC-11 (Blocked, low) | a past day with a paid trip cannot be clicked but is not dimmed | the cell keeps the trip colour class; only `k-past` (no trip) was grey | `.v3s-cell[aria-disabled="true"]` is dimmed, after the trip colours |
+
+Not fixed: AI-04 blank card image. The matching route only lists experiences with an image, so a grey box is an image URL that failed to load on the deployed site; the failing URL is needed.
+Delay: the page still polls every 15 s (spec-IAC #158, 20 s limit; Supabase Realtime was ruled out on 09/11), so a request shows within about 15 s, not instantly.
+Tests: `tests/unit/test-cheo-2012-r3.test.ts` (4), failed on `main`. No existing test changed.

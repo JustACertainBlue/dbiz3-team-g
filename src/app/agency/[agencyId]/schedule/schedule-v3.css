@@ -14,7 +14,9 @@
 .v3s-mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .v3s-wd{text-align:center;font-size:14px;color:#5F6B64;font-weight:700}
 .v3s-cell{min-height:52px;border-radius:6px;display:grid;place-items:center;font-weight:700;text-decoration:none;color:#1F2A25;border:1px solid #F0EDE4;box-sizing:border-box}
-.v3s-cell.k-past{color:#C9C4B5}.v3s-blank{border:0}
+.v3s-cell.k-past{color:#C9C4B5}
+/* HC-11: a day before today cannot be opened; dim it even when it keeps the colour of a trip. */
+.v3s-cell[aria-disabled="true"]{opacity:.45;cursor:not-allowed}.v3s-blank{border:0}
 .v3s-eb{margin:0;font-size:14px;font-weight:700;letter-spacing:.06em;color:#5F6B64}
 .v3s-date{margin:0;font-size:24px;line-height:32px;font-weight:700;color:#0F3D2A}
 .v3s-side .v3l-btn:disabled{border:0;font-family:inherit;cursor:not-allowed;opacity:.6}

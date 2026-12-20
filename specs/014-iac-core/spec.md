@@ -1,4 +1,4 @@
-<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-IAC.md sha256=217332fe9f8b78179c16fc54853d10f75a6f63860e63142e4b88996d93dc3a1a taken=2026-12-19T09:23Z -->
+<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-IAC.md sha256=6b16cf371a4f808ff99656f50266b2b7b3c8f2ecb8a6b9d06104980e4755bb20 taken=2026-12-19T17:24Z -->
 <!-- Read-only copy for Spec Kit. Do not edit here. Edit docs/spec/specs/spec-IAC.md, then run:
      uv run tools/start_feature.py --refresh -->
 
@@ -280,6 +280,8 @@ sequenceDiagram
 | **BR-018** | Chat does not itself create a Booking. | Booking remains Local Provider-controlled. |
 | **BR-020** | A Closed Chat keeps its messages, attachments and conversation history. | Preserves collaboration records. |
 | **BR-021** | A Closed Chat never accepts new messages/attachments and is never reopened; a later interaction creates a new Active Chat. | Maintains clear Chat lifecycle state. |
+| **BR-022** | Automatic booking cards (spec-BKG FR-008) have no sender, use neutral wording for both participants and are written once per event. The hold reminder is shown to the Tour Agency only. | Both sides read the same history without duplicates. |
+| **BR-023** | A booking request (spec-EXP FR-011) is a request card in the Chat. The Local Provider opens the create-booking form from it. | Keeps negotiation and Booking creation connected. |
 
 **6. Key entities (mandatory)**
 
@@ -416,6 +418,7 @@ sequenceDiagram
 | 48 | What is the chat-list `last_message_preview` of an attachment message? | No | UI | Closed | "Tệp đính kèm: " followed by the file names joined by ", " (for example "Tệp đính kèm: bao-gia.pdf, lich-trinh.xlsx"). Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-05. |
 | 49 | How do COM125/COM126 work on screen, and do the mockup tags ("GUEST MANIFEST", "ACTIVE QUOTE", "Attach Quote / Invoice") apply? | No | UI/UX | Closed | COM125 (Agency) and COM126 (Provider) are the same dialog opened by Attach on COM048/COM065. It lists the chosen files with name, type and size and shows each file's error in the browser; Send is enabled only when 1–5 files are all valid and no send is pending; Cancel closes it without sending. A Closed Chat has no Attach. The history shows each attachment's name, type, size and a download link. The mockup tags are legacy decoration: the contract has no document type or tag field, so none is built. Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-05. |
 | 50 | §8 lists Chat Attachment fields `source_type`, `active_reference_id` and `chat_session_id`, which `data/schema.sql` `chat_attachments` does not have. Which wins? | No | BA / Data | Closed | `data/` wins; no column is added. The Chat is reached through `message_id`. The §8 entity row is left for the spec owner to align. Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-05. |
+| 51 | How are attachments, contexts and booking events shown in a conversation? | No | BA | Closed | Images as thumbnails with a full-size view, other files as file cards, booking events and booking requests as cards with their buttons; no visible message kind. Decision of Vũ Khánh Linh, 2026-12-07 and 2026-12-12. Written into the spec by Ng Thu, 2026-12-20. |
 
 **11. Traceability to DBIZ2**
 

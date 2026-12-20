@@ -4,6 +4,8 @@ Source: mockup v3 (`~/Desktop/hab-mockup-v3`, outside the repo) and the human's 
 (Đợt 0 on `ui/v3-foundation`, Đợt 1 on `ui/v3-public`). `docs/spec/` is human-owned and is not changed by
 these branches; each row below is a known gap between the built UI and the written spec, for the spec owner.
 
+> **Status 2026-12-20:** the functional differences in rows 1–59 (booking, payment, refund, search, booking request, slots, workshop and experience content, messages, navigation) are now in `docs/spec/`. Rows about layout, wording and images only (for example 11, 24, 25, 29, 31, 36, M1–M2, V2-1 to V2-8) stay here as the design record. Where an older row differs from a later one, the later row and the specification apply.
+
 | # | Area | Spec says | UI v3 does | Decision |
 |---|---|---|---|---|
 | 1 | Main navigation | Shared screen-spec line: "Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065" | Tour Agency bar: Khám phá · Lịch sử đặt chỗ · Lịch (SCH141) · Ghép tour AI, with "Xem lịch" on BKG137 (mockup pack 19/11, png/05, png/27); messages are the header button, not a bar item. Provider bar has no "Lịch" (SCH139 reachable from in-page links) | Human, 18/11 (Đợt 0); 19/11 |

@@ -26,15 +26,15 @@ The controls and decisions below define the current screen specification.
 |---|---|---|---|---|---|
 | 1 | Create Booking | Heading | Create Booking | No | Static screen title |
 | 2 | Experience id | Input | `experience_id` — F-SCHED-03 | Yes | experience_id (ID; Required) |
-| 3 | Agency id | Input | `agency_id` — F-SCHED-03 | Yes | agency_id (ID; Required) |
+| 3 | Agency id | Search list of Approved Tour Agencies | `agency_id` — F-SCHED-03 | Yes | agency_id (ID; Required) |
 | 4 | Start at | Input | `start_at` — F-SCHED-03 | Yes | start_at (DateTime; Required) |
-| 5 | Duration | Input | `duration` — F-SCHED-03 | Yes | duration (see F-PROFILE-06; Required) |
+| 5 | Slot (sets the duration) | Select | `duration` — F-SCHED-03 | Yes | A slot of the chosen Experience; closed, past and full days cannot be chosen |
 | 6 | Group size | Input | `group_size` — F-SCHED-03 | Yes | group_size (Integer > 0; Required — must be <= Experience max_participants) |
-| 7 | Agreed price | Input | `agreed_price` — F-SCHED-03 | Yes | agreed_price (Decimal > 0, VND; Required — total agreed price for the Booking, not per-person price) |
+| 7 | Price per guest and discount % | Input | `price_per_guest`, `discount_percent` — F-SCHED-03 | Yes | price_per_guest > 0 VND; discount_percent integer 0–100, default = the Experience's group discount |
 | 8 | Booking conditions | Structured input | `booking_conditions` — F-SCHED-03 | Yes | booking_conditions (Object{notice_period, cancellation_policy}; Required — prefilled as a snapshot from the Experience and may be adjusted by the Local Provider before Booking creation) |
 | 9 | Source chat session id | System context (not editable) | `source_chat_session_id` — F-SCHED-03 | No | source_chat_session_id (ID; Optional — for pre-fill) |
 | 10 | Selected Experience and capacity | Read-only panel | F-SCHED-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 11 | Suggested rate × pax — agreed total remains editable | Read-only panel | F-SCHED-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 11 | Agreed total, calculated by the server | Read-only panel | F-SCHED-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 12 | Create On hold | Button / navigation | Atomic availability check and create; hold_expires_at=created_at+72h; sync Agency | No | Enabled only when the linked permission/validation guard succeeds |
 | 13 | Cancel | Button / navigation | No mutation | No | Enabled only when the linked permission/validation guard succeeds |
 
@@ -55,7 +55,7 @@ The controls and decisions below define the current screen specification.
 | 1 | Create On hold | Select | Atomic availability check and create; hold_expires_at=created_at+72h; sync Agency | BKG135 |
 | 2 | Cancel | Select | No mutation | BKG133 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 
@@ -63,8 +63,8 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | Agency selector resolves a registered Agency ID; contact email alone is not identity. Prefill from authorized chat context is allowed, then Provider confirms details. | Function List and shared consistency contract |
-| SR-004 | agreed_price is editable total VND; rate×pax is a suggestion, not the mandatory negotiated total. Create always On hold with original 72h expiry; atomic conflict check before commit. | Function List and shared consistency contract |
+| SR-003 | Agency selector resolves an Approved Agency ID; an earlier chat is not required. Contact email alone is not identity. Prefill from authorized chat context is allowed, then Provider confirms details. | Function List and shared consistency contract |
+| SR-004 | The agreed total is price per guest × guests × (1 − discount %), in whole VND. Create always On hold with original 72h expiry; atomic conflict check before commit. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 

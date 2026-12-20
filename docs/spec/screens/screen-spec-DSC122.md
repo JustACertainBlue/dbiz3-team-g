@@ -27,7 +27,7 @@ The controls and decisions below define the current screen specification.
 | 1 | Provider Profile | Heading | Provider Profile | No | Static screen title |
 | 2 | Provider public information and gallery | Read-only panel | F-EXPLORE-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 3 | Permitted contact/pricing | Read-only panel | F-EXPLORE-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 4 | Experience cards and availability summary | Read-only panel | F-EXPLORE-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 4 | Experience cards | Read-only panel | F-EXPLORE-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 5 | Experience | Button / navigation | Agency detail | No | Enabled only when the linked permission/validation guard succeeds |
 | 6 | Chat | Button / navigation | Agency may initiate directly | No | Enabled only when the linked permission/validation guard succeeds |
 | 7 | Village | Button / navigation | Read-only | No | Enabled only when the linked permission/validation guard succeeds |
@@ -50,7 +50,7 @@ The controls and decisions below define the current screen specification.
 | 2 | Chat | Select | Agency may initiate directly | COM048 |
 | 3 | Village | Select | Read-only | VIL030 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 

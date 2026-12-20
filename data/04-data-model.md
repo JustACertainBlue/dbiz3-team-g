@@ -22,6 +22,9 @@ This revision applies the review punch-list (see `CHANGELOG_SUMMARY.md`): 47 rel
 labels aligned to the spec's English value sets and CHECK-enforced, Experience media required in three
 categories, and per-message chat context plus a Matching→Chat/Quote link.
 
+Attributes and the two relations added after 2026-11-17 (`experience_slots`, `image_sources`) are listed in
+[`07-data-dictionary.md`](07-data-dictionary.md), section "Columns and tables added since 2026-11-17".
+
 ## Logical relations
 
 One subsection per relation: columns, declared type, requiredness, key role (PK / FK / UK) and citation,
@@ -1162,6 +1165,10 @@ erDiagram
     BOOKING ||--o{ CHAT_SESSION : primary_context
     PROVIDER_PROFILE_VERSION ||--o{ PROVIDER_VERSION_DOCUMENT : supported_by
     STORED_FILE ||--o{ PROVIDER_VERSION_DOCUMENT : backs
+    EXPERIENCE ||--o{ EXPERIENCE_SLOT : runs_in
+    STORED_FILE ||--o| IMAGE_SOURCE : credited_by
+    STORED_FILE |o--o{ VILLAGE : covers
+    CHAT_MESSAGE |o--o| BOOKING : requests
 ```
 
 ## Open questions

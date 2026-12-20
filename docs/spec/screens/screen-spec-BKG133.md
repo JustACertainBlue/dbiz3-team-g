@@ -25,8 +25,8 @@ The controls and decisions below define the current screen specification.
 | # | Element | Type | Content / data source | Required | Validation |
 |---|---|---|---|---|---|
 | 1 | Booking Management | Heading | Booking Management | No | Static screen title |
-| 2 | Own bookings: Date, Agency, Experience, Pax, Status | Read-only panel | F-SCHED-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 3 | Status/date filters and action highlights | Read-only panel | F-SCHED-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 2 | Own bookings in two groups, Upcoming then Past: Date, Agency, Experience, Pax and one status label | Read-only panel | F-SCHED-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 3 | Status tabs, date filter, search by company or experience, action highlights | Read-only panel | F-SCHED-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 4 | Create | Button / navigation | Always On hold | No | Enabled only when the linked permission/validation guard succeeds |
 | 5 | Detail | Button / navigation | Own booking | No | Enabled only when the linked permission/validation guard succeeds |
 | 6 | Messages | Button / navigation | Provider chat | No | Enabled only when the linked permission/validation guard succeeds |
@@ -49,7 +49,7 @@ The controls and decisions below define the current screen specification.
 | 2 | Detail | Select | Own booking | BKG135 |
 | 3 | Messages | Select | Provider chat | COM065 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 

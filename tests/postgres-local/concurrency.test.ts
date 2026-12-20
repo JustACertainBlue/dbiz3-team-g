@@ -15,6 +15,7 @@ import { confirmBookerInfo } from '@/lib/booking/booker-info'
 import { expireDueHolds, EXPIRY_REASON } from '@/lib/booking/expire-holds'
 import { SEED_NOW } from '@/lib/booking/clock'
 import { openChat } from '@/lib/iac/chat-service'
+import { encodeBookingRequest } from '@/lib/booking/request-card'
 
 // Real concurrency on a LOCAL PostgreSQL (two or more pooled connections, true parallel transactions).
 // Run: HAB_LOCAL_PG_URL=postgresql://me@localhost:5432/hab_egress_r3 npm run test:postgres:local
@@ -90,34 +91,58 @@ describe.skipIf(!localPgEnabled())('local PostgreSQL | concurrent writes keep th
     }
   }, 300000)
 
-  it('H6b: two simultaneous "báo đã thanh toán" presses leave one paid_reported_at, no chat message, and keep On hold', async () => {
+  // H19 (build-log Entry 168, deviation row 54, reverses the "no chat message" of row 44): the first payment report and the hold
+  // expiry each write ONE 'Booking Update' card in the pair's Active chat (a new Active chat, source 'Booking', when the pair has none).
+  const pairChats = (agencyId: string, providerId: string) =>
+    pg.db.query('SELECT chat_session_id, source, status FROM chat_sessions WHERE agency_id=$1 AND provider_id=$2 ORDER BY chat_session_id', [agencyId, providerId]).then(r => r.rows)
+  const eventCards = async (bookingId: string) => (await pg.db.query(
+    "SELECT chat_session_id, sender_user_id, text FROM chat_messages WHERE booking_id=$1 AND message_kind='Booking Update' ORDER BY sent_at, message_id", [bookingId],
+  )).rows.map(row => ({ chat: row.chat_session_id as string, sender: row.sender_user_id as string | null, event: JSON.parse(row.text).event as string }))
+
+  it('H6b + H19: two simultaneous "báo đã thanh toán" presses keep On hold, keep the first press time and write exactly one "paid" card', async () => {
     for (let i = 0; i < RUNS; i++) {
       await fresh()
       await pg.db.query('UPDATE bookings SET agency_id=$1 WHERE booking_id=$2', [AGENCY_ID, HOLD]) // the demo Agency owns this hold
+      const providerId = (await one('SELECT provider_id FROM bookings WHERE booking_id=$1', [HOLD])).provider_id as string
       const agency = await run(() => sessionContextFor(DEMO_IDENTITIES.agency))
       const info = { contact_name: 'Lý Gia Hân', contact_phone: '0932 000 002', note: '' }
       const messagesBefore = await count("SELECT 1 FROM chat_messages WHERE booking_id=$1", [HOLD])
+      const chatsBefore = await pairChats(AGENCY_ID, providerId)
+      const activeBefore = chatsBefore.filter(chat => chat.status === 'Active')
+      const pressA = '2026-09-29T09:00:00+07:00', pressB = '2026-09-29T09:00:07+07:00'
       const at = (iso: string) => ({ now: () => new Date(iso) })
       const { failed } = await run(async () => {
-        const work = [confirmBookerInfo(agency, HOLD, info, at('2026-09-29T09:00:00+07:00')), confirmBookerInfo(agency, HOLD, { ...info, contact_phone: '0911 111 111' }, at('2026-09-29T09:00:07+07:00'))]
+        const work = [confirmBookerInfo(agency, HOLD, info, at(pressA)), confirmBookerInfo(agency, HOLD, { ...info, contact_phone: '0911 111 111' }, at(pressB))]
         if (i % 2) await jitter(4)
         return settle(...work)
       })
       expect(failed.map(e => e.message), `run ${i}`).toEqual([])
-      const row = await one('SELECT status, paid_reported_at FROM bookings WHERE booking_id=$1', [HOLD])
+      const row = await one('SELECT status, paid_reported_at, contact_phone FROM bookings WHERE booking_id=$1', [HOLD])
       expect(row.status).toBe('On hold')
-      expect(row.paid_reported_at, `run ${i}`).not.toBeNull()
-      expect(await count("SELECT 1 FROM chat_messages WHERE booking_id=$1", [HOLD])).toBe(messagesBefore)
+      // The press that committed first set paid_reported_at; the one that committed last left its phone number.
+      const firstPress = row.contact_phone === '0911 111 111' ? pressA : pressB
+      expect(new Date(row.paid_reported_at).getTime(), `run ${i}`).toBe(Date.parse(firstPress))
+      expect(await count("SELECT 1 FROM chat_messages WHERE booking_id=$1", [HOLD]), `run ${i}`).toBe(messagesBefore + 1)
+      const cards = await eventCards(HOLD)
+      expect(cards.map(card => card.event), `run ${i}`).toEqual(['paid'])
+      expect(cards[0].sender).toBe(DEMO_IDENTITIES.agency.userId)
+      const active = (await pairChats(AGENCY_ID, providerId)).filter(chat => chat.status === 'Active')
+      expect(active, `run ${i}`).toHaveLength(1)
+      expect(cards[0].chat).toBe(active[0].chat_session_id)
+      if (activeBefore.length) expect(active[0].chat_session_id).toBe(activeBefore[0].chat_session_id)
+      else expect(active[0].source).toBe('Booking')
     }
   }, 300000)
 
-  it('B3/B4: a hold that expires while it is being confirmed ends Cancelled exactly once, never Booked', async () => {
+  it('B3/B4 + H19: a hold that expires while it is being confirmed ends Cancelled exactly once, never Booked, with exactly one "expired" card', async () => {
     for (let i = 0; i < RUNS; i++) {
       await fresh()
-      const owner = await one('SELECT p.user_id, p.provider_id FROM bookings b JOIN provider_profiles p USING (provider_id) WHERE b.booking_id=$1', [HOLD])
+      const owner = await one('SELECT p.user_id, p.provider_id, b.agency_id FROM bookings b JOIN provider_profiles p USING (provider_id) WHERE b.booking_id=$1', [HOLD])
       const provider = await run(() => sessionContextFor({ authenticated: true, role: 'LocalProvider', userId: owner.user_id, agencyId: null, providerId: owner.provider_id, villageId: null, adminType: null } as never))
       const at = new Date('2026-10-01T09:00:00+07:00') // an hour after hold_expires_at
       const messagesBefore = await count("SELECT 1 FROM chat_messages WHERE booking_id=$1 AND message_kind='Booking Update'", [HOLD])
+      const chatsBefore = await pairChats(owner.agency_id, owner.provider_id)
+      expect(chatsBefore.filter(chat => chat.status === 'Active'), 'seed: the pair of this hold already has an Active chat').toHaveLength(1)
       const { failed } = await run(async () => {
         const work: Array<Promise<unknown>> = [
           changeBookingStatus(provider, HOLD, { target_status: 'Booked' }, { now: () => at }),
@@ -131,7 +156,66 @@ describe.skipIf(!localPgEnabled())('local PostgreSQL | concurrent writes keep th
       expect((await one('SELECT status FROM bookings WHERE booking_id=$1', [HOLD])).status).toBe('Cancelled')
       expect(await count("SELECT 1 FROM booking_status_history WHERE booking_id=$1 AND to_status='Cancelled' AND reason=$2", [HOLD, EXPIRY_REASON])).toBe(1)
       expect(await count("SELECT 1 FROM booking_status_history WHERE booking_id=$1 AND to_status='Booked'", [HOLD])).toBe(0)
-      expect(await count("SELECT 1 FROM chat_messages WHERE booking_id=$1 AND message_kind='Booking Update'", [HOLD])).toBe(messagesBefore) // H6b: expiry writes no chat message
+      expect(await count("SELECT 1 FROM chat_messages WHERE booking_id=$1 AND message_kind='Booking Update'", [HOLD]), `run ${i}`).toBe(messagesBefore + 1)
+      const cards = await eventCards(HOLD)
+      expect(cards.map(card => card.event), `run ${i}`).toEqual(['expired']) // no 'booked' card
+      expect(cards[0].sender ?? '').toBe('') // System message: no sender
+      expect(await pairChats(owner.agency_id, owner.provider_id), `run ${i}: no new chat`).toEqual(chatsBefore)
+      expect(cards[0].chat).toBe(chatsBefore.find(chat => chat.status === 'Active')!.chat_session_id)
+    }
+  }, 300000)
+
+  // H19, not covered before C1: two booking events of one pair that has no Active chat (only a Closed one), with or without an
+  // openChat of the same pair at the same time: still one Active chat, both "created" cards in it.
+  it('H19 4a: two bookings (and an openChat) at once for a pair with no Active chat open exactly one Active chat', async () => {
+    for (let i = 0; i < RUNS; i++) {
+      await fresh()
+      const provider = await providerSession()
+      const agency = await run(() => sessionContextFor(DEMO_IDENTITIES.agency)) as SessionContext
+      expect(await count("SELECT 1 FROM chat_sessions WHERE agency_id=$1 AND provider_id=$2 AND status='Active'", [AGENCY_ID, PROVIDER_ID])).toBe(0)
+      const pause = i % 2 ? () => jitter(8) : undefined
+      const withOpen = i % 4 < 2
+      const { ok, failed } = await run(() => settle<unknown>(
+        createBooking(provider, body('2026-10-12T09:00:00+07:00', EXPERIENCE, 4), { now, afterConflictCheck: pause }),
+        createBooking(provider, body('2026-10-12T13:00:00+07:00', EXPERIENCE, 4), { now, afterConflictCheck: pause }),
+        ...(withOpen ? [openChat(agency, { source: 'Explore', experienceId: EXPERIENCE }, { afterPairCheck: pause })] : []),
+      ))
+      expect(failed.map(e => e.message), `run ${i}`).toEqual([])
+      expect(ok).toHaveLength(withOpen ? 3 : 2)
+      const active = (await pairChats(AGENCY_ID, PROVIDER_ID)).filter(chat => chat.status === 'Active')
+      expect(active, `run ${i}`).toHaveLength(1)
+      if (!withOpen) expect(active[0].source).toBe('Booking')
+      const bookingIds = (ok.filter(value => (value as { booking_id?: string }).booking_id) as Array<{ booking_id: string }>).map(value => value.booking_id)
+      expect(bookingIds).toHaveLength(2)
+      for (const bookingId of bookingIds) {
+        const cards = await eventCards(bookingId)
+        expect(cards.map(card => card.event), `run ${i}`).toEqual(['created'])
+        expect(cards[0].chat).toBe(active[0].chat_session_id)
+      }
+    }
+  }, 300000)
+
+  // H19 C, not covered before C1: one request card, two creates at once on DIFFERENT times (so the slot check cannot hide it):
+  // exactly one Booking from the request (bookings_source_request_uq is the last guard), the other REQUEST_USED.
+  it('H19 4b: two bookings from one request card at once: exactly one succeeds, the other gets REQUEST_USED', async () => {
+    const chatId = 'f0f0f0f0-0000-4000-8000-000000000002', requestId = 'f0f0f0f0-0000-4000-8000-0000000000aa'
+    for (let i = 0; i < RUNS; i++) {
+      await fresh()
+      const agencyUserId = (await one('SELECT user_id FROM agency_profiles WHERE agency_id=$1', [AGENCY_ID])).user_id
+      await pg.db.query(`INSERT INTO chat_sessions (chat_session_id,agency_id,provider_id,source,status,started_at) VALUES ($1,$2,$3,'Explore','Active','2026-09-03T08:00:00+07:00')`, [chatId, AGENCY_ID, PROVIDER_ID])
+      const card = encodeBookingRequest({ experience_id: EXPERIENCE, experience_name: 'Trải nghiệm', date: '2026-10-12', slot_start: '09:00', slot_end: '10:00', group_size: 4, note: '' })
+      await pg.db.query(`INSERT INTO chat_messages (message_id,chat_session_id,sender_user_id,text,message_kind,experience_id,sent_at) VALUES ($1,$2,$3,$4,'Quote Request',$5,'2026-09-03T01:00:00.000Z')`, [requestId, chatId, agencyUserId, card, EXPERIENCE])
+      const provider = await providerSession()
+      const pause = i % 2 ? () => jitter(8) : undefined
+      const { ok, failed } = await run(() => settle(
+        createBooking(provider, { ...body('2026-10-12T09:00:00+07:00', EXPERIENCE, 4), request_message_id: requestId }, { now, afterConflictCheck: pause }),
+        createBooking(provider, { ...body('2026-10-12T13:00:00+07:00', EXPERIENCE, 4), request_message_id: requestId }, { now, afterConflictCheck: pause }),
+      ))
+      expect(ok, `run ${i}`).toHaveLength(1)
+      expect(failed[0]?.code, `run ${i}: ${failed[0]?.message}`).toBe('REQUEST_USED')
+      expect(await count('SELECT 1 FROM bookings WHERE source_request_message_id=$1', [requestId])).toBe(1)
+      expect(await count("SELECT 1 FROM chat_sessions WHERE agency_id=$1 AND provider_id=$2 AND status='Active'", [AGENCY_ID, PROVIDER_ID])).toBe(1)
+      expect((await eventCards(ok[0].booking_id)).map(c => [c.event, c.chat])).toEqual([['created', chatId]])
     }
   }, 300000)
 

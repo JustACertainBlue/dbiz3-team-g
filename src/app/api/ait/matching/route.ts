@@ -38,7 +38,7 @@ import { learnFromMatchingTurn } from '@/lib/preferences/chat-learning'
 import { evaluateSameDayCombination } from '@/lib/matching/same-day-availability'
 import { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 import { candidatePrice, effectivePrice, groupDiscountRules } from '@/lib/matching/effective-price'
-import { dateFitFor, isDateBlocked, type DateFit } from '@/lib/matching/date-availability'
+import { dateFitFor, dateNoteFor, isDateBlocked, SOON_DAY_NOTE, type DateFit } from '@/lib/matching/date-availability'
 import { demoRepository } from '@/lib/db/application-store'
 import { loadExperienceSlots } from '@/lib/explore/seed-repository'
 import { systemClock } from '@/lib/booking/clock'
@@ -226,6 +226,8 @@ export async function POST(request: Request) {
       const fit: DateFit = calendar ? dateFitFor(c as any, wantedDate, guests ?? 1, calendar, nowMs) : { state: 'unknown' }
       return {
         ...c,
+        // H29: a day with every slot within 24 h is not "Còn trống" for the reason writer
+        ...(fit.state === 'soon' && c.recommendation_facts ? { recommendation_facts: { ...c.recommendation_facts, schedule: SOON_DAY_NOTE } } : {}),
         completed_tours: completedTours.get(c.experience_id) ?? 0,
         date_state: fit.state,
         ...(fit.next_open ? { date_next_open: fit.next_open } : {}),
@@ -545,6 +547,11 @@ export async function POST(request: Request) {
       const fit = requirementReason(lookup(item.experience_id) ?? {}, profile, reasonIntent)
       return fit ? { ...item, fit_reason: fit } : item
     }
+    // H29: the card note of a day whose slots all start within 24 h
+    const withDateNote = <T extends { experience_id: string }>(item: T) => {
+      const note = dateNoteFor((lookup(item.experience_id) as { date_state?: string } | undefined)?.date_state)
+      return note ? { ...item, date_note: note } : item
+    }
     const withDistanceReason = <T extends { explanation?: string; experience_id: string }>(item: T) => {
       if (!nearestRequested || /\bkm\b/i.test(item.explanation ?? '')) return item
       const distance = lookup(item.experience_id)?.distance_km
@@ -553,7 +560,7 @@ export async function POST(request: Request) {
       return { ...item, explanation: [item.explanation?.trim(), reason].filter(Boolean).join(' ') }
     }
 
-    const topMatches = recs.top_matches.map(m => withFitReason(withDistanceReason(withCard({
+    const topMatches = recs.top_matches.map(m => withDateNote(withFitReason(withDistanceReason(withCard({
         ...m,
         // Carry through display fields
         village_name: ranked.find(r => r.experience_id === m.experience_id)?.village_name ?? '',
@@ -563,8 +570,8 @@ export async function POST(request: Request) {
         craft_preference: m.craft_preference ?? classifyCandidateCraft(ranked.find(r => r.experience_id === m.experience_id) ?? {}),
         craft_label: m.craft_label || craftLabelVi(classifyCandidateCraft(ranked.find(r => r.experience_id === m.experience_id) ?? {}) ?? ''),
         group_size: profile.hard_constraints?.group_size,
-      }))))
-    const additionalSuggestions = recs.additional_suggestions.map(m => withFitReason(withDistanceReason(withCard({
+      })))))
+    const additionalSuggestions = recs.additional_suggestions.map(m => withDateNote(withFitReason(withDistanceReason(withCard({
         ...m,
         village_name: lookup(m.experience_id)?.village_name ?? '',
         price_per_person: lookup(m.experience_id)?.price_per_person,
@@ -572,7 +579,7 @@ export async function POST(request: Request) {
         craft_preference: m.craft_preference ?? classifyCandidateCraft(lookup(m.experience_id) ?? {}),
         craft_label: m.craft_label || craftLabelVi(classifyCandidateCraft(lookup(m.experience_id) ?? {}) ?? ''),
         group_size: profile.hard_constraints?.group_size,
-      }))))
+      })))))
     const requestedDate = profile.hard_constraints?.target_date_or_range?.start_date
       ?? profile.hard_constraints?.target_date_or_range?.date
     const sameDayCombination = requestedCrafts.length > 1 && requestedDate
@@ -583,6 +590,7 @@ export async function POST(request: Request) {
           })),
           requestedDate,
           exploreSeed,
+          nowMs,
         )
       : undefined
     const suggestionItems = suggestionsOnly

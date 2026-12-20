@@ -9,9 +9,10 @@ import './request-v3.css'
 
 export const SOON_LABEL = `(còn dưới ${HOLD_CUTOFF_HOURS} giờ)`
 
-export default function SoonNotice({ experienceId, lock = (node: React.ReactNode) => node }: { experienceId: string; lock?: (node: React.ReactNode) => React.ReactNode }) {
+// H29 Q6: chat = false (a viewer who is not a Tour Agency: Guest, workshop, UBND, Sở) shows the explanation line only, no button.
+export default function SoonNotice({ experienceId, lock = (node: React.ReactNode) => node, chat = true }: { experienceId: string; lock?: (node: React.ReactNode) => React.ReactNode; chat?: boolean }) {
   return <div className="v3-soon" role="note">
     <p className="v3-soon__t"><Clock size={18} aria-hidden="true" /><span>Ca bắt đầu trong vòng {HOLD_CUTOFF_HOURS} giờ không gửi yêu cầu được. Nhắn xưởng để hỏi trực tiếp.</span></p>
-    {lock(<ChatButton experienceId={experienceId} className="v3-soon__btn" label="Nhắn xưởng"><MessageSquareText size={18} aria-hidden="true" />Nhắn xưởng</ChatButton>)}
+    {chat && lock(<ChatButton experienceId={experienceId} className="v3-soon__btn" label="Nhắn xưởng"><MessageSquareText size={18} aria-hidden="true" />Nhắn xưởng</ChatButton>)}
   </div>
 }

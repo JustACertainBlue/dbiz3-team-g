@@ -1,7 +1,9 @@
 import { calculateAvailability } from '@/lib/explore/availability'
 import type { ExploreSeed } from '@/lib/explore/catalog'
+import { HOLD_CUTOFF_HOURS, slotTiming } from '@/lib/provider/hold-hours'
 
-export type SameDayCombination = 'conflict' | 'unconfirmed'
+/** 'soon' (H29): a craft fits that day only in slots starting within 24 h of `now` (nothing can be held; message the workshop). */
+export type SameDayCombination = 'conflict' | 'unconfirmed' | 'soon'
 
 interface CraftCandidates {
   craft: string
@@ -12,7 +14,11 @@ export function evaluateSameDayCombination(
   crafts: CraftCandidates[],
   date: string,
   calendar: Pick<ExploreSeed, 'provider_operating_hours' | 'bookings'>,
+  /** H29: the current time; without it the 24 h rule is not applied (as before) */
+  now?: number,
 ): SameDayCombination {
+  const earliest = typeof now === 'number' ? now + HOLD_CUTOFF_HOURS * 3_600_000 : -Infinity
+  let soon = false
   if (crafts.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'unconfirmed'
   const parsedDate = new Date(`${date}T00:00:00Z`)
   if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) return 'unconfirmed'
@@ -25,6 +31,7 @@ export function evaluateSameDayCombination(
     let hasUnknownCalendar = false
     let hasKnownOpening = false
     let hasKnownConflict = false
+    let hasSoonOnly = false
 
     for (const candidate of craft.candidates) {
       const providerHours = operatingHours.filter(row => row.provider_id === candidate.provider_id)
@@ -46,15 +53,20 @@ export function evaluateSameDayCombination(
         bookings,
         { from: date, to: date },
       )
-      const fits = availability.available_slots.some(slot =>
-        Date.parse(slot.end_at) - Date.parse(slot.start_at) >= duration * 60_000,
-      )
-      if (fits) hasKnownOpening = true
+      // H29: the first start that can still be held, by H28's slotTiming (exactly 24 h away is 'soon'; one minute later is not).
+      const fitsFrom = (from: number) => availability.available_slots.some(slot => {
+        let start = Math.max(Date.parse(slot.start_at), from)
+        if (typeof now === 'number' && from > -Infinity && slotTiming(now, start) !== 'open') start += 60_000
+        return Date.parse(slot.end_at) - start >= duration * 60_000
+      })
+      if (fitsFrom(earliest)) hasKnownOpening = true
+      else if (fitsFrom(-Infinity)) hasSoonOnly = true
       else hasKnownConflict = true
     }
 
-    if (!hasKnownOpening && !hasUnknownCalendar && hasKnownConflict) return 'conflict'
+    if (!hasKnownOpening && !hasUnknownCalendar && !hasSoonOnly && hasKnownConflict) return 'conflict'
+    if (!hasKnownOpening && !hasUnknownCalendar && hasSoonOnly) soon = true
   }
 
-  return 'unconfirmed'
+  return soon ? 'soon' : 'unconfirmed'
 }

@@ -80,22 +80,20 @@ export async function filterAgencyFields(
     return { ...profile, contact: contact(), viewer_is_owner: isOwner }
   }
 
-  // Base public fields
+  // Public fields (FR-001, function list #24): Guest and another Agency see only these four. H29: description and images are
+  // full-detail fields (own Agency / HDT), so they are no longer public.
   const base: Partial<AgencyProfileInput> = {
     viewer_is_owner: false,
     agency_name: profile.agency_name,
     company_type: profile.company_type,
     location: profile.location,
     team_size: profile.team_size,
-    description: profile.description,
-    images: profile.images,
   }
 
-  // Local Provider, UBND, or other Tour Agency have collaboration access (contact)
+  // FR-001: Local Provider and UBND may additionally view contact for collaboration. H29: another Tour Agency may not.
   const isCollaborator =
     actor.role === 'Local_Provider' ||
-    (actor.role === 'ADMIN' && actor.adminType === 'UBND') ||
-    actor.role === 'Tour_Agency'
+    (actor.role === 'ADMIN' && actor.adminType === 'UBND')
 
   if (isCollaborator) {
     base.contact = contact()

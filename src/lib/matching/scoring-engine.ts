@@ -47,7 +47,7 @@ export function trackRecordScore(completedTours: unknown): number {
 }
 
 /** open → 100, held only by an On hold booking that may still lapse → 60, no opening hours that weekday → 40,
- * unknown or no date → neutral. */
+ * unknown, no date or "soon" (H29: every slot within 24 h, nothing can be held) → neutral. */
 export function calendarScore(state: unknown): number {
   if (state === 'open') return 100
   if (state === 'held') return 60

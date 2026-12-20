@@ -7,6 +7,7 @@ import { ArrowUp, Check, CircleCheck, Clock, CreditCard, Hourglass, House, Info,
 import type { DetailView, SlotRow } from '@/lib/explore/v3-detail'
 import AiBox from './AiBox'
 import ChatButton from './ChatButton'
+import { CHAT_LOGIN_LABEL, chatLoginHref } from '@/app/messages/chat-open'
 import ShareButton from './ShareButton'
 import RequestButton from './RequestButton'
 import HighlightGrid from './HighlightGrid'
@@ -26,8 +27,12 @@ const INFO_ICONS: Record<string, LucideIcon> = {
 }
 const LOCKED_CONTACT = 'Đăng nhập tài khoản công ty lữ hành để xem'
 
-export default function ExperienceDetailBody({ view, mode, query, slots, week, dateLong, dateError = '', today, controls }: {
+export default function ExperienceDetailBody({ view, mode, query, slots, week, dateLong, dateError = '', today, controls, signedIn = false, loginNext = '/' }: {
   view: DetailView; mode: DetailMode; query: { date: string; guests: number | null }; slots: SlotRow[]; week: string; dateLong: string
+  /** guest mode: signed in as a workshop / UBND / Sở, so no "Đăng nhập để nhắn xưởng" (H29) */
+  signedIn?: boolean
+  /** guest mode: this page with its query, the `next` of the login button (H29) */
+  loginNext?: string
   dateError?: string; today?: string
   /** preview: status chip and pencil, right of the name on the title row (H20, design 12/12 screen 14) */
   controls?: React.ReactNode
@@ -69,6 +74,8 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
             <div className="v3d-owner__who"><span className="v3d-avatar" aria-hidden="true">{view.owner.initials}</span><div><p className="v3d-owner__name">{view.owner.name}</p><p className="v3-cap">{view.owner.title.startsWith(`Chủ ${providerName}`) ? <>Chủ {ownerProviderLink}{view.owner.title.slice(`Chủ ${providerName}`.length)}</> : view.owner.title}</p></div></div>
             {view.owner.phone && <p className="v3d-owner__phone">Điện thoại <span className="v3-tnum">{view.owner.phone}</span></p>}
             {isAgency ? lock(<ChatButton experienceId={view.id} />) : <Link className="hab-btn hab-btn--secondary hab-btn--sm" href={`/explore/providers/${view.providerId}`}>Xem hồ sơ xưởng</Link>}
+            {/* H29 (decision Q5): a signed-out Guest keeps the workshop link and gets the login button back to this page. */}
+            {mode === 'guest' && !signedIn && <Link className="hab-btn hab-btn--secondary hab-btn--sm" href={chatLoginHref(loginNext)}>{CHAT_LOGIN_LABEL}</Link>}
           </div>
           {lock(<form className="v3d-aimini" aria-label="Ghép tour AI" action={isAgency ? '/ai-matching' : '/login'} method="get">
             <span className="v3-aibrand"><span className="v3-dotm" aria-hidden="true"><WandSparkles /></span><b>Ghép tour AI</b></span>

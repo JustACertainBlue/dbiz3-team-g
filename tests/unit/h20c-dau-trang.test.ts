@@ -76,7 +76,8 @@ describe('H20c | top of the workshop page and the experience detail page', () =>
 
   it('the round chat button stays on the workshop page (agency and guest), the edit button on the owner preview', async () => {
     expect(head(await pages['agency workshop page']())).toMatch(/class="v3p-chat"[^>]*Nhắn tin cho xưởng|Nhắn tin cho xưởng[^<]*"[^>]*class="v3p-chat"|v3p-chat[\s\S]*Nhắn tin cho xưởng/)
-    expect(head(await pages['guest workshop page']())).toMatch(/<a class="v3p-chat" aria-label="Nhắn tin cho xưởng"[^>]*href="\/login"|<a href="\/login" class="v3p-chat" aria-label="Nhắn tin cho xưởng"/)
+    // H29: the guest's round button goes to login and back to this page (/login?next=…), named "Đăng nhập để nhắn xưởng".
+    expect(head(await pages['guest workshop page']())).toMatch(/<a class="v3p-chat" aria-label="Đăng nhập để nhắn xưởng"[^>]*href="\/login\?next=%2Fexplore%2Fproviders%2F[^"]+"|<a href="\/login\?next=%2Fexplore%2Fproviders%2F[^"]+" class="v3p-chat" aria-label="Đăng nhập để nhắn xưởng"/)
     expect(head(await pages['owner workshop preview']())).toMatch(/class="v3p-chat" aria-label="Sửa hồ sơ xưởng"/)
   })
 

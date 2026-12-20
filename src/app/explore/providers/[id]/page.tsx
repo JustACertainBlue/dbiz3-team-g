@@ -8,6 +8,7 @@ import { currentServerSession } from '../../../../lib/auth/server-session';
 import { paymentsEnabled } from '../../../../lib/flags';
 import ExploreTracker from '../../ExploreTracker';
 import ProviderProfileBody from '../../v3/ProviderProfileBody';
+import { pathWithQuery } from '@/app/messages/chat-open';
 import '../../v3/explore-v3.css';
 
 export const dynamic = 'force-dynamic';
@@ -28,5 +29,5 @@ export default async function ProviderPage({ params, searchParams }: { params: {
   if (!view) notFound();
   // H20 (design 12/12, screen 13): no "Lịch trống" tab or month calendar any more; each experience page keeps "Giá & lịch trống".
 
-  return <ProviderProfileBody view={view} mode={isAgency ? 'agency' : 'guest'} searchParams={searchParams} tracker={<ExploreTracker demoAgencyId={isAgency ? viewer.agencyId : undefined} />} />;
+  return <ProviderProfileBody view={view} mode={isAgency ? 'agency' : 'guest'} signedIn={session.authenticated} loginNext={pathWithQuery(`/explore/providers/${params.id}`, searchParams)} searchParams={searchParams} tracker={<ExploreTracker demoAgencyId={isAgency ? viewer.agencyId : undefined} />} />;
 }

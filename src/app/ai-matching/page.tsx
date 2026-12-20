@@ -725,6 +725,8 @@ export default function AiMatchingScreen() {
                                     {view.providerName && <> · {view.providerName}</>}
                                   </p>
                                   {metadata.length > 0 && <p className="aim__card-meta">{metadata.join(' · ')}</p>}
+                                  {/* H29: the wanted day only has slots within 24 h */}
+                                  {rec.date_note && <p className="aim__card-note" role="note">{rec.date_note}</p>}
                                 </div>
 
                                 <div className="aim__card-price" aria-label="Giá trải nghiệm">

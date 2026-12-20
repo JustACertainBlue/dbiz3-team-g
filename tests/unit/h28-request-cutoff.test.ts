@@ -124,6 +124,9 @@ describe('H28 | free slots for the request form', () => {
 })
 
 describe('H28 | RequestButton dialog', () => {
+  // SYS-02: a past date hides the slot list, so freeze the clock before the fixture day.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-29T09:00:00+07:00')) })
+  afterEach(() => { vi.useRealTimers() })
   const render = (props: Record<string, unknown>) => renderToStaticMarkup(React.createElement(RequestButton, { experiences: [{ id: 'e', name: 'N', max: 12 }], date: MONDAY, guests: 5, initialOpen: true, ...props }))
   it('a soon slot is a disabled option labelled "(còn dưới 24 giờ)"; the notice with a "Nhắn xưởng" button shows under the list', () => {
     const markup = render({ initialSlots: [{ start: '09:00', end: '10:00', label: 'Ca sáng', soon: true }, { start: '14:00', end: '15:00', label: 'Ca chiều', soon: false }] })

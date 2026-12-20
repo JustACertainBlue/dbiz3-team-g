@@ -7,6 +7,7 @@ import { HOLD_CUTOFF_HOURS, HOLD_HOURS } from '@/lib/provider/hold-hours'
 import GuestsInput, { guestsError } from './GuestsInput'
 import './request-v3.css'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
+import { hanoiDate } from '@/lib/time/hanoi-time'
 import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
 import SoonNotice, { SOON_LABEL } from './SoonNotice'
 
@@ -38,8 +39,10 @@ export default function RequestButton({ experiences, date = '', guests = null, s
   const [slotStart, setSlotStart] = useState(clock(slotTime)[0] ?? '')
   const [note, setNote] = useState('')
   const max = experiences.find(item => item.id === experienceId)?.max ?? null
+  const today = hanoiDate(new Date())
+  const pastDay = Boolean(day && day < today)
   useEffect(() => {
-    if (!open || !day || initialSlots) return
+    if (!open || !day || pastDay || initialSlots) return
     let cancelled = false
     setSlots(null)
     fetch(`/api/bkg/requests/slots?experience_id=${encodeURIComponent(experienceId)}&date=${encodeURIComponent(day)}`)
@@ -47,14 +50,14 @@ export default function RequestButton({ experiences, date = '', guests = null, s
       .then(body => { if (!cancelled) setSlots(body.data?.slots ?? []) })
       .catch(() => { if (!cancelled) setSlots([]) })
     return () => { cancelled = true }
-  }, [open, day, experienceId, initialSlots])
+  }, [open, day, pastDay, experienceId, initialSlots])
   const chosen = slots?.find(slot => slot.start === slotStart && !slot.soon) ?? null
-  const hasSoon = (slots ?? []).some(slot => slot.soon)
+  const hasSoon = !pastDay && (slots ?? []).some(slot => slot.soon)
   const noSlots = Boolean(day) && slots !== null && slots.length === 0
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (guestsError(size, max) || !chosen) return
+    if (pastDay || guestsError(size, max) || !chosen) return
     setBusy(true); setError('')
     try {
       const response = await fetch('/api/bkg/requests', { method: 'POST', headers: { 'content-type': 'application/json' },
@@ -72,8 +75,8 @@ export default function RequestButton({ experiences, date = '', guests = null, s
         <p className="v3rq__cap">Gửi yêu cầu chưa mất phí. Xưởng nhận lời thì giữ chỗ tối đa {HOLD_HOURS} giờ, cần thanh toán trước giờ trải nghiệm {HOLD_CUTOFF_HOURS} giờ.</p>
         {experiences.length > 1 && <label className="v3rq__f"><span>Trải nghiệm<Required /></span>
           <select value={experienceId} onChange={event => setExperienceId(event.target.value)}>{experiences.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-        <label className="v3rq__f"><span>Ngày<Required /></span><LocalizedDateInput required value={day} onChange={setDay} /></label>
-        {noSlots
+        <label className="v3rq__f"><span>Ngày<Required /></span><LocalizedDateInput required value={day} onChange={value => { setDay(value); setSlotStart(''); setSlots(null) }} /></label>
+        {pastDay ? <p className="v3rq__err" role="alert">Ngày đã chọn đã qua. Vui lòng chọn ngày khác để xem ca trống; số khách của đoàn được giữ lại.</p> : noSlots
           ? <p className="v3rq__err" role="alert">Ngày này xưởng không có ca trống</p>
           : <label className="v3rq__f" htmlFor="v3rq-slot"><span>Ca<Required /></span>
             <select id="v3rq-slot" required value={chosen ? chosen.start : ''} onChange={event => setSlotStart(event.target.value)} disabled={slots === null}>
@@ -90,7 +93,7 @@ export default function RequestButton({ experiences, date = '', guests = null, s
         {error && <p role="alert" className="v3rq__err">{error}</p>}
         <div className="v3rq__row">
           <button type="button" className="hab-btn hab-btn--secondary" onClick={() => setOpen(false)} disabled={busy}>Đóng</button>
-          <button type="submit" className="hab-btn hab-btn--primary" disabled={!hydrated || busy || !chosen}>{busy ? 'Đang gửi…' : 'Gửi yêu cầu'}</button>
+          <button type="submit" className="hab-btn hab-btn--primary" disabled={!hydrated || busy || pastDay || !chosen}>{busy ? 'Đang gửi…' : 'Gửi yêu cầu'}</button>
         </div>
       </form>
     </div>}

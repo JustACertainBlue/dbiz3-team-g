@@ -1,27 +1,27 @@
 # Test report
 
-Product: Hanoi Artisan Bridge. Version tested automatically: `main` at `b1083b9a` (18 December 2026). Report date: 19 December 2026.
+Product: Hanoi Artisan Bridge. Version tested automatically: `main` at `f9392bdd` (20 December 2026). Report date: 20 December 2026.
 Test plan: [test-plan.md](test-plan.md).
 
 ## 1. Summary
 
 | What | Result |
 |---|---|
-| Automated tests on GitHub (Windows and macOS) | 4,299 passed, 0 failed, 194 skipped, on each system |
+| Automated tests on GitHub (Windows and macOS) | 4,590 passed, 0 failed, 225 skipped, on each system |
 | AI conversation checks | 127 of 127 pass on our catalogue copy; 121 of 127 on the sample data |
 | Manual cases, AI Tour Matching, earlier round | 72 cases: all pass after fixes; 22 failed at first |
 | Manual cases, AI Tour Matching, 18 December | 43 cases: all pass after fixes; 7 failed at first |
 | Manual cases, workshop and agency | 20 cases: 19 passed, 1 failed |
+| Manual cases, cross-test of 20 December | 16 failed cases are recorded in the repository: 14 fixed, 1 partly fixed, 1 was a tester mistake. TODO: totals and testers ([section 6](#6-cross-test-of-20-december)) |
 | Bug log | 58 entries: 38 fixed, 2 in progress, 16 not fixed, 2 without a status |
-| Acceptance criteria in the specification | 26, each with an automated test |
+| Acceptance criteria in the specification | 35, each with an automated test |
 
-This report lists only manual cases that were run. A cross-test round, in which each member tests a part built by someone else, is planned
-for 20 December and is not included yet. It covers booking, payment, cancellation and refund, and checks the AI cases again by another member.
+This report lists only manual cases that were run. Where a date, a tester or a total was not recorded, it says so.
 
 ## 2. Automated tests
 
 Run on every pull request and on `main`: sample-data check, all tests, type check and production build.
-[CI run for `b1083b9a`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/50262437306): 537 test files passed, 26 skipped.
+[CI run for `f9392bdd`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/50640118339): 565 test files passed, 34 skipped.
 The skipped tests need a database or an external service and are started separately. Their results are not part of this report.
 
 To run them yourself: `npm ci`, `python data/scripts/validate_seed.py`, `npm test`, `npm run lint`.
@@ -46,12 +46,21 @@ The criteria are in section 3 of each [module specification](../spec/specs/). Pa
 | AC-AUT-PERSONAL | A member can edit their own details, not their role | `unit/account-service.test.ts` |
 | AC-AUT-ROUTING | A temporary password must be changed first | `integration/aut-lifecycle.test.ts` |
 | AC-BKG-HOLD | A valid booking is held for 72 hours | `unit/bkg-create-booking.test.ts` |
+| AC-BKG-HOLD-SHORT | A hold ends 24 hours before the start at the latest; a start in 24 hours or less is refused | `unit/h27-hold-before-start.test.ts` |
+| AC-BKG-HOLD-MOVE | Moving a held booking earlier shortens the hold | `unit/h27-hold-before-start.test.ts` |
+| AC-BKG-HOLD-LATER | Moving a held booking later does not extend the hold | `unit/h27-hold-before-start.test.ts` |
+| AC-BKG-HOLD-MOVE-SHORT | A held booking cannot move to a start in 24 hours or less | `unit/h27-hold-before-start.test.ts` |
+| AC-BKG-CANCEL-AGENCY | An agency cancellation refunds the percentage in the agreed policy | `unit/bkg-cancellation-refund-workflow.test.ts` |
+| AC-BKG-CANCEL-LATE | After the last deadline the refund is 0% | `unit/bkg-cancellation-refund-workflow.test.ts` |
+| AC-BKG-CANCEL-PROVIDER | A workshop cancellation refunds 100% | `unit/bkg-cancellation-refund-workflow.test.ts` |
+| AC-BKG-REFUND | The workshop confirms the refund was sent, the agency confirms it arrived | `unit/bkg-cancellation-refund-workflow.test.ts` |
 | AC-BKG-RACE | Two requests for one slot give one booking | `unit/bkg-create-race.test.ts` |
 | AC-BKG-EXPIRY | Confirming and expiring at once has one outcome | `unit/bkg-expire-holds.test.ts` |
 | AC-BKG-HOURS | No opening hours means no availability | `unit/bkg-operating-hours.test.ts` |
 | AC-BKG-COMPLETE | A tour is completed only under the arrival rule | `unit/bkg-change-status.test.ts` |
 | AC-EXP-GUEST | A guest sees no group price, contact or AI menu; the "from" price per guest is public by team decision ([deviation 4](../build/ui-v3-spec-deviations.md)) | `unit/explore-details.test.ts`, `unit/guest-landing.test.ts` |
 | AC-EXP-QUOTE | A second quote request reuses the first | `unit/explore-handoff.test.ts` |
+| AC-EXP-REQUEST-SOON | A booking request for a start in 24 hours or less is refused | `unit/h28-request-cutoff.test.ts` |
 | AC-EXP-CONSENT | No tracking without consent | `unit/explore-runtime.test.ts` |
 | AC-EXP-VERSION | New ranking settings go live only after all checks | `unit/explore-learning.test.ts` |
 | AC-IAC-PAIR | One active chat per agency and workshop | `unit/iac-open-chat.test.ts` |
@@ -172,7 +181,36 @@ Cases with steps and results: [provider-agency-cases.csv](manual/provider-agency
 The failed case is MSG-08: choosing a second file in chat replaces the first, so files picked one at a time cannot be sent together.
 It is still open.
 
-## 6. Bug log from testing on the live site
+## 6. Cross-test of 20 December
+
+Each member tested a part built by someone else. The filled-in workbook is not in the repository, so this section lists only what the
+[fix record](../build/audit-test-cheo-2012.md) states: the failed cases and their fixes.
+
+**TODO (jade):** add the number of cases run, passed, failed and blocked per tab, the tester of each tab, and the workbook as CSV in `docs/test/manual/`
+(without passwords or email addresses).
+
+| Case | What went wrong | Result | Pull request | Automated test |
+|---|---|---|---|---|
+| AI-04 | Budget "150.000đ" was not read; one card showed an empty picture | Budget fixed; the empty picture is open (the failing address is needed) | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
+| AI-06 | A past date was accepted | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
+| AI-10 | An unknown village silently became Bát Tràng | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
+| AI-12 | "Gợi ý thêm" always answered that the AI was interrupted | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
+| AI-13 | A parking question got an unrelated answer | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
+| AI-14 | A very low budget with a premium wish was not pointed out | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
+| AI-17 | Chat and quote from a card lost the group size and date | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416), [#333](https://github.com/JustACertainBlue/dbiz3-team-g/pull/333) | `integration/ait-manual-sheet-2012` |
+| AI-22 | The reason ignored the wish for photos | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
+| EX-01 | Experience form: discount box, error codes, photos, order of the list, delete | Fixed | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `unit/test-cheo-2012-regressions` |
+| EX-07 | A weekday closed and opened again had no slots | Fixed | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `integration/test-cheo-2012-flows` |
+| EX-14 | After login the agency did not return to the experience | Fixed | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `integration/test-cheo-2012-flows` |
+| EX-21 | Phone chat: the keyboard hid the input | Fixed in the styles; not tried on a phone | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `unit/test-cheo-2012-mobile-layout` |
+| BK-01 | A booking request appeared only after a reload | Fixed; it shows within about 15 seconds | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418), [#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419) | `unit/test-cheo-2012-r3` |
+| BK-16 | Booking history scrolled sideways on phones | Fixed in the styles; not tried on a phone | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `unit/test-cheo-2012-mobile-layout` |
+| BK-25 | Page not found | No change: the address was typed wrong | – | – |
+| HC-11 | A past day with a paid trip was not dimmed | Fixed | [#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419) | `unit/test-cheo-2012-r3` |
+
+No retest on the live site after these fixes is recorded yet.
+
+## 7. Bug log from testing on the live site
 
 Members used the live site, logged problems and assigned a person to fix them. The log has no dates. The dates below are the merge dates
 of the pull requests that match each entry, matched afterwards from their descriptions. "Status" is copied from the log.
@@ -180,12 +218,12 @@ of the pull requests that match each entry, matched afterwards from their descri
 | Status in the log | Entries | With a matching pull request |
 |---|---|---|
 | Fixed | 38 | 37 |
-| In progress | 2 | 1 |
-| Not fixed | 16 | 7 |
+| In progress | 2 | 2 |
+| Not fixed | 16 | 10 |
 | No status | 2 | 2 |
 
-For 10 entries not marked as fixed, a matching change has been merged, so they need a retest and a status update.
-The other 10 remain open or cannot be assessed: rows 19, 22, 23, 30, 31, 40, 42, 50, 56 and 57.
+For 14 entries not marked as fixed, a matching change has been merged, so they need a retest and a status update.
+The other 6 remain open or cannot be assessed: rows 22, 23, 40, 42, 56 and 57.
 
 | Row | Problem or request | Found by | Assigned to | Status | Pull request, merged | Note |
 |---|---|---|---|---|---|---|
@@ -206,7 +244,7 @@ The other 10 remain open or cannot be assessed: rows 19, 22, 23, 30, 31, 40, 42,
 | 16 | Workshop experience page: several layout problems | KLinh | KLinh | Fixed | [#322](https://github.com/JustACertainBlue/dbiz3-team-g/pull/322), 2026-11-30 |  |
 | 17 | Edit experience: redesign requested | KLinh | KLinh | Fixed | [#342](https://github.com/JustACertainBlue/dbiz3-team-g/pull/342), 2026-12-08 |  |
 | 18 | Message button on a booking opens the wrong workshop chat | – | Hoàng | Fixed | [#332](https://github.com/JustACertainBlue/dbiz3-team-g/pull/332), 2026-12-09 |  |
-| 19 | Registration promises an OTP although email is not configured | – | Hoàng | In progress | – | Still open: real email is not configured |
+| 19 | Registration promises an OTP although email is not configured | – | Hoàng | In progress | [#405](https://github.com/JustACertainBlue/dbiz3-team-g/pull/405), 2026-12-20<br>[#412](https://github.com/JustACertainBlue/dbiz3-team-g/pull/412), 2026-12-20 | Real email works; checked with a real mailbox on 20 December (build log, Entry 191). Update the sheet |
 | 20 | An invalid past date still shows availability | – | Vũ Thư | Fixed | [#350](https://github.com/JustACertainBlue/dbiz3-team-g/pull/350), 2026-12-09 |  |
 | 21 | AI neither asks for more information nor suggests | – | Ng Thư | Fixed | [#362](https://github.com/JustACertainBlue/dbiz3-team-g/pull/362), 2026-12-09<br>[#398](https://github.com/JustACertainBlue/dbiz3-team-g/pull/398), 2026-12-17 |  |
 | 22 | Booking history shows 100đ and a separate agreed-price adjustment | – | – | Not fixed | – | Open |
@@ -217,8 +255,8 @@ The other 10 remain open or cannot be assessed: rows 19, 22, 23, 30, 31, 40, 42,
 | 27 | Login accepts a workshop account when "agency" is selected | – | KLinh | Fixed | [#358](https://github.com/JustACertainBlue/dbiz3-team-g/pull/358), 2026-12-09 | The role choice was removed |
 | 28 | Changing date or guests reloads the whole page | Ng Thư | KLinh | Fixed | [#383](https://github.com/JustACertainBlue/dbiz3-team-g/pull/383), 2026-12-13 | Full-page skeleton removed |
 | 29 | Keep the navigation bar visible when scrolling up | Ng Thư | Vũ Thư | Fixed | [#355](https://github.com/JustACertainBlue/dbiz3-team-g/pull/355), 2026-12-09<br>[#369](https://github.com/JustACertainBlue/dbiz3-team-g/pull/369), 2026-12-11 |  |
-| 30 | Admin dashboard: uneven gaps between blocks | Ng Thư | Ng Thư | Not fixed | – | Open |
-| 31 | Admin dashboard: limit the date filter to 31 days | Ng Thư | Ng Thư | Not fixed | – | Open: no such limit found in the code |
+| 30 | Admin dashboard: uneven gaps between blocks | Ng Thư | Ng Thư | Not fixed | [#401](https://github.com/JustACertainBlue/dbiz3-team-g/pull/401), 2026-12-19 | Merged change found; retest and update the sheet |
+| 31 | Admin dashboard: limit the date filter to 31 days | Ng Thư | Ng Thư | Not fixed | [#401](https://github.com/JustACertainBlue/dbiz3-team-g/pull/401), 2026-12-19 | The 31-day limit is built; retest and update the sheet |
 | 32 | Remove the "back to booking history" link on the calendar | Ng Thư | Ng Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
 | 33 | Wording fix (shown only in a screenshot) | Ng Thư | Vũ Thư | Fixed | – | No matching pull request identified |
 | 34 | Keep the experience section tabs visible while scrolling | Vũ Thư | Vũ Thư | Fixed | [#388](https://github.com/JustACertainBlue/dbiz3-team-g/pull/388), 2026-12-13 |  |
@@ -237,7 +275,7 @@ The other 10 remain open or cannot be assessed: rows 19, 22, 23, 30, 31, 40, 42,
 | 47 | Move the Preview button next to Edit | – | KLinh | Fixed | [#374](https://github.com/JustACertainBlue/dbiz3-team-g/pull/374), 2026-12-12 |  |
 | 48 | Add contact information to the experience page; remove calendar from the profile | – | KLinh | Fixed | [#374](https://github.com/JustACertainBlue/dbiz3-team-g/pull/374), 2026-12-12 |  |
 | 49 | Booking request: mark required fields; clear message for a past date | – | Ng Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 | PR covers the required marks; the message is not confirmed |
-| 50 | New booking request appears in chat only after a reload | – | TrLinh | Not fixed | – | Open: /messages refreshes every 15 seconds in the code; retest |
+| 50 | New booking request appears in chat only after a reload | – | TrLinh | Not fixed | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418), 2026-12-20<br>[#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419), 2026-12-20 | Same as case BK-01; retest and update the sheet |
 | 51 | Fill in the group and experience automatically when creating a booking | – | KLinh | Fixed | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 |  |
 | 52 | Send automatic chat messages when a booking changes | – | KLinh | Fixed | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 |  |
 | 53 | Agency payment screen: lock the note, add QR, rename the button | – | Ng Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
@@ -248,13 +286,16 @@ The other 10 remain open or cannot be assessed: rows 19, 22, 23, 30, 31, 40, 42,
 | 58 | Keep the section tabs visible while scrolling | – | – | No status | [#388](https://github.com/JustACertainBlue/dbiz3-team-g/pull/388), 2026-12-13 | No status in the sheet; same subject as row 34 |
 | 59 | Use one date format | – | – | No status | [#370](https://github.com/JustACertainBlue/dbiz3-team-g/pull/370), 2026-12-11 | No status in the sheet; same subject as row 43 |
 
-## 7. Feedback from outside the team
+## 8. Feedback from outside the team
 
 On 10 November 2026 a student from another team (H) completed an 8-step check on an iPhone 11 over 4G. Details:
 [deliverables checklist](../build/deliverables-checklist.md). No feedback from a real tour agency or craft workshop is recorded yet.
 
-## 8. What is left to do
+**TODO (team):** if such feedback is collected, add it here with the date, the role of the person (no name or contact), what they did, what they said and
+what the team changed. Leave this section as it is if there is none.
 
-1. Run the cross-test round of 20 December and add its results here.
+## 9. What is left to do
+
+1. Add the totals and testers of the cross-test of 20 December. Retest its fixed cases on the live site, and the phone layouts on a real phone.
 2. Fix MSG-08 and decide on the other open bug-log entries.
-3. Retest the 10 entries that have a merged change but are not marked as fixed.
+3. Retest the 14 entries that have a merged change but are not marked as fixed.

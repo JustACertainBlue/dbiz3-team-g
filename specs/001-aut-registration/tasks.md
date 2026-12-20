@@ -1,4 +1,4 @@
-> Integration note (2026-11-07): this preserves the original PR #11 PostgreSQL design and author evidence. The current runnable implementation uses the shared JSON repository/session. See [AUT integration](../AUT-INTEGRATION.md) for current commands, routes, test evidence and deviations. Historical task ticks below do not certify the integrated build.
+> Integration note (2026-11-07): this preserves the original PR #11 PostgreSQL design and author evidence. The current runnable implementation is on `main` and uses PostgreSQL (until November the shared JSON repository). See [AUT integration](../AUT-INTEGRATION.md) for current commands, routes, test evidence and deviations. Historical task ticks below do not certify the integrated build. Ticks with an "As built" note were checked against `main` `f9392bdd` on 2026-12-20: the result exists, often in another file than the one first planned. They do not prove that the test was written before the code.
 
 # Tasks: AUT — Register Tour Agency Account (US-1)
 
@@ -195,19 +195,19 @@ implementation task it precedes is started.
 
 ### 3-G — End-to-end validation
 
-- [ ] T028 [US1] Follow `quickstart.md §6–7`: start dev server with `npm run dev`, complete the full REG003 → REG115 → REG116 flow manually; verify with the SQL query in `quickstart.md §7` that one row appears with `account_status = 'Pending Approval'`; confirm `npm test` still passes
+- [ ] T028 [US1] Follow `quickstart.md §6–7`: start dev server with `npm run dev`, complete the full REG003 → REG115 → REG116 flow manually; verify with the SQL query in `quickstart.md §7` that one row appears with `account_status = 'Pending Approval'`; confirm `npm test` still passes **Status (2026-12-20):** the flow was clicked on the live site with a real mailbox (build log Entry 191); the SQL check of `quickstart.md` §7 was not recorded, so this stays open.
 
 ---
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T029 [P] Create `var/.gitkeep` — empty file so `var/` directory is tracked in git (the directory itself is git-ignored; this sentinel file is inside it so `mkdir -p var/outbox var/uploads` is not needed by every developer). **Note**: `.gitignore` ignores `var/` contents; add `!var/.gitkeep` exception so only this file is committed.
+- [x] T029 [P] Create `var/.gitkeep` — empty file so `var/` directory is tracked in git (the directory itself is git-ignored; this sentinel file is inside it so `mkdir -p var/outbox var/uploads` is not needed by every developer). **Note**: `.gitignore` ignores `var/` contents; add `!var/.gitkeep` exception so only this file is committed. **As built (2026-12-20):** not needed: files are in private Supabase Storage, local test emails in `.demo-data/`; there is no `var/` folder.
 
-- [ ] T030 [P] Verify `.env.example` exists and contains the two required placeholder keys (`DATABASE_URL`, `ADMIN_DATABASE_URL`); verify `.gitignore` has `.next/`, `coverage/`, and `var/` entries (already done in plan step — confirm no regression)
+- [x] T030 [P] Verify `.env.example` exists and contains the two required placeholder keys (`DATABASE_URL`, `ADMIN_DATABASE_URL`); verify `.gitignore` has `.next/`, `coverage/`, and `var/` entries (already done in plan step — confirm no regression) **As built (2026-12-20):** replaced: `.env.example` lists the variables in use; `ADMIN_DATABASE_URL` and `var/` are no longer used.
 
-- [ ] T031 Run `npm run build` and confirm the production build succeeds without TypeScript errors or Next.js warnings
+- [x] T031 Run `npm run build` and confirm the production build succeeds without TypeScript errors or Next.js warnings **As built (2026-12-20):** the production build runs in CI and is green on `main` `f9392bdd`.
 
-- [ ] T032 Review `specs/001-aut-registration/quickstart.md` for accuracy against the implemented code; update any command that changed during implementation; do **not** modify files under `data/`
+- [x] T032 Review `specs/001-aut-registration/quickstart.md` for accuracy against the implemented code; update any command that changed during implementation; do **not** modify files under `data/` **As built (2026-12-20):** replaced: the current steps are in [README.md](../../README.md) and [AUT integration](../AUT-INTEGRATION.md).
 
 ---
 

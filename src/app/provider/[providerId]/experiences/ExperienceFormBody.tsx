@@ -15,7 +15,7 @@ import HighlightsField from '@/app/ui-v3/HighlightsField'
 import { parseWholeNumber } from '@/lib/prf/number-format'
 import { CATEGORY_OTHER_MAX } from '@/lib/prf/experience-categories'
 import ExperienceSlotsField, { type SlotLine } from './ExperienceSlotsField'
-import { PROVIDER_HOLD_HOURS } from '@/lib/provider/hold-hours'
+import { HOLD_CUTOFF_HOURS, PROVIDER_HOLD_HOURS } from '@/lib/provider/hold-hours'
 import type { ContentForm } from '@/lib/prf/experience-content-form'
 import type { CancellationPolicy, DiscountRule } from '@/lib/prf/experience-terms'
 import './experience-form.css'
@@ -107,7 +107,7 @@ export default function ExperienceFormBody(p: Props) {
       <ExperienceCancellationField policy={p.policy} onPolicy={p.onPolicy} />
       <ExtraInfoPolicyField value={p.content} onChange={p.setContent} showErrors={p.showExtraErrors} />
       <div className="v3h3-grid2">
-        <div className="v3x-fact"><span>Giữ chỗ chờ thanh toán</span><strong>{PROVIDER_HOLD_HOURS} giờ</strong></div>
+        <div className="v3x-fact"><span>Giữ chỗ chờ thanh toán</span><strong>Tối đa {PROVIDER_HOLD_HOURS} giờ, đến {HOLD_CUTOFF_HOURS} giờ trước ca</strong></div>
         <div className="v3x-fact"><span>Thanh toán</span><strong>Trực tiếp cho xưởng</strong></div>
       </div>
     </section>

@@ -326,7 +326,7 @@ export default function RegisterPage() {
 
         <aside className="av3-reg__side" aria-label="Thông tin thêm">
           <div className="av3-after">
-            <h2>{delivery === "real" ? "Sau khi gửi" : delivery === "test" ? "Đăng ký thử nghiệm" : "Trong khi chờ đăng ký"}</h2>
+            <h2>{delivery === "real" ? "Sau khi gửi" : delivery === "test" ? "Các bước với hộp thư cục bộ" : "Trong khi chờ đăng ký"}</h2>
             {delivery === "real" ? <ol>
               <li><strong>Nhập mã OTP</strong> gửi về email để xác minh.</li>
               <li><strong>Sở Du lịch Hà Nội kiểm tra</strong> giấy tờ. Thường xong trong 2 ngày làm việc.</li>

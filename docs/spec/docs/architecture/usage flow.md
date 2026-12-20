@@ -171,11 +171,11 @@ graph TD
 graph TD
   P["Provider BKG134: valid agreed details"] --> V{"Atomic availability check"}
   V -->|Fail| E["Error; no booking created"]
-  V -->|Pass| H["Create On hold; original72h expiry"]
+  V -->|Pass| H["Create On hold; BR-004 deadline"]
   H --> S["Sync Agency SCH141/BKG137 + Chat"]
   S --> D{"Confirm / Cancel / Expiry"}
   D -->|Confirm before expiry| B["Booked"]
-  D -->|Either side cancels or72h reached| C["Cancelled"]
+  D -->|Either side cancels or hold deadline reached| C["Cancelled"]
   B --> A{"Mark Arrival on/after start or Cancel"}
   A -->|Mark Arrival| F["Completed; current approved rule"]
   A -->|Cancel| C

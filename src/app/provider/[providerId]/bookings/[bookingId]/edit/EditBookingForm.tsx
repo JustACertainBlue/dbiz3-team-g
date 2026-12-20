@@ -18,6 +18,7 @@ import { changedFields, holdUntilText, slotChoices, slotMinutes, type EditSlot, 
 import { policyLine, vnd } from '@/lib/booking/provider-detail-view'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
 import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
+import { HOLD_CUTOFF_HOURS } from '@/lib/provider/hold-hours'
 
 type ApiError = { error?: { code: string; message: string } }
 export type { EditSlot }
@@ -102,7 +103,7 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
               <ExperienceUnitInput id="gs" unit="khách" value={values.guests} onValue={value => set('guests', value)} />
               {guestsError(String(values.guests), maxGuests) && <p className="v3b-note v3b-note--err" role="alert">{guestsError(String(values.guests), maxGuests)}</p>}</div>
           </div>
-          <p className="v3b-help">{maxGuests ? `Tối đa ${maxGuests} khách mỗi ca. ` : ''}Đổi ngày giờ không gia hạn thời gian giữ chỗ.</p>
+          <p className="v3b-help">{maxGuests ? `Tối đa ${maxGuests} khách mỗi ca. ` : ''}Đổi ngày giờ không gia hạn thời gian giữ chỗ; nếu ca mới sớm hơn, hạn rút về {HOLD_CUTOFF_HOURS} giờ trước ca mới.</p>
         </section>
         <section className="h12-card" aria-labelledby="h12-s2">
           <h2 id="h12-s2" className="h12-h2">Giá đã thống nhất</h2>

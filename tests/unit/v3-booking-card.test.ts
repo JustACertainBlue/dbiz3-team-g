@@ -5,7 +5,7 @@ import ExperienceCard from '@/app/agency/[agencyId]/bookings/[bookingId]/Experie
 
 // Screen 06 experience card (mockup ChiTietDatCho): 16:9 image, name, workshop line, address, tags; image helper with srcset.
 const image = { url: '/api/prf/media/abc?v=1', width: 1600, height: 900 }
-const props = { name: 'Nặn gốm thủ công', providerLine: 'Xưởng thủ công Bát Tràng · Bát Tràng, Gia Lâm', address: 'Bát Tràng, Gia Lâm, Hà Nội', tags: ['Nghệ nhân kèm cả buổi', 'Mang sản phẩm về'] }
+const props = { experienceId: 'e-1', name: 'Nặn gốm thủ công', providerLine: 'Xưởng thủ công Bát Tràng · Bát Tràng, Gia Lâm', address: 'Bát Tràng, Gia Lâm, Hà Nội', tags: ['Nghệ nhân kèm cả buổi', 'Mang sản phẩm về'] }
 
 describe('ExperienceCard', () => {
   it('renders name, workshop line, address and tags', () => {

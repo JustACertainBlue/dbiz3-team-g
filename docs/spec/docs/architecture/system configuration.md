@@ -38,7 +38,7 @@ graph TD
       AuthLayer["Auth & RBAC Validator<br/>(Token + Role + Account Status + Data Scope)<br/>(Periodic Re-validation Every 5min)"]
       CoreEngine["Core Business Engine<br/>(Profile / Booking / Schedule / Availability / Chat / Admin)"]
       AIEngine["AI Matching & Explore Learning Engine<br/>(Intent / Matching / Preference / Ranking / Description Refinement)"]
-      Worker["Background Worker / Scheduler<br/>(72h Hold Expiry / Nightly Time Decay / KPI Evaluation & Tuning)"]:::scheduler
+      Worker["Background Worker / Scheduler<br/>(Hold Expiry / Nightly Time Decay / KPI Evaluation & Tuning)"]:::scheduler
     end
     subgraph Data_Tier ["4. Data Tier"]
       direction TB
@@ -87,7 +87,7 @@ graph TD
   AIEngine <-->|"Read / Write Preference / Ranking Cache"| Cache
 
   %% Background jobs
-  Worker -->|"72h Booking Hold Expiry"| CoreEngine
+  Worker -->|"Booking Hold Expiry"| CoreEngine
   Worker -->|"Nightly Time Decay"| AIEngine
   Worker -->|"Weekly / Monthly KPI Evaluation & Tuning"| AIEngine
   CoreEngine -->|"Upload / Optimize / Crop Preview<br/>(16:9 or 4:3 accepted)"| Cloudinary

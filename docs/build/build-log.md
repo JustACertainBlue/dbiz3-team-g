@@ -3001,3 +3001,11 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Open question | An applicant who mistypes the email and leaves the OTP step cannot register again with the same tax ID (or email): the unverified request keeps them. This is the existing rule and the spec does not say when such a request expires |
 | Checks | `next build` and `tsc` OK. Full suite in 3 parts with a 30 s limit per test: no failure. With the default 5 s limit `egress-round4` and `egress-round5` time out on this laptop under load and pass when run alone |
 | Not done | A real send through Brevo, and the whole flow on PostgreSQL (the DEV database is not reachable). A send holds one of the 5 database connections for up to 8 s. That `cf-connecting-ip` is set by the edge in front of Render was not checked on the live service |
+
+### Entry 190: 20/12 Claude Code + human — no notice bar on `/register` when email works (`member/remove-registration-banner`, from `origin/main` `b8838811`)
+
+| Field | Content |
+|---|---|
+| Request | The human asked to remove the bar above the registration form |
+| Change | `src/app/register/layout.tsx`: the bar appears only when email is not configured (spec-AUT EARS 2026-11-07) or in the local outbox mode. The page lead already says who can register |
+| Test | One new test in `email-availability-ui.test.ts`, seen failing first |

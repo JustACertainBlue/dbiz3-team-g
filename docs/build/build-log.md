@@ -3057,11 +3057,11 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Checks | `next build` and `tsc` OK. Full suite in 3 parts with a 30 s limit per test: no failure. With the default 5 s limit `egress-round4` and `egress-round5` time out on this laptop under load and pass when run alone |
 | Not done | A real send through Brevo, and the whole flow on PostgreSQL (the DEV database is not reachable). A send holds one of the 5 database connections for up to 8 s. That `cf-connecting-ip` is set by the edge in front of Render was not checked on the live service |
 
-### Entry 190: 20/12 Claude Code + human — no notice bar on `/register` when email works (`member/remove-registration-banner`, from `origin/main` `b8838811`)
+### Entry 191: 20/12 Claude Code + human — no notice bar on `/register` when email works (`member/remove-registration-banner`, from `origin/main` `b8838811`)
 
 | Field | Content |
 |---|---|
 | Request | The human asked to remove the bar above the registration form |
 | Change | `src/app/register/layout.tsx`: the bar appears only when email is not configured (spec-AUT EARS 2026-11-07) or in the local outbox mode. The page lead already says who can register |
-| Also | Live test of #412 with a real mailbox: OTP email received, request approved by HDT. Found there and fixed: the HDT review page showed tour types in English and the address out of order; the edit-link form listed company and tour types in English |
+| Also | Live test of #412 with a real mailbox (clicked by the human): OTP email received, password reset through the emailed link, request approved by HDT. README, user guide and runbook updated to match. Found there and fixed: the HDT review page showed tour types in English and the address out of order; the edit-link form listed company and tour types in English |
 | Test | New tests in `email-availability-ui.test.ts` and `agency-profile-text.test.ts`, seen failing first |

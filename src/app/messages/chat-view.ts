@@ -171,3 +171,13 @@ export function filterChats<T extends { organization: string; participant_name: 
   if (!needle) return [...chats]
   return chats.filter(chat => [chat.organization, chat.participant_name, chat.experience_name].some(field => fold(field).includes(needle)))
 }
+
+/**
+ * BK-01 (test chéo 20/12): a booking request from a company that never wrote to the workshop opens a NEW Chat. The poll lists it,
+ * but the screen stayed on the Chat already open, so the request card showed only after a reload. Returns the newest Chat of the
+ * polled list that the client did not know and that has unread messages ('' when none, and always '' on the first load).
+ */
+export function incomingNewChat(known: ReadonlySet<string>, list: readonly { chat_session_id: string; unread_count: number }[]): string {
+  if (!known.size) return ''
+  return list.find(chat => !known.has(chat.chat_session_id) && chat.unread_count > 0)?.chat_session_id ?? ''
+}

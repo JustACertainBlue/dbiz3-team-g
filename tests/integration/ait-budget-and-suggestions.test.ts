@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { demoRepository } from '@/lib/demo/json-repository'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
@@ -290,11 +290,6 @@ describe('"Gợi ý thêm" goes beyond the current craft', () => {
   })
 
   it('keeps the click message short, supplies verified details only as hidden model context, and returns that card', async () => {
-    // The hidden model context is the v1 brain's path. Since test chéo 20/12 (AI-12) v2 answers a tap itself
-    // (tests/integration/test-cheo-2012-flows.test.ts), so this test runs on v1.
-    const brainBefore = process.env.AIT_BRAIN
-    process.env.AIT_BRAIN = 'v1'
-    onTestFinished(() => { if (brainBefore === undefined) delete process.env.AIT_BRAIN; else process.env.AIT_BRAIN = brainBefore })
     const sessionId = await openSession()
     const found = await call(POST_MATCHING, '/api/ait/matching', {
       session_id: sessionId,

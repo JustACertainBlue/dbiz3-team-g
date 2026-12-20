@@ -8,6 +8,7 @@ import { freeSlotsOn } from './free-slots'
 import { encodeBookingRequest } from './request-card'
 import { withChatWriteLock } from '../iac/chat-lock'
 import { REQUEST_TOO_CLOSE, slotTiming } from '../provider/hold-hours'
+import { REQUEST_SLOT_GONE } from './request-messages'
 
 // "Gửi yêu cầu đặt chỗ" (screens 04, 24; UI v3 decisions #1, #12). The Tour Agency never creates a Booking:
 // it sends the Provider a chat message carrying the request. The Provider then creates the Booking (screen 35).
@@ -57,7 +58,7 @@ export async function createBookingRequest(
 
   const free = await freeSlotsOn(experienceId, date)
   if (!free.some(slot => slot.start === slotStart && slot.end === slotEnd)) {
-    throw new BookingError('SLOT_UNAVAILABLE', 'Slot Unavailable: this is not a free slot of the Experience on that day')
+    throw new BookingError('SLOT_UNAVAILABLE', REQUEST_SLOT_GONE)
   }
 
   return withChatWriteLock({ agencyId, providerId: provider.provider_id }, async () => {

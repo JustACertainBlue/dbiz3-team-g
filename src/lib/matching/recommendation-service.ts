@@ -34,8 +34,6 @@ export interface ReasonJob {
   requirements: Record<string, unknown>
   criteria: CriterionEntry[]
   experiences: Array<{ experience_id: string; facts: Record<string, unknown> }>
-  /** The group's soft wishes; a model reason that skips one the facts support gets that part added (test 20/12, AI-22). */
-  wishes?: ReasonIntent['wishes']
 }
 
 export interface RelaxationSuggestion {
@@ -380,6 +378,17 @@ function wishParts(item: any, wishes: ReasonIntent['wishes']): string[] {
   return parts
 }
 
+const WISH_CRITERIA: Array<[keyof NonNullable<ReasonIntent['wishes']>, string]> = [
+  ['photo', 'có không gian để chụp ảnh'],
+  ['take_home', 'có sản phẩm mang về'],
+  ['storytelling', 'nghe nghệ nhân kể chuyện nghề'],
+]
+
+function wishCriteria(wishes: ReasonIntent['wishes']): CriterionEntry[] {
+  if (!wishes) return []
+  return WISH_CRITERIA.filter(([key]) => wishes[key] === true).map(([key, label]) => ({ id: `wish_${key}`, label }))
+}
+
 export function prepareReasonJob(items: any[], profile: any, intent: ReasonIntent = {}): ReasonJob {
   const crafts = currentCrafts(profile)
   const audience = intent.audience && intent.audience !== 'general' ? INTENT_NEEDS[intent.audience] : undefined
@@ -395,26 +404,15 @@ export function prepareReasonJob(items: any[], profile: any, intent: ReasonInten
     ...(typeof requirements.group_size === 'number' ? [{ id: 'group_size', label: `số khách ${requirements.group_size}` }] : []),
     ...(typeof requirements.budget_per_person === 'number' ? [{ id: 'budget', label: `ngân sách tối đa ${requirements.budget_per_person.toLocaleString('vi-VN')}` }] : []),
     ...(audience ? [{ id: 'audience', label: `phù hợp ${audience.label_vi}` }] : []),
+    // Each wish is a criterion the reason must answer, or the card says it is not confirmed (AI-22).
+    ...wishCriteria(intent.wishes),
   ]
   return {
     crafts,
     requirements,
     criteria,
     experiences: items.map(item => ({ experience_id: item.experience_id, facts: factsFor(item) })),
-    ...(intent.wishes ? { wishes: intent.wishes } : {}),
   }
-}
-
-/** AI-22: the part of a wish (photo, take-home, story) the model left out, from this experience's own facts only. */
-function missingWishParts(sentence: string, facts: Record<string, unknown>, wishes: ReasonIntent['wishes']): string[] {
-  if (!wishes) return []
-  const item = { experience_types: facts.activity_types, description: '', name: facts.experience_name, highlights: facts.highlights, duration_minutes: facts.duration_minutes }
-  const said = sentence.toLowerCase()
-  const parts: string[] = []
-  if (wishes.photo && !/ảnh|chụp/.test(said)) parts.push(...wishParts(item, { photo: true }))
-  if (wishes.take_home && !/mang về/.test(said)) parts.push(...wishParts(item, { take_home: true }))
-  if (wishes.storytelling && !/kể/.test(said)) parts.push(...wishParts(item, { storytelling: true }))
-  return parts
 }
 
 /**
@@ -461,9 +459,7 @@ export function reasonFromRaw(job: ReasonJob, experienceId: string, raw: Paramet
   const item = { experience_id: experience.experience_id, recommendation_facts: experience.facts }
   const composed = composeGroundedReason(raw, validFactIds(experience.experience_id, experience.facts), job.criteria)
   if (composed.claims.length === 0) return ''
-  const extra = missingWishParts(composed.claims.join(' '), experience.facts, job.wishes)
-  const wishSentence = extra.length ? `${extra.join('; ').charAt(0).toUpperCase()}${extra.join('; ').slice(1)}.` : ''
-  const sentence = [composed.claims.join(' '), wishSentence, unconfirmedSentence(composed.unconfirmed)].filter(Boolean).join(' ')
+  const sentence = [composed.claims.join(' '), unconfirmedSentence(composed.unconfirmed)].filter(Boolean).join(' ')
   return sentence ? acceptedReason(sentence, item, job.crafts, usedReasons) : ''
 }
 

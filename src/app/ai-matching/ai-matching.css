@@ -11,12 +11,12 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__new:hover { background: #D9E8DD; }
 .aim__pane { flex: 1; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .aim__top { border-bottom: 1px solid #EFECE3; padding: 14px 0; }
-.aim__col { width: 100%; max-width: 880px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; }
+.aim__col { /* H29 (V2-9): no narrow centred column; full area right of "Gần đây", 32 px sides, as /messages */ width: 100%; padding: 0 32px; box-sizing: border-box; }
 .aim__h1 { margin: 0; font: 700 20px/28px var(--font-body); color: var(--c-primary-dark); }
 .aim__stream { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 20px; padding-top: 28px; padding-bottom: 24px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .aim__scroll-spacer { flex: none; min-height: min(18dvh, 180px); }
-.aim__me { align-self: flex-end; max-width: 620px; background: #EEF2EE; border-radius: 16px; padding: 12px 18px; font: 400 16px/24px var(--font-body); }
-.aim__ai { display: flex; gap: 14px; align-self: flex-start; max-width: 100%; min-width: 0; }
+.aim__me { align-self: flex-end; max-width: 65%; background: #EEF2EE; border-radius: 16px; padding: 12px 18px; font: 400 16px/24px var(--font-body); }
+.aim__ai { /* H29 (V2-9): reply, cards and "Gợi ý thêm" at the left, at most 880 px */ display: flex; gap: 14px; align-self: flex-start; max-width: min(100%, 880px); min-width: 0; }
 .aim__av { width: 32px; height: 32px; border-radius: 999px; background: #E4EFE7; color: var(--c-primary); display: grid; place-items: center; flex: none; }
 .aim__av svg { width: 18px; height: 18px; }
 .aim__b { min-width: 0; flex: 1; padding-top: 6px; font: 400 16px/26px var(--font-body); }
@@ -114,6 +114,7 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__card-location a { color: inherit; text-decoration: none; }
 .aim__card-location a:hover { text-decoration: underline; }
 .aim__card-meta { color: var(--c-text-3); }
+.aim__card-note { /* H29: a tour day whose slots all start within 24 h */ margin: 4px 0 0; color: var(--c-warn); font: 500 13px/18px var(--font-body); overflow-wrap: anywhere; }
 .aim__card-price { display: flex; min-width: 0; flex-direction: column; align-items: flex-end; justify-content: center; text-align: right; }
 .aim__price-label { color: var(--c-text-3); font: 400 12px/16px var(--font-body); }
 .aim__price-current { color: var(--c-text); font: 700 22px/28px var(--font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }

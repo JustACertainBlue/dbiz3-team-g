@@ -4,14 +4,14 @@ import { addMessage, getMatchingSession, getMessages, withMatchingSessionWriteLo
 import { extractTourContext, buildTourPreferenceProfile } from '@/lib/ai/extractor'
 import { AiServiceUnavailableError, ConversationalAiService, isVietnameseText, languageForConversation } from '@/lib/ai/llm-service'
 import { runLlmTurn } from '@/lib/ai/llm-turn'
-import { brainV2Enabled, runBrainV2, runBrainV2Selected, type SelectedExperienceFacts } from '@/lib/ait/v2/brain'
+import { brainV2Enabled, runBrainV2, type SelectedExperience } from '@/lib/ait/v2/brain'
 import { isProductionRuntime } from '@/lib/ai/runtime-mode'
 import { sanitizeInput } from '@/lib/ai/guard'
 import { errorResponse } from '@/lib/ai/safe-error'
 import { checkAiRateLimit } from '@/lib/ai/ai-rate-limit'
 import { emptyConversationState } from '@/lib/ait/conversation-state'
 import { fallbackFollowUpText, followUpFieldsForProfile } from '@/lib/ai/follow-up-text'
-import { loadExperiences, loadVillages } from '@/lib/db/seed-loader'
+import { loadExperiences } from '@/lib/db/seed-loader'
 import { ADDITIONAL_SUGGESTION_INSTRUCTION } from '@/app/ai-matching/suggestion-prompt'
 import { logger } from '@/lib/log'
 import { loadConversationState } from '@/lib/ai/conversation-store'
@@ -62,7 +62,7 @@ async function handlePost(
     // #33: Retry re-analyzes the stored conversation and adds no message.
     const isRetry = body.retry === true
     let additionalContext: string | undefined
-    let selectedFacts: SelectedExperienceFacts | undefined
+    let selectedForV2: SelectedExperience | undefined
     if (body.selected_experience_id !== undefined || body.additional_context !== undefined) {
       if (
         typeof body.selected_experience_id !== 'string'
@@ -85,14 +85,12 @@ async function handlePost(
         guests,
         groupDiscountRules(selectedExperience.experience_id, exploreSeed.experience_discount_rules ?? []),
       )
-      selectedFacts = {
-        name: selectedExperience.name,
-        provider_name: selectedExperience.provider_name,
-        village_name: selectedExperience.village_name
-          ?? (await loadVillages()).find(village => village.village_id === selectedExperience.village_id)?.name,
-        description: selectedExperience.description,
-        price_per_person: Math.round(selectedPrice.per_person),
-        ...(selectedPrice.discount_pct > 0 ? { base_price_per_person: selectedPrice.base_per_person, group_discount_pct: selectedPrice.discount_pct } : {}),
+      selectedForV2 = {
+        name: String(selectedExperience.name),
+        provider_name: selectedExperience.provider_name ? String(selectedExperience.provider_name) : undefined,
+        village_name: selectedExperience.village_name ? String(selectedExperience.village_name) : undefined,
+        description: selectedExperience.description ? String(selectedExperience.description) : undefined,
+        price_per_person: selectedPrice.per_person,
       }
       additionalContext = [
         ADDITIONAL_SUGGESTION_INSTRUCTION,
@@ -118,9 +116,10 @@ async function handlePost(
     // 503: there is no silent fallback to rules. In production, missing credentials are also a 503.
     // In development and test without credentials the route keeps the existing rule-based extractor.
     // v2 (default; AIT_BRAIN=v1 for the old brain): the rule brain (src/lib/ait/v2) answers; it needs no model credentials to return cards.
-    // AI-12 (test 20/12): a "Gợi ý thêm" tap is answered by v2 too. It used to go to the v1 model brain, which answered
-    // 503 "Dịch vụ AI đang tạm gián đoạn" whenever that model was not configured or failed, while typed messages worked.
-    const useV2 = brainV2Enabled()
+    // A tapped "Gợi ý thêm" line still asks the model first (hidden catalog context), but when the model fails it is
+    // answered by v2 from the catalog facts instead of a 503 (AI-12, 20/12: on the deployed site it failed every time).
+    const useV2 = brainV2Enabled() && !additionalContext
+    const selectedFallback = brainV2Enabled() && Boolean(selectedForV2)
     const configured = ConversationalAiService.isConfigured()
     let text: string = body.text || ''
     if (configured || useV2 || isProductionRuntime()) {
@@ -157,11 +156,11 @@ async function handlePost(
     const message = isRetry ? null : await addMessage(params.id, body.sender || 'Agency', text)
     const allMessages = await getMessages(params.id)
 
-    if (!configured && !useV2 && isProductionRuntime()) {
+    if (!configured && !useV2 && !selectedFallback && isProductionRuntime()) {
       logger.error('[AIT] AI provider credentials are not configured; returning 503, production never falls back to rules')
       return NextResponse.json(AI_UNAVAILABLE_BODY, { status: 503 })
     }
-    if (configured || useV2) {
+    if (configured || useV2 || selectedFallback) {
       try {
         const turnStartedAt = performance.now()
         const configuredTimeout = Number(process.env.AIT_BACKEND_TIMEOUT_MS)
@@ -169,10 +168,26 @@ async function handlePost(
           ? configuredTimeout
           : 22_000
         let timeoutId: ReturnType<typeof setTimeout> | undefined
+        const selectedTimeoutMs = Number(process.env.AIT_SELECTED_MODEL_TIMEOUT_MS) > 0 ? Number(process.env.AIT_SELECTED_MODEL_TIMEOUT_MS) : 8_000
+        const selectedTurn = async () => {
+          if (configured) {
+            let selectedTimer: ReturnType<typeof setTimeout> | undefined
+            try {
+              return await Promise.race([
+                runLlmTurn(params.id, allMessages, { isRetry, additionalContext }),
+                new Promise<never>((_resolve, reject) => { selectedTimer = setTimeout(() => reject(new AiServiceUnavailableError()), selectedTimeoutMs) }),
+              ])
+            } catch (error) {
+              if (!(error instanceof AiServiceUnavailableError)) throw error
+              logger.warn('[AIT] selected suggestion: model unavailable, answered from catalog facts')
+            } finally {
+              if (selectedTimer) clearTimeout(selectedTimer)
+            }
+          }
+          return runBrainV2(params.id, allMessages, { isRetry, selected: selectedForV2 })
+        }
         const turn = await Promise.race([
-          useV2
-            ? (selectedFacts ? runBrainV2Selected(params.id, allMessages, selectedFacts) : runBrainV2(params.id, allMessages, { isRetry }))
-            : runLlmTurn(params.id, allMessages, { isRetry, additionalContext }),
+          useV2 ? runBrainV2(params.id, allMessages, { isRetry }) : selectedFallback ? selectedTurn() : runLlmTurn(params.id, allMessages, { isRetry, additionalContext }),
           new Promise<never>((_resolve, reject) => {
             timeoutId = setTimeout(() => {
               logger.warn('[AIT] backend state-update timeout', {
@@ -191,7 +206,7 @@ async function handlePost(
           })
         })
         if (!isRetry) {
-          const assistantText = [turn.extraction.notice, turn.extraction.conversational_reply, turn.extraction.follow_up_text]
+          const assistantText = [turn.extraction.conversational_reply, turn.extraction.follow_up_text]
             .filter(Boolean)
             .join(' ')
             .trim()

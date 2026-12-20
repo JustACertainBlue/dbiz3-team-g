@@ -12,6 +12,7 @@ import ExploreTracker from '../../ExploreTracker';
 import SearchBar from '../../v3/SearchBar';
 import PageTabs from '../../v3/PageTabs';
 import ExperienceDetailBody from '../../v3/ExperienceDetailBody';
+import { pathWithQuery } from '@/app/messages/chat-open';
 import '../../v3/explore-v3.css';
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,6 @@ export default async function ExperienceEntry({ params, searchParams }: { params
     </div>
     <PageTabs stickyAgency={isAgency} items={[{ href: '#tong-quan', label: 'Tổng quan' }, { href: '#lich', label: 'Giá & lịch trống' }, { href: '#bao-gom', label: 'Bao gồm & tiện ích' }, { href: '#chinh-sach', label: 'Chính sách' }, ...(view.info.length > 0 ? [{ href: '#thong-tin', label: 'Thông tin & liên hệ' }] : []), ...(view.faq.length > 0 ? [{ href: '#hoi-dap', label: 'Câu hỏi thường gặp' }] : [])]} />
 
-    <ExperienceDetailBody view={view} mode={isAgency ? 'agency' : 'guest'} query={query} slots={slots} week={week} dateLong={dateLong} dateError={dateState.error} today={today} />
+    <ExperienceDetailBody view={view} mode={isAgency ? 'agency' : 'guest'} signedIn={session.authenticated} loginNext={pathWithQuery(`/explore/experiences/${params.id}`, { ...searchParams, date: dateState.error ? undefined : searchParams.date })} query={query} slots={slots} week={week} dateLong={dateLong} dateError={dateState.error} today={today} />
   </div>;
 }

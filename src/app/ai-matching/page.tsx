@@ -324,9 +324,9 @@ export default function AiMatchingScreen() {
             addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
             return
           }
-          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown, outcome.notice)
+          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
         } else {
-          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown, outcome.notice)
+          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
         }
       } else if (outcome.kind === 'answer') {
         const assistantId = addAssistant({ text: '' })
@@ -388,7 +388,6 @@ export default function AiMatchingScreen() {
     selectedExperienceId?: string,
     introId?: string,
     excludeShown = true,
-    notice?: string,
   ) => {
     const epoch = epochRef.current
     const result = await postJsonWithTimeout('/api/ait/matching', {
@@ -439,8 +438,6 @@ export default function AiMatchingScreen() {
           await typeOut(assistantId, typed, epoch, { from: before, hold: true })
         })
       }
-      // A past date or an unknown village is said first, as written (the reply after it may be rewritten).
-      if (notice) say(notice)
       let cardsReady!: () => void
       const cardsDone = new Promise<void>(resolve => { cardsReady = resolve })
       const finishIntro = (written: boolean) => {
@@ -515,7 +512,7 @@ export default function AiMatchingScreen() {
       const view = noMatchView(result.body)
       // The reply first (a few words at a time), then the no-match explanation's options.
       const assistantId = settleAssistant(introId, { text: '' })
-      await typeOut(assistantId, [notice, intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '), epoch)
+      await typeOut(assistantId, [intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '), epoch)
       if (epoch !== epochRef.current) return
       setMessages(prev => prev.map(message => message.id === assistantId
         ? { ...message, relaxationLines: view.lines, nextOptions: nextOptionsView(result.body), additionalSuggestions: [] }
@@ -728,6 +725,8 @@ export default function AiMatchingScreen() {
                                     {view.providerName && <> · {view.providerName}</>}
                                   </p>
                                   {metadata.length > 0 && <p className="aim__card-meta">{metadata.join(' · ')}</p>}
+                                  {/* H29: the wanted day only has slots within 24 h */}
+                                  {rec.date_note && <p className="aim__card-note" role="note">{rec.date_note}</p>}
                                 </div>
 
                                 <div className="aim__card-price" aria-label="Giá trải nghiệm">

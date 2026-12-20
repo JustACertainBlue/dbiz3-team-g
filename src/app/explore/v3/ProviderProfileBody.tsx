@@ -2,7 +2,8 @@
 // /explore/providers/[id], and screen 30 "Hồ sơ xưởng của tôi" (PRF127) for the owner's preview on /provider/[providerId].
 // One component, as ExperienceDetailBody is for the experience detail, so a change reaches both sides at once.
 // What depends on `mode` (kept exactly as the two pages drew it before the merge):
-// - right of the name: round chat button (agency; guest goes to /login) or preview chip + pencil (preview);
+// - right of the name: round chat button (agency; a signed-out guest goes to /login?next=<this page>, H29; a signed-in actor
+//   that is not a Tour Agency gets none) or preview chip + pencil (preview);
 // - "Bạn và xưởng này": agency only; phone and email: never for a guest (the guest view-model has none either);
 // - breadcrumb home, experience cards and "Xem tất cả" point to the owner's routes in preview;
 // - "Trải nghiệm tương tự ở làng khác" is not drawn in preview (screen 30 never had it; H18b decision Q1).
@@ -19,6 +20,7 @@ import HighlightGrid from './HighlightGrid'
 import PageTabs from './PageTabs'
 import { CARD_SIZES } from './image-sizes'
 import ChatButton from './ChatButton'
+import { CHAT_LOGIN_LABEL, chatLoginHref } from '@/app/messages/chat-open'
 import ResultCard from './ResultCard'
 
 export type ProviderProfileMode = 'agency' | 'guest' | 'preview'
@@ -29,8 +31,12 @@ const INFO_ICONS: Record<string, LucideIcon> = {
 }
 const CONTACT_ROWS = new Set(['Điện thoại', 'Email'])
 
-export default function ProviderProfileBody({ view, mode, searchParams = {}, pending = false, tracker }: {
+export default function ProviderProfileBody({ view, mode, searchParams = {}, pending = false, tracker, signedIn = false, loginNext = '/' }: {
   view: ProviderView; mode: ProviderProfileMode
+  /** guest mode: signed in as a workshop / UBND / Sở (no chat entry at all, H29) */
+  signedIn?: boolean
+  /** guest mode: this page with its query, the `next` of the login link (H29) */
+  loginNext?: string
   /** agency / guest: the search query, kept on the experience cards */
   searchParams?: Record<string, string | string[] | undefined>
   /** preview: a later version waits for UBND (H18 B2) */
@@ -61,7 +67,7 @@ export default function ProviderProfileBody({ view, mode, searchParams = {}, pen
           </div>
           : mode === 'agency'
             ? view.firstExperienceId && <ChatButton experienceId={view.firstExperienceId} className="v3p-chat" label="Nhắn tin cho xưởng"><MessageSquareText aria-hidden="true" /></ChatButton>
-            : <Link href="/login" className="v3p-chat" aria-label="Nhắn tin cho xưởng" title="Nhắn tin cho xưởng"><MessageSquareText aria-hidden="true" /></Link>}
+            : !signedIn && <Link href={chatLoginHref(loginNext)} className="v3p-chat" aria-label={CHAT_LOGIN_LABEL} title={CHAT_LOGIN_LABEL}><MessageSquareText aria-hidden="true" /></Link>}
       </div>
       <div className={`v3d-hero${view.images.length ? '' : ' v3d-hero--nogal'}`}>
         {view.images.length > 0 && <Gallery images={view.images} alt={view.name} maxWidth={804} keepOrder />}

@@ -5,6 +5,7 @@ import type { BatchOperation, DemoRow } from './types'
 import { demoRuntime } from '../explore/demo-runtime'
 import { withChatWriteLock } from '../iac/chat-lock'
 import { messageOperations, nextSentAt, pairChatPlan } from '../iac/chat-pairs'
+import { loadConversationState } from '../ai/conversation-store'
 
 /** FR-007 source of a strong action (spec-EXP #29, #33). */
 export const SOURCE_CONTEXTS = ['Card', 'Detail Page'] as const
@@ -65,19 +66,6 @@ export interface HandoffContext {
   source?: HandoffSource
   matchingSessionId?: string
   signal?: ExploreSignal
-  /** What the AI matching conversation understood about the group (test 20/12, AI-17): written into the first message. */
-  group?: GroupDetails
-}
-
-export interface GroupDetails { guests?: number; date?: string }
-
-/** "Đoàn 10 khách, dự kiến ngày 27/12/2026." or '' when nothing is known. Only a valid head count and an ISO day are used. */
-export function groupDetailsText(group: GroupDetails | undefined): string {
-  if (!group) return ''
-  const guests = typeof group.guests === 'number' && Number.isInteger(group.guests) && group.guests > 0 && group.guests <= 500 ? group.guests : undefined
-  const date = typeof group.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(group.date) ? group.date.split('-').reverse().join('/') : undefined
-  if (!guests && !date) return ''
-  return `${guests ? `Đoàn ${guests} khách` : 'Đoàn'}${date ? `, dự kiến ngày ${date}` : ''}.`
 }
 
 function chatContext(context: HandoffContext): { source: HandoffSource; matchingSessionId?: string } {
@@ -87,16 +75,31 @@ function chatContext(context: HandoffContext): { source: HandoffSource; matching
 }
 
 // spec-IAC #18 / #7: the Chat context message is a User Text from the Agency with the Experience name, link and greeting.
-// AI-17: from AI matching, the group's size and day follow, so the workshop does not have to ask again.
-function contextText(experience: DemoRow, action: 'quote' | 'chat', group?: GroupDetails): string {
-  const details = groupDetailsText(group)
-  const base = action === 'quote'
-    ? `Yêu cầu báo giá cho trải nghiệm: ${experience.name}. Vui lòng trao đổi lịch, quy mô đoàn và điều kiện hợp tác trong hội thoại này.`
-    : `Xin chào, tôi quan tâm đến trải nghiệm này: **${experience.name}** (/explore/experiences/${experience.experience_id})`
-  return details ? `${base} ${details}` : base
+function contextText(experience: DemoRow, action: 'quote' | 'chat', group = ''): string {
+  return action === 'quote'
+    ? `Yêu cầu báo giá cho trải nghiệm: ${experience.name}.${group ? ` ${group}` : ''} Vui lòng trao đổi lịch, quy mô đoàn và điều kiện hợp tác trong hội thoại này.`
+    : `Xin chào, tôi quan tâm đến trải nghiệm này: **${experience.name}** (/explore/experiences/${experience.experience_id})${group ? `. ${group}` : ''}`
 }
 
-async function contextMessage(chatId: string, senderUserId: string, experience: DemoRow, quoteRequestId: string, action: 'quote' | 'chat', at: string, group?: GroupDetails): Promise<DemoRow> {
+/**
+ * AI-17 (20/12): from AI Matching, the group the conversation settled on (latest values, after any change mid-way):
+ * "Đoàn 12 khách, ngày 28/12/2026, ngân sách khoảng 200.000 ₫/người." A guessed group size is left out.
+ */
+export async function matchingGroupLine(matchingSessionId: string | undefined): Promise<string> {
+  if (!matchingSessionId) return ''
+  try {
+    const state = await loadConversationState(matchingSessionId)
+    const parts: string[] = []
+    if (state.group_size && !state.group_size_guessed) parts.push(`${state.group_size} khách`)
+    if (state.date) { const [y, m, d] = state.date.split('-'); parts.push(`ngày ${d}/${m}/${y}`) }
+    if (state.budget_per_person) parts.push(`ngân sách khoảng ${state.budget_per_person.toLocaleString('vi-VN')} ₫/người`)
+    return parts.length ? `Đoàn ${parts.join(', ')}.` : ''
+  } catch {
+    return ''
+  }
+}
+
+async function contextMessage(chatId: string, senderUserId: string, experience: DemoRow, quoteRequestId: string, action: 'quote' | 'chat', at: string, group = ''): Promise<DemoRow> {
   return {
     message_id: randomUUID(), chat_session_id: chatId, sender_user_id: senderUserId, text: contextText(experience, action, group),
     message_kind: action === 'quote' ? 'Quote Request' : 'User Text', experience_id: experience.experience_id,
@@ -108,6 +111,7 @@ export async function createQuoteHandoff(session: SessionContext, experienceId: 
   requireAgency(session)
   const { experience, provider, providerUserId } = (await experienceContext(experienceId))
   const chatSource = chatContext(context)
+  const group = await matchingGroupLine(chatSource.matchingSessionId)
   const { agencyId, userId } = session
   const result = await withChatWriteLock({ agencyId, providerId: provider.provider_id }, async () => {
     const repository = demoRepository()
@@ -135,7 +139,7 @@ export async function createQuoteHandoff(session: SessionContext, experienceId: 
     }))
     operations.push(...plan.operations)
     if (isNewRequest) {
-      operations.push(...(await messageOperations(plan.chat.chat_session_id, (await contextMessage(plan.chat.chat_session_id, userId, experience, quote.quote_request_id, 'quote', at, context.group)), providerUserId)))
+      operations.push(...(await messageOperations(plan.chat.chat_session_id, (await contextMessage(plan.chat.chat_session_id, userId, experience, quote.quote_request_id, 'quote', at, group)), providerUserId)))
     }
     ;(await repository.applyBatch(operations))
     if ((await repository.where('bookings', { agency_id: agencyId })).length !== bookingsBefore) throw new HandoffError('Quote handoff must not create a Booking', 500)
@@ -150,13 +154,14 @@ export async function createChatHandoff(session: SessionContext, experienceId: s
   requireAgency(session)
   const { experience, provider, providerUserId } = (await experienceContext(experienceId))
   const chatSource = chatContext(context)
+  const group = await matchingGroupLine(chatSource.matchingSessionId)
   const { agencyId, userId } = session
   const result = await withChatWriteLock({ agencyId, providerId: provider.provider_id }, async () => {
     const repository = demoRepository()
     const bookingsBefore = (await repository.where('bookings', { agency_id: agencyId })).length
     const at = new Date().toISOString()
     const plan = (await pairChatPlan({ agencyId, providerId: provider.provider_id, ...chatSource, at, experienceId }))
-    const message = (await contextMessage(plan.chat.chat_session_id, userId, experience, '', 'chat', at, context.group))
+    const message = (await contextMessage(plan.chat.chat_session_id, userId, experience, '', 'chat', at, group))
     ;(await repository.applyBatch([...plan.operations, ...(await messageOperations(plan.chat.chat_session_id, message, providerUserId))]))
     if ((await repository.where('bookings', { agency_id: agencyId })).length !== bookingsBefore) throw new HandoffError('Chat handoff must not create a Booking', 500)
     return { chat_session_id: plan.chat.chat_session_id, chat_status: 'Active' as const, is_new_session: plan.isNew, initial_message_id: message.message_id }

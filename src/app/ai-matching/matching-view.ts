@@ -2,6 +2,7 @@
 // No fabricated results on failure (FR-003, BR-017, #27); Quote/Chat open COM048 on success (#31).
 import type { ResultView } from '@/lib/explore/v3-search'
 import { TourPreferenceProfileSchema, type TourPreferenceProfile } from '@/lib/matching/types'
+import { SOON_DAY_NOTE } from '@/lib/matching/soon-day'
 
 export { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 
@@ -34,7 +35,7 @@ export function combineCraftProfiles(profiles: CraftProfileView[]): TourPreferen
 
 export type MessageOutcome =
   | { kind: 'clarify'; followUpText?: string; reply?: string }
-  | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[]; followUpText?: string; reply?: string; notice?: string }
+  | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[]; followUpText?: string; reply?: string }
   | { kind: 'failure'; text: string; retry: 'reanalyze' | 'resend' }
   | { kind: 'answer'; text: string }
 
@@ -71,15 +72,14 @@ export function messageOutcome(result: ApiResult): MessageOutcome {
   }
   const followUpText = typeof extraction.follow_up_text === 'string' ? extraction.follow_up_text : ''
   const profile = result.body.tour_preference_profile
-  // A past date or an unknown village (test 20/12, AI-06 / AI-10): said first and never rewritten.
-  const notice = typeof extraction.notice === 'string' && extraction.notice.trim() ? extraction.notice.trim() : undefined
   if (!profile && !extraction.is_complete) {
-    const reply = [notice, typeof extraction.conversational_reply === 'string' ? extraction.conversational_reply : ''].filter(Boolean).join(' ')
-    if (!followUpText && !reply) return AI_FAILURE
+    if (!followUpText && !(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply)) return AI_FAILURE
     return {
       kind: 'clarify',
       ...(followUpText ? { followUpText } : {}),
-      ...(reply ? { reply } : {}),
+      ...(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply
+        ? { reply: extraction.conversational_reply }
+        : {}),
     }
   }
   if (!profile) return AI_FAILURE
@@ -90,7 +90,6 @@ export function messageOutcome(result: ApiResult): MessageOutcome {
     ...(profiles.length > 1 ? { profiles } : {}),
     ...(followUpText ? { followUpText } : {}),
     ...(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply ? { reply: extraction.conversational_reply } : {}),
-    ...(notice ? { notice } : {}),
   }
 }
 
@@ -107,6 +106,8 @@ export interface RecommendationView {
   craft_label?: string; craft_preference?: string; group_size?: number
   /** Why it fits, from the customer's criteria; shown until the model reason arrives. */
   fit_reason?: string
+  /** H29: the wanted day only has slots within 24 h (SOON_DAY_NOTE) */
+  date_note?: string
   card?: ResultView | null // screen 22: card data of screen 02 added by /api/ait/matching
 }
 
@@ -118,6 +119,7 @@ const recommendationView = (m: any): RecommendationView => ({
   ...(typeof m.craft_preference === 'string' ? { craft_preference: m.craft_preference } : {}),
   ...(typeof m.group_size === 'number' ? { group_size: m.group_size } : {}),
   ...(typeof m.fit_reason === 'string' && m.fit_reason ? { fit_reason: m.fit_reason } : {}),
+  ...(typeof m.date_note === 'string' && m.date_note ? { date_note: m.date_note } : {}),
   ...(m.card ? { card: m.card as ResultView } : {}),
 })
 
@@ -182,6 +184,8 @@ export function matchingNotices(
   }
   if (body?.same_day_combination === 'conflict') {
     notices.push('Lịch của ngày bạn chọn không cho phép ghép các nghề này trong cùng một ngày.')
+  } else if (body?.same_day_combination === 'soon') {
+    notices.push(SOON_DAY_NOTE)
   } else if (body?.same_day_combination === 'unconfirmed') {
     notices.push('Mình chưa xác nhận được lịch để ghép các nghề này trong cùng một ngày, bạn nên hỏi lại xưởng trước khi chốt.')
   }

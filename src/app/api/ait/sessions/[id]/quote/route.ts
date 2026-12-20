@@ -3,7 +3,6 @@ import { errorResponse } from '@/lib/ai/safe-error'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { createQuoteHandoff, HandoffError } from '@/lib/demo/commercial-handoff-service'
 import { getMatchingSession } from '@/lib/matching/session-service'
-import { loadConversationState } from '@/lib/ai/conversation-store'
 
 export async function POST(
   request: Request,
@@ -25,18 +24,8 @@ export async function POST(
       return NextResponse.json({ error: 'experience_id is required' }, { status: 400 })
     }
     // spec-IAC #19: source AI Matching with the checked Matching Session.
-    return NextResponse.json(await createQuoteHandoff(actor, experienceId, { source: 'AI Matching', matchingSessionId: params.id, group: await groupOf(params.id) }), { status: 200 })
+    return NextResponse.json(await createQuoteHandoff(actor, experienceId, { source: 'AI Matching', matchingSessionId: params.id }), { status: 200 })
   } catch (err: any) {
     return errorResponse(err, 'quote handoff', e => (e instanceof HandoffError && e.statusCode < 500 ? { status: e.statusCode } : null))
-  }
-}
-
-/** AI-17: the group size and day the conversation settled on, for the first message to the workshop. */
-async function groupOf(sessionId: string) {
-  try {
-    const state = await loadConversationState(sessionId)
-    return { guests: state.group_size, date: state.date }
-  } catch {
-    return undefined
   }
 }

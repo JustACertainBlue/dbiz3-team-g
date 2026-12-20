@@ -140,35 +140,59 @@ function blank(state: AitConversationState, reply: string, intent: string): LlmT
   }
 }
 
-
-/** Practical details a workshop can write in its profile ("Thông tin thêm", FAQ). Each topic: words in the question and
- * words of a profile line about it. */
-const PROFILE_TOPICS: Array<{ label: string; ask: RegExp; line: RegExp }> = [
-  { label: 'chỗ đỗ xe', ask: /\b(?:do xe|dau xe|bai xe|bai do|cho do|gui xe|xe (?:\d+ cho|khach|bus|du lich))\b/, line: /do xe|dau xe|bai xe|bai do|gui xe|xe \d+ cho|xe khach|xe du lich/ },
-  { label: 'chỗ ăn trưa', ask: /\b(?:an trua|bua trua|com trua|an uong|an com|bua an|cho an)\b/, line: /an trua|bua trua|com trua|an uong|bua an|an com|nha hang/ },
-  { label: 'nhà vệ sinh', ask: /\b(?:nha ve sinh|wc|toilet|ve sinh)\b/, line: /nha ve sinh|wc|toilet/ },
-  { label: 'wifi', ask: /\bwifi\b/, line: /wifi/ },
-  { label: 'chỗ ngồi chờ', ask: /\b(?:cho ngoi|ngoi cho|phong cho)\b/, line: /cho ngoi|ngoi cho|phong cho/ },
-  { label: 'đường đi', ask: /\b(?:duong di|di the nao|di duong nao|chi duong)\b/, line: /duong di|chi duong/ },
+type CardTopic = { label: string; words: RegExp; facts: RegExp; structured?: (exp: any) => string | undefined }
+/** What a question about one card asks (AI-13, 20/12), and where its answer lives in the workshop's own profile. */
+const CARD_TOPICS: CardTopic[] = [
+  { label: 'chỗ đỗ xe', words: /\b(?:do xe|bai xe|bai do|cho do|dau xe|xe (?:\d+ )?cho|xe khach|xe buyt)\b/, facts: /^(?:đỗ xe|bãi xe|gửi xe)|đỗ xe|bãi xe/i },
+  { label: 'ăn uống', words: /\b(?:an trua|an uong|bua trua|an com|bua an|an toi)\b/, facts: /ăn trưa|ăn uống|bữa ăn|bữa trưa|ẩm thực/i },
+  { label: 'nhà vệ sinh', words: /\b(?:nha ve sinh|ve sinh|wc|toilet)\b/, facts: /vệ sinh|toilet|wc/i },
+  { label: 'trẻ em', words: /\b(?:tre em|tre con|tre nho|be|em be|hoc sinh nho)\b/, facts: /^trẻ em|trẻ em|độ tuổi|tuổi/i },
+  { label: 'sức chứa', words: /\b(?:bao nhieu (?:nguoi|khach)|toi da|suc chua|nhan duoc may)\b/, facts: /sức chứa|tối đa/i, structured: exp => (Number(exp.max_participants) > 0 ? `nhận tối đa ${exp.max_participants} khách mỗi ca` : undefined) },
+  { label: 'thời lượng', words: /\b(?:bao lau|may tieng|keo dai|thoi luong|mat bao lau)\b/, facts: /thời lượng|thời gian/i, structured: exp => (Number(exp.duration_minutes) > 0 ? `kéo dài khoảng ${exp.duration_minutes} phút` : undefined) },
 ]
 
-type ProfileTopic = (typeof PROFILE_TOPICS)[number]
-
-function profileTopic(text: string): ProfileTopic | undefined {
-  const n = fold(text)
-  return PROFILE_TOPICS.find(topic => topic.ask.test(n))
+function cardTopic(n: string): CardTopic | undefined {
+  return CARD_TOPICS.find(topic => topic.words.test(n))
 }
 
-/** The workshop's own words about the topic, quoted; when the profile says nothing, say so and point to the chat. */
-function topicAnswer(exp: { name: string; provider_name?: string; experience_extra_info?: string[]; workshop_extra_info?: string[]; experience_faq?: string[]; workshop_faq?: string[] }, topic: ProfileTopic): string {
-  const who = exp.provider_name || exp.name
-  const lines = [...(exp.workshop_extra_info ?? []), ...(exp.experience_extra_info ?? []), ...(exp.workshop_faq ?? []), ...(exp.experience_faq ?? [])]
-  const hits = lines.filter(line => topic.line.test(fold(line))).slice(0, 2)
-  if (hits.length) {
-    const quoted = hits.map(line => line.replace(/^Hỏi: .*? \| Đáp: /, '').trim().replace(/[.\s]+$/, '')).join('; ')
-    return `Theo hồ sơ của ${who}: ${quoted}. Bạn nên nhắn xưởng qua Chat với xưởng để xác nhận cho đoàn mình nhé.`
+/** The workshop's own lines (Thông tin thêm, FAQ) on the topic, quoted as they are; "chưa có" when there are none. */
+function topicAnswer(topic: CardTopic, exp: any): string {
+  const where = `${exp.name}${exp.provider_name ? ` (${exp.provider_name})` : ''}`
+  const lines = [...(exp.workshop_extra_info ?? []), ...(exp.experience_extra_info ?? []), ...(exp.experience_faq ?? []), ...(exp.workshop_faq ?? [])]
+    .filter((line: unknown): line is string => typeof line === 'string' && topic.facts.test(line))
+    .map(line => line.replace(/^[^:|]{1,30}:\s*/, '').replace(/^Hỏi:.*?\|\s*Đáp:\s*/, '').trim())
+    .filter(Boolean)
+  const structured = topic.structured?.(exp)
+  if (lines.length) return `Về ${topic.label} ở ${where}, hồ sơ xưởng ghi: ${[...new Set(lines)].slice(0, 2).map(line => line.replace(/[.!]?$/, '.')).join(' ')}`
+  if (structured) return `${where} ${structured}.`
+  return `Hồ sơ của ${where} chưa có thông tin về ${topic.label}. Bạn có thể hỏi trực tiếp xưởng qua Chat với xưởng nhé.`
+}
+
+const PREMIUM = /\b(?:cao cap|sang trong|hang sang|vip|5 sao|luxury|premium)\b/
+const FULL_DAY = /\b(?:tron ngay|ca ngay|full day|ca 1 ngay|tron 1 ngay)\b/
+/** A full day is taken as at least 4 hours; "cao cấp" as at least the catalog's middle price (assumptions, AI-14). */
+const FULL_DAY_MINUTES = 240
+
+async function budgetConflict(text: string, state: AitConversationState): Promise<string | undefined> {
+  const budget = state.budget_per_person
+  if (!budget) return undefined
+  const n = fold(text)
+  const premium = PREMIUM.test(n)
+  const fullDay = FULL_DAY.test(n)
+  if (!premium && !fullDay) return undefined
+  const rows = (await loadExperiences()).filter(row => Number(row.price_per_person) > 0)
+  if (!rows.length) return undefined
+  const prices = rows.map(row => Number(row.price_per_person)).sort((a, b) => a - b)
+  const median = prices[Math.floor((prices.length - 1) / 2)]
+  const longest = Math.max(...rows.map(row => Number(row.duration_minutes) || 0))
+  const reasons: string[] = []
+  if (premium && budget < median) reasons.push(`các trải nghiệm trên nền tảng có giá từ ${money(prices[0])} đến ${money(prices.at(-1)!)}/người`)
+  if (fullDay && !rows.some(row => Number(row.duration_minutes) >= FULL_DAY_MINUTES && Number(row.price_per_person) <= budget)) {
+    reasons.push(longest >= FULL_DAY_MINUTES ? `chương trình trọn ngày đều trên ${money(budget)}/người` : `trải nghiệm dài nhất hiện có khoảng ${longest} phút, chưa có chương trình trọn ngày`)
   }
-  return `Hồ sơ của ${who} chưa có thông tin về ${topic.label}. Bạn có thể hỏi trực tiếp xưởng qua Chat với xưởng nhé.`
+  if (!reasons.length) return undefined
+  const wish = [premium ? 'cao cấp' : '', fullDay ? 'trọn ngày' : ''].filter(Boolean).join(' ')
+  return `Ngân sách ${money(budget)}/người khó đi cùng chương trình ${wish}: ${reasons.join('; ')}. Đoàn muốn ưu tiên giữ ngân sách, hay ưu tiên chương trình ${wish} rồi mình tìm theo mức giá phù hợp?`
 }
 
 /** Answers a question from the saved state, the shown cards, or the platform knowledge base. No search. */
@@ -191,22 +215,15 @@ async function answerQuestion(kind: MergeResult['question'], state: AitConversat
     const order = /thu (?:hai|2)/.test(n) ? 1 : /thu (?:ba|3)/.test(n) ? 2 : /thu (?:tu|4)/.test(n) ? 3 : 0
     const id = state.referenced_experience_id ?? state.last_shown_experience_ids[order]
     const exp = id ? (await loadExperiences()).find(row => row.experience_id === id) : undefined
-    // AI-13: a question about a practical detail (parking, lunch, toilets…) is answered from the workshop's own profile.
-    const topic = exp ? profileTopic(text) : undefined
-    if (exp && topic) return topicAnswer(exp, topic)
     if (exp) {
+      const topic = cardTopic(n)
+      if (topic) return topicAnswer(topic, exp)
       return `Xưởng đó là ${exp.name}${exp.provider_name ? ` của ${exp.provider_name}` : ''}, địa chỉ ${exp.experience_location_address}. Bạn bấm vào thẻ để xem quãng đường và chi tiết, hoặc hỏi thêm xưởng qua Chat với xưởng nhé.`
     }
   }
   if (kind === 'platform') {
     const hit = queryKnowledgeBase(text)[0]
     if (hit) return hit.contentVi
-  }
-  const topic = profileTopic(text)
-  const shownId = state.referenced_experience_id ?? state.last_shown_experience_ids?.[0]
-  if (topic && shownId) {
-    const exp = (await loadExperiences()).find(row => row.experience_id === shownId)
-    if (exp) return topicAnswer(exp, topic)
   }
   if (kind === 'knowledge') {
     return 'Mình chưa có thêm dữ liệu ngoài thông tin trên thẻ xưởng. Bạn có thể hỏi trực tiếp xưởng qua Chat với xưởng nhé.'
@@ -219,7 +236,7 @@ async function answerQuestion(kind: MergeResult['question'], state: AitConversat
 export async function runBrainV2(
   sessionId: string,
   messages: ConversationMessage[],
-  options: { isRetry?: boolean } = {},
+  options: { isRetry?: boolean; selected?: SelectedExperience } = {},
 ): Promise<LlmTurn> {
   const startedAt = performance.now()
   const now = systemClock()
@@ -227,7 +244,9 @@ export async function runBrainV2(
   const latest = userTurns.at(-1)?.text ?? ''
   const current = await loadConversationState(sessionId)
 
-  const pre = options.isRetry ? null : preCheckTurn(latest, true)
+  // A tapped "Gợi ý thêm" line (AI-12, 20/12) keeps the saved request as it is, like a retry: its text is not a new ask.
+  const keepState = options.isRetry || Boolean(options.selected)
+  const pre = keepState ? null : preCheckTurn(latest, true)
   if (pre) {
     const kept = pre.kind === 'reset' ? emptyConversationState() : current
     if (pre.kind === 'reset') await saveConversationState(sessionId, kept)
@@ -235,10 +254,10 @@ export async function runBrainV2(
   }
 
   const parseStartedAt = performance.now()
+  const parsed = parseTurn(latest, now)
   const villageRows = await loadVillages()
   const catalog = villageRows.map(row => ({ village_id: row.village_id, name: row.name }))
-  const parsed = parseTurn(latest, now, catalog.map(row => row.name))
-  let merged: MergeResult = options.isRetry
+  let merged: MergeResult = keepState
     ? { state: current, kind: 'more', search: true, changed: [] }
     : mergeTurn(current, parsed, now, catalog)
   const parseMs = Math.round(performance.now() - parseStartedAt)
@@ -247,7 +266,7 @@ export async function runBrainV2(
   // to the fast model too (cap 3 s); its soft ideas only re-order the cards.
   let model: { used: string; accepted: number; dropped: number; ms: number } | undefined
   const unclear = merged.kind === 'unclear' && latest.trim().split(/\s+/).length >= 2
-  const vagueRead = !options.isRetry && !unclear && !['blocked', 'question'].includes(merged.kind) && wantsModel(latest, parsed)
+  const vagueRead = !keepState && !unclear && !['blocked', 'question'].includes(merged.kind) && wantsModel(latest, parsed)
   let modelSoft: SoftPrefs | undefined
   if (unclear || vagueRead) {
     const modelStartedAt = performance.now()
@@ -260,6 +279,9 @@ export async function runBrainV2(
       if (unclear || again.kind !== 'unclear') merged = again
     }
   }
+  // AI-06 (20/12): a date already past is said and asked again; nothing is searched for it.
+  const pastDate = !keepState && !['blocked', 'question'].includes(merged.kind) ? parsed.datePast : undefined
+  if (pastDate) merged = { ...merged, search: false }
   const state = merged.state
   // Soft ideas: this message's (rules + model) join the saved ones; a new request starts over.
   const turnSoft = ['blocked', 'question'].includes(merged.kind) ? undefined : combineSoft(softFromRules(latest), modelSoft)
@@ -273,7 +295,7 @@ export async function runBrainV2(
   } else if (softChanged && merged.search && !merged.changed.includes('soft')) {
     merged = { ...merged, changed: [...merged.changed, 'soft'] }
   }
-  state.turn_count = current.turn_count + (options.isRetry ? 0 : 1)
+  state.turn_count = current.turn_count + (keepState ? 0 : 1)
   const budgets = hasSoft(state.soft_prefs) && state.soft_prefs.price_level ? await savedBudgets(sessionId, state) : {}
   const caps = priceCaps(budgets.usual, budgets.cheap)
 
@@ -290,6 +312,13 @@ export async function runBrainV2(
     logger.info('[AIT] v2 trace', { parsed: { ...parsed, text: undefined, normalized: undefined }, state: { crafts: state.crafts, villages: state.villages, group_size: state.group_size, date: state.date, budget: state.budget_per_person } })
   }
 
+  // AI-14 (20/12): a budget that cannot buy what is asked ("50.000đ" and "cao cấp trọn ngày") is said, with no cards.
+  const conflict = !keepState && !['blocked', 'question'].includes(merged.kind) ? await budgetConflict(latest, state) : undefined
+  if (conflict) {
+    await saveConversationState(sessionId, state)
+    return blank(state, conflict, 'tour_matching')
+  }
+
   if (merged.kind === 'blocked') {
     await saveConversationState(sessionId, state)
     return blank(state, CANONICAL_OUT_OF_SCOPE_VI, 'out_of_scope')
@@ -299,34 +328,12 @@ export async function runBrainV2(
     return blank(state, await answerQuestion(merged.question, state, latest), 'platform_guidance')
   }
 
-  // AI-14: a very low budget with a premium / full-day wish cannot both be met: say so and ask which comes first,
-  // without showing cards that meet neither.
-  if (!options.isRetry && parsed.premium && state.budget_per_person && (merged.changed.includes('budget') || parsed.budget)) {
-    const prices = (await loadExperiences()).map(row => Number(row.price_per_person)).filter(price => Number.isFinite(price) && price > 0)
-    const cheapest = prices.length ? Math.min(...prices) : undefined
-    if (cheapest !== undefined && state.budget_per_person < cheapest) {
-      const ask = 'Đoàn muốn ưu tiên giữ ngân sách hay ưu tiên chương trình cao cấp?'
-      state.pending_field = 'budget'
-      state.previous_follow_up_texts = [...(state.previous_follow_up_texts ?? []), ask].slice(-30)
-      await saveConversationState(sessionId, state)
-      const turn = blank(state, `Ngân sách ${money(state.budget_per_person)}/người chưa đi cùng được yêu cầu chương trình cao cấp, trọn ngày: trải nghiệm rẻ nhất hiện có là ${money(cheapest)}/người.`, 'tour_matching')
-      turn.extraction.follow_up_text = ask
-      return turn
-    }
-  }
-
-  // Facts shown before the cards exactly as written (the natural reply may be rewritten, these are not).
-  const notices: string[] = []
-  if (!options.isRetry && parsed.unknownVillage) {
-    const crafts = state.crafts?.length ? state.crafts.map(craftLabelVi).join(' và ').toLowerCase() : ''
-    notices.push(`Hiện chưa có làng ${parsed.unknownVillage} trên nền tảng${crafts ? `, mình gợi ý các xưởng ${crafts} ở làng khác` : ''}.`)
-  }
-  if (!options.isRetry && parsed.pastDate && !parsed.date) {
-    notices.push(`Ngày ${dmy(parsed.pastDate)} đã qua nên mình không tìm lịch cho ngày này.`)
-  }
-
   // The reply: what was understood (or what changed), then one question.
   const lines: string[] = []
+  // AI-10 (20/12): a real village with no workshop here is said first, never swapped silently for another village.
+  if (!keepState && parsed.offPlatformVillage) {
+    lines.push(`Hiện chưa có xưởng ở làng ${parsed.offPlatformVillage} trên nền tảng, nên mình gợi ý xưởng ở làng khác.`)
+  }
   if (state.craft_no_data && state.craft && merged.changed.includes('craft')) {
     lines.push(`Hiện chưa có xưởng ${state.craft} đã xác minh trên nền tảng.`)
   } else if (merged.kind === 'new_request' || !hasPrevious(current)) {
@@ -337,12 +344,15 @@ export async function runBrainV2(
     else if (soft) lines.push(`Mình gợi ý vài xưởng ${soft}.`)
     else if (browse) lines.push('Mình gợi ý vài xưởng ở các làng nghề khác nhau để bạn tham khảo.')
     else if (merged.kind === 'new_request' && hasPrevious(current)) lines.push('Mình đã bỏ hết các yêu cầu trước, mình bắt đầu lại nhé.')
+  } else if (options.selected) {
+    lines.push(selectedReply(options.selected))
   } else if (merged.kind === 'more') {
     lines.push('Mình tìm thêm các xưởng khác cùng yêu cầu.')
   } else if (merged.changed.length) {
     const said = merged.changed.map(slot => CHANGE_LABEL[slot]?.(state)).filter(Boolean)
     if (said.length) lines.push(`Mình đã cập nhật ${said.join(', ')}.`)
   }
+  if (pastDate) lines.push(`Ngày ${dmy(pastDate)} đã qua nên mình chưa tìm theo ngày này.`)
   if (merged.dateMovedToNextMonth && state.date) lines.push(`Ngày ${Number(state.date.slice(8))} tháng này đã qua nên mình hiểu là ${dmy(state.date)}.`)
   if (merged.kind !== 'new_request' && hasPrevious(current) && softChanged) {
     const soft = softSummary(turnSoft, caps)
@@ -364,8 +374,10 @@ export async function runBrainV2(
 
   let follow = ''
   let pending: AitConversationState['pending_field']
-  if (!options.isRetry && parsed.pastDate && !parsed.date) {
-    follow = 'Đoàn dự kiến đi ngày nào khác (từ hôm nay trở đi)?'
+  if (options.selected) {
+    // The Agency asked about one card: no question about the request comes after it.
+  } else if (pastDate) {
+    follow = askText('date', state)
     pending = 'date'
   } else if (merged.unplacedNumber !== undefined) {
     follow = `Số ${merged.unplacedNumber} bạn gửi là số khách hay ngân sách mỗi người?`
@@ -434,52 +446,30 @@ export async function runBrainV2(
       missing_primary: [],
       ...(merged.kind === 'new_request' ? { new_request: true } : {}),
       changed_slots: merged.changed,
-      ...(notices.length ? { notice: notices.join(' ') } : {}),
     },
     tour_preference_profile: profiles[0]?.profile ?? null,
     tour_preference_profiles: profiles,
   }
 }
 
-function hasPrevious(state: AitConversationState): boolean {
-  return Boolean(state.crafts?.length || state.villages?.length || state.group_size || state.budget_per_person || state.budget_amount_raw
-    || state.date || state.origin || state.audience)
-}
-
-/** The catalog facts of the experience the Agency picked under "Gợi ý thêm". */
-export interface SelectedExperienceFacts {
+/** The catalog facts of a tapped "Gợi ý thêm" line (read by the route, never by the model). */
+export interface SelectedExperience {
   name: string
   provider_name?: string
   village_name?: string
   description?: string
   price_per_person?: number
-  base_price_per_person?: number
-  group_discount_pct?: number
 }
 
-const firstSentence = (text: string | undefined) => {
-  const clean = (text ?? '').replace(/\s+/g, ' ').trim()
-  if (!clean) return ''
-  const end = clean.search(/[.!?](?:\s|$)/)
-  const sentence = end >= 0 ? clean.slice(0, end + 1) : clean
-  return sentence.length > 220 ? `${sentence.slice(0, 217).trimEnd()}…` : /[.!?]$/.test(sentence) ? sentence : `${sentence}.`
+/** "Nặn cốc gốm bằng tay của Xưởng gốm Đông Khuê ở Bát Tràng: … Giá khoảng 133.000 ₫/người." From catalog facts only. */
+export function selectedReply(selected: SelectedExperience): string {
+  const where = [selected.provider_name ? ` của ${selected.provider_name}` : '', selected.village_name ? ` ở ${selected.village_name}` : ''].join('')
+  const first = selected.description?.split(/(?<=[.!?])\s+/)[0]?.trim()
+  const price = selected.price_per_person && Number.isFinite(selected.price_per_person) ? ` Giá khoảng ${money(Math.round(selected.price_per_person))}/người.` : ''
+  return `Đây là ${selected.name}${where}.${first ? ` ${first.replace(/[.!?]?$/, '.')}` : ''}${price} Mình đưa thẻ này lên đầu để bạn xem chi tiết.`
 }
 
-/**
- * AI-12: a tap on a "Gợi ý thêm" line. v2 answers it from the catalog facts (no model is needed, so it never fails when
- * the model is off) and searches again with the saved criteria, so the page shows the card of that experience.
- */
-export async function runBrainV2Selected(sessionId: string, messages: ConversationMessage[], facts: SelectedExperienceFacts): Promise<LlmTurn> {
-  const turn = await runBrainV2(sessionId, messages, { isRetry: true })
-  const where = [facts.provider_name, facts.village_name ? `làng ${facts.village_name}` : ''].filter(Boolean).join(', ')
-  const price = typeof facts.price_per_person === 'number' && facts.price_per_person > 0
-    ? ` Giá cho đoàn là ${money(Math.round(facts.price_per_person))}/người${facts.group_discount_pct ? ` (đã giảm ${facts.group_discount_pct}% giá đoàn)` : ''}.`
-    : ''
-  const lead = `${facts.name}${where ? ` (${where})` : ''}: ${firstSentence(facts.description) || 'bạn xem chi tiết trên thẻ bên dưới.'}`
-  turn.extraction.conversational_reply = postCheckReply(`${lead}${price}`).message
-  turn.extraction.follow_up_text = ''
-  turn.extraction.is_complete = true
-  turn.extraction.changed_slots = []
-  delete turn.extraction.notice
-  return turn
+function hasPrevious(state: AitConversationState): boolean {
+  return Boolean(state.crafts?.length || state.villages?.length || state.group_size || state.budget_per_person || state.budget_amount_raw
+    || state.date || state.origin || state.audience)
 }

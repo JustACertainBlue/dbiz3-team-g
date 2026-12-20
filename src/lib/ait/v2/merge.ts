@@ -339,8 +339,6 @@ function applyValues(state: AitConversationState, p: ParsedTurn, _now: Date, _ca
     delete state.date
     relax(state, 'date')
   }
-  // A day already over replaces the old day but is never searched; the reply asks for another one (AI-06).
-  if (p.pastDate && !p.date) delete state.date
   // Pickup ----------------------------------------------------------------------------------------------------------
   if (p.origin) {
     state.origin = p.origin

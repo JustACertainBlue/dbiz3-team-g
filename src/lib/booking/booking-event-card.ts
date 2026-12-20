@@ -12,8 +12,9 @@ export type BookingEventKind = typeof BOOKING_EVENTS[number]
 const AGENCY_ONLY: ReadonlySet<BookingEventKind> = new Set(['hold_reminder'])
 export const eventVisibleTo = (event: BookingEventKind, viewer: 'provider' | 'agency') => viewer === 'agency' || !AGENCY_ONLY.has(event)
 
-/** One changed field of an edit, raw values: numbers as text, time as "start|end", conditions as the free text. */
-export interface BookingEventChange { field: 'group_size' | 'time' | 'total' | 'conditions'; before: string; after: string }
+/** One changed field of an edit, raw values: numbers as text, time as "start|end", conditions as the free text; hold (H27) as two
+ *  timestamps, only when the edit cut the hold — it is shown as the footnote "Hạn giữ chỗ mới", never as a change line. */
+export interface BookingEventChange { field: 'group_size' | 'time' | 'total' | 'conditions' | 'hold'; before: string; after: string }
 
 export interface BookingEventPayload {
   type: 'booking_event'
@@ -136,7 +137,7 @@ const TONE: Record<BookingEventKind, CardTone> = {
 }
 
 function changeLines(p: BookingEventPayload): CardChange[] {
-  return p.changes.map((change): CardChange => {
+  return p.changes.filter(change => change.field !== 'hold').map((change): CardChange => {
     if (change.field === 'group_size') return { label: 'Số khách', before: guests(change.before), after: guests(change.after) }
     if (change.field === 'total') return { label: 'Tổng tiền', before: money(Number(change.before)), after: money(Number(change.after)) }
     if (change.field === 'time') {
@@ -149,7 +150,13 @@ function changeLines(p: BookingEventPayload): CardChange[] {
   })
 }
 
-export function eventCardView(p: BookingEventPayload, viewer: Viewer): EventCardView {
+/**
+ * `state` (H27): the booking's CURRENT state when the reader has it (the chat reads it with the card, no extra query). While the
+ * booking is On hold, "Giữ chỗ đến …" and the footnote of an edit show the current hold, so a hold cut later (an edit, the H27 script)
+ * is never shown with its old value; in any other state the card keeps the value of the time it was sent.
+ */
+export function eventCardView(p: BookingEventPayload, viewer: Viewer, state?: BookingState): EventCardView {
+  const hold = state?.status === 'On hold' && state.hold_expires_at ? state.hold_expires_at : p.hold_expires_at
   const actor = ACTOR[p.event]
   const own = actor === viewer
   const card: EventCardView = {
@@ -173,7 +180,7 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer): EventCard
         { label: 'Số khách', value: guests(p.group_size) },
         { label: 'Tổng tiền', value: `${money(p.total)}${p.discount_percent > 0 ? ` (đã giảm ${p.discount_percent}%)` : ''}` },
       ]
-      card.hold = `Giữ chỗ đến ${holdText(p.hold_expires_at)}`
+      card.hold = `Giữ chỗ đến ${holdText(hold)}`
       break
     case 'updated':
       card.title = workshop ? 'Bạn đã cập nhật đặt chỗ' : 'Xưởng đã cập nhật đặt chỗ'
@@ -181,7 +188,9 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer): EventCard
         ? `${p.agency_name} đã được báo các thay đổi sau.`
         : `${p.provider_name} vừa thay đổi một số thông tin. Vui lòng xem lại trước khi thanh toán.`
       card.changes = changeLines(p)
-      card.footnote = `Thời gian giữ chỗ không đổi: đến ${holdText(p.hold_expires_at)}.`
+      card.footnote = p.changes.some(change => change.field === 'hold')
+        ? `Hạn giữ chỗ mới: đến ${holdText(hold)}.`
+        : `Thời gian giữ chỗ không đổi: đến ${holdText(hold)}.`
       break
     case 'paid':
       card.title = workshop ? 'Công ty đã báo hoàn tất thanh toán' : 'Bạn đã báo hoàn tất thanh toán'

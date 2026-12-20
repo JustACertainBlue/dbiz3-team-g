@@ -16,7 +16,7 @@ import { experienceAutoFaq } from '../prf/faq-auto'
 import { uniqueImages, type ImageRef } from '../prf/media-urls'
 import { openingHoursText } from './v3-provider'
 
-import { HOLD_HOURS } from '../provider/hold-hours'
+import { HOLD_CUTOFF_HOURS, HOLD_HOURS } from '../provider/hold-hours'
 export { HOLD_HOURS }
 const WEEKDAY = ['', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']
 const WEEKDAY_LONG = ['', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật']
@@ -146,7 +146,7 @@ export function detailView(seed: ExploreSeed, id: string, viewer: Viewer, query:
 
   const policies: DetailView['policies'] = [
     ...(experience.notice_period_hours !== '' && Number.isFinite(notice) ? [{ title: 'Đặt trước', rows: [{ what: `Gửi yêu cầu ít nhất ${notice} giờ trước giờ đoàn đến.` }] }] : []),
-    { title: 'Giữ chỗ', rows: [{ what: `Sau khi thống nhất, xưởng giữ chỗ cho đoàn trong ${HOLD_HOURS} giờ. Thanh toán trong thời gian này để chắc chắn có lịch.` }] },
+    { title: 'Giữ chỗ', rows: [{ what: `Sau khi thống nhất, xưởng giữ chỗ cho đoàn tối đa ${HOLD_HOURS} giờ, chậm nhất đến ${HOLD_CUTOFF_HOURS} giờ trước giờ trải nghiệm. Thanh toán trong thời gian này để chắc chắn có lịch.` }] },
     ...(cancel.length ? [{ title: 'Huỷ đặt chỗ', rows: [...cancel.map(row => ({ when: row.when, what: row.what })),
       ...(payments ? [{ when: 'Báo huỷ muộn hơn', what: 'Không được hoàn tiền.' }, { when: 'Xưởng huỷ', what: 'Hoàn đủ 100%, xưởng hoàn tiền lại cho bạn.' }] : [])] }] : []),
     { title: 'Số khách', rows: [{ what: `Tối đa ${max} khách mỗi ca. Đoàn đông hơn có thể chia thành nhiều ca liên tiếp.` }] },

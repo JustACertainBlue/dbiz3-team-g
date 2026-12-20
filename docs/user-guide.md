@@ -20,7 +20,7 @@ Lần mở đầu tiên có thể mất tới một phút vì máy chủ gói mi
 2. Nhập từ khoá, ngày hoặc số khách rồi bấm **Tìm**. Trang kết quả có bộ lọc và cách sắp xếp.
 3. Bấm **Xem chi tiết** để xem ảnh, nội dung, sức chứa, lịch trống và giá mỗi khách.
 
-Giá cho cả đoàn, thông tin liên hệ của xưởng, nhắn tin, gửi yêu cầu đặt chỗ và Ghép tour AI cần tài khoản công ty lữ hành.
+Giá cho cả đoàn, thông tin liên hệ của xưởng, nhắn tin, gửi yêu cầu đặt chỗ và Ghép tour AI cần tài khoản công ty lữ hành. Khi bấm **Đăng nhập để nhắn xưởng** hoặc **Đăng nhập để đặt chỗ**, web đưa bạn tới màn hình đăng nhập rồi quay lại đúng trang đang xem.
 
 ## 2. Tài khoản
 
@@ -52,7 +52,7 @@ Thanh trên cùng gồm **Khám phá**, **Lịch sử đặt chỗ**, **Lịch**
 
 Nếu hết hạn giữ chỗ mà xưởng chưa xác nhận nhận tiền, đặt chỗ tự huỷ. Hạn hiện ở trang chi tiết đặt chỗ.
 
-Ca còn dưới 24 giờ thì xưởng không tạo được đặt chỗ. Hãy nhắn xưởng để trao đổi trực tiếp.
+Ca còn dưới 24 giờ bị khoá: bạn không gửi được yêu cầu và xưởng không tạo được đặt chỗ. Hãy bấm **Nhắn xưởng** để trao đổi trực tiếp.
 
 ### Huỷ và nhận hoàn tiền
 
@@ -78,7 +78,7 @@ Thanh trên cùng gồm **Tổng quan**, **Trải nghiệm**, **Lịch sử đ�
 ### Chuẩn bị hồ sơ và trải nghiệm
 
 1. Bấm ảnh đại diện, chọn **Doanh nghiệp của tôi**, rồi mở phần sửa hồ sơ. Điền các mục có dấu `*`, thêm ảnh và giờ nhận đoàn.
-2. Bấm **Lưu hồ sơ xưởng**. Khi đủ mục bắt buộc, hồ sơ tự gửi cho UBND xã duyệt. Khách chỉ thấy xưởng sau khi được duyệt.
+2. Bấm **Lưu hồ sơ**. Khi đủ mục bắt buộc, hồ sơ tự gửi cho UBND xã duyệt. Khách chỉ thấy xưởng sau khi được duyệt.
 3. Vào **Trải nghiệm**, bấm **Thêm trải nghiệm**. Cần có giá mỗi khách, số khách tối đa, thời lượng, ít nhất một ca, chính sách huỷ và ảnh của cả ba nhóm: hoạt động, không gian xưởng, sản phẩm.
 
 Đổi tên xưởng, nhóm nghề hoặc giấy đăng ký kinh doanh cần UBND duyệt lại; bản cũ vẫn hiển thị trong lúc chờ. Sửa trải nghiệm có hiệu lực ngay, nhưng các đặt chỗ đã tạo giữ nguyên giá và điều kiện cũ.
@@ -124,6 +124,8 @@ Sở và UBND không sửa hồ sơ của doanh nghiệp và không thao tác tr
 | --- | --- |
 | Trang tải rất lâu ở lần đầu | Chờ khoảng một phút rồi tải lại |
 | "Email chưa được cấu hình" | Dịch vụ gửi email đang tắt (thường gặp khi chạy trên máy cá nhân); dùng tài khoản được cấp |
-| Không chọn được ca | Ca đã có đoàn, đã qua hoặc xưởng nghỉ; chọn ngày khác |
+| Không chọn được ca | Ca đã có đoàn, đã qua, còn dưới 24 giờ hoặc xưởng nghỉ; chọn ngày khác hoặc nhắn xưởng |
+| Tin nhắn hoặc thẻ đặt chỗ mới chưa hiện | Trang tự cập nhật khoảng 15 giây một lần; chờ một chút hoặc tải lại |
+| Chọn thêm tệp thì mất tệp đã chọn | Chọn tất cả tệp trong cùng một lần |
 | Không đăng nhập được | Kiểm tra email, mật khẩu; tài khoản có thể đang chờ duyệt hoặc đã bị tắt |
 | Không thấy nút sửa đặt chỗ | Đặt chỗ không còn ở trạng thái **Chờ thanh toán** |

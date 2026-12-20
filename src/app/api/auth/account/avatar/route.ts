@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const session = (await sessionContextFromRequest(request))
   if (!session.authenticated) return new NextResponse(null, { status: 401 })
   const repo = demoRepository()
-  const account = (await repo.find('user_accounts', row => row.user_id === session.userId))
+  const account = session.userId ? (await repo.findBy('user_accounts', { user_id: session.userId }, ['avatar_file_id'])) : undefined
   const file = (await repo.find('stored_files', row => row.file_id === account?.avatar_file_id && row.uploaded_by === session.userId))
   if (!file || !/^[0-9a-f-]{36}$/i.test(file.file_id) || !['image/png','image/jpeg'].includes(file.media_type)) return new NextResponse(null, { status: 404 })
   const bytes=await readObject(file.storage_key)

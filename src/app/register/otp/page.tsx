@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { otpCountdown } from "../../auth-v3/rules";
+import { accountMessage, otpFailure } from "../../auth-v3/messages";
 import { useHydrated } from "../../auth-v3/useHydrated";
 import "../../auth-v3/auth-v3.css";
 import { useRouter } from "next/navigation";
@@ -76,13 +77,9 @@ export default function OtpPage() {
       const data = await res.json();
 
       if (!res.ok || !data.otp_verified) {
-        setAttemptsUsed((prev) => prev + 1);
-        const remaining = 5 - (attemptsUsed + 1);
-        let msg = data.error_message || "Mã OTP sai.";
-        if (remaining > 0 && remaining < 5) {
-          msg += ` Còn ${remaining} lần thử.`;
-        }
-        setErrorMessage(msg);
+        const attempts = attemptsUsed + (data.error_message === "Invalid OTP" ? 1 : 0);
+        setAttemptsUsed(attempts);
+        setErrorMessage(otpFailure(data.error_message, attempts));
         setIsVerifying(false);
         return;
       }
@@ -99,7 +96,7 @@ export default function OtpPage() {
 
       router.push("/register/status");
     } catch (err: any) {
-      setErrorMessage(err.message || "Không thể xác minh do lỗi mạng.");
+      setErrorMessage(accountMessage(err.message, "Không thể xác minh do lỗi mạng."));
       setIsVerifying(false);
     }
   };
@@ -126,15 +123,15 @@ export default function OtpPage() {
       const data = await res.json();
 
       if (!res.ok || !data.resent) {
-        setErrorMessage(data.error_message || "Không thể gửi lại mã.");
+        setErrorMessage(accountMessage(data.error_message, "Không thể gửi lại mã."));
       } else {
         setOtpCode("");
         setAttemptsUsed(0);
         setSecondsLeft(600);
-        setSuccessMessage("Đã gửi mã 6 số mới. Kiểm tra hộp thư (hoặc dev-outbox).");
+        setSuccessMessage("Đã gửi mã 6 số mới. Kiểm tra hộp thư và mục Thư rác.");
       }
     } catch (err: any) {
-      setErrorMessage(err.message || "Không thể gửi lại mã.");
+      setErrorMessage(accountMessage(err.message, "Không thể gửi lại mã."));
     } finally {
       setIsResending(false);
     }

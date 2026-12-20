@@ -5,6 +5,7 @@ import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { passwordChecks } from "../auth-v3/rules";
+import { accountMessage } from "../auth-v3/messages";
 import { useHydrated } from "../auth-v3/useHydrated";
 import "../auth-v3/auth-v3.css";
 
@@ -55,7 +56,7 @@ function ResetPasswordForm() {
       const data = await res.json();
 
       if (!res.ok) {
-        setErrorMessage(data.error_message || "Không thể đặt lại mật khẩu.");
+        setErrorMessage(accountMessage(data.error_message, "Không thể đặt lại mật khẩu."));
         return;
       }
 

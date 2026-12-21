@@ -19,8 +19,8 @@ requests. It shows who led the code, not who did the most work: testing, design,
 | Tiến Quang | `mizaki311` | Chat specification and first chat version (PR #16, replaced by #44) | 0 | TODO |
 
 Pull requests counted on 20 December 2026 with `gh pr list --state merged`. Their sizes differ a lot, so the numbers are not a measure of effort.
-Work before the code (product requirements, specification, data model) was shared; the split is not recorded in the repository.
-**TODO (team):** add it, and the roles for the demo, the video and the booth.
+Work before the code (product requirements, specification, data model) was shared; the split is in [PCCV - GROUP G.docx](../PCCV%20-%20GROUP%20G.docx).
+**TODO (team):** add the roles for the demo, the video and the booth.
 
 ## 2. Modules and code
 
@@ -53,9 +53,9 @@ the pull request is responsible for them ([AI use log](ai-use-log.md)).
 
 ## 4. Cross-testing
 
-On 20 December 2026 each member tested a part built by someone else. Results: [test report, section 6](test/test-report.md).
+On 20 December 2026 each member tested parts mainly built by others. Results: [test report, section 6](test/test-report.md).
 
-| Part tested | Responsible | Tested by |
+| Part tested | Tested by | Mainly built by |
 |---|---|---|
 | Explore, search, permissions | Ng Thư | Vũ Thư, Khánh Linh, Truc Linh, Hoàng |
 | Booking, payment, workshop overview, login and account | Vũ Thư | Ng Thư, Khánh Linh, Truc Linh, Hoàng |

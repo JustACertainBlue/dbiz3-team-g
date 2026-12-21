@@ -1,13 +1,13 @@
 # Test report
 
-Product: Hanoi Artisan Bridge. Version tested automatically: `main` at `f9392bdd` (20 December 2026). Report date: 20 December 2026.
+Product: Hanoi Artisan Bridge. Version tested automatically: `main` at `cddb8837` (21 December 2026). Report date: 21 December 2026.
 Test plan: [test-plan.md](test-plan.md).
 
 ## 1. Summary
 
 | What | Result |
 |---|---|
-| Automated tests on GitHub (Windows and macOS) | 4,590 passed, 0 failed, 225 skipped, on each system |
+| Automated tests on GitHub (Windows and macOS) | 4,625 passed, 0 failed, 226 skipped, on each system |
 | AI conversation checks | 127 of 127 pass on our catalogue copy; 121 of 127 on the sample data |
 | Manual cases, AI Tour Matching, earlier round | 72 cases: all pass after fixes; 22 failed at first |
 | Manual cases, AI Tour Matching, 18 December | 43 cases: all pass after fixes; 7 failed at first |
@@ -21,7 +21,7 @@ This report lists only manual cases that were run. Where a date, a tester or a t
 ## 2. Automated tests
 
 Run on every pull request and on `main`: sample-data check, all tests, type check and production build.
-[CI run for `f9392bdd`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/50640118339): 565 test files passed, 34 skipped.
+[CI run for `cddb8837`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/50783956259): 570 test files passed, 35 skipped.
 The skipped tests need a database or an external service and are started separately. Their results are not part of this report.
 
 To run them yourself: `npm ci`, `python data/scripts/validate_seed.py`, `npm test`, `npm run lint`.
@@ -179,15 +179,15 @@ Cases with steps and results: [provider-agency-cases.csv](manual/provider-agency
 | **Total** | **19** | **1** |
 
 The failed case is MSG-08: choosing a second file in chat replaces the first, so files picked one at a time cannot be sent together.
-It is still open.
+It is still open on `main` at `cddb8837`.
 
 ## 6. Cross-test of 20 December
 
-The team tested the [live site](https://hanoi-artisan-bridge.onrender.com) on 20 December 2026. The workbook has one tab per member, for the parts that
-member is responsible for; other members ran the cases. Two pairs played the two sides: Ng Thư (agency) with Vũ Thư (workshop), and
+The team tested the [live site](https://hanoi-artisan-bridge.onrender.com) on 20 December 2026. The workbook has one tab per tester,
+with parts mainly built by other members. Two pairs played the two sides: Ng Thư (agency) with Vũ Thư (workshop), and
 KLinh (agency) with TrLinh (workshop). Test data carried the label "[TEST 20/12]"; no real personal data was used and no money was sent.
 
-| Tab | Area | Run by | Cases | Run | Passed | Failed | Blocked | Not run |
+| Tested by | Area | Mainly built by | Cases | Run | Passed | Failed | Blocked | Not run |
 |---|---|---|---|---|---|---|---|---|
 | Ng Thư | Explore, search, permissions | Vũ Thư, KLinh, TrLinh, Hoàng | 21 | 21 | 17 | 4 | 0 | 0 |
 | Vũ Thư | Booking, payment, workshop overview, login and account | Ng Thư, KLinh, TrLinh, Hoàng | 29 | 29 | 27 | 2 | 0 | 0 |
@@ -196,10 +196,9 @@ KLinh (agency) with TrLinh (workshop). Test data carried the label "[TEST 20/12]
 | Hoàng | AI Tour Matching | Ng Thư | 25 | 24 | 16 | 8 | 0 | 1 |
 | **Total** | | | **119** | **117** | **97** | **18** | **2** | **2** |
 
-"Run" includes the blocked cases. The figures come from the team's cross-test report of 21 December, made from the workbook. The workbook itself is not in the
-repository. According to that report, 71 of the 86 functions had a manual case; the other 15 are covered by automated tests only.
-
-**TODO (jade):** add the workbook as CSV in `docs/test/manual/` (without passwords or email addresses).
+"Run" includes the blocked cases. Cases with steps and results: [cross-test-2026-12-20-cases.csv](manual/cross-test-2026-12-20-cases.csv). Screenshots are not
+included. The Vũ Thư and TrLinh tabs have no test dates. The dates in the KLinh tab were an automatic series (20 December to 4 January), so the CSV leaves
+them out. According to the workbook, 71 of the 86 functions had a manual case; the other 15 are covered by automated tests only.
 
 ### Failed cases
 
@@ -236,6 +235,15 @@ BK-25 was first marked as failed. The tester had typed the address wrong and cha
 | PQ-28 | Blocked | The order of workshops before and after the actions was not written down, so nothing could be compared | No code change; run it again and record both orders |
 | HC-16 | Not run | Cleaning up the test accounts comes after the test | Run it when the test data is removed |
 | AI-25 | Not run | AI Tour Matching on a phone | Run it on a real iOS and a real Android phone |
+
+AI-25 was tried only in a browser with a simulated phone screen: nothing scrolled sideways, but the keyboard could not be checked.
+
+### Passed cases to run again
+
+| Case | Why |
+|---|---|
+| PQ-07 | Recorded as passed, but its second step (files picked one at a time) is defect MSG-08, and the code on `main` still replaces the earlier file |
+| PQ-18, PQ-19 | The admin overview was rebuilt after the test, in [#421](https://github.com/JustACertainBlue/dbiz3-team-g/pull/421) |
 
 No retest on the live site after these fixes is recorded yet.
 
@@ -325,6 +333,6 @@ what the team changed. Leave this section as it is if there is none.
 
 ## 9. What is left to do
 
-1. Retest the fixed cases of the cross-test on the live site and the phone layouts on a real phone. Run HC-11, PQ-28, HC-16 and AI-25. Add the workbook as CSV.
+1. Retest the fixed cases of the cross-test on the live site and the phone layouts on a real phone. Run HC-11, PQ-28, HC-16 and AI-25, and run PQ-07, PQ-18 and PQ-19 again.
 2. Fix MSG-08 and decide on the other open bug-log entries.
 3. Retest the 14 entries that have a merged change but are not marked as fixed.

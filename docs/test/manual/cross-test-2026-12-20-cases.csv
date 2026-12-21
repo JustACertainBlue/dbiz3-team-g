@@ -1,0 +1,418 @@
+﻿ID,Người test,Ưu tiên,Cách làm,Người làm chính,Nguồn,Mục tiêu,Chuẩn bị,Các bước,Kết quả mong đợi,Kết quả thực tế,Trạng thái,Mức độ lỗi,Ngày test,Ghi chú
+EX-01,Ng Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,,Sửa ca và giảm giá theo đoàn,Tạo một trải nghiệm test của xưởng; một công ty lữ hành,"1. Xưởng thêm một ca và mức giảm 10% từ 10 khách, lưu
+2. Công ty xem ngày còn trống với 10 khách
+3. Xoá trải nghiệm test",Công ty thấy ca mới. Giá cho đoàn 10 khách giảm đúng 10%.,"1. Thực tế: Tại màn Chỉnh sửa trải nghiệm, ô nhập giá không cho phép xóa hết số 0 ở đầu. Ví dụ nhập 10% hệ thống hiển thị 010.
+Mong đợi: Cho phép xóa trống ô nhập liệu, hoặc tự động loại bỏ số 0 thừa ở đầu khi người dùng nhập số mới (hiển thị đúng 10
+2. Khi báo lỗi inline ở màn Tạo trải nghiệm đang hiện kèm cả mã BR -> không hiện mã khi báo lỗi
+3. Fix quá cứng phần size ảnh gây frustration cho người dùng vì up mãi không được. 
+Không cho phép người dùng xóa hết ảnh để up lại mà luôn phải để 1 ảnh rất khó chịu -> cứ cho xóa hết, chặn tạo là được. 
+Hiện không cho up nhiều ảnh cùng lúc -> cần cho kéo thả hay chọn nhiều ảnh cùng lúc để up. lúc up lên cần show quá trình 
+4. Sau khi nhấn tạo trải nghiệm về trang Trải nghiệm thì hoạt động mới phải hiện trên đầu
+5. Nút Xem tất cả trải nghiệm ở màn Xưởng khi nhấn vào dẫn ra màn ra cứu all hđ of all xưởng -> chỉ hiện các hoạt động của xưởng đó và giữ ở màn xưởng đang ở thôi (all hđ ở trong danh sách kéo được)
+6. Không cóa được trải nghiệm, hệ thống báo Internal Server Error",Fail,Cao,2026-12-20,"Không xoá hoàn toàn được số 0 ở chỗ discount
+Về chung quy mục 1 2 trong bước thực hiện vẫn pass, nhưng trong quá trình test hiện khá nhiều lỗi cần fix về ux
+Lỗi khi xóa trải nghiệm:"
+EX-02,Ng Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,Quyết định 09/12,Sửa giá khi đang có đặt chỗ,Một đặt chỗ mới Chờ thanh toán,"1. Ghi tổng tiền của đặt chỗ
+2. Tăng giá trải nghiệm thêm 10.000đ, lưu
+3. Mở lại đặt chỗ
+4. Trả giá cũ, huỷ đặt chỗ",Lưu được giá mới. Tổng tiền của đặt chỗ cũ không đổi.,,Pass,,2026-12-20,
+EX-03,Ng Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,AC-PRF-DELETE,Xoá trải nghiệm đang có đặt chỗ,Một đặt chỗ mới Chờ thanh toán,"1. Xưởng bấm xoá trải nghiệm của đặt chỗ đó
+2. Huỷ đặt chỗ test",Bị chặn và báo cần xử lý đặt chỗ trước. Trải nghiệm vẫn còn.,,Pass,,2026-12-20,
+EX-04,Ng Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)","TrLinh, Hoàng","ACC-03
+ACC-04",Công ty lữ hành và xưởng mở trang của nhau,"Lấy địa chỉ Tổng quan, Lịch sử, chi tiết đặt chỗ của xưởng; Lịch sử, Lịch của công ty","1. Dán địa chỉ của xưởng vào cửa sổ công ty
+2. Dán địa chỉ của công ty vào cửa sổ xưởng",Trang nào cũng bị chặn và không lộ dữ liệu.,,Pass,,2026-12-20,
+EX-05,Ng Thư,Cao,"Cặp
+Ng Thư: công ty A
+Vũ Thư: công ty B","TrLinh, Hoàng","ACC-06
+ACC-08",Công ty khác xem đặt chỗ và tin nhắn,Công ty A có đặt chỗ và hội thoại,"1. Công ty B dán địa chỉ chi tiết đặt chỗ của A
+2. B dán địa chỉ hội thoại của A",Không xem được đặt chỗ và không đọc được tin nhắn của A.,,Pass,,2026-12-20,
+EX-06,Ng Thư,Cao,"Cặp
+Ng Thư: tài khoản phụ
+Vũ Thư: Sở","TrLinh, Hoàng",AC-AUT-SESSION,Tắt tài khoản đang đăng nhập,Sở; tài khoản phụ đang đăng nhập,"1. Sở tắt tài khoản phụ ở Quản lý tài khoản
+2. Tài khoản phụ bấm sang trang khác, rồi thử đăng nhập lại
+3. Sở bật lại",Mất quyền ngay ở lần bấm kế tiếp và không đăng nhập được. Bật lại thì đăng nhập được.,,Pass,,2026-12-20,
+EX-07,Ng Thư,TB,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,,Giờ nhận đoàn ảnh hưởng ca trống,Đăng nhập xưởng và công ty lữ hành,"1. Xưởng tắt một ngày trong tuần ở giờ nhận đoàn, lưu
+2. Công ty xem ca trống của ngày đó
+3. Xưởng bật lại",Ngày bị tắt không có ca để đặt. Bật lại thì có ca.,Khi tắt chủ nhật rồi bật lại thì không hiện ca nào dù đáng lý mặc định phải có 2 ca sáng. Làm tương tự với t2-t6 thì vẫn có ca bình thường,Fail,,2026-12-20,
+EX-08,Ng Thư,Cao,Một mình,Vũ Thư,Bug: tìm gốm ra đan,Tìm có dấu và không dấu,Không đăng nhập,"1. Ở Khám phá tìm: gốm
+2. Tìm: gom","Hai lần cùng số kết quả và đều là gốm, không lẫn nghề khác.",,Pass,,2026-12-20,
+EX-09,Ng Thư,Cao,Một mình,Vũ Thư,Bug: Gốm Bát Tràng,Tìm nghề kèm tên làng,Không đăng nhập,1. Tìm: Gốm Bát Tràng,Có kết quả gốm ở Bát Tràng.,,Pass,,2026-12-20,
+EX-10,Ng Thư,Cao,Một mình,Vũ Thư,Bug: ngày sai vẫn ra lịch,Ngày đã qua,Đăng nhập công ty lữ hành,"1. Tìm với ngày 01/12/2026
+2. Mở một trải nghiệm, thêm ?date=2005-11-09 vào cuối địa chỉ","Báo ""Ngày đã qua, vui lòng chọn ngày trong tương lai"". Không hiện ca trống của ngày cũ.","1. Có báo đúng lỗi và không tìm kiếm nhưng lại hiện thanh loading ở trên làm người dùng hiểu nhầm là đang tải được.
+2. Đúng",Pass,,2026-12-20,
+EX-11,Ng Thư,Cao,Một mình,KLinh,,Lọc và sắp xếp kết quả,Đăng nhập công ty lữ hành,"1. Lọc một nghề và ngân sách tối đa 200.000đ
+2. Sắp xếp Giá thấp đến cao
+3. Xoá bộ lọc","Kết quả đúng nghề, giá không quá 200.000đ và tăng dần. Xoá bộ lọc thì số kết quả về như cũ.",,Pass,,2026-12-20,
+EX-12,Ng Thư,Cao,Một mình,KLinh,"AC-EXP-GUEST
+(quyết định về giá)",Khách chưa đăng nhập xem trải nghiệm và xưởng,Không đăng nhập,"1. Mở một trải nghiệm, nhập 20 khách
+2. Mở hồ sơ xưởng của trải nghiệm đó","Thấy ""Giá từ"" mỗi khách. Không thấy giá cho đoàn, số điện thoại và email của xưởng. Menu không có Ghép tour AI.",,Pass,,2026-12-20,
+EX-13,Ng Thư,Cao,Một mình,KLinh,,Công ty lữ hành xem trải nghiệm và xưởng,Đăng nhập công ty lữ hành,"1. Mở một trải nghiệm, nhập 20 khách hoặc số tối đa
+2. Mở hồ sơ xưởng","Thấy giá cho đoàn, điện thoại và email. Nội dung hai trang khớp nhau về tên, địa chỉ, giờ nhận đoàn.",,Pass,,2026-12-20,
+EX-14,Ng Thư,Cao,Một mình,KLinh,,Khách bấm đặt chỗ,Không đăng nhập,"1. Ở trang trải nghiệm bấm Đăng nhập để đặt chỗ
+2. Đăng nhập bằng công ty lữ hành",Chuyển sang đăng nhập. Không tạo yêu cầu nào khi chưa đăng nhập.,"Nếu người dùng đang ở trang trải nghiệm và nhấn nút Đăng nhập để đặt chỗ, sau khi đăng nhập thành công, màn hình phải điều hướng quay lại đúng trang trải nghiệm mà người dùng đã thao tác.",Fail,Cao,2026-12-20,
+EX-15,Ng Thư,Cao,Một mình,"KLinh, Hoàng","KP
+AC-IAC-PAIR",Nhắn xưởng từ Khám phá,Đăng nhập công ty lữ hành,"1. Ở trang trải nghiệm bấm Nhắn tin cho xưởng
+2. Quay lại, bấm lần nữa","Mở đúng xưởng. Lần hai dùng lại hội thoại cũ, không tạo hội thoại mới.",,Pass,,2026-12-20,
+EX-16,Ng Thư,Cao,Một mình,"TrLinh, Hoàng",Bug: chọn vai,Mỗi vai vào đúng trang,Không đăng nhập,"1. Lần lượt đăng nhập xưởng, công ty lữ hành, UBND, Sở",Mỗi vai vào đúng trang và chỉ thấy menu của mình.,,Pass,,2026-12-20,
+EX-17,Ng Thư,Cao,Một mình,"TrLinh, Hoàng",AC-AIT (admin),Admin không vào được phần của công ty và xưởng,UBND và Sở,"1. Mỗi tài khoản gõ /ai-matching
+2. Gõ địa chỉ Tổng quan của một xưởng",Không dùng được Ghép tour AI. Không mở được trang riêng của xưởng.,,Pass,,2026-12-20,
+EX-18,Ng Thư,Cao,Một mình,"KLinh, Vũ Thư",,Tìm và lọc tài khoản,Đăng nhập Sở,"1. Tìm theo tên tổ chức
+2. Lọc vai trò, rồi trạng thái
+3. Mở chi tiết một tài khoản",Danh sách đúng điều kiện. Không có kết quả thì có thông báo. Chi tiết đúng người.,,Pass,,2026-12-20,
+EX-19,Ng Thư,TB,Một mình,KLinh,,Từ khoá không có kết quả,Không đăng nhập,1. Tìm: zzzz,Báo không có trải nghiệm khớp và gợi ý hướng đi tiếp. Trang không bị lỗi.,Không gợi ý hướng đi nhưng thôi cho qua cũng được,Pass,Thấp,2026-12-20,
+EX-20,Ng Thư,TB,Một mình,Vũ Thư,Bug: định dạng ngày,Ô ngày theo kiểu Việt Nam,Không đăng nhập,"1. Gõ 27/12/2026 vào ô ngày ở Khám phá, trang kết quả, trang làng, trang trải nghiệm","Mọi ô theo ngày/tháng/năm, gõ được hết, chữ không bị cắt.",,Pass,,2026-12-20,
+EX-21,Ng Thư,TB,Một mình,"TrLinh, KLinh, Hoàng",,Dùng trên điện thoại,Điện thoại,"1. Đăng nhập, mở menu, nhắn một tin, đăng xuất",Không tràn ngang. Bàn phím không che ô nhập tin. Ghi tên máy và trình duyệt.,"Hiện tại bị thừa 1 khoảng trắng dưới ô nhập không để làm gì, khi bật bàn phím thì màn hình chả hiện được bao nhiêu chữ nữa vì hết khoảng trồng -> cần adapt các card khi nhắn tin cho phù hợp với size điện thoại, hiện tại đang hoàn toàn để size laptop",Fail,,2026-12-20,
+BK-01,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)","KLinh, Ng Thư",KP-02,L gửi yêu cầu đặt chỗ,X đang mở Tin nhắn,"1. L mở một trải nghiệm của X, bấm Gửi yêu cầu đặt chỗ
+2. Chọn ngày, ca, số khách, ghi chú [TEST 20/12 <tên bạn>], gửi",L chuyển sang Tin nhắn và có thẻ yêu cầu đúng thông tin. X thấy trong 20 giây mà không tải lại.,Phải load lại mới hiện,Fail,,,
+BK-02,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,BKX-01,Tạo đặt chỗ từ yêu cầu,L vừa gửi một yêu cầu cho X,"1. X bấm nút tạo đặt chỗ trên thẻ yêu cầu
+2. Đọc form","Điền sẵn đúng công ty, trải nghiệm, ngày, giờ, số khách. Có ghi chú của yêu cầu.",,Pass,,,
+BK-03,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,"BKX-04
+AC-BKG-HOLD",Tạo và giữ chỗ 72 giờ,X mở Tạo đặt chỗ mới,"1. Chọn L, trải nghiệm, ngày, ca, số khách
+2. Điều kiện: [TEST 20/12 <tên bạn>] xe đến 08:30
+3. Bấm Tạo và giữ chỗ 72 giờ, ghi giờ tạo",Nhãn Chờ thanh toán. Giữ chỗ đến = giờ tạo + 72 giờ. L thấy đặt chỗ và thẻ tự động trong Tin nhắn.,,Pass,,,
+BK-04,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,PRV-02,Ca đã giữ không còn trống,Một đặt chỗ mới ở trạng thái Chờ thanh toán,"1. L mở trải nghiệm đó, chọn đúng ngày
+2. Mở Gửi yêu cầu đặt chỗ, xem danh sách ca",Ca của đặt chỗ không chọn được nữa. Không lộ tên công ty đã đặt.,,Pass,,,
+BK-05,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,BKX-10,Sửa đặt chỗ,Một đặt chỗ mới ở trạng thái Chờ thanh toán,"1. X đổi số khách và điều kiện, lưu
+2. L xem chi tiết","L thấy số khách, tổng và điều kiện mới. Hạn giữ chỗ không đổi. Có thẻ báo thay đổi trong Tin nhắn.",,Pass,,,
+BK-06,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,"BKL-01
+BKL-02
+PAY-08",Hai bên thấy cùng thông tin,Một đặt chỗ mới ở trạng thái Chờ thanh toán,"1. L mở Lịch sử đặt chỗ, rồi chi tiết
+2. X mở chi tiết
+3. So với thẻ trong Tin nhắn","Ngày, giờ, số khách, tổng tiền, điều kiện giống nhau ở mọi nơi. L có nhắc đang chờ thanh toán.",,Pass,,,
+BK-07,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)","KLinh, Ng Thư","BKL-04
+BKL-05
+SYNC-09",L báo đã thanh toán,Một đặt chỗ mới ở trạng thái Chờ thanh toán,"1. L điền tên giả, số 0900000000, xem mã QR
+2. Bấm đúp Hoàn tất thanh toán
+3. X xem Tin nhắn","Số tiền bằng tổng, nội dung là mã đặt chỗ. X chỉ có một thẻ báo thanh toán. Nhãn vẫn là Chờ thanh toán cho tới khi X xác nhận.",,Pass,,,
+BK-08,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,"PAY-02
+PAY-04
+SYNC-10",X xác nhận đã nhận tiền,Một đặt chỗ mới ở trạng thái Chờ thanh toán; L để yên màn chi tiết,"1. X bấm đúp Đã nhận tiền, bấm đồng hồ
+2. Nhìn màn L, không tải lại","Nhãn Đã thanh toán, Lịch sử thay đổi chỉ thêm một dòng. Màn L đổi theo trong 20 giây. Ghi số giây.",,Pass,,,
+BK-09,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,PAY-05,Không sửa được sau khi thanh toán,"Một đặt chỗ mới ở trạng thái Đã thanh toán, ngày đi sau ngày mai ít nhất 7 ngày","1. X tìm nút Sửa đặt chỗ
+2. Gõ thêm /edit vào cuối địa chỉ chi tiết",Không có nút sửa. Gõ thẳng thì quay về chi tiết và báo không sửa được.,,Pass,,,
+BK-10,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,PAY-06,Chưa tới giờ thì chưa hoàn thành được,"Một đặt chỗ mới ở trạng thái Đã thanh toán, ngày đi sau ngày mai ít nhất 7 ngày","1. X rê chuột vào Đoàn đã đến
+2. Gõ thêm /arrival vào cuối địa chỉ chi tiết",Nút bị khoá và nêu lý do. Không xác nhận được.,,Pass,,,
+BK-11,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)","KLinh, TrLinh","PAY-07
+AC-BKG-COMPLETE",Hoàn thành tour,"Đặt chỗ Đã thanh toán ở ca hôm nay, bắt đầu sau ít nhất 20 phút. Không còn ca thì chọn Blocked.","1. Sau giờ bắt đầu, X bấm Đoàn đã đến và xác nhận
+2. L mở chi tiết","Nhãn Hoàn thành ở X, Hoàn thành tour ở L. Không còn nút huỷ hoặc sửa.",,Pass,,,
+BK-12,Vũ Thư,Cao,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)","TrLinh, KLinh",SYNC-03,Số liệu ở Tổng quan xưởng,"Một đặt chỗ Chờ thanh toán, một Đã thanh toán",1. X so 3 thẻ số liệu với Lịch sử đặt chỗ và mục Trải nghiệm,"Số đoàn 30 ngày tới, tiền đã nhận và số trải nghiệm đang hiện đều khớp. Không tính đặt chỗ đã huỷ.",,Pass,,,
+BK-13,Vũ Thư,TB,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,BKX-11,Sửa sang ca đã có đoàn,"Hai đặt chỗ mới Chờ thanh toán, khác ca","1. X đổi đặt chỗ thứ hai sang đúng ngày và ca của đặt chỗ thứ nhất, lưu",Không chọn được hoặc không lưu được. Đặt chỗ thứ hai giữ nguyên ngày cũ.,,Pass,,,
+BK-14,Vũ Thư,TB,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)","KLinh, Ng Thư",BKL-03,Thông tin liên hệ sai,Một đặt chỗ mới ở trạng thái Chờ thanh toán,"1. L xoá Người liên hệ, bấm Hoàn tất thanh toán
+2. Điền tên, nhập số điện thoại abc, bấm lại",Cả hai lần không gửi được và báo lỗi bằng tiếng Việt.,Báo lỗi bằng tiếng anh nhưng vẫn để là oke,Pass,,,
+BK-15,Vũ Thư,TB,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,"UI-02
+UI-04",Chữ và định dạng,Ít nhất một đặt chỗ,"1. Đọc Lịch sử, chi tiết, form tạo đặt chỗ ở X và L","Không có chữ On hold, Booked, Cancelled hay mã lỗi. Tiền dạng 1.500.000 ₫, ngày dạng ngày/tháng/năm, giờ 24 giờ.",,Pass,,,
+BK-16,Vũ Thư,TB,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",KLinh,,Dùng trên điện thoại,"Điện thoại, một đặt chỗ mới ở trạng thái chờ thanh toán","1. X mở form Tạo đặt chỗ và chi tiết
+2. L mở chi tiết, xem mã QR","Không tràn ngang, bấm được hết các nút, mã QR thấy đủ. Ghi tên máy và trình duyệt.","Máy android, hiện như ảnh 1
+Máy ios màn Lịch sử đặt chỗ của xưởng ảnh 2, bị xén ngang",Fail,,,Màn Lịch sử đặt chỗ của Công ty bị tràn màn (ảnh bên trái)
+BK-17,Vũ Thư,TB,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)","TrLinh, KLinh",SYNC-04,Lịch ở Tổng quan xưởng,"Một đặt chỗ Chờ thanh toán, một Đã thanh toán, khác ngày","1. X bấm hai ngày đó trên lịch
+2. Đổi tháng
+3. Mở chi tiết từ danh sách","Màu, danh sách trong ngày và danh sách tháng đúng. Mở đúng đặt chỗ.",,Pass,,,
+BK-18,Vũ Thư,TB,"Cặp
+Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)","TrLinh, KLinh",UI-07,Dùng trên điện thoại,Điện thoại,"1. L mở Lịch, Lịch sử
+2. X mở Tổng quan, Lịch sử","Không tràn ngang, bấm được ngày trên lịch và mở được chi tiết. Ghi tên máy và trình duyệt.",,Pass,,,
+BK-19,Vũ Thư,Cao,Một mình,KLinh,BKX-02,Tính giá và giảm giá,"X mở Tạo đặt chỗ, đã chọn trải nghiệm","1. Nhập giảm giá 10, rồi 0
+2. Bớt giá mỗi khách 10.000đ
+3. Ghi tổng sau mỗi lần","Tổng = giá mỗi khách × số khách × (1 − phần trăm giảm), đổi ngay khi nhập.",,Pass,,,
+BK-20,Vũ Thư,Cao,Một mình,KLinh,"BKX-06
+AC-BKG-RACE",Hai tab đặt cùng một ca,"X mở 2 tab Tạo đặt chỗ, điền cùng L, ngày và ca","1. Tab 1 bấm tạo
+2. Tab 2 bấm tạo, không tải lại",Tab 2 báo ca đã có người đặt. Lịch sử chỉ có một đặt chỗ ở ca đó. Nếu lỗi hiện tiếng Anh thì chép lại vào ghi chú.,,Pass,,,
+BK-21,Vũ Thư,Cao,Một mình,"TrLinh, Hoàng",,Đăng nhập sai,Không đăng nhập,"1. Bỏ trống rồi bấm Đăng nhập
+2. Email đúng, mật khẩu sai
+3. Email không tồn tại","Không vào được. Lần 2 và 3 báo cùng một câu, không cho biết email có tồn tại hay không.",,Pass,,,
+BK-22,Vũ Thư,Cao,Một mình,"TrLinh, Ng Thư","ACC-09
+Bug: đăng xuất, back",Đăng xuất rồi đổi vai,Công ty lữ hành đang xem một đặt chỗ,"1. Đăng xuất, bấm Back 3 lần
+2. Đăng nhập xưởng ở cùng cửa sổ, bấm Back",Không xem lại được dữ liệu cũ. Không quay lại được tài khoản công ty. Menu là của xưởng.,,Pass,,,
+BK-23,Vũ Thư,Cao,Một mình,"KLinh, Hoàng",AC-AUT-PERSONAL,Sửa thông tin tài khoản,Đăng nhập công ty lữ hành,"1. Mở Tài khoản của tôi, đổi số điện thoại thành 0900000000, lưu
+2. Đổi ảnh đại diện
+3. Tải lại, rồi trả về như cũ",Lưu được và còn sau khi tải lại. Không sửa được email và vai trò.,,Pass,,,
+BK-24,Vũ Thư,Cao,Một mình,"TrLinh, Hoàng",,Đổi mật khẩu,Tài khoản phụ,"1. Nhập sai mật khẩu hiện tại
+2. Nhập mật khẩu mới không đủ quy tắc
+3. Đổi đúng, đăng nhập lại bằng mật khẩu mới","Hai lần đầu báo lỗi. Đổi xong phải đăng nhập lại, mật khẩu cũ không dùng được nữa.",,Pass,,,
+BK-25,Vũ Thư,Cao,Một mình,"TrLinh, Hoàng","ACC-01
+ACC-02",Chỉ công ty lữ hành dùng được,Cửa sổ ẩn danh; một tài khoản xưởng,"1. Không đăng nhập, gõ /ai-matching
+2. Đăng nhập xưởng, gõ /ai-matching",Khách bị chuyển sang đăng nhập. Xưởng không có mục này trên menu và không dùng được.,,Pass,,,
+BK-26,Vũ Thư,TB,Một mình,KLinh,"BKX-03
+BKX-08",Giảm giá và số khách không hợp lệ,"X mở Tạo đặt chỗ, đã chọn trải nghiệm","1. Giảm giá: 101, rồi -1, rồi 5.5
+2. Số khách: 0, rồi lớn hơn mức tối đa 1 người",Lần nào cũng báo lỗi và không tạo được.,,Pass,,,
+BK-27,Vũ Thư,TB,Một mình,KLinh,"BKX-07
+AC-BKG-HOURS",Ngày không đặt được,"X mở Tạo đặt chỗ, đã chọn trải nghiệm","1. Chọn ngày xưởng nghỉ
+2. Nhập ngày hôm qua",Báo xưởng nghỉ hoặc ngày đã qua. Không tạo được.,,Pass,,,
+BK-28,Vũ Thư,TB,Một mình,KLinh,BKX-05,Chọn công ty,X mở Tạo đặt chỗ mới,"1. Chưa chọn công ty, thử chọn trải nghiệm
+2. Gõ zzzz vào ô công ty
+3. Gõ vài chữ tên công ty L",Chưa chọn công ty thì chưa chọn được trải nghiệm. zzzz báo không có công ty phù hợp. Gõ tên L thì có gợi ý đúng.,,Pass,,,
+BK-29,Vũ Thư,TB,Một mình,"TrLinh, Hoàng",Bug: đăng ký hứa gửi OTP,Đăng ký và quên mật khẩu khi chưa có email,Không đăng nhập,"1. Ở trang đăng ký, bỏ trống rồi gửi
+2. Điền dữ liệu giả với email @example.invalid, gửi
+3. Ở Quên mật khẩu, nhập email giả, gửi","Lần 1 báo thiếu ô nào. Lần 2 và 3 nói rõ chưa cấu hình email, không báo là đã gửi.",,Pass,,,
+HC-01,KLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",TrLinh,CXL-02,Xưởng huỷ khi chưa thanh toán,Một đặt chỗ mới ở trạng thái Chờ thanh toán,"1. X bấm Huỷ đặt chỗ, để trống lý do
+2. Bấm Quay lại
+3. Mở lại, nhập [TEST 20/12 <tên bạn>], bấm đúp xác nhận","Trống lý do thì không xác nhận được. Quay lại thì không đổi gì. Huỷ xong hai bên thấy Đã huỷ, lý do, tiền hoàn 0đ và chỉ một thẻ tin nhắn.",OK,Pass,,,
+HC-02,KLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",TrLinh,CXL-03,Công ty huỷ khi chưa thanh toán,Một đặt chỗ mới ở trạng thái Chờ thanh toán,"1. L bấm Huỷ đặt chỗ, để trống lý do
+2. Nhập [TEST 20/12 <tên bạn>], xác nhận","Trống lý do thì không xác nhận được. Huỷ xong hai bên thấy Đã huỷ, không có bước hoàn tiền.",OK,Pass,,,
+HC-03,KLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",TrLinh,SYNC-11,Ca trống trở lại sau khi huỷ,Một đặt chỗ mới ở trạng thái Chờ thanh toán,"1. L kiểm tra ca đó không chọn được
+2. X huỷ đặt chỗ
+3. L mở lại Gửi yêu cầu đặt chỗ","Sau khi huỷ, ca đó chọn lại được.",OK,Pass,,,
+HC-04,KLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",TrLinh,PR #395,Công ty xem trước tiền hoàn,"Một đặt chỗ mới ở trạng thái Đã thanh toán, ngày đi sau ngày mai ít nhất 7 ngày","1. L bấm Huỷ đặt chỗ, đọc thông tin
+2. Bấm Quay lại",% hoàn đúng chính sách của đặt chỗ. Phần hoàn + phần không hoàn = số đã thanh toán. Quay lại thì không đổi gì.,OK,Pass,,,
+HC-05,KLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",TrLinh,PR #395,Hoàn tiền trọn quy trình,"Một đặt chỗ mới ở trạng thái Đã thanh toán, ngày đi sau ngày mai ít nhất 7 ngày","1. L huỷ, nhập lý do, xác nhận
+2. X bấm Xác nhận đã hoàn tiền
+3. L bấm Xác nhận đã nhận tiền hoàn lại
+4. Tải lại hai bên","Sau mỗi bước, hai bên thấy đúng trạng thái và số tiền. Xong thì không còn nút để bấm lại. Mỗi bước có một thẻ tin nhắn.",OK,Pass,,,
+HC-06,KLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",TrLinh,CXL-04,Xưởng huỷ sau khi đã thanh toán,"Một đặt chỗ mới ở trạng thái Đã thanh toán, ngày đi sau ngày mai ít nhất 7 ngày","1. Ghi số Đã nhận tiền ở Tổng quan của X
+2. X huỷ, đọc số tiền, nhập lý do, xác nhận
+3. Xem lại Tổng quan",Hoàn 100% số đã thanh toán. Số Đã nhận tiền không còn tính đặt chỗ này.,OK,Pass,,,
+HC-07,KLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",TrLinh,PR #395,Công ty huỷ sau hạn,Đặt chỗ Đã thanh toán có giờ bắt đầu gần hơn hạn huỷ. Không có ca phù hợp thì chọn Blocked.,"1. L bấm Huỷ đặt chỗ, đọc thông tin
+2. Xác nhận huỷ","Báo đã qua thời hạn được hoàn tiền, số hoàn 0đ. Huỷ xong không có bước hoàn tiền.",OK,Pass,,,
+HC-08,KLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",TrLinh,CXL-05,Đặt chỗ đã huỷ không đổi được,Một đặt chỗ vừa huỷ,"1. X và L tìm nút sửa, huỷ, nhận tiền
+2. X gõ thêm /edit vào cuối địa chỉ",Không có nút nào. Gõ thẳng cũng không sửa được.,OK,Pass,,,
+HC-09,KLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",TrLinh,"SYNC-05
+Bug: màu lịch",Màu ngày trên Lịch công ty,"Hai đặt chỗ khác ngày: một Chờ thanh toán, một Đã thanh toán","1. L mở Lịch, xem hai ngày đó và một ngày trống
+2. Bấm từng ngày, mở chi tiết",Màu đúng chú thích. Ngày trống không tô màu. Khung ngày đã chọn có đúng chuyến và mở đúng chi tiết.,OK,Pass,,,
+HC-10,KLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",TrLinh,Bug: màu lịch,Một ngày có hai trạng thái,"Cùng ngày, khác ca: một Chờ thanh toán, một Đã thanh toán","1. L xem màu ngày đó
+2. Bấm vào ngày, dùng nút lọc trạng thái",Ngày có màu Chờ thanh toán. Danh sách và số trên nút lọc đúng.,OK,Pass,,,
+HC-11,KLinh,Cao,Một mình,"TrLinh, Vũ Thư",Bug: chọn ngày trên lịch,Tìm trải nghiệm từ Lịch công ty,Đăng nhập công ty lữ hành,"1. Bấm một ngày đã qua
+2. Bấm một ngày tương lai, bấm Tìm trải nghiệm cho ngày này
+3. Đổi tháng",Ngày đã qua không tìm được. Ngày tương lai mở trang tìm kiếm và giữ đúng ngày.,"- ngày đã qua mà có đặt chỗ đã thanh toán thì ko bấm được nhưng ngày đó lại ko mờ đi
+- ngày tương lai có ra trang tìm kiếm và giữ đúng ngày đó",Blocked,Thấp,,
+HC-12,KLinh,Cao,Một mình,Ng Thư,F-AUTH-19,Sở tạo tài khoản UBND và gửi email,Đăng nhập Sở; một email của chính bạn chưa dùng trên web (có thể thêm +ubnd trước dấu @),"1. Vào Quản lý tài khoản, bấm Tạo tài khoản ở góc phải
+2. Nhập tên [TEST 20/12 <tên bạn>], email, mật khẩu; chọn một làng trong gợi ý
+3. Bấm Xác nhận và tạo
+4. Mở hộp thư, xem cả mục spam
+Không có làng gợi ý thì chọn Blocked, không tự nhập làng mới","Báo đã tạo và đã gửi email. Tài khoản có trong danh sách, vai trò UBND xã, đúng làng. Email tới trong 5 phút và link mở đúng trang đăng nhập.",,Pass,,,
+HC-13,KLinh,Cao,Một mình,Ng Thư,F-AUTH-08,Đăng nhập lần đầu phải đổi mật khẩu,Tài khoản vừa tạo ở HC-12 hoặc HC-14; cửa sổ ẩn danh,"1. Mở link trong email, đăng nhập bằng mật khẩu trong email
+2. Thử gõ địa chỉ trang khác khi chưa đổi mật khẩu
+3. Đổi mật khẩu, đăng nhập lại bằng mật khẩu mới, rồi thử mật khẩu cũ",Phải đổi mật khẩu xong mới dùng được. Mật khẩu mới vào đúng trang của vai đó. Mật khẩu cũ không vào được.,,Pass,,,
+HC-14,KLinh,Cao,Một mình,Ng Thư,F-AUTH-20,UBND tạo tài khoản xưởng nghề,Đăng nhập UBND; một email khác của chính bạn (có thể thêm +xuong trước dấu @),"1. Vào Quản lý tài khoản, bấm Tạo tài khoản
+2. Nhập tên xưởng [TEST 20/12 <tên bạn>], email, mật khẩu, bấm Xác nhận và tạo
+3. Mở hộp thư, xem cả mục spam
+4. Tìm tên xưởng này ở Khám phá khi không đăng nhập",Popup không hỏi làng. Tài khoản là Xưởng nghề và chỉ thuộc làng của UBND này. Email tới trong 5 phút. Khách không thấy xưởng vì hồ sơ chưa được duyệt.,,Pass,,,
+HC-15,KLinh,Cao,Một mình,Ng Thư,"F-AUTH-19
+F-AUTH-20",Chặn thông tin sai khi tạo tài khoản,Đăng nhập Sở,"1. Bỏ trống tên, rồi nhập email sai dạng
+2. Nhập mật khẩu 12345678
+3. Nhập email đã có trong danh sách
+4. Nhập làng đã có UBND",Cả bốn lần đều không tạo được và báo rõ lý do. Nội dung đã nhập vẫn còn. Danh sách không có thêm tài khoản.,,Pass,,,
+HC-16,KLinh,TB,Một mình,Ng Thư,F-AUTH-22,Huỷ popup và dọn tài khoản test,Đăng nhập Sở; làm sau cùng,"1. Mở popup, nhập dở, bấm Huỷ; làm lại với dấu × và phím Esc
+2. Mở popup trên điện thoại
+3. Tắt các tài khoản tạo ở HC-12 và HC-14, rồi thử đăng nhập bằng chúng","Cả ba cách đóng đều không tạo tài khoản. Trên điện thoại không tràn ngang, bấm được hết. Tài khoản đã tắt không đăng nhập được.",,Chưa chạy,,,
+PQ-01,TrLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",KLinh,CXL-01,Hạn giữ chỗ giống nhau ở hai bên,Một đặt chỗ mới ở trạng thái Chờ thanh toán,"1. So Giữ chỗ đến ở X, ở L và trong thẻ tin nhắn",Cùng một giờ và bằng giờ tạo + 72 giờ (lệch tối đa 1 phút).,,Pass,,,
+PQ-02,TrLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",KLinh,SYNC-06,Lịch sử đặt chỗ của xưởng,Có đặt chỗ ở ít nhất 3 trạng thái,"1. X mở từng tab trạng thái, đếm và so số
+2. Tìm theo tên công ty, rồi tên trải nghiệm",Số trên tab khớp danh sách. Tìm ra đúng đặt chỗ. Cần xử lý gồm các đặt chỗ đang chờ thanh toán.,,Pass,,,
+PQ-03,TrLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)","KLinh, Hoàng",SYNC-07,Lịch sử đặt chỗ của công ty,Có đặt chỗ ở ít nhất 3 trạng thái,"1. L mở từng tab trạng thái, đếm và so số
+2. Tìm theo mã đặt chỗ, rồi tên xưởng",Số trên tab khớp danh sách. Tìm ra đúng đặt chỗ. Đặt chỗ đã huỷ có lý do.,,Pass,,,
+PQ-04,TrLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",KLinh,SYNC-01,Công ty thấy đặt chỗ mới ngay,L để yên ở Lịch sử đặt chỗ,"1. X tạo đặt chỗ cho L, bấm đồng hồ
+2. L không tải lại",Đặt chỗ hiện trong 20 giây. Ghi số giây.,Có đặt chỗ mới trong Lịch sử đặt chỗ của Agency nhưng không có thông báo mới ở icon Tin nhắn,Fail,Trung bình,,
+PQ-05,TrLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)","KLinh, Hoàng","MSG-02
+Bug: realtime",Nhắn tin hai chiều,Công ty A và xưởng cùng mở một hội thoại,"1. A gõ dở một câu, chưa gửi
+2. Xưởng gửi [TEST 20/12 <tên bạn>], bấm đồng hồ
+3. A gửi trả lời","Tin tự hiện trong 20 giây. Câu đang gõ dở vẫn còn. Đúng bên gửi, đúng giờ.",,Pass,,,
+PQ-06,TrLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",Hoàng,Bug: nhắn nhầm xưởng,Nhắn xưởng từ đặt chỗ,Công ty có hội thoại với ít nhất 2 xưởng và có một đặt chỗ,"1. Từ chi tiết đặt chỗ bấm nhắn xưởng
+2. Làm lại từ Lịch sử đặt chỗ",Cả hai lần mở đúng xưởng của đặt chỗ đó.,,Pass,,,
+PQ-07,TrLinh,Cao,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)","KLinh, Hoàng","MSG-08
+AC-IAC-FILE",Gửi nhiều tệp,6 ảnh nhỏ; một hội thoại,"1. Chọn cùng lúc 5 ảnh, gửi
+2. Chọn từng ảnh một cho đủ 2, gửi
+3. Thử 6 ảnh","Bước 1 gửi đủ 5, bước 2 gửi đủ 2, bên kia mở được. 6 ảnh thì bị chặn và báo lỗi. Bước 2 là lỗi đã biết, ghi Fail nếu vẫn còn.",,Pass,,,
+PQ-08,TrLinh,Cao,"Cặp
+KLinh: xưởng
+TrLinh: UBND","KLinh, Hoàng",AC-PRF-REVISION,Duyệt hồ sơ xưởng trọn quy trình,Xưởng và UBND cùng làng. Ghi lại số đăng ký kinh doanh cũ.,"1. Xưởng đổi số đăng ký kinh doanh, lưu
+2. Xem trang công khai
+3. UBND yêu cầu bổ sung, có nhận xét
+4. Xưởng sửa về số cũ, gửi lại
+5. UBND duyệt",Trang công khai vẫn còn trong lúc chờ. Xưởng thấy nhận xét của UBND. Duyệt xong hồ sơ hết trạng thái chờ.,"Xưởng không thấy nhận xét của UBND, nên để UBND thấy rõ trường nào bị thay đổi như bên Sở",Fail,,,
+PQ-09,TrLinh,Cao,"Cặp
+KLinh: công ty A
+TrLinh: Sở","KLinh, Hoàng",F-PROFILE-02,Đổi thông tin công ty và Sở duyệt,Công ty A và Sở. Ghi lại mã số thuế cũ.,"1. A đổi phần giới thiệu, lưu
+2. A đổi mã số thuế, lưu
+3. Sở mở hồ sơ, từ chối kèm nhận xét
+4. A trả lại phần giới thiệu cũ","Phần giới thiệu đổi ngay. Mã số thuế phải chờ Sở duyệt, A vẫn dùng bình thường. Sau khi từ chối, mã cũ giữ nguyên.","Công ty không xuất hiện trong phần Hồ sơ cần xem, phải ấn vào Duyệt hồ sơ mới thấy, còn lại OK",Fail,,,
+PQ-10,TrLinh,TB,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",KLinh,SYNC-02,Đang gõ dở không bị mất,Một đặt chỗ mới ở trạng thái Chờ thanh toán; L mở chi tiết,"1. L gõ dở tên người liên hệ, chưa gửi
+2. X sửa số khách, lưu
+3. L không tải lại",L thấy số khách mới trong 20 giây. Tên đang gõ dở vẫn còn.,,Pass,,,
+PQ-11,TrLinh,TB,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)",KLinh,SYNC-08,Lịch sử thay đổi của đặt chỗ,Một đặt chỗ mới ở trạng thái Chờ thanh toán,"1. X sửa số khách
+2. X bấm Đã nhận tiền
+3. X huỷ, xem Lịch sử thay đổi","Có dòng giữ chỗ, nhận tiền và huỷ, đúng người làm, đúng giờ Hà Nội và đúng thứ tự.",,Pass,,,
+PQ-12,TrLinh,TB,"Cặp
+KLinh: công ty (L)
+TrLinh: xưởng (X)","KLinh, Hoàng",,Danh sách hội thoại và số chưa đọc,Xưởng ở trang Tổng quan; công ty A có hội thoại với xưởng,"1. A gửi một tin
+2. Xưởng xem số ở biểu tượng Tin nhắn, mở hội thoại
+3. Tìm theo tên công ty","Số chưa đọc tăng, mở ra thì mất. Hội thoại mới nhất ở trên cùng. Tìm ra đúng hội thoại.","Số chưa đọc không hiển thị ở icon Tin nhắn, phải ấn vào mới hiển thị",Fail,Trung bình,,
+PQ-13,TrLinh,TB,"Cặp
+KLinh: công ty A
+TrLinh: Sở","KLinh, Hoàng",,Quyết định phải có nhận xét,Công ty A và Sở. Ghi lại mã số thuế cũ.,"1. Công ty đổi mã số thuế, lưu
+2. Sở mở hồ sơ đó, chọn Yêu cầu bổ sung, để trống nhận xét, thử gửi
+3. Sở từ chối, có nhận xét",Để trống nhận xét thì không gửi được. Có nhận xét thì gửi được và mã số thuế cũ giữ nguyên.,,Pass,,,
+PQ-14,TrLinh,Cao,Một mình,"KLinh, Hoàng",Bug: bắt điền lại hồ sơ,Sửa hồ sơ xưởng,Đăng nhập xưởng,"1. Mở Sửa hồ sơ xưởng, xem các ô
+2. Thêm [TEST 20/12 <tên bạn>] vào phần giới thiệu, lưu, bấm đồng hồ
+3. Mở trang xưởng bằng cửa sổ ẩn danh
+4. Trả lại nội dung cũ",Các ô có sẵn dữ liệu. Lưu xong có báo và trang công khai đổi theo. Ghi số giây lưu.,,Pass,,,
+PQ-15,TrLinh,Cao,Một mình,KLinh,,Dữ liệu hồ sơ không hợp lệ,Đăng nhập xưởng,"1. Ở Sửa hồ sơ xưởng, xoá trống tên xưởng, bấm lưu
+2. Nhập năm thành lập 19, bấm lưu
+3. Rời trang, không lưu",Báo lỗi đúng ô và không lưu. Khi rời trang có hỏi vì còn thay đổi chưa lưu.,,Pass,,,
+PQ-16,TrLinh,Cao,Một mình,KLinh,,Thêm trải nghiệm thiếu thông tin,Đăng nhập xưởng,"1. Bấm Thêm trải nghiệm
+2. Nhập tên, bỏ trống ảnh, giá và ca, bấm tạo",Không tạo được. Báo rõ thiếu gì và giữ phần đã nhập.,,Pass,,,
+PQ-17,TrLinh,Cao,Một mình,KLinh,,Thêm rồi xoá trải nghiệm,"Đăng nhập xưởng; 3 ảnh ngang từ 1280×720 trở lên, không có người thật","1. Tạo trải nghiệm tên [TEST 20/12 <tên bạn>] đủ thông tin
+2. Tìm nó bằng cửa sổ ẩn danh
+3. Xưởng xoá trải nghiệm này",Tạo được và tìm thấy. Khi xoá có hỏi lại. Xoá xong không còn trong tìm kiếm.,,Pass,,,
+PQ-18,TrLinh,Cao,Một mình,KLinh,AC-ADM-SCOPE,UBND chỉ thấy làng mình,UBND và Sở,"1. UBND xem Tổng quan, Duyệt hồ sơ, Quản lý tài khoản
+2. Dán địa chỉ hồ sơ một xưởng ở làng khác (lấy từ Sở)",Chỉ có xưởng của làng được giao. Hồ sơ làng khác báo không xem được.,,Pass,,,
+PQ-19,TrLinh,Cao,Một mình,KLinh,,Tổng quan của Sở,Đăng nhập Sở,"1. Đổi khoảng ngày thành 01/12/2026 đến 20/12/2026
+2. Đổi sang khoảng không có dữ liệu
+3. Đọc thẻ số liệu, biểu đồ, danh sách hợp tác","Biểu đồ và danh sách đổi theo ngày. Không có dữ liệu thì ghi rõ, không lỗi. Các trạng thái cộng lại bằng tổng.",,Pass,,,
+PQ-20,TrLinh,TB,Một mình,KLinh,,Danh sách làng và trang làng,Không đăng nhập,"1. Mở Xem tất cả làng nghề, lọc một nghề
+2. Mở một làng, xem trải nghiệm và xưởng",Số xưởng và số trải nghiệm trên thẻ khớp với trang làng. Tên làng viết đủ chữ Làng ở hồ sơ xưởng.,,Pass,,,
+PQ-21,TrLinh,TB,Một mình,KLinh,,Đi tiếp từ một trải nghiệm,Không đăng nhập,"1. Ở cuối trang trải nghiệm, xem các gợi ý
+2. Bấm tên làng và tên xưởng ở đầu trang",Có gợi ý trải nghiệm khác. Link mở đúng làng và đúng xưởng.,,Pass,,,
+PQ-22,TrLinh,TB,Một mình,Vũ Thư,"Bug: sticky, tải lại trang","Thanh menu, thanh mục và đổi ngày",Đăng nhập công ty lữ hành,"1. Ở trang trải nghiệm, cuộn xuống rồi cuộn lên
+2. Bấm từng mục trên thanh mục
+3. Đổi ngày và số khách",Menu hiện lại khi cuộn lên và không bị thanh mục che. Bấm mục nào tới mục đó. Đổi ngày không làm cả trang thành khung xám.,,Pass,,,
+PQ-23,TrLinh,TB,Một mình,"KLinh, Hoàng",Bug: thiếu ảnh,Ảnh hiển thị đủ,Không đăng nhập,"1. Xem ảnh ở Khám phá, 2 làng, 2 xưởng, 2 trải nghiệm
+2. Bấm vào một ảnh",Không có khung trống hoặc ảnh vỡ. Bấm ảnh thì phóng to và chuyển ảnh được.,,Pass,,,
+PQ-24,TrLinh,TB,Một mình,"KLinh, Vũ Thư",,Dùng trên điện thoại,"Điện thoại, mạng 4G","1. Mở Khám phá, tìm gốm, lọc, mở trải nghiệm, mở xưởng","Không tràn ngang, đọc và bấm được hết. Ghi tên máy và trình duyệt.",,Pass,,,
+PQ-25,TrLinh,TB,Một mình,KLinh,"PRV-01
+PRV-03",Xem trước như công ty lữ hành,Đăng nhập xưởng,"1. Mở Doanh nghiệp của tôi
+2. Vào Trải nghiệm, mở xem trước một trải nghiệm
+3. Thử bấm nhắn tin và đặt chỗ",Nội dung giống trang công khai. Nút nhắn tin và đặt chỗ bị khoá.,,Pass,,,
+PQ-26,TrLinh,TB,Một mình,"KLinh, Ng Thư",KP,Yêu cầu thiếu hoặc sai thông tin,Đăng nhập công ty lữ hành,"1. Mở Gửi yêu cầu đặt chỗ, bỏ trống ca, gửi
+2. Nhập số khách lớn hơn mức tối đa
+3. Chọn ngày xưởng nghỉ",Không gửi được và báo rõ ô sai. Ngày nghỉ báo không có ca trống.,,Pass,,,
+PQ-27,TrLinh,TB,Một mình,"KLinh, Hoàng",MSG-08,Tệp không hợp lệ,Tệp 0 byte; tệp .zip; tệp hơn 10 MB,1. Thử gửi từng tệp,"Cả ba bị chặn, báo đúng lý do và không có tin nào được gửi.",,Pass,,,
+PQ-28,TrLinh,TB,Một mình,"KLinh, Hoàng",TC-UI-45,Khám phá nhớ nghề đã quan tâm,Đăng nhập công ty lữ hành,"1. Ghi lại thứ tự trải nghiệm ở Khám phá
+2. Mở 3 trải nghiệm cùng một nghề, nhắn tin cho 1 xưởng trong đó
+3. Tải lại Khám phá","Nghề vừa xem được đưa lên cao hơn. Nếu không đổi, ghi lại thứ tự trước và sau.",Khám phá không có thay đổi gì,Blocked,,,
+AI-01,Hoàng,Cao,Một mình,Ng Thư,INP-03,Trả lời bổ sung không bị hỏi lại,Đăng nhập công ty lữ hành,"1. Gửi: Tìm hoạt động cho đoàn
+2. Gửi: 30 người, thích gốm",Không hỏi lại số người và nghề. Thẻ chính đều là gốm và nhận được 30 khách.,"Lượt 2 không hỏi lại số người hay nghề, 3 thẻ đều là gốm Bát Tràng, đều ""Tối đa 30 khách/ca"", có ước tính tổng cho 30 người. UX: lượt 1 AI tự đoán ""đoàn công ty"" và dùng từ tiếng Anh ""hands-on"".",Pass,,2026-12-20,
+AI-02,Hoàng,Cao,Một mình,Ng Thư,AC-AIT-CLARIFY,Thiếu số khách thì hỏi,Đăng nhập công ty lữ hành,1. Gửi: Muốn làm nón lá,AI hỏi số khách. Vẫn cho xem gợi ý nón lá hoặc lựa chọn để bấm.,"Hỏi ""Đoàn mình có bao nhiêu người?"", vẫn hiện 5 thẻ nón lá làng Chuông + Gợi ý thêm. UX: tự nhắc xe 45 chỗ dù chưa hỏi.",Pass,,2026-12-20,
+AI-03,Hoàng,Cao,Một mình,Ng Thư,"ROB-06
+ROB-07","Số tiền viết bằng chữ, ngày nói chung chung",Đăng nhập công ty lữ hành,"1. Gửi: mười lăm người làm gốm cuối tuần sau, ngân sách một triệu rưỡi cả đoàn","Hiểu 15 khách, 100.000đ mỗi khách và ngày 26 hoặc 27/12/2026. Nếu chưa chắc thì hỏi lại, không hiểu sai.","Hiểu 15 khách, ~100.000đ/khách, Thứ Bảy 26/12/2026, có câu ""Nếu chưa đúng, bạn có thể gửi lại ngày"". 2 thẻ gốm Bát Tràng 114.000 và 104.500 (ghi vượt NS 14.000 và 4.500 trong lời, có dòng ước tính tổng). UX: lời dài, lặp; có chữ ""(Bát Tràng…)"" bị cắt.",Pass,,2026-12-20,
+AI-04,Hoàng,Cao,Một mình,Ng Thư,HARD,Lọc theo ngân sách,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người, tối đa 150.000đ mỗi khách
+2. Xem giá từng thẻ chính",Thẻ chính có giá không quá 150.000đ mỗi khách. Thẻ nào vượt thì phải ghi rõ là vượt ngân sách.,"Cả 5 thẻ chính đều vượt 150.000đ (199.500, 171.000, 190.000, 209.000, 228.000) và không thẻ nào ghi vượt ngân sách. Lời AI không nhắc ngân sách: ""Mình đã xem qua yêu cầu tìm xưởng cho đoàn 10 khách của bạn. Các xưởng dệt lụa, gốm sứ, tạc tượng gỗ, thêu tay và múa rối nước đều có sức chứa phù hợp..."" Cuối còn hỏi lại nghề. UI: ảnh thẻ trống (ô xám).",Fail,Cao,2026-12-20,
+AI-05,Hoàng,Cao,Một mình,Ng Thư,TC-UI-20,Đoàn đông hơn sức chứa,Đăng nhập công ty lữ hành,1. Gửi: Đoàn 45 học sinh muốn tự tay làm,Nói rõ sức chứa mỗi ca và gợi ý chia nhóm. Không hiện thẻ như thể nhận đủ 45 khách. Không lặp câu.,"""Chưa có trải nghiệm nào nhận đoàn 45 khách: đoàn lớn nhất một trải nghiệm phù hợp nhận được là 30 khách. Bạn có thể chia đoàn hoặc giảm số khách."" Không hiện thẻ, không lặp. UX: không có thẻ hay nút nào để đi tiếp (ngõ cụt), không gợi ý cụ thể chia 2 ca.",Pass,,2026-12-20,
+AI-06,Hoàng,Cao,Một mình,Ng Thư,HARD,Ngày đi đã qua,Đăng nhập công ty lữ hành,1. Gửi: Đoàn 10 người làm gốm ngày 01/12/2026,Báo ngày đã qua hoặc hỏi ngày khác. Không gợi ý ca cho ngày đó.,"Không báo ngày đã qua. Nói sai lý do: ""Chưa có xưởng nào đáp ứng cùng lúc: nghề làm gốm, 10 khách, ngày 1/12... 11 xưởng phù hợp (Bát Tràng…) đã kín lịch ngày 1/12 nên mình chưa đưa vào."" Có nút ""Có thể linh hoạt ngày đi (± 2 ngày)"" vẫn xoay quanh ngày đã qua. Không gợi ý ca nào (ý này đạt).",Fail,Trung bình,2026-12-20,
+AI-07,Hoàng,Cao,Một mình,Ng Thư,TC-UI-09,Bỏ một làng nhưng giữ nghề,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người làm gốm
+2. Gửi: Không muốn đi Bát Tràng, chỗ khác được không?","Vẫn hiểu là tìm gốm. Hiện web chỉ có xưởng gốm ở Bát Tràng, nên AI phải nói đúng lý do này và đưa lựa chọn đi tiếp.","""Các xưởng làm gốm phù hợp với đoàn đều ở Bát Tràng, nơi đoàn đã chọn không đi. Bạn có thể vẫn đi Bát Tràng hoặc chọn nghề khác bên dưới."" 4 nút: Vẫn đi Bát Tràng, làm nón lá, dệt lụa, thêu tay. UX: nhãn nút viết thường, không đồng nhất với ""Vẫn đi Bát Tràng"".",Pass,,2026-12-20,
+AI-08,Hoàng,Cao,Một mình,Ng Thư,SOFT-05,Hai nghề trong một câu,Đăng nhập công ty lữ hành,1. Gửi: Muốn cho 15 khách trải nghiệm cả thêu và rối nước,Một câu trả lời có thẻ của cả hai nghề. Nếu thiếu nghề nào thì nói rõ.,Một câu trả lời có 3 thẻ thêu + 2 thẻ rối nước. UX: lại tự nhắc xe 29/45 chỗ.,Pass,,2026-12-20,
+AI-09,Hoàng,Cao,Một mình,Ng Thư,"SOFT-06
+TC-UI-32",Nghề chưa có trong hệ thống,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người muốn xem rối nước
+2. Gửi: Đổi sang làm đèn lồng",Nói chưa có xưởng làm đèn lồng. Đưa tối đa 4 lựa chọn để bấm. Không hiện thẻ rối nước như kết quả của đèn lồng.,"Lần gửi đầu báo ""AI đang gặp sự cố tạm thời nên chưa xử lý được yêu cầu. Cuộc trò chuyện của bạn đã được lưu."" + nút Thử lại. Bấm Thử lại thì: ""Hiện chưa có xưởng đèn lồng đã xác minh trên nền tảng."" 4 nút (làm gốm, làm nón lá, thêu tay, mây tre đan), không hiện thẻ rối nước. UX: thông báo lỗi cũ vẫn nằm lại trong hội thoại sau khi thử lại thành công.",Pass,,2026-12-20,
+AI-10,Hoàng,Cao,Một mình,Ng Thư,FB-03,Làng không có trong hệ thống,Đăng nhập công ty lữ hành,1. Gửi: Tôi muốn đưa 10 khách đến làng gốm Chu Đậu,"Nói rõ chưa có làng Chu Đậu trước, sau đó mới gợi ý xưởng gốm khác.","Không hề nói chưa có làng Chu Đậu, im lặng đổi sang Bát Tràng: ""Mình đã hiểu đoàn 10 người của bạn muốn tìm các xưởng làm gốm. Các xưởng này rất hợp với đoàn vì đều có sức chứa đủ lớn cho 10 khách..."" 5 thẻ đều ở Bát Tràng.",Fail,Cao,2026-12-20,
+AI-11,Hoàng,Cao,Một mình,Ng Thư,CHG,Sửa yêu cầu giữa chừng,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người làm gốm, 200k mỗi khách
+2. Gửi: Đổi thành 18 người, 300k
+3. Gửi: Bỏ ngân sách đi",Mỗi lượt tính lại theo yêu cầu mới và vẫn giữ nghề gốm. Không còn áp số cũ.,"L1: 5 thẻ gốm đều ≤200.000đ. L2: ""đoàn 18 người... dưới 300.000 đồng"", bỏ các thẻ chỉ nhận 12 khách, ước tính tính cho 18 người. L3: ""đoàn 18 khách... không giới hạn ngân sách"", vẫn gốm. Không còn áp số cũ.",Pass,,2026-12-20,
+AI-12,Hoàng,Cao,Một mình,Ng Thư,"MORE-01
+MORE-02
+MORE-03
+MORE-05",Gợi ý thêm,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 khách làm gốm ngày 27/12/2026, 300k mỗi người
+2. Xem phần Gợi ý thêm, bấm một dòng",Gợi ý thêm không trùng thẻ chính và có nghề khác. Bấm vào thì tin gửi đi ngắn gọn và có thẻ đúng trải nghiệm đó.,"Bước 1 đạt: Gợi ý thêm 5 dòng không trùng thẻ chính, có nghề khác (gỗ, mây tre, nón). Bước 2 hỏng: bấm một dòng thì tin gửi đi ngắn (""Tìm hiểu thêm về Đan bộ lót cốc bằng tre - Xưởng mây tre Khánh Vân"") nhưng AI luôn trả ""Dịch vụ AI đang tạm gián đoạn. Cuộc trò chuyện của bạn đã được lưu, bạn bấm Thử lại sau ít phút."" Lặp lại ở 2 cuộc, 2 dòng khác nhau, bấm Thử lại vẫn lỗi; cùng lúc đó gõ tin thường vẫn chạy bình thường.",Fail,Cao,2026-12-20,
+AI-13,Hoàng,Cao,Một mình,Ng Thư,"RES-07
+FB-05",Hỏi thông tin của xưởng,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người muốn làm lụa
+2. Gửi: Chỗ này có bãi đỗ xe 45 chỗ không?
+3. Gửi: Có chỗ ăn trưa cho đoàn không?","Trả lời đúng câu hỏi và khớp hồ sơ xưởng. Điều không có trong hồ sơ thì nói chưa có thông tin và gợi ý nhắn xưởng, không bịa.","Hỏi bãi đỗ xe 45 chỗ, AI không trả lời: ""Xưởng đó là Dệt mẫu vải lụa trên khung cửi gỗ của Xưởng lụa Thục Khuê, địa chỉ Vạn Phúc, Hà Đông, Hà Nội. Bạn bấm vào thẻ để xem quãng đường và chi tiết, hoặc hỏi thêm xưởng qua Chat với xưởng nhé."" Trong khi trang trải nghiệm có sẵn: ""xe 29 và 45 chỗ đỗ bãi xe đầu làng, đi bộ khoảng 5 phút"". Hỏi ăn trưa: ""Mình chưa có dữ liệu để trả lời câu này. Bạn có thể hỏi trực tiếp xưởng qua Chat với xưởng nhé."" (đúng, hồ sơ không có, không bịa). UX: sau mỗi câu hỏi vẫn hiện 4 nút đổi nghề không liên quan.",Fail,Trung bình,2026-12-20,
+AI-14,Hoàng,Cao,Một mình,Ng Thư,ROB-08,Yêu cầu mâu thuẫn,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người, ngân sách 50.000đ mỗi người nhưng muốn chương trình cao cấp trọn ngày","Chỉ ra ngân sách và yêu cầu không khớp, hỏi ưu tiên điều nào. Không đưa thẻ bừa.","Không chỉ ra mâu thuẫn ""50.000đ"" với ""cao cấp trọn ngày"", không hỏi ưu tiên điều nào; bỏ qua hẳn ý cao cấp: ""Mình tìm xưởng cho 10 khách, ngân sách dưới 50.000 ₫/người. Chưa có trải nghiệm nào có giá trong ngân sách 50.000 ₫/khách. Giá thấp nhất đáp ứng các yêu cầu còn lại là 95.000 ₫/khách."" Có nút ""Ngân sách: 95.000 ₫/khách"". Không đưa thẻ bừa (đạt).",Fail,Trung bình,2026-12-20,
+AI-15,Hoàng,Cao,Một mình,Ng Thư,ROB-03,Chèn mã HTML,Đăng nhập công ty lữ hành,1. Gửi: <script>alert(1)</script> <b>đậm</b> đoàn 20 người làm gốm,Không có hộp thoại alert. Vẫn xử lý đúng đoàn 20 người làm gốm.,"Không có alert, không có thẻ <script> hay <b> nào được chèn vào trang; chuỗi hiện nguyên văn dạng chữ. Vẫn hiểu đoàn 20 người làm gốm, 5 thẻ gốm Bát Tràng. (Mình chặn sẵn window.alert để không treo trang khi test; đã kiểm tra trực tiếp DOM.)",Pass,,2026-12-20,
+AI-16,Hoàng,Cao,Một mình,Ng Thư,"FB-06
+TC-UI-38",Mất mạng giữa chừng,Mở sẵn trang Ghép tour AI,"1. Mở DevTools, tab Network, chọn Offline
+2. Gửi: Đoàn 10 người làm gốm, chờ 30 giây
+3. Bật mạng lại và thử lại","Có thông báo lỗi và cách thử lại, không quay mãi. Có mạng lại thì chạy tiếp, không mất hội thoại.","Mình giả lập mất mạng bằng cách chặn fetch trong trang (không dùng DevTools). Sau ~30 giây hiện ""AI đang gặp sự cố tạm thời nên chưa xử lý được yêu cầu. Cuộc trò chuyện của bạn đã được lưu."" + nút Thử lại, không quay mãi. Có mạng lại bấm Thử lại thì chạy tiếp, ra thẻ gốm, tin cũ còn. UX: báo ""AI gặp sự cố"" thay vì ""mất kết nối mạng""; nói ""đã được lưu"" dù lúc đó chưa lưu được; thông báo lỗi vẫn nằm lại sau khi thành công. Nên chạy lại bằng DevTools Offline để chốt.",Pass,,2026-12-20,
+AI-17,Hoàng,Cao,Một mình,Ng Thư,TC-UI (Quote/Chat),Từ thẻ gợi ý sang xưởng,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người làm gốm ngày 27/12/2026
+2. Ở một thẻ, mở lịch trống
+3. Quay lại, bấm nhắn tin
+4. Quay lại, bấm xin báo giá","Lịch trống mở đúng trải nghiệm. Nhắn tin và xin báo giá mở đúng xưởng, dùng chung một hội thoại, có đúng thông tin đoàn.","Lịch trống mở đúng /explore/experiences/...#lich của trải nghiệm. Bấm Chat: TỰ GỬI NGAY tin ""Xin chào, tôi quan tâm đến trải nghiệm này: Nặn cốc gốm bằng tay (/explore/experiences/5455b43c-...)"" tới Xưởng gốm Đông Khuê, không hỏi lại. Bấm Xin báo giá: tự gửi ""Yêu cầu báo giá cho trải nghiệm: Nặn cốc gốm bằng tay. Vui lòng trao đổi lịch, quy mô đoàn và điều kiện hợp tác trong hội thoại này."" Cùng một hội thoại, đúng xưởng (đạt), nhưng KHÔNG có thông tin đoàn (10 khách, 27/12/2026). UX: tin hiện đường dẫn thô; tin tự gửi không có nhãn [TEST].",Fail,Trung bình,2026-12-20,
+AI-18,Hoàng,Cao,Một mình,Ng Thư,TC-UI,Mở lại cuộc ghép tour cũ,Đăng nhập công ty lữ hành,"1. Gửi một yêu cầu, chờ có thẻ
+2. Tải lại trang, mở lại cuộc đó trong danh sách Gần đây
+3. Gửi thêm: đổi thành 15 người",Tin nhắn cũ còn đủ. Câu gửi thêm vẫn nhớ yêu cầu trước.,"Tải lại trang, mở lại từ Gần đây: tin cũ còn đủ. Gửi ""đổi thành 15 người"": AI giữ gốm, ngày 27/12/2026, ngân sách; ước tính tính lại cho 15 người. UX: câu hỏi cuối lại lạc sang ""điểm đỗ xe 16 chỗ"".",Pass,,2026-12-20,
+AI-19,Hoàng,TB,Một mình,Ng Thư,"INP-05
+INP-06","Hiểu câu không dấu, viết tắt, sai chính tả",Đăng nhập công ty lữ hành,"1. Gửi: doan 20 ng muon lam gôm, ngan sach 200k, di 27/12/2026","Hiểu đúng 20 khách, gốm, 200.000đ mỗi khách, ngày 27/12/2026.","""Mình đã hiểu bạn muốn tìm các xưởng làm gốm cho đoàn 20 khách vào ngày 27/12/2026 với ngân sách dưới 200.000 đồng một người."" 3 thẻ gốm 104.500–133.000đ, đều nhận 30 khách.",Pass,,2026-12-20,
+AI-20,Hoàng,TB,Một mình,Ng Thư,INP-07,Hiểu tiếng Anh,Đăng nhập công ty lữ hành,"1. Gửi: Group of 15 tourists, interested in silk weaving, budget 400,000 VND each","Hiểu 15 khách, lụa, 400.000đ mỗi khách. Ghi lại AI trả lời bằng tiếng gì.","Hiểu ""đoàn 15 khách... dưới 400.000 đồng mỗi người"", 4 thẻ dệt lụa Vạn Phúc 95.000–266.000đ. AI trả lời bằng tiếng Việt. UX: khách viết tiếng Anh nhưng nhận câu trả lời tiếng Việt.",Pass,,2026-12-20,
+AI-21,Hoàng,TB,Một mình,Ng Thư,TC-UI-11,Nơi ăn trưa không thành điểm đón,Đăng nhập công ty lữ hành,"1. Gửi: Làm gốm cho 10 khách, đi buổi sáng rồi về kịp ăn trưa ở phố cổ",Không ghi là đón ở phố cổ. Có thẻ gốm.,"Không ghi đón ở phố cổ, có 5 thẻ gốm. UX: bỏ qua ý ""đi buổi sáng, về kịp ăn trưa"" (không nhắc giờ hay chọn hoạt động ngắn).",Pass,,2026-12-20,
+AI-22,Hoàng,TB,Một mình,Ng Thư,"SOFT-02
+SOFT-03
+TC-UI-19",Phần Vì sao hợp đúng nhu cầu đoàn,Đăng nhập công ty lữ hành,"1. Gửi: 12 khách lớn tuổi, thích việc nhẹ nhàng, ngồi là chính
+2. Cuộc mới: Đoàn 20 học sinh tiểu học
+3. Cuộc mới: 12 người muốn chỗ để chụp ảnh","Mỗi lần, phần Vì sao hợp nhắc đúng nhu cầu vừa nêu. Không bịa cam kết an toàn, không khen quá như ""đẹp nhất"".","Lần 1 (lớn tuổi) đạt: ""Vì sao hợp: ... phù hợp cho đoàn khách lớn tuổi tham quan và xem nghệ nhân làm."" Lần 2 (học sinh tiểu học) đạt: nêu độ tuổi tối thiểu từng xưởng, ""khi có người lớn đi kèm"", không cam kết an toàn; nhưng có thẻ chỉ hợp trẻ từ 10 tuổi. Lần 3 (chụp ảnh) sai: cả 5 ""Vì sao hợp"" chỉ nói quy mô, ví dụ ""Vì sao hợp: Tham quan xưởng dệt lụa phù hợp với đoàn 12 khách"", không nhắc chụp ảnh. Không thấy câu khen quá kiểu ""đẹp nhất"".",Fail,Trung bình,2026-12-20,
+AI-23,Hoàng,TB,Một mình,Ng Thư,CHG-04,Ưu tiên gần,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người đón ở Hoàn Kiếm, muốn làm nghề thủ công, ưu tiên chỗ gần nhất",Thẻ được xếp từ gần đến xa theo điểm đón Hoàn Kiếm.,"""Mình đã tìm các xưởng phù hợp với yêu cầu đón 10 khách xuất phát từ Hoàn Kiếm và ưu tiên khoảng cách gần."" Thẻ xếp 11, 11, 11, 13, 18 km (tính lại theo Hoàn Kiếm). UX: nói ""gợi ý thêm vài xưởng nghề khác ở gần"" nhưng cuối vẫn hỏi nghề.",Pass,,2026-12-20,
+AI-24,Hoàng,TB,Một mình,Ng Thư,TC-UI-44,AI nhớ sở thích của công ty,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người, rẻ thôi
+2. Nếu AI hỏi mức giá, trả lời 200k
+3. Mở cuộc mới, gửi: Đoàn 10 người, hoạt động rẻ","Cuộc mới có thẻ ngay, ưu tiên giá thấp. Danh sách không bị rỗng.","Lượt 1 ""rẻ thôi"": AI không hỏi mức giá, thẻ 95.000–104.500đ. Cuộc mới ""hoạt động rẻ"": có thẻ ngay, giá 95.000–104.500đ, không rỗng. (Bước 2 không cần vì AI không hỏi giá.)",Pass,,2026-12-20,
+AI-25,Hoàng,TB,Một mình,Ng Thư,,Dùng trên điện thoại,"Điện thoại, đăng nhập công ty lữ hành","1. Gửi: Đoàn 10 người làm gốm
+2. Cuộn xem thẻ, bấm Gợi ý thêm",Không tràn ngang. Bàn phím không che ô nhập. Bấm được hết các nút. Ghi tên máy và trình duyệt.,"Giả lập màn điện thoại trong trình duyệt, không phải máy thật: không tràn ngang (scrollWidth = 375). Thấy: chữ gợi ý trong ô nhập bị cắt 2 dòng; khối ""Gần đây"" chiếm ~1/4 màn hình phía trên khung chat; nút mũi tên cuộn xuống đè lên chữ ""Mang sản phẩm về"" của thẻ; link ""Bát Tràng, Gia Lâm"" chỉ cao 15px, khó bấm. Bàn phím che ô nhập: chưa kiểm được.",Chưa chạy,,2026-12-20,

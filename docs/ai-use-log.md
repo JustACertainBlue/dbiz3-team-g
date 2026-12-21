@@ -168,8 +168,7 @@ by the person who actually checked the change; an agent never fills it in for a 
 These rows were missing. An agent rebuilt them on 2026-12-19 from GitHub pull requests, commit co-author lines and the build log.
 The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20.
 "AI tool" is what the commits state. Where they state nothing, the PR author must write the tool used, or "none".
-"Checked by" is empty on purpose: only the person who checked the change fills it in. Exception: on 2026-12-22 an agent entered the 12 checks of nguyenthu-0505 at their request:
-nine from their comments on the pull requests, three (#343, #350, #355) from their own statement. PR #398 also has the four detailed rows of 17 and 18 December above.
+"Checked by" is empty on purpose: only the person who checked the change fills it in. Exception: on 2026-12-22 an agent entered the 12 checks of nguyenthu-0505 at their request: nine from their comments on the pull requests, three (#343, #350, #355) from their own statement. PR #398 also has the four detailed rows of 17 and 18 December above.
 
 | Date merged | PR / branch | Part | AI tool | What changed (PR title) | Author | Checked by | How it was checked |
 |---|---|---|---|---|---|---|---|

@@ -1,24 +1,21 @@
-// ADM079 Tổng quan quản trị, mockup v3 screen 38 (png/38). Server component: the signed-in admin decides the scope
+// ADM079 Tổng quan quản trị: spec-ADM FR-003, FR-009, FR-010 in the style of mockup v3 (screen 38). Server component: the signed-in admin decides the scope
 // (HDT whole city, UBND one village); the page never accepts a village from the URL.
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { currentServerSession } from '@/lib/auth/server-session'
 import { adminGuestRedirect } from './admin-page-access'
-import { adminScope, loadOverview, loadReviewQueue, hanoiToday } from '@/lib/adm/v3-loaders'
+import { adminScope, loadDashboard, loadReviewQueue, hanoiToday } from '@/lib/adm/v3-loaders'
 import { MAX_RANGE_DAYS, rangeDays, resolveRange } from '@/lib/adm/overview-range'
-import { STATUS_ORDER, type OverviewStatus } from '@/lib/adm/v3-overview'
+import type { TrendDirection } from '@/lib/adm/types'
+import { parseDashboardView, viewQuery } from '@/lib/adm/admin-dashboard-view'
 import { Button, Container, StatusPill } from '@/app/components/ui'
 import DateRange from './_v3/DateRange'
+import DashboardTabs, { percent, viDate, vnd } from './_v3/DashboardTabs'
 import './_v3/admin-v3.css'
 
 export const dynamic = 'force-dynamic'
 
-const COLORS: Record<OverviewStatus, string> = { Completed: '#165235', Booked: '#86C49A', 'On hold': '#E0928A', Cancelled: '#C9C4B5' }
-const NAMES: Record<OverviewStatus, string> = { Completed: 'Hoàn thành tour', Booked: 'Đã thanh toán', 'On hold': 'Chờ thanh toán', Cancelled: 'Đã huỷ' }
-const vi = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`
-const vnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`
-
-export default async function AdminOverviewPage({ searchParams }: { searchParams: { from?: string; to?: string } }) {
+export default async function AdminOverviewPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
   const session = await currentServerSession()
   const guest = adminGuestRedirect(session)
   if (guest) redirect(guest)
@@ -27,50 +24,27 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
 
   const today = hanoiToday()
   const { from, to } = resolveRange(today, searchParams.from, searchParams.to)
-  const [o, queue] = await Promise.all([loadOverview(session, from, to), loadReviewQueue(session)])
+  const view = parseDashboardView(searchParams)
+  const [o, queue] = await Promise.all([loadDashboard(session, from, to, view), loadReviewQueue(session)])
   const pending = queue.rows.filter(r => !r.processed).slice(0, 3)
   const reviewHref = scope.adminType === 'UBND' ? '/admin/providers' : '/admin/agencies'
-  const peak = Math.max(1, ...o.monthly.map(m => m.total))
-  const fn = [['Cuộc trò chuyện mới', o.funnel.chats, '#165235'], ['Có đặt chỗ', o.funnel.withBooking, '#3A6B52'], ['Đã thanh toán', o.funnel.paid, '#5A8570'], ['Hoàn thành tour', o.funnel.completed, '#7B9A8B']] as const
-  const fnMax = Math.max(1, o.funnel.chats)
 
   return <Container as="main" className="av3">
     <div className="av3-head"><h1>Tổng quan</h1><Button href="/admin/users" variant="secondary" size="sm">Quản lý tài khoản</Button></div>
 
-    <div className="av3-kpis">
-      <section className="adm-card av3-kpi" aria-label="Công ty lữ hành"><span className="av3-kpi__name">Công ty lữ hành</span><span className="av3-kpi__value">{o.cards.agencies.total}</span><span className="av3-kpi__sub">{o.cards.agencies.pending} hồ sơ đang chờ duyệt</span></section>
-      <section className="adm-card av3-kpi" aria-label="Xưởng nghề"><span className="av3-kpi__name">Xưởng nghề</span><span className="av3-kpi__value">{o.cards.providers.total}</span><span className="av3-kpi__sub">{o.cards.providers.active} đang hoạt động · {o.cards.providers.pending} chờ UBND xã duyệt</span></section>
-      <section className="adm-card av3-kpi" aria-label={`Đặt chỗ tháng ${o.cards.monthNumber}`}><span className="av3-kpi__name">Đặt chỗ tháng {o.cards.monthNumber}</span><span className="av3-kpi__value">{o.cards.bookingsThisMonth}</span><span className="av3-kpi__sub">trong phạm vi bạn quản lý</span></section>
+    <div className="av3-head adm-period">
+      <p className="adm-lead">Từ {viDate(from)} đến {viDate(to)} · {rangeDays(from, to)} ngày (tối đa {MAX_RANGE_DAYS} ngày)</p>
+      <DateRange from={from} to={to} keep={viewQuery({ ...view, page: 1 })} />
     </div>
 
-    <div className="av3-head av3-sect">
-      <div><h2>Hợp tác Xưởng nghề &amp; Công ty lữ hành</h2><p className="adm-lead" style={{ marginTop: 4 }}>Từ {vi(from)} đến {vi(to)} · {rangeDays(from, to)} ngày (tối đa {MAX_RANGE_DAYS} ngày)</p></div>
-      <DateRange from={from} to={to} />
+    <div className="av3-kpis adm-kpis4">
+      <Kpi name="Công ty lữ hành" card={o.cards.agencies} sub={`${o.cards.agencies.pending} hồ sơ đang chờ duyệt`} />
+      <Kpi name="Xưởng nghề" card={o.cards.providers} sub={`${o.cards.providers.active} đang hoạt động · ${o.cards.providers.pending} chờ duyệt`} />
+      <Kpi name="Đặt chỗ" card={o.cards.bookings} sub="tạo trong khoảng đã chọn" />
+      <Kpi name="Đang hợp tác" card={o.cards.collaborations} sub="cặp công ty – xưởng" />
     </div>
 
     <div className="av3-row2 av3-row2--main">
-      <section className="adm-card av3-chart" aria-labelledby="av3-chart"><h3 id="av3-chart">Đặt chỗ theo tháng</h3>
-        <div className="av3-legend">{STATUS_ORDER.map(s => <span key={s}><i className="av3-sw" style={{ background: COLORS[s] }} />{NAMES[s]}</span>)}</div>
-        {o.monthly.every(m => m.total === 0) ? <p className="av3-empty">Chưa có đặt chỗ trong khoảng thời gian này.</p> : <>
-          <div className="adm-cols" role="img" aria-label={`Đặt chỗ theo tháng: ${o.monthly.map(m => `${m.label} ${m.total}`).join(', ')}`}>{o.monthly.map(m => <div className="av3-col" key={m.key}>
-            <span className="av3-col__tot">{m.total}</span>
-            <div className="av3-stack-bar" style={{ height: `${(m.total / peak) * 78}%` }}>{STATUS_ORDER.filter(s => m.counts[s] > 0).map(s => <i key={s} style={{ background: COLORS[s], height: `${(m.counts[s] / Math.max(1, m.total)) * 100}%`, flex: m.counts[s] }} />)}</div>
-          </div>)}</div>
-          <div className="av3-xl" aria-hidden="true">{o.monthly.map(m => <span key={m.key}>{m.label}</span>)}</div></>}
-      </section>
-      <section className="adm-card" aria-labelledby="av3-funnel"><h3 id="av3-funnel">Từ trò chuyện đến hoàn thành tour</h3>
-        <p className="av3-cap" style={{ marginTop: 8 }}>Tính theo cuộc trò chuyện mới giữa công ty lữ hành và xưởng.</p>
-        <div className="av3-fns">{fn.map(([label, n, color]) => <div className="av3-fn" key={label}><span>{label}</span><span className="av3-fn__track"><i className="av3-fn__fill" style={{ width: `${(n / fnMax) * 100}%`, background: color }} /></span><b>{n}</b></div>)}</div>
-        <p className="adm-lead">{o.funnel.chats === 0 ? 'Chưa có cuộc trò chuyện mới trong khoảng này.' : `Cứ 100 cuộc trò chuyện thì khoảng ${o.funnel.bookingsPer100Chats} cuộc thành đặt chỗ.`}</p>
-      </section>
-    </div>
-
-    <div className="av3-row2">
-      <Rank title="5 Xưởng nghề nhận nhiều đặt chỗ nhất" rows={o.topProviders} />
-      <Rank title="5 Công ty lữ hành đặt nhiều nhất" rows={o.topAgencies} />
-    </div>
-
-    <div className="av3-row2 av3-row2--main av3-sect">
       <section className="adm-card" aria-labelledby="av3-need">
       <div className="av3-head av3-cardhead"><h3 id="av3-need">Hồ sơ cần bạn xem</h3><Link href={reviewHref} className="av3-ul">Tất cả ›</Link></div>
       {pending.length === 0 ? <p className="av3-empty">Không có hồ sơ nào đang chờ.</p> : pending.map(r => <div className="av3-need" key={r.key}>
@@ -85,13 +59,16 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
         <div className="av3-total"><b className="av3-total__label">Tổng giao dịch T{o.transactions.month}/{o.transactions.year}</b><span className="av3-total__value">{vnd(o.transactions.total)}</span></div>
       </section>
     </div>
+
+    <div className="av3-sect"><h2>Hợp tác Xưởng nghề &amp; Công ty lữ hành</h2></div>
+    <DashboardTabs data={o} view={view} range={{ from, to }} />
   </Container>
 }
 
-function Rank({ title, rows }: { title: string; rows: Array<{ id: string; name: string; bookings: number; guests: number }> }) {
-  const max = Math.max(1, ...rows.map(r => r.bookings))
-  return <section className="adm-card" aria-label={title}><h3>{title}</h3><p className="av3-cap" style={{ marginTop: 4 }}>Không tính đặt chỗ đã huỷ</p>
-    <div style={{ marginTop: 12 }}>{rows.length === 0 ? <p className="av3-empty">Chưa có đặt chỗ.</p> : rows.map(r => <div className="av3-rank" key={r.id}>
-      <span className="av3-rank__name" title={r.name}>{r.name}</span><span className="av3-rank__track"><i className="av3-rank__fill" style={{ width: `${(r.bookings / max) * 100}%` }} /></span>
-      <span className="av3-rank__v"><b>{r.bookings}</b> · {r.guests} khách</span></div>)}</div></section>
+/** FR-003: headline value, supporting line, and the change against the period before when there is one (BR-011). */
+function Kpi({ name, card, sub }: { name: string; card: { value: number; trendPct: number | null; trendDirection: TrendDirection }; sub: string }) {
+  const change = card.trendPct === null ? 'Chưa có kỳ trước để so sánh'
+    : card.trendDirection === 'Flat' ? 'Không đổi so với kỳ trước'
+    : `${card.trendDirection === 'Up' ? '↑ Tăng' : '↓ Giảm'} ${percent(Math.abs(card.trendPct))} so với kỳ trước`
+  return <section className="adm-card av3-kpi" aria-label={name}><span className="av3-kpi__name">{name}</span><span className="av3-kpi__value">{card.value}</span><span className="av3-kpi__sub">{sub}</span><span className="av3-cap adm-kpi__change">{change}</span></section>
 }

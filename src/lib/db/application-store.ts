@@ -1,5 +1,6 @@
 import { checkRecentQuery,type RecentChatMessagesQuery } from './recent-messages'
 import { adminOverviewIn,firstAgencyMessagesIn,type AdminOverviewQuery,type AdminOverviewTotals } from './admin-overview'
+import { adminBookingPageIn,adminDashboardTotalsIn,adminTopPairsIn,type AdminBookingPageQuery,type AdminDashboardQuery,type AdminDashboardTotals,type AdminPairQuery,type AdminPairRow } from './admin-dashboard'
 import { AsyncPostgresStore } from './async-store'
 import { getDbClient } from './client'
 import { demoRepository as fixtureRepository } from '../demo/json-repository'
@@ -32,6 +33,10 @@ export interface ApplicationStore {
   recentChatMessages?(query:RecentChatMessagesQuery):Promise<DemoRow[]>
   /** Egress round 6: totals of the admin overview (aggregates over bookings, chats and status history; admin-overview.ts). */
   adminOverview?(query:AdminOverviewQuery):Promise<AdminOverviewTotals>
+  /** Admin dashboard (spec-ADM FR-003/009/010; admin-dashboard.ts): period totals, the top 10 pairs, one page of the booking table; all in SQL. */
+  adminDashboardTotals?(query:AdminDashboardQuery):Promise<AdminDashboardTotals>
+  adminTopPairs?(query:AdminPairQuery):Promise<AdminPairRow[]>
+  adminBookingPage?(query:AdminBookingPageQuery):Promise<DemoRow[]>
   /** Egress round 6: first Agency message of each AI matching session (matching_session_id, sent_at, text). */
   firstAgencyMessages?(sessionIds:readonly string[]):Promise<DemoRow[]>
   /** On hold bookings whose hold_expires_at is at or before `at`; the filter runs in SQL. */
@@ -151,6 +156,9 @@ export const fixtures:KeyedStore={
   exploreQuality:async()=>exploreQualityIn(async table=>fixtureRepository().all(table)),
   recentChatMessages:async query=>recentChatMessagesIn(async table=>fixtureRepository().all(table),query),
   adminOverview:async query=>adminOverviewIn(async table=>fixtureRepository().all(table),query),
+  adminDashboardTotals:async query=>adminDashboardTotalsIn(async table=>fixtureRepository().all(table),query),
+  adminTopPairs:async query=>adminTopPairsIn(async table=>fixtureRepository().all(table),query),
+  adminBookingPage:async query=>adminBookingPageIn(async table=>fixtureRepository().all(table),query),
   firstAgencyMessages:async ids=>firstAgencyMessagesIn(async table=>fixtureRepository().all(table),ids),
   dueHolds:async(at,providerId)=>(await fixtureRepository().all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId)),
   holdsEndingBetween:async(from,to)=>endingBetween(await fixtureRepository().all('bookings'),from,to),

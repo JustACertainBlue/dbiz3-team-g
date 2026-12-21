@@ -7,7 +7,8 @@ import { isLegacyLockKey,orderLockKeys } from './lock-keys'
 import { EMPTY,assertScope,lockOrderOf,scopeColumn,scopeList,type RowScope,type TableScope,type TxScope } from './scope'
 import { logger } from '../log'
 import { checkRecentQuery,type RecentChatMessagesQuery } from './recent-messages'
-import { checkOverviewQuery,overviewBounds,type AdminOverviewQuery,type AdminOverviewTotals } from './admin-overview'
+import { hanoiStart,checkOverviewQuery,overviewBounds,type AdminOverviewQuery,type AdminOverviewTotals } from './admin-overview'
+import { ADMIN_BOOKING_COLUMNS,checkBookingPage,checkPeriod,COLLABORATION_STATUSES,hanoiEnd,STATUS_LIFECYCLE,TOP_PAIRS,type AdminBookingPageQuery,type AdminDashboardQuery,type AdminDashboardTotals,type AdminPairQuery,type AdminPairRow,type AdminPeriodQuery } from './admin-dashboard'
 import { recordDbRead,type DbReadOp } from '../observability/metrics'
 import { containsPattern,PROVIDER_LIST_COLUMNS,type ProviderBookingFilter,type ProviderBookingPageQuery } from './booking-list-query'
 
@@ -272,6 +273,49 @@ export class AsyncPostgresStore {
       bookingsThisMonth:number(m.this_month),
       scopeAgencyIds:scoped?scopeAgencies.map(row=>String(row.agency_id)):null,
     }
+  }
+  /** Bookings (alias b) created in the period, inside the scope: $1 start, $2 end (exclusive), $3 the workshops when scoped. */
+  private adminPeriod(query:AdminPeriodQuery):{sql:string;values:unknown[]} {
+    checkPeriod(query)
+    const scoped=query.providerIds!==null
+    return {sql:`b.created_at >= $1::timestamptz AND b.created_at < $2::timestamptz${scoped?' AND b.provider_id = ANY($3::uuid[])':''}`,values:[hanoiStart(query.from),hanoiEnd(query.to),...(scoped?[[...query.providerIds!]]:[])]}
+  }
+  /** Admin dashboard totals (admin-dashboard.ts): at most 31 days x 4 statuses, three counts and the companies of a village leave the database. */
+  async adminDashboardTotals(query:AdminDashboardQuery):Promise<AdminDashboardTotals> {
+    const period=this.adminPeriod(query),before=this.adminPeriod({...query,from:query.prevFrom,to:query.prevTo})
+    const [bookings,history,chats,quotes,experiences]=(await Promise.all(['bookings','booking_status_history','chat_sessions','quote_requests','experiences'].map(name=>this.table(name)))).map(qualified)
+    const ids=query.providerIds===null?null:[...query.providerIds]
+    // Status at the end of a period = the latest change before it (BR-017); $1 end, $2 the workshops when scoped.
+    const active=(to:string)=>this.read('aggregate','bookings',`WITH latest AS (SELECT DISTINCT ON (h.booking_id) h.booking_id,h.to_status FROM ${history} h WHERE h.changed_at < $1::timestamptz ORDER BY h.booking_id,h.changed_at DESC,h.history_id DESC)
+      SELECT count(DISTINCT (b.agency_id,b.provider_id))::int AS n FROM ${bookings} b JOIN latest l ON l.booking_id=b.booking_id AND l.to_status IN ('On hold','Booked')
+      WHERE b.created_at < $1::timestamptz${ids?' AND b.provider_id = ANY($2::uuid[])':''}`,[hanoiEnd(to),...(ids?[ids]:[])])
+    const [daily,previous,now,then,agencies]=await Promise.all([
+      this.read('aggregate','bookings',`SELECT to_char(b.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS day,b.status,count(*)::int AS n FROM ${bookings} b WHERE ${period.sql} GROUP BY 1,2`,period.values),
+      this.read('aggregate','bookings',`SELECT count(*)::int AS n FROM ${bookings} b WHERE ${before.sql}`,before.values),
+      active(query.to),active(query.prevTo),
+      ids?this.read('aggregate','bookings',`SELECT b.agency_id FROM ${bookings} b WHERE b.provider_id = ANY($1::uuid[]) UNION SELECT c.agency_id FROM ${chats} c WHERE c.provider_id = ANY($1::uuid[])
+        UNION SELECT q.agency_id FROM ${quotes} q JOIN ${experiences} e ON e.experience_id=q.experience_id WHERE e.provider_id = ANY($1::uuid[])`,[ids]):Promise.resolve([] as DemoRow[]),
+    ])
+    const count=(rows:DemoRow[])=>Number((rows[0] as DemoRow|undefined)?.n??0)
+    return {daily:daily.map(row=>({day:String(row.day),status:String(row.status),count:Number(row.n)})),previousBookings:count(previous),activePairs:count(now),previousActivePairs:count(then),scopeAgencyIds:ids?agencies.map(row=>String(row.agency_id)):null}
+  }
+  /** FR-010: the ten pairs with most Booked/Completed Bookings, or the latest tour date first. */
+  async adminTopPairs(query:AdminPairQuery):Promise<AdminPairRow[]> {
+    const {sql,values}=this.adminPeriod(query),table=await this.table('bookings')
+    values.push([...COLLABORATION_STATUSES])
+    const rows=await this.read('aggregate','bookings',`SELECT b.agency_id,b.provider_id,count(*)::int AS bookings,max(b.start_at) AS last_at FROM ${qualified(table)} b WHERE ${sql} AND b.status::text = ANY($${values.length}::text[])
+      GROUP BY b.agency_id,b.provider_id ORDER BY ${query.sort==='Recency'?'last_at DESC,bookings DESC':'bookings DESC,last_at DESC'},b.agency_id,b.provider_id LIMIT ${TOP_PAIRS}`,values)
+    return rows.map(row=>({agency_id:String(row.agency_id),provider_id:String(row.provider_id),bookings:Number(row.bookings),last_at:String(row.last_at)}))
+  }
+  /** FR-009 (3): one page of the booking table; names are resolved by the caller, which also gives the name order as ranked ids. */
+  async adminBookingPage(query:AdminBookingPageQuery):Promise<DemoRow[]> {
+    checkBookingPage(query)
+    const {sql,values}=this.adminPeriod(query),table=await this.table('bookings')
+    let order=`b.${quote(query.by)}`
+    if(query.by==='status'){values.push([...STATUS_LIFECYCLE]);order=`coalesce(array_position($${values.length}::text[],b.status::text),0)`}
+    else if(query.by.endsWith('_id')){values.push([...query.ranked!]);order=`coalesce(array_position($${values.length}::uuid[],${order}),0)`}
+    values.push(query.limit,query.offset)
+    return this.read('list','bookings',`SELECT ${ADMIN_BOOKING_COLUMNS.map(column=>`b.${quote(column)}`).join(',')} FROM ${qualified(table)} b WHERE ${sql} ORDER BY ${order} ${query.dir==='asc'?'ASC':'DESC'},b.booking_id LIMIT $${values.length-1} OFFSET $${values.length}`,values)
   }
   /** Egress round 6 (screen 22 history): the first Agency message of each of these sessions, three columns. */
   async firstAgencyMessages(sessionIds:readonly string[]):Promise<DemoRow[]> {

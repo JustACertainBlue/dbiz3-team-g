@@ -7,6 +7,7 @@ import { adminGuestRedirect } from './admin-page-access'
 import { adminScope, loadOverview, loadReviewQueue, hanoiToday } from '@/lib/adm/v3-loaders'
 import { MAX_RANGE_DAYS, rangeDays, resolveRange } from '@/lib/adm/overview-range'
 import { STATUS_ORDER, type OverviewStatus } from '@/lib/adm/v3-overview'
+import { needsYou } from '@/lib/adm/v3-review-queue'
 import { Button, Container, StatusPill } from '@/app/components/ui'
 import DateRange from './_v3/DateRange'
 import './_v3/admin-v3.css'
@@ -28,7 +29,7 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
   const today = hanoiToday()
   const { from, to } = resolveRange(today, searchParams.from, searchParams.to)
   const [o, queue] = await Promise.all([loadOverview(session, from, to), loadReviewQueue(session)])
-  const pending = queue.rows.filter(r => !r.processed).slice(0, 3)
+  const { rows: pending, total: pendingTotal } = needsYou(queue.rows)
   const reviewHref = scope.adminType === 'UBND' ? '/admin/providers' : '/admin/agencies'
   const peak = Math.max(1, ...o.monthly.map(m => m.total))
   const fn = [['Cuộc trò chuyện mới', o.funnel.chats, '#165235'], ['Có đặt chỗ', o.funnel.withBooking, '#3A6B52'], ['Đã thanh toán', o.funnel.paid, '#5A8570'], ['Hoàn thành tour', o.funnel.completed, '#7B9A8B']] as const
@@ -72,7 +73,7 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
 
     <div className="av3-row2 av3-row2--main av3-sect">
       <section className="adm-card" aria-labelledby="av3-need">
-      <div className="av3-head av3-cardhead"><h3 id="av3-need">Hồ sơ cần bạn xem</h3><Link href={reviewHref} className="av3-ul">Tất cả ›</Link></div>
+      <div className="av3-head av3-cardhead"><h3 id="av3-need">Hồ sơ cần bạn xem</h3><Link href={reviewHref} className="av3-ul">Tất cả{pendingTotal > pending.length ? ` (${pendingTotal})` : ''} ›</Link></div>
       {pending.length === 0 ? <p className="av3-empty">Không có hồ sơ nào đang chờ.</p> : pending.map(r => <div className="av3-need" key={r.key}>
         <div className="av3-need__main"><b>{r.name}</b><span className="av3-cap">{r.subtitle}{r.note ? ` · ${r.note}` : ''}</span></div>
         <StatusPill tone="warn">{r.kindLabel}</StatusPill>

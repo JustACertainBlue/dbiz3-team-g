@@ -170,6 +170,15 @@ export async function getProviderProfile(
   const ownExperienceRows = (await demoRepository().where('experiences', { provider_id: providerId })).filter(row => !row.archived_at)
     .sort((a, b) => a.name.localeCompare(b.name, 'vi') || a.experience_id.localeCompare(b.experience_id))
 
+  // PQ-08 (test chéo 20/12): the UBND comment of the version under review, for the owner (shown on the edit page), UBND and HDT,
+  // while that version needs changes. A new save opens a new review round, so the comment goes away with the status.
+  const shownStatus = reviewStatus(provider, version)
+  const revisionComment = (isOwner || isUBND || isHDT) && shownStatus === 'Revision Required'
+    ? (await demoRepository().where('provider_verification_reviews', { provider_id: providerId }))
+      .filter(row => String(row.version_no) === String(targetVersionNo) && row.decision === 'Request Revision' && row.revision_comments)
+      .sort((a, b) => String(b.reviewed_at).localeCompare(String(a.reviewed_at)))[0]?.revision_comments
+    : undefined
+
   const fullProfile: ProviderProfileInput = {
     provider_id: provider.provider_id,
     provider_name: version?.business_name || 'Local Provider',
@@ -185,7 +194,8 @@ export async function getProviderProfile(
     business_registration_number: version?.business_registration_number || '',
     // #32: the owner, UBND and HDT see the status of the revision under review; others see the
     // status of the published profile.
-    verification_status: (isOwner || isUBND || isHDT) ? reviewStatus(provider, version) : provider.verification_status,
+    verification_status: (isOwner || isUBND || isHDT) ? shownStatus : provider.verification_status,
+    ...(revisionComment ? { revision_comments: String(revisionComment) } : {}),
     public_images: (await Promise.all((await demoRepository().all('provider_version_media')).filter(row=>row.provider_id===providerId && row.version_no===String(targetVersionNo)).map(async row=>{const file=(await demoRepository().find('stored_files',item=>item.file_id===row.file_id));return file?[mediaUrl(file.storage_key,file.file_size_bytes)]:[]}))).flat(),
     profile_images: (await demoRepository().all('provider_version_media')).filter(row=>row.provider_id===providerId && row.version_no===String(targetVersionNo)).map(row=>({file_id:row.file_id,category:row.category})),
     business_registration_certificate: (await (async ()=>{const doc=(await demoRepository().find('provider_version_documents',row=>row.provider_id===providerId && row.version_no===String(targetVersionNo) && row.document_type==='Business Registration Certificate'));const file=doc && (await demoRepository().find('stored_files',row=>row.file_id===doc.file_id));return file?{file_id:file.file_id,file_name:file.file_name,url:mediaUrl(file.storage_key),available:file.storage_key===`prf-media/${file.file_id}` && (await objectExists(file.storage_key))}:null})()),

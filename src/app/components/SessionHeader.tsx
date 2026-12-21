@@ -3,11 +3,13 @@
 // Loads the session, the account summary and the unread chat count, then renders the shared v3 header
 // (components/header/AppHeader.tsx). AUT009 Login and REG115 OTP keep their own full-screen layout (png/15).
 import { usePathname } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
+import { usePolling } from '@/lib/client/use-polling'
 import type { SessionContext } from '@/lib/auth/session'
 import AppHeader, { type HeaderAccount } from './header/AppHeader'
 import { forgetLoggedOutHistory, leaveLoggedOutHistory } from './header/logout-history'
 import SimpleAuthBar, { usesSimpleAuthBar } from './header/SimpleAuthBar'
+import { unreadTotal } from './header/unread'
 
 export default function SessionHeader() {
   const [session, setSession] = useState<SessionContext | null>(null)
@@ -31,18 +33,24 @@ export default function SessionHeader() {
     return () => { alive = false }
   }, [pathname])
 
+  const chatRole = session?.authenticated && (session.role === 'Tour_Agency' || session.role === 'Local_Provider')
+  // Egress round 5: the summary (status, unread per Chat) instead of the whole list with previews and names.
+  const readUnread = useCallback(async () => {
+    const response = await fetch('/api/iac/chats?view=summary', { cache: 'no-store' })
+    const body = response.ok ? await response.json() : null
+    if (body?.data?.chat_summary) setUnread(unreadTotal(body.data.chat_summary))
+  }, [])
+
   useEffect(() => {
     if (!session?.authenticated) { setAccount({}); setUnread(0); return }
     let alive = true
     fetch('/api/auth/account', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(p => { if (alive && p?.data) setAccount(p.data) }).catch(() => {})
-    if (session.role === 'Tour_Agency' || session.role === 'Local_Provider') {
-      // Egress round 5: the summary (status, unread per Chat) instead of the whole list with previews and names.
-      fetch('/api/iac/chats?view=summary', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
-        .then(p => { if (alive && p?.data?.chat_summary) setUnread((p.data.chat_summary as Array<{ unread_count?: number }>).reduce((sum, chat) => sum + Number(chat.unread_count || 0), 0)) })
-        .catch(() => {})
-    }
+    if (chatRole) readUnread().catch(() => {})
     return () => { alive = false }
-  }, [session, pathname])
+  }, [session, pathname, chatRole, readUnread])
+  // PQ-12 / PQ-04 (test chéo 20/12): the badge was read only when the page changed, so a new message or the card of a new booking
+  // showed only after a click. It is read again with the shared poller: every 15 s while the tab is visible, none while hidden.
+  usePolling(readUnread, Boolean(chatRole))
 
   if (usesSimpleAuthBar(pathname) && !session?.authenticated) return <SimpleAuthBar />
   if (!session) return null

@@ -179,6 +179,10 @@ export async function getProviderProfile(
       .sort((a, b) => String(b.reviewed_at).localeCompare(String(a.reviewed_at)))[0]?.revision_comments
     : undefined
 
+  // Grafana 21/12: the files of this version by id, one keyed read; it was the whole stored_files table once per image.
+  const versionMedia = (await demoRepository().all('provider_version_media')).filter(row => row.provider_id === providerId && row.version_no === String(targetVersionNo))
+  const mediaFiles = new Map((versionMedia.length ? await demoRepository().where('stored_files', { file_id: [...new Set(versionMedia.map(row => row.file_id))] }) : []).map(file => [file.file_id, file]))
+
   const fullProfile: ProviderProfileInput = {
     provider_id: provider.provider_id,
     provider_name: version?.business_name || 'Local Provider',
@@ -196,9 +200,9 @@ export async function getProviderProfile(
     // status of the published profile.
     verification_status: (isOwner || isUBND || isHDT) ? shownStatus : provider.verification_status,
     ...(revisionComment ? { revision_comments: String(revisionComment) } : {}),
-    public_images: (await Promise.all((await demoRepository().all('provider_version_media')).filter(row=>row.provider_id===providerId && row.version_no===String(targetVersionNo)).map(async row=>{const file=(await demoRepository().find('stored_files',item=>item.file_id===row.file_id));return file?[mediaUrl(file.storage_key,file.file_size_bytes)]:[]}))).flat(),
-    profile_images: (await demoRepository().all('provider_version_media')).filter(row=>row.provider_id===providerId && row.version_no===String(targetVersionNo)).map(row=>({file_id:row.file_id,category:row.category})),
-    business_registration_certificate: (await (async ()=>{const doc=(await demoRepository().find('provider_version_documents',row=>row.provider_id===providerId && row.version_no===String(targetVersionNo) && row.document_type==='Business Registration Certificate'));const file=doc && (await demoRepository().find('stored_files',row=>row.file_id===doc.file_id));return file?{file_id:file.file_id,file_name:file.file_name,url:mediaUrl(file.storage_key),available:file.storage_key===`prf-media/${file.file_id}` && (await objectExists(file.storage_key))}:null})()),
+    public_images: versionMedia.flatMap(row=>{const file=mediaFiles.get(row.file_id);return file?[mediaUrl(file.storage_key,file.file_size_bytes)]:[]}),
+    profile_images: versionMedia.map(row=>({file_id:row.file_id,category:row.category})),
+    business_registration_certificate: (await (async ()=>{const doc=(await demoRepository().find('provider_version_documents',row=>row.provider_id===providerId && row.version_no===String(targetVersionNo) && row.document_type==='Business Registration Certificate'));const file=doc && (await demoRepository().where('stored_files',{file_id:doc.file_id}))[0];return file?{file_id:file.file_id,file_name:file.file_name,url:mediaUrl(file.storage_key),available:file.storage_key===`prf-media/${file.file_id}` && (await objectExists(file.storage_key))}:null})()),
     pricing,
     capacity,
     contact,

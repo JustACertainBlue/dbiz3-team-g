@@ -18,6 +18,14 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 196: 21/12 Claude Code + human — FR-007 and FR-008 follow the screen, AI-04 row (`docs/align-main-2026-12-20`)
+
+| Field | Content |
+|---|---|
+| Request | jade, 21/12, on spec-ADM #24: change the specification, do not build the tables. AI-04: the picture is not fixed |
+| Changed | spec-ADM FR-007, FR-008, Journey 7 and 8, #24 closed; ADM079; function list; matrix; README; ADM snapshot; test report row AI-04. New `docs/adr/0005-agency-provider-breakdown-api-only.md`. No code change: the API keeps the data |
+| Checks | Snapshot check of `specs/003-adm-core` and `specs/001-ait-core`; seed validation. No test run: documents only |
+
 ### Entry 195: 21/12 Claude Code + human — admin overview per spec-ADM (`feat/admin-dashboard-spec-adm`), cross-test totals (`docs/align-main-2026-12-20`), both from `origin/main` `f9392bdd`
 
 | Field | Content |
@@ -29,7 +37,7 @@ did and what the humans decided.
 | Tests | New view, page, loader and SQL tests; the first 16 failed before the code. SQL = rules on a local PostgreSQL 19 with about 2,000 bookings. `tsc` passes. Full suite, three parts at once: 6 failures, each in a different file. Three were timeouts under load and pass when run again. One test each in `egress-round4` and `egress-round5` runs over its 5 s limit on this laptop, on `main` as well; both pass with a limit of 30 s. `egress-round6` failed for a real reason: `loadOverview` also ran the new dashboard totals and read 64 aggregate rows from `bookings` (limit 40). Fixed by separating the two loaders; `egress-round6` and all admin tests then pass. The full suite was not run again after this fix |
 | Browser | Local database, HDT and UBND: tabs, sorting, pages, period, 31-day cut, 390 px. Not checked on the live site |
 | Conflict | `src/app/admin/page.tsx` conflicts with #420 (PQ-09, `needsYou`): two small places. Merge #420 first, then `main` into this branch and keep both |
-| Open | spec-ADM #24: status breakdown of agencies and workshops is still only in the API |
+| Open | spec-ADM #24: status breakdown of agencies and workshops is still only in the API. Decided in Entry 196 |
 
 ### Entry 194: 20/12 Claude Code + human — documents compared with `main` and corrected (`docs/align-main-2026-12-20`, from `origin/main` `f9392bdd`)
 

@@ -123,7 +123,6 @@ TypeScript, Next.js 14 (App Router), React 18, PostgreSQL and private file stora
 - **Chat files:** choosing another file replaces the one chosen before. Choose all files at once.
 - **AI Tour Matching** reads requests with rules first and uses a language model only to help. Unusual wording may be misunderstood.
 - **Explore:** there is no "nearby" search, because villages have no coordinates. The weekly automatic ranking update is written and tested but not scheduled.
-- **Admin overview** shows totals for agencies and workshops, not their full status breakdown; the open question is spec-ADM §10 #24.
 - **Hosting:** the free plan sleeps when idle, so the first page is slow. Only one server instance is supported.
 - **Email:** without a domain of our own, messages may arrive in Spam.
 - **Tests:** the tests that need a real database or storage are run by hand, not in CI.

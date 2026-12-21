@@ -28,12 +28,12 @@ The controls and decisions below define the current screen specification.
 | 2 | Period preset | Select | `period_preset` — F-ADMIN-04 | Yes | period_preset (Enum[Last 7 days, Last 30 days, Custom]; Required — default Last 30 days); a range over 31 days is not applied (spec-ADM FR-004) |
 | 3 | Start date | Input | `start_date` — F-ADMIN-04 | No | start_date (Date; Optional — Custom only) |
 | 4 | End date | Input | `end_date` — F-ADMIN-04 | No | end_date (Date; Optional — Custom only) |
-| 5 | Total Agencies | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 6 | Total Providers | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 5 | Total Agencies | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only; sub-label: Agencies waiting for approval | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 6 | Total Providers | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only; sub-label: active Providers and those waiting for approval | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 7 | Total Bookings | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 8 | Active Collaborations — distinct pairs | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 9 | Agency account status and activity | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 10 | Provider account/profile status and activity | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 9 | Agency account status and activity | Not on the screen | API only (`GET /api/adm/dashboard`); decision 2026-12-21, spec-ADM §10 #24 | No | – |
+| 10 | Provider account/profile status and activity | Not on the screen | API only (`GET /api/adm/dashboard`); decision 2026-12-21, spec-ADM §10 #24 | No | – |
 | 11 | Booking status breakdown | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 12 | Apply filters | Button / navigation | Refresh permitted metric cards, charts and lists | No | Enabled only when the linked permission/validation guard succeeds |
 | 13 | Manage accounts | Button / navigation | Separate operational account management | No | Enabled only when the linked permission/validation guard succeeds |
@@ -69,7 +69,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
 | SR-003 | HDT platform-wide; UBND fixed assigned village. The time filter refreshes the permitted metrics. | Function List and shared consistency contract |
 | SR-004 | Four cards: Total Agencies, Total Providers, Total Bookings, Active Collaborations. Active collaborations are distinct pairs with On hold/Booked; frequency top10 counts Booked/Completed only. | Function List and shared consistency contract |
-| SR-005 | Include booking status chart, trend chart, booking table and top10 partner pairs. Account status, profile verification and activity are separate metrics. Metric rows are read-only, no unsupported drill-down. | Function List and shared consistency contract |
+| SR-005 | Include booking status chart, trend chart, booking table and top10 partner pairs. The breakdown of account status, profile verification and activity is not on the screen (API only, spec-ADM §10 #24). Metric rows are read-only, no unsupported drill-down. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 
@@ -79,8 +79,8 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | ADM | FR-002 | F-ADMIN-02 | Load Dashboard Metrics |
 | ADM | FR-003 | F-ADMIN-03 | Display Metric Cards Summary |
 | ADM | FR-004 | F-ADMIN-04 | Filter by Time Period |
-| ADM | FR-007 | F-ADMIN-07 | View Agency Metrics |
-| ADM | FR-008 | F-ADMIN-08 | View Provider Metrics |
+| ADM | FR-007 | F-ADMIN-07 | Agency total and those waiting for approval (Total Agencies card) |
+| ADM | FR-008 | F-ADMIN-08 | Provider total, active and waiting for approval (Total Providers card) |
 | ADM | FR-009 | F-ADMIN-09 | View Booking Metrics |
 | ADM | FR-010 | F-ADMIN-10 | View Collaboration Metrics |
 

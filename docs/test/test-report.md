@@ -207,7 +207,7 @@ Causes and fixes: [fix record](../build/audit-test-cheo-2012.md).
 
 | Case | What went wrong | Result | Pull request | Automated test |
 |---|---|---|---|---|
-| AI-04 | Budget "150.000đ" was not read; one card showed an empty picture | Partly fixed: the budget is read. For the empty picture no fix is confirmed yet (the failing address is needed) | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
+| AI-04 | Budget "150.000đ" was not read; one card showed an empty picture | Partly fixed: "150.000đ" written without a space is read, and every card over the budget is labelled. The empty picture is not fixed. Not retested on the live site | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
 | AI-06 | A past date was accepted | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
 | AI-10 | An unknown village silently became Bát Tràng | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
 | AI-12 | "Gợi ý thêm" always answered that the AI was interrupted | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |

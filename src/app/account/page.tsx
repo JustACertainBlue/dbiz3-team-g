@@ -6,6 +6,8 @@
 // so then only the password panel is shown and the account is not requested.
 import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { readSessionContext } from '@/lib/auth/client-session'
+import { sharedGet } from '@/lib/client/shared-get'
 import AccountView, { type Account } from '../auth-v3/AccountView'
 import { choosePanel } from '../auth-v3/rules'
 
@@ -30,13 +32,13 @@ function AccountPanels() {
   }
   useEffect(() => {
     let alive = true
-    fetch('/api/auth/session', { cache: 'no-store' }).then(r => r.json()).then(async payload => {
-      const mustChange = Boolean(payload?.data?.session?.mustChangePassword)
+    readSessionContext().then(async session => {
+      const mustChange = Boolean(session?.mustChangePassword)
       if (!alive) return
       setForced(mustChange)
       if (mustChange) return
-      const response = await fetch('/api/auth/account'); const body = await response.json()
-      if (!response.ok) throw new Error(body.error)
+      const { ok, body } = await sharedGet('/api/auth/account')
+      if (!ok) throw new Error(body.error)
       if (alive) setAccount(body.data)
     }).catch(cause => { if (alive) { setForced(false); setError(cause instanceof Error ? cause.message : 'Vui lòng đăng nhập.') } })
     return () => { alive = false }

@@ -73,6 +73,8 @@ export default function EditProviderProfilePage({
   const [formData, setFormData] = useState<ProviderEditForm>(EMPTY_FORM)
   const [authorized, setAuthorized] = useState<boolean | null>(null)
   const [status, setStatus] = useState<string>('')
+  // PQ-08 (test chéo 20/12): the UBND comment of the revision that needs changes, shown where the workshop makes them.
+  const [revisionComment, setRevisionComment] = useState('')
   const [loading, setLoading] = useState(true)
   const hydrated = useHydrated()
   const [saving, setSaving] = useState(false)
@@ -129,6 +131,7 @@ export default function EditProviderProfilePage({
         setInitial(form)
         setFormData(form)
         setStatus(profile.verification_status || '')
+        setRevisionComment(typeof profile.revision_comments === 'string' ? profile.revision_comments : '')
       } catch {
         toast.error('Chưa tải được hồ sơ', { detail: 'Lỗi kết nối khi tải hồ sơ.' })
       } finally {
@@ -206,6 +209,7 @@ export default function EditProviderProfilePage({
       if (res.ok) {
         setInitial({ ...formData, founded_year: formData.founded_year.trim() }); setInitialCertificate(certificate?.file_id || ''); setInitialMedia(JSON.stringify(media)); setInitialVisibility(visibility)
         if (data.new_version_pending) {
+          setRevisionComment('') // the save sends the revision back to UBND
           toast.success('Đã lưu thay đổi', 'Thay đổi nằm trong bản chờ UBND duyệt; trang công khai vẫn hiện bản cũ.')
         } else {
           setStatus(data.verification_status)
@@ -260,6 +264,7 @@ export default function EditProviderProfilePage({
               {status ? <StatusBadge family="provider" status={status} /> : <span>Chưa có hồ sơ</span>}
             </div>
             <p className="xe-note">Đổi tên xưởng, nhóm nghề, tên nghề hoặc số đăng ký kinh doanh thì bản sửa chờ UBND duyệt.</p>
+            {revisionComment && <p className="xe-revision"><strong>UBND yêu cầu bổ sung:</strong> {revisionComment}</p>}
           </div>
 
           <section className="xe-card">

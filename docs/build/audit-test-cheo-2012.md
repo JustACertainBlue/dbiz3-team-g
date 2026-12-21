@@ -51,3 +51,16 @@ Sheets of Vũ Thư and KLinh. Every other Fail row is already on `main` (#416, #
 Not fixed: AI-04 blank card image. The matching route only lists experiences with an image, so a grey box is an image URL that failed to load on the deployed site; the failing URL is needed.
 Delay: the page still polls every 15 s (spec-IAC #158, 20 s limit; Supabase Realtime was ruled out on 09/11), so a request shows within about 15 s, not instantly.
 Tests: `tests/unit/test-cheo-2012-r3.test.ts` (4), failed on `main`. No existing test changed.
+
+## Round 4 (`fix/cross-test-2012-r4`, from `main` after #419)
+
+Sheet of Trúc Linh (tab TrLinh). The other tabs are unchanged since round 3.
+
+| Case | What the tester saw | Cause | Fix |
+|---|---|---|---|
+| PQ-12 / PQ-04 | the unread number on the Tin nhắn icon did not move until a click; a new booking (its card in the Chat) gave no sign there | `SessionHeader` read the Chat summary only when the page changed | the header reads the summary again with the shared poller (every 15 s while the tab is visible, none while hidden) |
+| PQ-08 | the workshop did not see the UBND comment; UBND did not see which fields the revision changed | the comment was shown only on the workshop overview (Tổng quan), not on Sửa hồ sơ where the fix is made; the UBND detail showed only the new values | the owner profile carries `revision_comments` while the version under review needs changes; Sửa hồ sơ shows "UBND yêu cầu bổ sung: …". The UBND detail marks each changed row (name, registration number, craft, artisans, address, contact, description) old struck through, new beside it, as the Department page does for a company |
+| PQ-09 | a company that changed its tax id was not in "Hồ sơ cần bạn xem" of the Department | the box showed the 3 OLDEST pending items, workshops the Department cannot decide included | `needsYou`: only items this admin can decide, newest first, with the count on "Tất cả (N)" |
+| PQ-28 (Blocked) | Explore did not change after viewing 3 experiences of one craft | not changed: the learning loop is in place (`updatePreferenceWeights`, `rankCatalog`, events from the detail page) and the home shows 4 cards; the sheet has no before/after order, which the case asks for | none; to retest with the order written down |
+
+Tests: `tests/unit/test-cheo-2012-r4.test.ts` (4), `tests/integration/test-cheo-2012-r4-flows.test.ts` (4); each failed on `main`. No existing test changed.

@@ -33,6 +33,8 @@ export interface AgencyProfileInput {
 
 export interface ProviderProfileInput {
   provider_id: string
+  /** PQ-08: UBND comment of the version under review while it needs changes (owner, UBND, HDT only). */
+  revision_comments?: string
   provider_name: string
   craft_type: string
   general_description: string

@@ -8,7 +8,8 @@ import { MAX_RANGE_DAYS, RANGE_LIMIT_MESSAGE, rangeDays } from '@/lib/adm/overvi
 
 const TYPING_PAUSE_MS = 500
 
-export default function DateRange({ from, to }: { from: string; to: string }) {
+/** `keep`: the open tab and its order ("&tab=..."), which a new period must not close. */
+export default function DateRange({ from, to, keep = '' }: { from: string; to: string; keep?: string }) {
   const router = useRouter(), path = usePathname()
   const [a, setA] = useState(from), [b, setB] = useState(to)
   const timer = useRef<ReturnType<typeof setTimeout>>()
@@ -22,7 +23,7 @@ export default function DateRange({ from, to }: { from: string; to: string }) {
     timer.current = setTimeout(() => {
       if (rangeDays(nextFrom, nextTo) > MAX_RANGE_DAYS) { setTooLong(true); return }
       setTooLong(false)
-      router.replace(`${path}?from=${nextFrom}&to=${nextTo}`)
+      router.replace(`${path}?from=${nextFrom}&to=${nextTo}${keep}`, { scroll: false })
     }, TYPING_PAUSE_MS)
   }
   return <div className="av3-range">

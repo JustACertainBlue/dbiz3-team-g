@@ -76,6 +76,13 @@ export function countingStore(): { store: ApplicationStore; meter: Meter } {
     charge('bookings', [...totals.monthly, ...totals.providerTotals, ...totals.agencyTotals, ...(totals.scopeAgencyIds ?? []).map((value: string) => ({ value })), {}, {}, {}] as unknown as DemoRow[], false)
     return totals
   }
+  // Admin dashboard (spec-ADM FR-003/009/010): aggregates, at most ten pairs, one page of bookings.
+  store.adminDashboardTotals = async (query: any) => {
+    const totals = await inner.adminDashboardTotals!(query)
+    charge('bookings', [...totals.daily, ...(totals.scopeAgencyIds ?? []).map((value: string) => ({ value })), {}, {}, {}] as unknown as DemoRow[], false)
+    return totals
+  }
+  for (const method of ['adminTopPairs', 'adminBookingPage'] as const) store[method] = async (query: any) => { const rows = await (inner[method] as any)(query); charge('bookings', rows, false); return rows }
   store.firstAgencyMessages = async (ids: any) => { const rows = await inner.firstAgencyMessages!(ids); charge('matching_messages', rows, false); return rows }
   // Egress round 7: one keyed SELECT … LIMIT 1, charged by the row that comes back (none for '' values: no query).
   store.findBy = async (name: string, where: RowScope, columns?: readonly string[]) => {

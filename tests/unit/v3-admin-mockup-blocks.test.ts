@@ -7,14 +7,16 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-type Fixture = Record<string, { file: string; phrases: string[] }>
+// spec change → expectation change (project owner, 2026-12-21: /admin follows spec-ADM FR-003/009/010, not the mockup): screen 38 has the period
+// first, then the cards, and three tabs instead of the two top-5 lists. notInMockup = phrases that come from the spec.
+type Fixture = Record<string, { file: string; phrases: string[]; notInMockup?: string[] }>
 const fixture: Fixture = JSON.parse(readFileSync('tests/fixtures/v3-admin-mockup-blocks.json', 'utf8'))
 
 const A = 'src/app/admin/'
 // main = the page file; components = child components rendered inside it, spliced in at their JSX tag so the order is the render order.
 type Component = string | { file: string; /** data declared above the JSX (option lists) is rendered at this marker inside the JSX that starts at `jsx` */ jsx: string; hoistAt: string }
 const SCREENS: Record<string, { main: string; components: Record<string, Component> }> = {
-  '38': { main: `${A}page.tsx`, components: { DateRange: `${A}_v3/DateRange.tsx` } },
+  '38': { main: `${A}page.tsx`, components: { DateRange: `${A}_v3/DateRange.tsx`, DashboardTabs: `${A}_v3/DashboardTabs.tsx` } },
   '39': { main: `${A}users/page.tsx`, components: {} },
   '40': { main: `${A}users/[userId]/page.tsx`, components: {} },
   '41': { main: `${A}_v3/ReviewList.tsx`, components: { QueueFilters: `${A}_v3/QueueFilters.tsx` } },
@@ -78,6 +80,6 @@ describe.skipIf(!existsSync(join(mockupDir, 'source')))('fixture matches the moc
     const html = readFileSync(join(mockupDir, 'source', fixture[screen].file), 'utf8').replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '')
     const text = html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
     // every fixture phrase (split parts joined back) is visible text of the mockup, and the first phrase is its heading
-    for (const phrase of fixture[screen].phrases.filter(p => !p.includes('{') && p !== '5 Công ty lữ hành đặt nhiều nhất')) expect(text, phrase).toContain(phrase)
+    for (const phrase of fixture[screen].phrases.filter(p => !p.includes('{') && !fixture[screen].notInMockup?.includes(p))) expect(text, phrase).toContain(phrase)
   })
 })

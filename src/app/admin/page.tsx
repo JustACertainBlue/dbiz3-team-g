@@ -8,6 +8,7 @@ import { adminScope, loadDashboard, loadReviewQueue, hanoiToday } from '@/lib/ad
 import { MAX_RANGE_DAYS, rangeDays, resolveRange } from '@/lib/adm/overview-range'
 import type { TrendDirection } from '@/lib/adm/types'
 import { parseDashboardView, viewQuery } from '@/lib/adm/admin-dashboard-view'
+import { needsYou } from '@/lib/adm/v3-review-queue'
 import { Button, Container, StatusPill } from '@/app/components/ui'
 import DateRange from './_v3/DateRange'
 import DashboardTabs, { percent, viDate, vnd } from './_v3/DashboardTabs'
@@ -26,7 +27,7 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
   const { from, to } = resolveRange(today, searchParams.from, searchParams.to)
   const view = parseDashboardView(searchParams)
   const [o, queue] = await Promise.all([loadDashboard(session, from, to, view), loadReviewQueue(session)])
-  const pending = queue.rows.filter(r => !r.processed).slice(0, 3)
+  const { rows: pending, total: pendingTotal } = needsYou(queue.rows)
   const reviewHref = scope.adminType === 'UBND' ? '/admin/providers' : '/admin/agencies'
 
   return <Container as="main" className="av3">
@@ -46,7 +47,7 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
 
     <div className="av3-row2 av3-row2--main">
       <section className="adm-card" aria-labelledby="av3-need">
-      <div className="av3-head av3-cardhead"><h3 id="av3-need">Hồ sơ cần bạn xem</h3><Link href={reviewHref} className="av3-ul">Tất cả ›</Link></div>
+      <div className="av3-head av3-cardhead"><h3 id="av3-need">Hồ sơ cần bạn xem</h3><Link href={reviewHref} className="av3-ul">Tất cả{pendingTotal > pending.length ? ` (${pendingTotal})` : ''} ›</Link></div>
       {pending.length === 0 ? <p className="av3-empty">Không có hồ sơ nào đang chờ.</p> : pending.map(r => <div className="av3-need" key={r.key}>
         <div className="av3-need__main"><b>{r.name}</b><span className="av3-cap">{r.subtitle}{r.note ? ` · ${r.note}` : ''}</span></div>
         <StatusPill tone="warn">{r.kindLabel}</StatusPill>

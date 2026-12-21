@@ -40,3 +40,13 @@ export function viReviewHeading(heading: string): string {
   const word = ({ Approve: 'Đã duyệt', 'Request Revision': 'Yêu cầu bổ sung' } as Record<string, string>)[decision] ?? decision
   return version ? `${word} · phiên bản ${version.replace(/^v/, '')}` : word
 }
+
+/**
+ * PQ-08 (test chéo 20/12): the rows of the version under review whose value differs from the published version, with the
+ * published value (label → old value), so UBND sees what the revision changes, as the Department does for a company.
+ */
+export function profileChanges(published: ReadonlyArray<[string, string]> | undefined, current: ReadonlyArray<[string, string]>): Map<string, string> {
+  if (!published) return new Map()
+  const before = new Map(published)
+  return new Map(current.filter(([label, value]) => before.has(label) && before.get(label) !== value).map(([label]) => [label, before.get(label)!]))
+}

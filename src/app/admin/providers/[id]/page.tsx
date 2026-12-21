@@ -11,7 +11,7 @@ import { hanoiClock } from '@/lib/time/hanoi-time'
 import { adminGuestRedirect } from '../../admin-page-access'
 import { formatDate } from '@/lib/adm/v3-accounts'
 import { rowCraft } from '@/lib/explore/vocabulary'
-import { fileSize, readable, viReviewHeading, viReviewStatus } from '../../_v3/profile-format'
+import { fileSize, profileChanges, readable, viReviewHeading, viReviewStatus } from '../../_v3/profile-format'
 import DecisionForm from '../../_v3/DecisionForm'
 import { Button, Container, StatusPill } from '@/app/components/ui'
 import '../../_v3/admin-v3.css'
@@ -39,15 +39,24 @@ export default async function AdminProviderDetail({ params }: { params: { id: st
   const images = (await Promise.all(mediaRows.map(async row => { const file = await repository.find('stored_files', item => item.file_id === row.file_id); return file ? [file] : [] }))).flat()
   const state = providerReviewState(provider, await repository.all('provider_profile_versions'))
   const account = await repository.findBy('user_accounts', { user_id: provider.user_id }, ['user_id'])
-  let contact: Record<string, unknown> = {}; try { contact = JSON.parse(String(version?.contact_information || '{}')) } catch { /* keep empty */ }
   const pending = state.review_status === 'Pending Verification'
   const canDecide = pending && session.adminType === 'UBND'
   const tone = pending ? 'warn' : state.review_status === 'Verified' ? 'success' : 'warn'
-  const rows: Array<[string, string]> = [
-    ['Mã đăng ký kinh doanh', String(version?.business_registration_number || '')], ['Làng nghề', String(village?.name || '')], ['Nghề', rowCraft(String(version?.craft_type || ''), village as { editorial_craft?: string } | undefined, String(version?.craft_name || ''))],
-    ['Nghệ nhân', readable(version?.artisan_names)], ['Địa chỉ', String(version?.location_address || '')],
-    ['Liên hệ', [contact.phone_number, contact.business_email].filter(Boolean).join(' · ')], ['Mô tả', String(version?.description || '')],
-  ]
+  type ProfileVersion = typeof version
+  const rowsOf = (shown: ProfileVersion): Array<[string, string]> => {
+    const version = shown
+    let contact: Record<string, unknown> = {}; try { contact = JSON.parse(String(version?.contact_information || '{}')) } catch { /* keep empty */ }
+    return [
+      ['Mã đăng ký kinh doanh', String(version?.business_registration_number || '')], ['Làng nghề', String(village?.name || '')], ['Nghề', rowCraft(String(version?.craft_type || ''), village as { editorial_craft?: string } | undefined, String(version?.craft_name || ''))],
+      ['Nghệ nhân', readable(version?.artisan_names)], ['Địa chỉ', String(version?.location_address || '')],
+      ['Liên hệ', [contact.phone_number, contact.business_email].filter(Boolean).join(' · ')], ['Mô tả', String(version?.description || '')],
+    ]
+  }
+  const rows = rowsOf(version)
+  // PQ-08 (test chéo 20/12): a revision of a published profile marks what it changes (old struck through, new beside it).
+  const publishedVersion = state.revision_open ? await repository.find('provider_profile_versions', row => row.provider_id === params.id && String(row.version_no) === String(state.published_version_no)) : undefined
+  const named = (v: ProfileVersion, list: Array<[string, string]>): Array<[string, string]> => [['Tên xưởng', String(v?.business_name || '')], ...list]
+  const changes = profileChanges(publishedVersion ? named(publishedVersion, rowsOf(publishedVersion)) : undefined, named(version, rows))
 
   return <Container as="main" className="av3">
     {back}
@@ -60,7 +69,9 @@ export default async function AdminProviderDetail({ params }: { params: { id: st
     <div className={`av3-detail${canDecide || reviews.length > 0 ? '' : ' av3-detail--single'}`}>
       <div className="av3-detail__main">
       <section className="adm-card" aria-labelledby="av3-info"><h2 id="av3-info">Thông tin hồ sơ</h2>
-        <dl className="av3-grid">{rows.map(([k, v]) => <div className={`av3-item${k === 'Địa chỉ' || k === 'Liên hệ' || k === 'Mô tả' ? ' av3-item--wide' : ''}`} key={k}><dt>{k}</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{v || 'Chưa có'}</dd></div>)}</dl>
+        {changes.has('Tên xưởng') && <p className="adm-lead">Tên xưởng: <span className="av3-old">{changes.get('Tên xưởng')}</span><span className="av3-new">{String(version?.business_name || '')}</span></p>}
+        {changes.size > 0 && <p className="adm-lead">Bản sửa v{String(state.review_version_no)} đổi {changes.size} mục so với bản công khai v{String(state.published_version_no)}: giá trị cũ gạch ngang, giá trị mới bên cạnh.</p>}
+        <dl className="av3-grid">{rows.map(([k, v]) => <div className={`av3-item${k === 'Địa chỉ' || k === 'Liên hệ' || k === 'Mô tả' ? ' av3-item--wide' : ''}`} key={k}><dt>{k}</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{changes.has(k) ? <><span className="av3-old">{changes.get(k) || 'Chưa có'}</span><span className="av3-new">{v || 'Chưa có'}</span></> : (v || 'Chưa có')}</dd></div>)}</dl>
       </section>
 
       <section className="adm-card" aria-labelledby="av3-docs"><h2 id="av3-docs">Giấy tờ đính kèm</h2>

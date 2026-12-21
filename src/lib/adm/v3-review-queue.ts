@@ -116,3 +116,12 @@ export function filterReviewQueue(rows: QueueRow[], f: QueueFilter) {
   const slice = matched.slice(start, start + QUEUE_PAGE_SIZE)
   return { rows: slice, total: matched.length, from: matched.length ? start + 1 : 0, to: start + slice.length, page, pages, counts }
 }
+
+/**
+ * PQ-09 (test chéo 20/12): the "Hồ sơ cần bạn xem" box of the overview. Only the items this admin can decide (the Department
+ * cannot decide a workshop), newest first, so a profile just sent is there; `total` is the count behind "Tất cả".
+ */
+export function needsYou(rows: readonly QueueRow[], limit = 3): { rows: QueueRow[]; total: number } {
+  const open = rows.filter(r => !r.processed && r.canDecide).sort((a, b) => b.submitted.localeCompare(a.submitted))
+  return { rows: open.slice(0, limit), total: open.length }
+}

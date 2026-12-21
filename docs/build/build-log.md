@@ -3121,3 +3121,12 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Evidence | BK-01 reproduced and the fix checked with two headless Chrome sessions (workshop and company accounts) against `next dev` on a local PostgreSQL 16 with the migrations and the synthetic seed: before, the card stayed hidden for 40 s; after, it showed at the next poll (about 15 s) |
 | Tests | New `tests/unit/test-cheo-2012-r3.test.ts` (4), failed on `main`. No test of another author changed |
 | Not checked | Not tried on the deployed site. AI-04 blank image not fixed (needs the failing URL) |
+
+### Entry 193: 21/12 Claude Code + human — cross-team test 20/12, sheet of Trúc Linh (`fix/cross-test-2012-r4`, from `origin/main` `f9392bdd`)
+
+| Field | Content |
+|---|---|
+| Request | jade: fix the Fail rows of the last sheet (Trúc Linh) and write the test report of the 5 testers |
+| Changed | PQ-12/PQ-04: `SessionHeader.tsx` polls the unread summary (`header/unread.ts`). PQ-08: `provider-service.ts` `revision_comments` for owner/UBND/HDT, Sửa hồ sơ banner, UBND detail old/new values (`profileChanges`). PQ-09: `needsYou` in `v3-review-queue.ts` for the overview box. Details: `docs/build/audit-test-cheo-2012.md` round 4 |
+| Tests | New `test-cheo-2012-r4` (unit 4, integration 4), each failed on `main`. No existing test changed. Full suite 0 failures; `tsc` and `next build` pass |
+| Not checked | Not tried on the deployed site. PQ-28 not changed (needs the before/after order) |

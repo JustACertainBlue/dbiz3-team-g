@@ -16,7 +16,7 @@ requests. It shows who led the code, not who did the most work: testing, design,
 | Viet Hoang | `JustACertainBlue` | Explore, account emails, integration of the account module, sample data | 18 | TODO |
 | Truc Linh | `linh-daotruc` | Accounts (registration, login, account management), calendars, cancellation and refund | 7 | TODO |
 | Vũ Thư | `thuvutp-prog` | Admin dashboard, search and date fields, specification work | 21 | TODO |
-| TODO: name | `mizaki311` | Chat specification and first chat version (PR #16, replaced by #44) | 0 | TODO |
+| Tiến Quang | `mizaki311` | Chat specification and first chat version (PR #16, replaced by #44) | 0 | TODO |
 
 Pull requests counted on 20 December 2026 with `gh pr list --state merged`. Their sizes differ a lot, so the numbers are not a measure of effort.
 Work before the code (product requirements, specification, data model) was shared; the split is not recorded in the repository.
@@ -34,7 +34,7 @@ Work before the code (product requirements, specification, data model) was share
 | Explore (EXP) | Viet Hoang | Khánh Linh, Vũ Thư | `src/lib/explore/`, `src/app/explore` | `specs/001-exp-core` |
 | Booking and schedule (BKG) | Khánh Linh | Truc Linh (refund, calendars), Viet Hoang, Ng Thư | `src/lib/booking/` | `specs/004-bkg-core`, `011` to `013` |
 | Admin dashboard (ADM) | Vũ Thư | Khánh Linh (port), Viet Hoang, Ng Thư (overview) | `src/lib/adm/`, `src/app/admin` | `specs/003-adm-core` |
-| Chat (IAC) | Khánh Linh | `mizaki311` (specification), Viet Hoang | `src/lib/iac/`, `src/app/messages` | `specs/014-iac-core` to `016-iac-attach` |
+| Chat (IAC) | Khánh Linh | Tiến Quang (specification), Viet Hoang | `src/lib/iac/`, `src/app/messages` | `specs/014-iac-core` to `016-iac-attach` |
 | Email | Viet Hoang | Ng Thư | `src/lib/email/` | – |
 | Database and storage | Khánh Linh | Viet Hoang, Ng Thư, Truc Linh, Vũ Thư | `src/lib/db/`, `src/lib/storage/`, `supabase/migrations/` | – |
 | Deployment and monitoring | Khánh Linh | Truc Linh | `tools/observability/`, [runbook](build/deploy-runbook.md), [operations](build/van-hanh-giam-sat.md) | – |

@@ -54,4 +54,11 @@ the pull request is responsible for them ([AI use log](ai-use-log.md)).
 ## 4. Cross-testing
 
 On 20 December 2026 each member tested a part built by someone else. Results: [test report, section 6](test/test-report.md).
-**TODO (jade):** add who tested what.
+
+| Part tested | Responsible | Tested by |
+|---|---|---|
+| Explore, search, permissions | Ng Thư | Vũ Thư, Khánh Linh, Truc Linh, Hoàng |
+| Booking, payment, workshop overview, login and account | Vũ Thư | Ng Thư, Khánh Linh, Truc Linh, Hoàng |
+| Cancellation, refund, agency calendar, account creation | Khánh Linh | Vũ Thư, Truc Linh, Ng Thư |
+| Workshop profile, messages, booking history, administration | Truc Linh | Ng Thư, Vũ Thư, Khánh Linh, Hoàng |
+| AI Tour Matching | Hoàng | Ng Thư |

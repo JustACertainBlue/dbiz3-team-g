@@ -102,7 +102,7 @@ Chỉ sửa được đặt chỗ đang **Chờ thanh toán**. Đổi sang ngày
 
 UBND chỉ thấy dữ liệu của làng mình phụ trách.
 
-1. **Tổng quan:** xem số liệu theo khoảng thời gian, dài nhất 31 ngày.
+1. **Tổng quan:** chọn khoảng thời gian, dài nhất 31 ngày. Trang có bốn số tổng và ba tab: **Biểu đồ**, **Xếp hạng**, **Danh sách đặt chỗ**.
 2. **Duyệt hồ sơ:** mở hồ sơ xưởng, kiểm tra thông tin và giấy tờ, rồi chọn **Duyệt** hoặc **Yêu cầu bổ sung**. Yêu cầu bổ sung cần ghi lý do.
 3. **Quản lý tài khoản:** bấm **Tạo tài khoản**, nhập tên xưởng, email và mật khẩu, rồi bấm **Xác nhận và tạo**. Web gửi thông tin đăng nhập tới email đó.
 4. Gạt công tắc ở cột **Trạng thái** để tắt hoặc bật lại tài khoản. Tài khoản bị tắt sẽ bị đăng xuất ngay.
@@ -111,7 +111,10 @@ UBND chỉ thấy dữ liệu của làng mình phụ trách.
 
 Sở thấy dữ liệu toàn nền tảng.
 
-1. **Tổng quan:** xem công ty, xưởng, đặt chỗ và mức hợp tác trong khoảng thời gian đã chọn, dài nhất 31 ngày.
+1. **Tổng quan:** chọn khoảng thời gian, dài nhất 31 ngày. Bốn số tổng ở đầu trang so với kỳ trước. Bên dưới có ba tab:
+   - **Biểu đồ:** đặt chỗ mới theo ngày, trạng thái đặt chỗ, và số cuộc trò chuyện đi tới hoàn thành tour.
+   - **Xếp hạng:** 10 cặp công ty và xưởng hợp tác nhiều nhất hoặc gần đây nhất.
+   - **Danh sách đặt chỗ:** bấm tên cột để sắp xếp.
 2. **Duyệt hồ sơ:** kiểm tra giấy tờ của công ty lữ hành, rồi chọn **Duyệt**, **Yêu cầu bổ sung** hoặc **Từ chối**. Hồ sơ xưởng chỉ để xem; UBND xã là bên duyệt.
 3. **Quản lý tài khoản:** bấm **Tạo tài khoản** để tạo tài khoản UBND xã, nhập họ tên, email, làng nghề phụ trách và mật khẩu. Mỗi làng có một tài khoản UBND.
 4. Tắt hoặc bật lại tài khoản bằng công tắc ở cột **Trạng thái**.

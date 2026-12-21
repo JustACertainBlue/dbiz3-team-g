@@ -12,7 +12,7 @@ Test plan: [test-plan.md](test-plan.md).
 | Manual cases, AI Tour Matching, earlier round | 72 cases: all pass after fixes; 22 failed at first |
 | Manual cases, AI Tour Matching, 18 December | 43 cases: all pass after fixes; 7 failed at first |
 | Manual cases, workshop and agency | 20 cases: 19 passed, 1 failed |
-| Manual cases, cross-test of 20 December | 16 failed cases are recorded in the repository: 14 fixed, 1 partly fixed, 1 was a tester mistake. TODO: totals and testers ([section 6](#6-cross-test-of-20-december)) |
+| Manual cases, cross-test of 20 December | 119 cases, 117 run: 97 passed, 18 failed, 2 blocked. Of the 18 failed cases, 12 are fixed and 2 partly fixed on `main`; the fixes of 4 wait in pull request #420 ([section 6](#6-cross-test-of-20-december)) |
 | Bug log | 58 entries: 38 fixed, 2 in progress, 16 not fixed, 2 without a status |
 | Acceptance criteria in the specification | 35, each with an automated test |
 
@@ -183,21 +183,37 @@ It is still open.
 
 ## 6. Cross-test of 20 December
 
-Each member tested a part built by someone else. The filled-in workbook is not in the repository, so this section lists only what the
-[fix record](../build/audit-test-cheo-2012.md) states: the failed cases and their fixes.
+The team tested the [live site](https://hanoi-artisan-bridge.onrender.com) on 20 December 2026. The workbook has one tab per member, for the parts that
+member is responsible for; other members ran the cases. Two pairs played the two sides: Ng Thư (agency) with Vũ Thư (workshop), and
+KLinh (agency) with TrLinh (workshop). Test data carried the label "[TEST 20/12]"; no real personal data was used and no money was sent.
 
-**TODO (jade):** add the number of cases run, passed, failed and blocked per tab, the tester of each tab, and the workbook as CSV in `docs/test/manual/`
-(without passwords or email addresses).
+| Tab | Area | Run by | Cases | Run | Passed | Failed | Blocked | Not run |
+|---|---|---|---|---|---|---|---|---|
+| Ng Thư | Explore, search, permissions | Vũ Thư, KLinh, TrLinh, Hoàng | 21 | 21 | 17 | 4 | 0 | 0 |
+| Vũ Thư | Booking, payment, workshop overview, login and account | Ng Thư, KLinh, TrLinh, Hoàng | 29 | 29 | 27 | 2 | 0 | 0 |
+| KLinh | Cancellation, refund, agency calendar, account creation | Vũ Thư, TrLinh, Ng Thư | 16 | 15 | 14 | 0 | 1 | 1 |
+| TrLinh | Workshop profile, messages, booking history, administration | Ng Thư, Vũ Thư, KLinh, Hoàng | 28 | 28 | 23 | 4 | 1 | 0 |
+| Hoàng | AI Tour Matching | Ng Thư | 25 | 24 | 16 | 8 | 0 | 1 |
+| **Total** | | | **119** | **117** | **97** | **18** | **2** | **2** |
+
+"Run" includes the blocked cases. The figures come from the team's cross-test report of 21 December, made from the workbook. The workbook itself is not in the
+repository. According to that report, 71 of the 86 functions had a manual case; the other 15 are covered by automated tests only.
+
+**TODO (jade):** add the workbook as CSV in `docs/test/manual/` (without passwords or email addresses).
+
+### Failed cases
+
+Causes and fixes: [fix record](../build/audit-test-cheo-2012.md).
 
 | Case | What went wrong | Result | Pull request | Automated test |
 |---|---|---|---|---|
-| AI-04 | Budget "150.000đ" was not read; one card showed an empty picture | Budget fixed; the empty picture is open (the failing address is needed) | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
+| AI-04 | Budget "150.000đ" was not read; one card showed an empty picture | Partly fixed: the budget is read. For the empty picture no fix is confirmed yet (the failing address is needed) | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
 | AI-06 | A past date was accepted | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
 | AI-10 | An unknown village silently became Bát Tràng | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
 | AI-12 | "Gợi ý thêm" always answered that the AI was interrupted | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
 | AI-13 | A parking question got an unrelated answer | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
 | AI-14 | A very low budget with a premium wish was not pointed out | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
-| AI-17 | Chat and quote from a card lost the group size and date | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416), [#333](https://github.com/JustACertainBlue/dbiz3-team-g/pull/333) | `integration/ait-manual-sheet-2012` |
+| AI-17 | Chat and quote from a card lost the group size and date | Partly fixed: the message now has the group size, date and budget. It is still sent at once, as spec-IAC §10 #7 and #18 say | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416), [#333](https://github.com/JustACertainBlue/dbiz3-team-g/pull/333) | `integration/ait-manual-sheet-2012` |
 | AI-22 | The reason ignored the wish for photos | Fixed | [#416](https://github.com/JustACertainBlue/dbiz3-team-g/pull/416) | `integration/ait-manual-sheet-2012` |
 | EX-01 | Experience form: discount box, error codes, photos, order of the list, delete | Fixed | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `unit/test-cheo-2012-regressions` |
 | EX-07 | A weekday closed and opened again had no slots | Fixed | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `integration/test-cheo-2012-flows` |
@@ -205,8 +221,21 @@ Each member tested a part built by someone else. The filled-in workbook is not i
 | EX-21 | Phone chat: the keyboard hid the input | Fixed in the styles; not tried on a phone | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `unit/test-cheo-2012-mobile-layout` |
 | BK-01 | A booking request appeared only after a reload | Fixed; it shows within about 15 seconds | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418), [#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419) | `unit/test-cheo-2012-r3` |
 | BK-16 | Booking history scrolled sideways on phones | Fixed in the styles; not tried on a phone | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `unit/test-cheo-2012-mobile-layout` |
-| BK-25 | Page not found | No change: the address was typed wrong | – | – |
-| HC-11 | A past day with a paid trip was not dimmed | Fixed | [#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419) | `unit/test-cheo-2012-r3` |
+| PQ-04 | A new booking gave no sign on the Messages icon | Fixed on a branch, not yet on `main` | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) (open) | `unit/test-cheo-2012-r4` |
+| PQ-08 | The workshop did not see the UBND comment; UBND did not see which fields changed | Fixed on a branch, not yet on `main` | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) (open) | `integration/test-cheo-2012-r4-flows` |
+| PQ-09 | An agency that changed its tax code was missing from "Hồ sơ cần bạn xem" | Fixed on a branch, not yet on `main` | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) (open) | `integration/test-cheo-2012-r4-flows` |
+| PQ-12 | The unread number on the Messages icon moved only after a click | Fixed on a branch, not yet on `main` | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) (open) | `unit/test-cheo-2012-r4` |
+
+BK-25 was first marked as failed. The tester had typed the address wrong and changed it to passed, so it is not one of the 18.
+
+### Blocked and not run
+
+| Case | State | Why | Next step |
+|---|---|---|---|
+| HC-11 | Blocked | Past days in the agency calendar were not dimmed, so the step could not be checked | Fixed in [#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419) (`unit/test-cheo-2012-r3`); run it again on the live site |
+| PQ-28 | Blocked | The order of workshops before and after the actions was not written down, so nothing could be compared | No code change; run it again and record both orders |
+| HC-16 | Not run | Cleaning up the test accounts comes after the test | Run it when the test data is removed |
+| AI-25 | Not run | AI Tour Matching on a phone | Run it on a real iOS and a real Android phone |
 
 No retest on the live site after these fixes is recorded yet.
 
@@ -296,6 +325,6 @@ what the team changed. Leave this section as it is if there is none.
 
 ## 9. What is left to do
 
-1. Add the totals and testers of the cross-test of 20 December. Retest its fixed cases on the live site, and the phone layouts on a real phone.
+1. Merge #420. Retest the fixed cases of the cross-test on the live site and the phone layouts on a real phone. Run HC-11, PQ-28, HC-16 and AI-25. Add the workbook as CSV.
 2. Fix MSG-08 and decide on the other open bug-log entries.
 3. Retest the 14 entries that have a merged change but are not marked as fixed.

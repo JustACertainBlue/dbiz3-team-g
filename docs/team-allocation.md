@@ -20,7 +20,6 @@ requests. It shows who led the code, not who did the most work: testing, design,
 
 Pull requests merged up to 21 December 2026, counted with `gh pr list --state merged`. Their sizes differ a lot, so the numbers are not a measure of effort.
 Work before the code (product requirements, specification, data model) was shared; the split is in [PCCV - GROUP G.docx](../PCCV%20-%20GROUP%20G.docx).
-**TODO (team):** add the roles for the demo, the video and the booth.
 
 ## 2. Modules and code
 

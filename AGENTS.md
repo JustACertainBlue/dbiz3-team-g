@@ -7,7 +7,7 @@ short, factual and current.
 ## 1. Project
 
 - Product: `Hanoi Artisan Bridge`, team `G`, course DBIZ3, VJCBI College, Foreign Trade University.
-- Current step of the course process: module integration. AIT, PRF, EXP, ADM, BKG and IAC share one functional prototype. AUT PR #11 is integrated with that runtime; its adoption map and quickstart are in `specs/AUT-INTEGRATION.md`. Real email and production deployment remain separate integrations.
+- Current step of the course process: module integration. AIT, PRF, EXP, ADM, BKG and IAC share one functional prototype. AUT PR #11 is integrated with that runtime; its adoption map and quickstart are in `specs/AUT-INTEGRATION.md`. The site runs on Render from `main` and sends account emails through Brevo (`docs/env/email.md`).
 - Source of truth for MVP scope: `docs/prd.md`; source of truth for detailed function contracts: `docs/spec/`.
 - Source of truth for data: `data/` (data model and seed package from Session 5).
 
@@ -15,8 +15,8 @@ short, factual and current.
 
 - Language/Runtime: TypeScript 5.x / Node.js >= 22.0.0
 - Web framework: Next.js 14 (App Router) and React 18.
-- Database: Supabase PostgreSQL 17 in development. All live APIs/server pages use `src/lib/db/application-store.ts`, verified TLS and the restricted DATABASE_APP_URL login. No live JSON fallback. Ordinary tests use isolated JSON fixtures; hosted tests opt in with npm run test:postgres. Migration history is the guarded private ledger (npm run db:migrate), not Supabase CLI db push. See docs/env/supabase-quickstart.md. Live file bytes use private Supabase Storage through `src/lib/storage/object-store.ts`; no live disk fallback. See docs/env/supabase-storage.md. Storage tests opt in with npm run test:storage.
-- Login: AUT bcrypt verification and opaque cookie `hab_session`; role, organization and scope load from the shared repository. Four synthetic seed identities retain fixture-password login in development only; production rejects it. Legacy `hab_demo_account` cookies are accepted only by automated tests. Email-dependent flows report unavailable unless the explicitly local `HAB_EMAIL_MODE=dev-outbox` adapter is enabled; never claim it sends real email.
+- Database: Supabase PostgreSQL 17, with separate projects for development and production. All live APIs/server pages use `src/lib/db/application-store.ts`, verified TLS and the restricted DATABASE_APP_URL login. No live JSON fallback. Ordinary tests use isolated JSON fixtures; hosted tests opt in with npm run test:postgres. Migration history is the guarded private ledger (npm run db:migrate), not Supabase CLI db push. See docs/env/supabase-quickstart.md. Live file bytes use private Supabase Storage through `src/lib/storage/object-store.ts`; no live disk fallback. See docs/env/supabase-storage.md. Storage tests opt in with npm run test:storage.
+- Login: AUT bcrypt verification and opaque cookie `hab_session`; role, organization and scope load from the shared repository. Four synthetic seed identities retain fixture-password login in development only; production rejects it. Legacy `hab_demo_account` cookies are accepted only by automated tests. Account emails go through `src/lib/email/`: `HAB_EMAIL_MODE=brevo` or `resend` sends real email, `dev-outbox` writes to `.demo-data/` on a laptop only and never counts as sent, and without a valid setting these flows report that email is not configured.
 - Test runner: Vitest 2.
 - From the repository root: `npm ci`, `python data/scripts/validate_seed.py`, `npm test`, `npm run lint`, then configure the database as in the Supabase quickstart and run `npm run dev`.
 - When adding a module, reuse the agreed stack and document integrations and dependencies in that feature's plan.
@@ -40,7 +40,7 @@ short, factual and current.
 2. Never invent requirements. If the spec is silent or ambiguous, stop and list the question.
 3. Never put real personal data in the repository. Seed data is synthetic only.
 4. Never write secrets (API keys, passwords, tokens) into any file. Secrets live in `.env`, which is git-ignored.
-5. An agent may push feature branches and open pull requests. It never pushes to `main`, never force-pushes, never deletes remote branches or tags, never pushes tags, and never merges a pull request (the human merges). To resolve conflicts it may run `git merge origin/main` as a single command while a feature branch is checked out, then push that branch normally (human decision 2026-11-08, build log §4 row 78). This deviates from constitution principle V, which is unchanged (build log §4 row 46); Claude Code enforces it with `.claude/hooks/block-git-push.mjs`. Never run `git reset --hard`, `git clean` or delete files without asking first.
+5. An agent never pushes and never writes to GitHub: no `git push` in any form, no pull request created, approved or merged, no writing `gh api` call. A human pushes the branch and opens the pull request, a teammate who is not the author reviews it, and a human merges (constitution principle V; human decision 2026-12-09, build log Entry 176). Reading GitHub is allowed. To resolve conflicts an agent may run `git merge origin/main` as a single command while a feature branch is checked out (human decision 2026-11-08, build log §4 row 78). Claude Code enforces this with `.claude/hooks/block-git-push.mjs`; other tools must follow it without the hook. Never run `git reset --hard`, `git clean` or delete files without asking first.
 6. After any change, show the list of changed files and a one-line reason for each.
 7. Change only the files the current task needs. Never reformat, rename or reorder files you were not asked to touch.
 

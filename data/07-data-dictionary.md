@@ -405,6 +405,9 @@ definitions are authoritative in `schema.sql`.
 |---|---|---|---|
 | `agency_id` | uuid | NN | PK, FK→agency_profiles |
 | `preference_weights` | jsonb | NN |  |
+| `matching_context` | jsonb | NN | Default `{}`; Matching session and chat-learning context (20261107043615) |
+| `affinity_tags` | jsonb | NN | Default `{}`; tag weights (20261107043615) |
+| `baseline_preference_weights` | jsonb | ? | Explore weight baseline (20261107043615) |
 | `updated_at` | timestamptz | NN |  |
 
 ## `preference_signals`
@@ -458,6 +461,7 @@ definitions are authoritative in `schema.sql`.
 | `occurred_at` | timestamptz | NN |  |
 | `duration_on_previous_screen` | integer | ? |  |
 | `filter_values` | jsonb | ? |  |
+| `client_event_id` | varchar(128) | ? | UQ with `session_id` when present; a browser retry is not counted twice (20261107043615) |
 
 ## `ranking_parameter_versions`
 
@@ -498,7 +502,7 @@ definitions are authoritative in `schema.sql`.
 | `status` | varchar(16) | NN |  |
 | `created_at` | timestamptz | NN |  |
 | `updated_at` | timestamptz | NN |  |
-| `hold_expires_at` | timestamptz | NN |  |
+| `hold_expires_at` | timestamptz | NN | > `created_at`, at most 72 h after it (20261220100000). The application sets min(`created_at` + 72 h, `start_at` − 24 h) |
 | `end_at` | timestamptz | NN |  |
 | `arrival_at` | timestamptz | ? |  |
 
@@ -662,4 +666,6 @@ so the seed still loads. "Migration" gives the first part of the file name.
 
 - `ubnd_village_assignments.village_id` is unique: one UBND account per village (20261129100000).
 - The capacity trigger of `bookings` runs only when the group size or Experience changes, so a Booking above a later, lower limit stays valid (20261209170000).
+- `bookings.hold_expires_at`: the old check demanded exactly `created_at` + 72 hours; since 20261220100000 it is an upper bound, because a hold never runs past 24 hours before the start.
+- `hab_runtime.auth_rate_limits` counts password-recovery requests: `runtime_id` (uuid, PK), `key` (varchar(64), hashed), `at` (bigint, epoch milliseconds). It is a technical table, not a business entity (20261107043615).
 - `hab_runtime.ai_quota_cooldowns` stores AI models that are paused after a quota error: `cooldown_id`, `provider_name`, `model_name`, `exhausted_at`, `cooldown_until`, `reason`, `is_active`, `created_at`. It is a technical table, not a business entity.

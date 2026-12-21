@@ -5,7 +5,10 @@ Hanoi Artisan Bridge is a responsive web platform that connects Tour Agencies wi
 - **Live site:** https://hanoi-artisan-bridge.onrender.com
 - **User guide (Vietnamese, by role):** [docs/user-guide.md](docs/user-guide.md)
 - **Scope:** [docs/prd.md](docs/prd.md); detailed contracts: [Function List](docs/spec/docs/function-list.md) and [module specifications](docs/spec/specs/)
-- **Demo video:** link to be added before submission
+- **Test results:** [docs/test/test-report.md](docs/test/test-report.md)
+- **Team and who owns what:** [docs/team-allocation.md](docs/team-allocation.md)
+- **How AI was used:** [docs/ai-native-process.md](docs/ai-native-process.md)
+- **Demo video:** TODO, link to be added before submission
 
 ## Try the live site
 
@@ -88,7 +91,7 @@ npm run build
 python data/scripts/validate_seed.py
 ```
 
-`npm test` uses isolated fixtures and needs no database. `npm run test:postgres` and `npm run test:storage` run against your own Supabase project. CI runs on Windows and macOS.
+`npm test` uses isolated fixtures and needs no database. Results for the current version: [test report](docs/test/test-report.md). `npm run test:postgres` and `npm run test:storage` run against your own Supabase project. CI runs on Windows and macOS.
 
 ## Technology
 
@@ -106,9 +109,25 @@ TypeScript, Next.js 14 (App Router), React 18, PostgreSQL and private file stora
 | [tests/](tests/) | Automated tests |
 | [supabase/migrations/](supabase/migrations/) | Database changes, in order |
 | [docs/adr/](docs/adr/) | Architecture decisions |
-| [docs/test/](docs/test/) | Test plan |
-| [docs/build/](docs/build/) | Build log, AI-use log, deployment notes |
+| [docs/test/](docs/test/) | Test plan, test report, manual test cases |
+| [specs/](specs/) | One folder per built feature: specification snapshot, plan, tasks |
+| [docs/team-allocation.md](docs/team-allocation.md) | Who owns which module and its code |
+| [docs/ai-native-process.md](docs/ai-native-process.md), [docs/ai-use-log.md](docs/ai-use-log.md) | How AI agents were used and what humans decided |
+| [docs/build/](docs/build/) | Build log, deployment and operation notes |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding agents |
+
+## Known limitations
+
+- **Payment:** the site takes no money. The agency pays the workshop directly; both sides record the payment and any refund by hand. The QR code on the payment screen is a sample.
+- **Chat and bookings refresh about every 15 seconds**, not instantly.
+- **Chat files:** choosing another file replaces the one chosen before. Choose all files at once.
+- **AI Tour Matching** reads requests with rules first and uses a language model only to help. Unusual wording may be misunderstood.
+- **Explore:** there is no "nearby" search, because villages have no coordinates. The weekly automatic ranking update is written and tested but not scheduled.
+- **Hosting:** the free plan sleeps when idle, so the first page is slow. Only one server instance is supported.
+- **Email:** without a domain of our own, messages may arrive in Spam.
+- **Tests:** the tests that need a real database or storage are run by hand, not in CI.
+
+Open defects: [test report, sections 6, 7 and 9](docs/test/test-report.md).
 
 ## Conventions
 

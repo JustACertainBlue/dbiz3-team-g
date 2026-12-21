@@ -18,6 +18,42 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 196: 21/12 Claude Code + human — FR-007 and FR-008 follow the screen, AI-04 row (`docs/align-main-2026-12-20`)
+
+| Field | Content |
+|---|---|
+| Request | jade, 21/12, on spec-ADM #24: change the specification, do not build the tables. The team decided it earlier; the panels left the web on 2026-11-22 (#268, `fd739d10`); only the documents were late. AI-04: the picture is not fixed |
+| Changed | spec-ADM FR-007, FR-008, Journey 7 and 8, #24 closed; ADM079; function list; matrix; README; ADM snapshot; test report row AI-04. New `docs/adr/0005-agency-provider-breakdown-api-only.md`. No code change: the API keeps the data |
+| Checks | Snapshot check of `specs/003-adm-core` and `specs/001-ait-core`; seed validation. No test run: documents only |
+
+### Entry 195: 21/12 Claude Code + human — admin overview per spec-ADM (`feat/admin-dashboard-spec-adm`), cross-test totals (`docs/align-main-2026-12-20`), both from `origin/main` `f9392bdd`
+
+| Field | Content |
+|---|---|
+| Request | jade, 21/12: build `/admin` as spec-ADM says; spec-BKG #91, spec-EXP #37 and PRF019 stay as changed in Entry 194. Cross-test totals: the team's report of 21/12 |
+| Changed | `/admin`: four cards that follow the period and compare it with the one before; tabs Biểu đồ, Xếp hạng, Danh sách đặt chỗ (FR-003, FR-009, FR-010). New `src/lib/db/admin-dashboard.ts`, `src/lib/adm/admin-dashboard-view.ts`, `DashboardTabs.tsx`; three aggregate or paged SQL reads, no whole table |
+| Removed from the screen | The two lists of five (workshops, agencies): not in the specification |
+| Existing test changed | `v3-admin-mockup-blocks` and its fixture, screen 38: the expectation follows the specification instead of mockup v3 (human decision above) |
+| Tests | New view, page, loader and SQL tests; the first 16 failed before the code. SQL = rules on a local PostgreSQL 19 with about 2,000 bookings. `tsc` passes. Full suite, three parts at once: 6 failures, each in a different file. Three were timeouts under load and pass when run again. One test each in `egress-round4` and `egress-round5` runs over its 5 s limit on this laptop, on `main` as well; both pass with a limit of 30 s. `egress-round6` failed for a real reason: `loadOverview` also ran the new dashboard totals and read 64 aggregate rows from `bookings` (limit 40). Fixed by separating the two loaders; `egress-round6` and all admin tests then pass. The full suite was not run again after this fix |
+| Browser | Local database, HDT and UBND: tabs, sorting, pages, period, 31-day cut, 390 px. Not checked on the live site |
+| Conflict | `src/app/admin/page.tsx` conflicts with #420 (PQ-09, `needsYou`): two small places. Merge #420 first, then `main` into this branch and keep both |
+| Open | spec-ADM #24: status breakdown of agencies and workshops is still only in the API. Decided in Entry 196 |
+
+### Entry 194: 20/12 Claude Code + human — documents compared with `main` and corrected (`docs/align-main-2026-12-20`, from `origin/main` `f9392bdd`)
+
+| Field | Content |
+|---|---|
+| Path and agent | Claude Code, requested by jade: check the documents against `main` and update them for the final criteria. Documents only; no file in `src/`, `tests/`, `supabase/` changed |
+| Specification | BKG, EXP, BKG134, DSC033, consistency contract, function list: a start in exactly 24 hours is also refused, as the code does (spec-BKG #91); booking requests have the same limit (spec-EXP #37, AC-EXP-REQUEST-SOON). PRF019: the actor row now names Guest and another Agency, as spec-PRF FR-001. Snapshots refreshed for BKG, EXP and ADM |
+| Open question | spec-ADM #23: the live `/admin` overview has no booking table, status chart or top-10 pair list; those exist in `GET /api/adm/dashboard` only. Not decided here; decided in Entry 195 |
+| Traceability and data | Matrix: new column with the main code files for all 86 functions (paths checked), test links corrected. Data dictionary and physical ERD: learning columns, `client_event_id`, rate-limit and AI-quota tables, new hold rule |
+| PRD | Booking request, cancellation and refund written out; online payment listed as out of scope; F-EXPLORE-11, F-EXPLORE-12 and F-CHAT-05 moved from Could to Should, as in the function list |
+| Process | AGENTS.md rule 5 and CLAUDE.md say that the agent never pushes, as the hook has done since Entry 176 and constitution V requires |
+| Tests and results | Test report: CI of `f9392bdd`, 35 acceptance criteria, failed cases of the cross-test of 20/12 with their fixes. Open AUT, PRF and EXP tasks checked against the code and annotated |
+| New file | `docs/team-allocation.md`, from Git and the checklist; each member still has to confirm it |
+| Left for humans | Marked TODO: cross-test totals and testers (added in Entry 195), retest on the live site, feedback from a real agency or workshop, demo video, member confirmation, spec-ADM #23, AI tool of some log rows, "Checked by" |
+| Checks | Snapshot check OK for all 21 feature folders; seed validation and `tsc --noEmit` pass. Full suite on this laptop, three parts at once: 4,587 passed, 225 skipped, 3 timed out at 30 s under load (`egress-budget`, `h24-speed`, `ai-matching-render`); these three files pass when run again alone (43 tests) |
+
 ### Entry 190: 20/12 Claude Code + human — H29: chat entry for Guests and non-Agency actors, company profile fields per spec-PRF FR-001, PROD scripts for leftover sentences, AI matching "còn dưới 24 giờ", AI matching layout like Tin nhắn, SoonNotice for non-Agency viewers, request dialog after a 409 (`fix/H29-guest-and-leftovers`, from `origin/main` `bb198061`, `origin/main` `053d0ff9` (#411 H28, #412) and `f86dd6cb` (#333 SYS-02, egress round 7) merged in)
 
 | Field | Content |

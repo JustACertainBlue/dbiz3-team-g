@@ -4,7 +4,7 @@
 
 The initial import contains 47 business tables and 481 synthetic seed rows. Live Next.js APIs and server pages now use PostgreSQL through the shared asynchronous application store. Ordinary tests alone use isolated JSON fixtures. Missing database configuration or a database error never triggers a JSON fallback. Auth sessions, Matching, preferences, Explore tracking, profiles, Quote/Chat, Booking/Schedule and Admin reads share PostgreSQL.
 
-Live file bytes now use private Supabase Storage; follow [Storage setup](supabase-storage.md) after database setup. Supabase Auth, real email, production deployment and scheduled workers are separate work.
+Live file bytes now use private Supabase Storage; follow [Storage setup](supabase-storage.md) after database setup. Supabase Auth is not used. Production runs on Render ([runbook](../build/deploy-runbook.md)) and real email is described in [Email service](email.md).
 
 ## Local environment
 

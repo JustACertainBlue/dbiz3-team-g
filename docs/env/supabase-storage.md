@@ -51,4 +51,4 @@ Eight licensed, credited craft photographs are bundled under `assets/demo-media/
 
 Hosted tests roll SQL fixtures back and remove only the cloud objects they created. They cover public-image publication, private certificates, participant-only Chat attachments, registration document cleanup and private account avatars. Ordinary `npm test` does not access hosted Storage. See [verification results](../build/supabase-storage-results.md) for the actual commands and outcomes from this implementation.
 
-Production still needs separate environment credentials, backup/retention and quota monitoring, and real email configuration. This integration does not claim production deployment or real OTP delivery.
+Production uses its own project and credentials; see the [deploy runbook](../build/deploy-runbook.md) and [operations](../build/van-hanh-giam-sat.md). Real email is described in [Email service](email.md).

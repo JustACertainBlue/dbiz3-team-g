@@ -52,9 +52,9 @@ Wi-Fi), as Session 11 requires for the public link. Record the phone model and b
 6. HDT: create an UBND account, manage accounts; UBND: create a Provider account (AUT US-7 to US-9),
    with the "Tạo tài khoản" popup. It sends a real email only when the Brevo variables are set.
 7. HDT/UBND: dashboard with scoped metrics and the time filter, at most 31 days (ADM).
-8. Agency registration with OTP and HDT approval, password recovery (AUT US-1, US-4, US-6). **On the
-   hosted version without email these flows show "Email chưa được cấu hình"** (ADR 0001 decision 2b, PR #76):
-   test that message there, and the full flow on a laptop with `HAB_EMAIL_MODE=dev-outbox`.
+8. Agency registration with OTP and HDT approval, password recovery (AUT US-1, US-4, US-6). The live site
+   sends real emails through Brevo since 20 December 2026 (PR #412): use a mailbox you can open and check Spam. On a laptop without
+   the Brevo variables use `HAB_EMAIL_MODE=dev-outbox`; with neither, the pages show "Email chưa được cấu hình".
 
 ## 3. Test data rules
 
@@ -91,9 +91,11 @@ Severity guide: **High** = a Must flow is blocked, data is wrong or leaked, or a
 - No **High** defect is open. Medium and Low defects are either fixed or listed in
   `docs/build/mvp-alpha-checklist.md` §3 with a reason.
 - CI is green on `main` and the full suite passes.
-- Session 10: each interface in `docs/test/integration-contract.md` (to be written) has its contract tests.
+- Session 10: each interface in `docs/test/integration-contract.md` has its contract tests.
 
 ## 6. Open points before testing starts
+
+Written for Session 10 in November 2026 and kept as a record. Results and what is still open are in the [test report](test-report.md).
 
 - **Per-person test accounts**: the hosted login needs a way to give each tester a synthetic account with a
   password from environment variables (PR #75 is being reworked for Supabase). The data model limits some

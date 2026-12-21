@@ -26,6 +26,15 @@ export function typeLabel(name: string): string {
   return fileExtension(name).toUpperCase()
 }
 
+/** MSG-08: a new choice is added to the files already chosen. Extra files stay listed so attachState can report them. */
+export function addFiles<T>(current: readonly T[], picked: readonly T[]): T[] {
+  return [...current, ...picked]
+}
+
+export function removeFileAt<T>(files: readonly T[], index: number): T[] {
+  return files.filter((_, i) => i !== index)
+}
+
 export function attachState(files: readonly { name: string; size: number }[], pending: boolean) {
   const rows: AttachRow[] = files.map(file => {
     const reason = fileError(file)

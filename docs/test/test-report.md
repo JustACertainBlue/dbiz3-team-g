@@ -12,7 +12,7 @@ Test plan: [test-plan.md](test-plan.md).
 | Manual cases, AI Tour Matching, earlier round | 72 cases: all pass after fixes; 22 failed at first |
 | Manual cases, AI Tour Matching, 18 December | 43 cases: all pass after fixes; 7 failed at first |
 | Manual cases, workshop and agency | 20 cases: 19 passed, 1 failed |
-| Manual cases, cross-test of 20 December | 119 cases, 117 run: 97 passed, 18 failed, 2 blocked. Of the 18 failed cases, 12 are fixed and 2 partly fixed on `main`; the fixes of 4 wait in pull request #420 ([section 6](#6-cross-test-of-20-december)) |
+| Manual cases, cross-test of 20 December | 119 cases, 117 run: 97 passed, 18 failed, 2 blocked. Of the 18 failed cases, 16 are fixed and 2 partly fixed on `main`; not retested on the live site ([section 6](#6-cross-test-of-20-december)) |
 | Bug log | 58 entries: 38 fixed, 2 in progress, 16 not fixed, 2 without a status |
 | Acceptance criteria in the specification | 35, each with an automated test |
 
@@ -221,10 +221,10 @@ Causes and fixes: [fix record](../build/audit-test-cheo-2012.md).
 | EX-21 | Phone chat: the keyboard hid the input | Fixed in the styles; not tried on a phone | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `unit/test-cheo-2012-mobile-layout` |
 | BK-01 | A booking request appeared only after a reload | Fixed; it shows within about 15 seconds | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418), [#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419) | `unit/test-cheo-2012-r3` |
 | BK-16 | Booking history scrolled sideways on phones | Fixed in the styles; not tried on a phone | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418) | `unit/test-cheo-2012-mobile-layout` |
-| PQ-04 | A new booking gave no sign on the Messages icon | Fixed on a branch, not yet on `main` | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) (open) | `unit/test-cheo-2012-r4` |
-| PQ-08 | The workshop did not see the UBND comment; UBND did not see which fields changed | Fixed on a branch, not yet on `main` | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) (open) | `integration/test-cheo-2012-r4-flows` |
-| PQ-09 | An agency that changed its tax code was missing from "Hồ sơ cần bạn xem" | Fixed on a branch, not yet on `main` | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) (open) | `integration/test-cheo-2012-r4-flows` |
-| PQ-12 | The unread number on the Messages icon moved only after a click | Fixed on a branch, not yet on `main` | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) (open) | `unit/test-cheo-2012-r4` |
+| PQ-04 | A new booking gave no sign on the Messages icon | Fixed | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) | `unit/test-cheo-2012-r4` |
+| PQ-08 | The workshop did not see the UBND comment; UBND did not see which fields changed | Fixed | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) | `integration/test-cheo-2012-r4-flows` |
+| PQ-09 | An agency that changed its tax code was missing from "Hồ sơ cần bạn xem" | Fixed | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) | `integration/test-cheo-2012-r4-flows` |
+| PQ-12 | The unread number on the Messages icon moved only after a click | Fixed | [#420](https://github.com/JustACertainBlue/dbiz3-team-g/pull/420) | `unit/test-cheo-2012-r4` |
 
 BK-25 was first marked as failed. The tester had typed the address wrong and changed it to passed, so it is not one of the 18.
 
@@ -325,6 +325,6 @@ what the team changed. Leave this section as it is if there is none.
 
 ## 9. What is left to do
 
-1. Merge #420. Retest the fixed cases of the cross-test on the live site and the phone layouts on a real phone. Run HC-11, PQ-28, HC-16 and AI-25. Add the workbook as CSV.
+1. Retest the fixed cases of the cross-test on the live site and the phone layouts on a real phone. Run HC-11, PQ-28, HC-16 and AI-25. Add the workbook as CSV.
 2. Fix MSG-08 and decide on the other open bug-log entries.
 3. Retest the 14 entries that have a merged change but are not marked as fixed.

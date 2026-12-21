@@ -5,7 +5,7 @@ import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from 'prom
 // an e-mail or a URL: `route` comes from route-label.ts (fixed list), `method` and `status` are bounded here.
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
 export const MAX_ROUTE_PAIRS = 150
-const DURATION_BUCKETS = [0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
+const DURATION_BUCKETS = [0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30]
 
 interface PoolLike { totalCount: number; idleCount: number; waitingCount: number }
 export interface Observability {

@@ -13,7 +13,7 @@ The app exposes Prometheus metrics at `GET /api/metrics` (Bearer `METRICS_TOKEN`
 | Name | Type | Labels |
 |---|---|---|
 | `http_requests_total` | counter | `method`, `route`, `status` |
-| `http_request_duration_seconds` | histogram (0.025 … 10 s) | `method`, `route` |
+| `http_request_duration_seconds` | histogram (0.025 … 30 s) | `method`, `route` |
 | `db_pool_connections` | gauge | `state` = `total`, `idle`, `waiting` (read from the pool object, no query) |
 | `hab_hold_expiry_runs_total` | counter | `result` = `ok`, `error` |
 | `hab_hold_expiry_expired_total` | counter | none |

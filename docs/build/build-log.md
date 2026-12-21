@@ -22,7 +22,7 @@ did and what the humans decided.
 
 | Field | Content |
 |---|---|
-| Request | jade, 21/12, on spec-ADM #24: change the specification, do not build the tables. AI-04: the picture is not fixed |
+| Request | jade, 21/12, on spec-ADM #24: change the specification, do not build the tables. The decision is old; only the documents were late. AI-04: the picture is not fixed |
 | Changed | spec-ADM FR-007, FR-008, Journey 7 and 8, #24 closed; ADM079; function list; matrix; README; ADM snapshot; test report row AI-04. New `docs/adr/0005-agency-provider-breakdown-api-only.md`. No code change: the API keeps the data |
 | Checks | Snapshot check of `specs/003-adm-core` and `specs/001-ait-core`; seed validation. No test run: documents only |
 

@@ -1,14 +1,14 @@
 # ADR 0005 — The status and activity breakdown of agencies and workshops stays in the API
 
-- Status: Accepted, 2026-12-21
-- Decided by: jade (Ng Thư)
+- Status: Accepted. Decided long before this record (the exact date was not recorded); recorded here on 2026-12-21
+- Decided by: Group G (confirmed by jade, Ng Thư, 2026-12-21)
 - Spec: [spec-ADM](../spec/specs/spec-ADM.md) FR-007, FR-008 and §10 #24; [ADM079](../spec/screens/screen-spec-ADM079.md); [function list](../spec/docs/function-list.md) F-ADMIN-07, F-ADMIN-08
 
 ## Context
 
 The specification asked the admin overview to show a status breakdown and activity figures for agencies, and status, verification and
-activity by village and craft for workshops. The server returns these figures (`GET /api/adm/dashboard`), but `/admin` never showed them all.
-When the overview was rebuilt to follow FR-003, FR-009 and FR-010, this difference remained.
+activity by village and craft for workshops. The server returns these figures (`GET /api/adm/dashboard`), but `/admin` does not show them all.
+The team had already decided to leave them off the screen, but did not update the documents at that time.
 
 ## Decision
 

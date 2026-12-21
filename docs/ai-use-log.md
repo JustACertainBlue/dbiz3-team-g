@@ -163,10 +163,10 @@ by the person who actually checked the change; an agent never fills it in for a 
 | 2026-12-19 | `member/ai-process-evidence` | `docs/test/test-report.md`, `docs/test/manual/ai-tour-matching*.csv` | Claude Code (Claude Opus 5.5) | Recorded the AI Tour Matching retest results as reported by Ng Thư; first-run results kept | | |
 | 2026-12-19 | `member/ai-process-evidence` | `docs/test/test-report.md` | Claude Code (Claude Opus 5.5) | Corrected the guest price row to the team decision after checking the live site, and drafted the final cross-test cases mapped to all 91 functions | | |
 
-## Backfilled on 2026-12-19 and 2026-12-20: merged PRs #264 to #419
+## Backfilled on 2026-12-19 and 2026-12-20: merged PRs #264 to #420
 
 These rows were missing. An agent rebuilt them on 2026-12-19 from GitHub pull requests, commit co-author lines and the build log.
-The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20.
+The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20, and the row for #420 on 2026-12-22 (last row).
 "AI tool" is what the commits state. Where they state nothing, the PR author must write the tool used, or "none".
 "Checked by" is empty on purpose: only the person who checked the change fills it in. PR #398 also has the four detailed rows of 17 and 18 December above.
 
@@ -322,4 +322,7 @@ The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20.
 | 2026-12-21 | `docs/align-main-2026-12-20` | `docs/spec`, `docs/adr/0005-agency-provider-breakdown-api-only.md`, `docs/test/test-report.md`, `README.md`, `specs/003-adm-core/spec.md` | Claude Code (Claude Opus 5.5) | Specification of the agency and workshop breakdown changed to API only (build log Entry 196) | nguyenthu-0505 | | |
 | 2026-12-22 | `docs/team-assignment` | `docs/team/phan-cong.md`, `PCCV - GROUP G.docx` (removed), `docs/build/build-log.md` | Claude Code (Claude Sonnet 5.5) | Counted commits, merged PRs and reviews per member from Git and GitHub; wrote the assignment tables; removed the old PCCV file (build log Entry 199) | | |
 | 2026-12-22 | `docs/speckit-final` | `.specify/memory/constitution.md`, `specs/*/plan.md`, `specs/001-exp-core/tasks.md`, `docs/build/build-log.md` | Claude Code (Claude Sonnet 5.5) | Constitution v1.1.0 with two exceptions, runtime note in every plan, EXP T027 closed as not done (build log Entry 199). Documents only | linhkhanh-vu | | |
+| 2026-12-21 | #421 `feat/admin-dashboard-spec-adm`; `docs/align-main-2026-12-20` | 19 files in `src/app/admin`, `src/lib/adm`, `src/lib/db`, `src/app/components/ui`, `tests`; the documents of the same change | Claude Code (Claude Opus 5.5) | Built the admin overview as spec-ADM says; added the cross-test totals (build log Entry 195) | nguyenthu-0505 | | |
+| 2026-12-21 | #422 `docs/align-main-2026-12-20` | `docs/spec`, `docs/adr/0005-agency-provider-breakdown-api-only.md`, `docs/test/test-report.md`, `README.md`, `specs/003-adm-core/spec.md` | Claude Code (Claude Opus 5.5) | Specification of the agency and workshop breakdown changed to API only (build log Entry 196) | nguyenthu-0505 | | |
 | 2026-12-21 | `docs/test-report-2012-final` | `docs/test/test-report.md`, `docs/test/manual/cross-test-2026-12-20-cases.csv`, `docs/team-allocation.md`, `docs/ai-native-process.md`, `docs/build/audit-test-cheo-2012.md` | Claude Code (Claude Opus 5.5) | Updated the test report to `main` at `cddb8837`, added the cross-test cases as CSV and corrected who tested which part | nguyenthu-0505 | | |
+| 2026-12-21 | #420 `fix/cross-test-2012-r4` | 14 files | Claude Code (Claude Opus 5.5) | Fixed four failed cases of the cross-test: PQ-04, PQ-08, PQ-09, PQ-12 (build log Entry 193) | nguyenthu-0505 | | |

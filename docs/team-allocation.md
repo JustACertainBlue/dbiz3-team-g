@@ -1,6 +1,6 @@
 # Team allocation: who owns what
 
-Team G, Hanoi Artisan Bridge. State on 20 December 2026, `main` at `f9392bdd`.
+Team G, Hanoi Artisan Bridge. State on 21 December 2026, `main` at `cddb8837`.
 
 Built from the repository: the owner columns of the [Alpha checklist](build/mvp-alpha-checklist.md), the [build log](build/build-log.md) and merged pull
 requests. It shows who led the code, not who did the most work: testing, design, discussion and presentation leave few traces in Git.
@@ -12,13 +12,13 @@ requests. It shows who led the code, not who did the most work: testing, design,
 | Member | GitHub account | Main responsibility | Merged pull requests | Confirmed by the member |
 |---|---|---|---|---|
 | Khánh Linh | `linhkhanh-vu` | Booking and schedule, chat, database and storage, deployment and monitoring, integration of other modules | 236 | TODO |
-| Ng Thư (jade) | `nguyenthu-0505` | Profiles, AI Tour Matching, shared documents, admin page layout, manual AI tests | 17 | TODO |
+| Ng Thư (jade) | `nguyenthu-0505` | Profiles, AI Tour Matching, shared documents, admin page layout, manual AI tests | 20 | TODO |
 | Viet Hoang | `JustACertainBlue` | Explore, account emails, integration of the account module, sample data | 18 | TODO |
 | Truc Linh | `linh-daotruc` | Accounts (registration, login, account management), calendars, cancellation and refund | 7 | TODO |
 | Vũ Thư | `thuvutp-prog` | Admin dashboard, search and date fields, specification work | 21 | TODO |
 | Tiến Quang | `mizaki311` | Chat specification and first chat version (PR #16, replaced by #44) | 0 | TODO |
 
-Pull requests counted on 20 December 2026 with `gh pr list --state merged`. Their sizes differ a lot, so the numbers are not a measure of effort.
+Pull requests merged up to 21 December 2026, counted with `gh pr list --state merged`. Their sizes differ a lot, so the numbers are not a measure of effort.
 Work before the code (product requirements, specification, data model) was shared; the split is in [PCCV - GROUP G.docx](../PCCV%20-%20GROUP%20G.docx).
 **TODO (team):** add the roles for the demo, the video and the booth.
 

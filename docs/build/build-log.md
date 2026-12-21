@@ -18,6 +18,20 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 197: 22/12 Claude Code + human — performance fixes from the Grafana metrics (`perf/grafana-findings`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: do what can be done from the 7-day Grafana findings, on a separate branch so that the current version stays recoverable |
+| 1 Images | `/api/prf/media/[fileId]` already had ETag, 304 and the one-year cache. Now a public image reads no session, `If-None-Match` also matches weak ETags and lists, and the workshop profile reads `stored_files` by id (was the whole table once per image) |
+| 2 Client calls | `SessionHeader.tsx`: account and Chat summary once per page change (was twice). Header and page share a running session/account request (`shared-get.ts`). Chat polling stops after a 403 and does not run on `/messages` for a user without Chat. The 15 s interval and the pause on a hidden tab were there already |
+| 3 Explore events | The client already did not wait (`fetch` with `keepalive`). The route reads session and catalog in parallel. The write is still awaited: the answer says whether the ranking changed |
+| 4 500s | `/api/prf/experience/[experienceId]`: malformed bodies and values PostgreSQL refuses are 400 with a message; GET answers 404 for a row that has gone and a logged JSON 500 otherwise |
+| 5 Avatar | `has_avatar` in the own-account answer; `/account` asks for the picture only when there is one |
+| 6 Metrics | 30 s bucket; dashboard panels 3, 5, 6 filtered like panel 1; new panel "Top routes by total server time" |
+| Tests | 7 new files, each seen failing first; no existing test changed. Full suite in 3 parts with a 30 s limit per test: 4,668 passed, 226 skipped, 0 failed. `tsc` and `next build` pass |
+| Not done | `/api/bkg/bookings/[bookingId]/status` 4×500: no client-input cause found by reading; needs the error line in the Render log. Which input caused the experience 500s was inferred from the code, not read from a log. Not run in a browser or on PostgreSQL; the gain is not measured. The dashboard has to be imported into Grafana by hand |
+
 ### Entry 196: 21/12 Claude Code + human — FR-007 and FR-008 follow the screen, AI-04 row (`docs/align-main-2026-12-20`)
 
 | Field | Content |

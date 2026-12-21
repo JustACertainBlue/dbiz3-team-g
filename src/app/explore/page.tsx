@@ -69,16 +69,19 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
   // H24: the hero is the LCP image of /explore: eager + fetchpriority high (@types/react 18 lacks the prop; Next's React reads it, as in CoverImage).
   return <div className="v3x">
     <section className="v3x-hero" aria-label="Giới thiệu">
-      <img
-        className="v3x-hero__img"
-        src="/explore-hero.webp"
-        alt="Không gian làng nghề đan lát truyền thống Hà Nội"
-        width={1024}
-        height={682}
-        loading="eager"
-        decoding="async"
-        {...{ fetchPriority: 'high' }}
-      />
+      <picture>
+        <source media="(max-width: 767px)" srcSet="/explore-hero-768.webp" />
+        <img
+          className="v3x-hero__img"
+          src="/explore-hero.webp"
+          alt="Không gian làng nghề đan lát truyền thống Hà Nội"
+          width={1024}
+          height={682}
+          loading="eager"
+          decoding="async"
+          {...{ fetchPriority: 'high' }}
+        />
+      </picture>
       <div className="v3x-hero__shade" aria-hidden="true" />
       <div className="v3x-hero__in">
         {isAgency && person && <p className="v3x-hero__eb">Chào {person},</p>}

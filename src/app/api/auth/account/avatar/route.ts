@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (!session.authenticated) return new NextResponse(null, { status: 401 })
   const repo = demoRepository()
   const account = session.userId ? (await repo.findBy('user_accounts', { user_id: session.userId }, ['avatar_file_id'])) : undefined
-  const file = (await repo.find('stored_files', row => row.file_id === account?.avatar_file_id && row.uploaded_by === session.userId))
+  const file = account?.avatar_file_id ? (await repo.where('stored_files', { file_id: account.avatar_file_id, uploaded_by: session.userId! }))[0] : undefined
   if (!file || !/^[0-9a-f-]{36}$/i.test(file.file_id) || !['image/png','image/jpeg'].includes(file.media_type)) return new NextResponse(null, { status: 404 })
   const bytes=await readObject(file.storage_key)
   if(!bytes)return new NextResponse(null,{status:404})

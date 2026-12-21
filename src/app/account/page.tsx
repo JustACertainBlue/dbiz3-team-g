@@ -39,7 +39,7 @@ function AccountPanels() {
       if (mustChange) return
       const { ok, body } = await sharedGet('/api/auth/account')
       if (!ok) throw new Error(body.error)
-      if (alive) setAccount(body.data)
+      if (alive) { setAvatarFailed(!body.data.has_avatar); setAccount(body.data) }
     }).catch(cause => { if (alive) { setForced(false); setError(cause instanceof Error ? cause.message : 'Vui lòng đăng nhập.') } })
     return () => { alive = false }
   }, [])

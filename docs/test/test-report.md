@@ -251,7 +251,7 @@ No retest on the live site after these fixes is recorded yet.
 
 Members used the live site, logged problems and assigned a person to fix them. The log has no dates. The dates below are the merge dates
 of the pull requests that match each entry, matched afterwards from their descriptions. "Status" is copied from the log.
-"Found by" was empty for 28 entries; Ng Thư named the finder of rows 18, 20, 21, 27, 39, 45, 47, 48, 49, 51 and 52 on 22 December 2026.
+"Found by" was empty for 28 entries; Ng Thư named the finder of rows 18, 20, 21, 27, 39, 45, 47, 48, 49, 51, 52, 53 and 55 on 22 December 2026.
 
 | Status in the log | Entries | With a matching pull request |
 |---|---|---|
@@ -316,9 +316,9 @@ The other 6 remain open or cannot be assessed: rows 22, 23, 40, 42, 56 and 57.
 | 50 | New booking request appears in chat only after a reload | – | TrLinh | Not fixed | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418), 2026-12-20<br>[#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419), 2026-12-20 | Same as case BK-01; retest and update the sheet |
 | 51 | Fill in the group and experience automatically when creating a booking | Ng Thư | KLinh | Fixed | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 |  |
 | 52 | Send automatic chat messages when a booking changes | Ng Thư | KLinh | Fixed | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 |  |
-| 53 | Agency payment screen: lock the note, add QR, rename the button | – | Ng Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
+| 53 | Agency payment screen: lock the note, add QR, rename the button | TrLinh | Ng Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
 | 54 | Rework the cancellation flow | – | TrLinh | Not fixed | [#395](https://github.com/JustACertainBlue/dbiz3-team-g/pull/395), 2026-12-16 | Merged change found; retest and update the sheet |
-| 55 | Pages load slowly and show a skeleton | – | KLinh | Fixed | [#383](https://github.com/JustACertainBlue/dbiz3-team-g/pull/383), 2026-12-13 |  |
+| 55 | Pages load slowly and show a skeleton | Vũ Thư | KLinh | Fixed | [#383](https://github.com/JustACertainBlue/dbiz3-team-g/pull/383), 2026-12-13 |  |
 | 56 | Improve Explore, using HanoiGo as reference | – | KLinh | Not fixed | – | Open: improvement request |
 | 57 | Chat: choosing another file drops the files chosen before | – | Vũ Thư | Not fixed | – | Open: confirmed in the code (`src/app/messages/page.tsx`) |
 | 58 | Keep the section tabs visible while scrolling | – | – | No status | [#388](https://github.com/JustACertainBlue/dbiz3-team-g/pull/388), 2026-12-13 | No status in the sheet; same subject as row 34 |

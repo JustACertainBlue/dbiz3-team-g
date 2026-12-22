@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { formError } from '@/lib/prf/user-message'
 import { getAuthHeaders } from '@/lib/prf/client-session'
 import { readSessionContext } from '@/lib/auth/client-session'
 import type { AuthRole, SessionContext } from '@/lib/auth/session'
@@ -142,7 +143,7 @@ export default function EditAgencyProfilePage({
       const data = await res.json()
 
       if (!res.ok) {
-        throw new Error(data.error || 'Cập nhật thất bại')
+        throw new Error(formError(data.error, data.issues, 'Cập nhật thất bại'))
       }
 
       if (data.requires_hdt_rereview) {

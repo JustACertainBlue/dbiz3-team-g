@@ -56,7 +56,7 @@ describe('Contract PRF → ADM | pending verification list (integration-contract
   it('PRF BR-005 / ADM BR-003 (error): the UBND of another village neither sees nor can review the Provider; it stays pending', async () => {
     const otherUbnd = createUbndSession(SEED_ADMIN_IDS.batTrangVillageId)
     expect((await listPendingVerification(otherUbnd)).some(i => i.id === PENDING_PROVIDER)).toBe(false)
-    await expect(reviewProvider(PENDING_PROVIDER, otherUbnd, 'Approve')).rejects.toThrow(/BR-005/)
+    await expect(reviewProvider(PENDING_PROVIDER, otherUbnd, 'Approve')).rejects.toThrow(/not assigned to this provider village/) // BR-005; the message carries no rule code
     expect((await verify('hdt', { decision: 'Approve' })).status).toBe(403)
     expect((await pending('hdt')).some(i => i.id === PENDING_PROVIDER)).toBe(true)
   })

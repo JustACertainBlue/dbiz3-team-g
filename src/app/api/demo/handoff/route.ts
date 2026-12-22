@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: { code: 'INVALID_HANDOFF', message: 'action and experience_id are required' } }, { status: 400 })
     }
     if (body.source_context !== undefined && !(SOURCE_CONTEXTS as readonly string[]).includes(body.source_context)) {
-      return NextResponse.json({ error: { code: 'INVALID_HANDOFF', message: 'source_context must be Card or Detail Page (FR-007)' } }, { status: 400 })
+      return NextResponse.json({ error: { code: 'INVALID_HANDOFF', message: 'source_context must be Card or Detail Page' } }, { status: 400 })
     }
     // spec-IAC #19: Explore Experience card/detail → Explore (default); Explore Provider page → Provider Profile.
     if (body.chat_source !== undefined && body.chat_source !== 'Explore' && body.chat_source !== 'Provider Profile') {

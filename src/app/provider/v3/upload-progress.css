@@ -1,0 +1,2 @@
+.v3x-upload-progress { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.v3x-upload-progress progress { flex: 1; max-width: 240px; height: 8px; }

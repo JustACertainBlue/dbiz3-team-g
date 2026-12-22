@@ -5,6 +5,7 @@
 // Xưởng D1/D2 behaviour is kept: the 7 starred fields, no AI refine here, parking note, founding year, highlights, show-on-profile switches.
 // Hours: one range per weekday is shown; further ranges of a day stay in the data and are saved unchanged.
 
+import UploadProgress from '@/app/provider/v3/UploadProgress'
 import { useHydrated } from '@/app/provider/v3/useHydrated'
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -40,6 +41,8 @@ import {
 import { craftLabel } from '@/lib/explore/vocabulary'
 import { PROVIDER_EXTRA_SUGGESTIONS, extraInfoError } from '@/lib/prf/extra-info'
 import { PROVIDER_FAQ_SUGGESTIONS, faqError } from '@/lib/prf/faq'
+import { MAX_FILES_PER_UPLOAD, uploadBatch } from '@/lib/prf/upload-batch'
+import { formError } from '@/lib/prf/user-message'
 import { variantSrc, variantSrcSet } from '@/lib/prf/media-urls'
 import { FORM_PHOTO_SIZES } from '@/app/explore/v3/image-sizes'
 import { CRAFT_NAME_MAX, CRAFT_NAME_TEXT } from '@/lib/prf/craft-name'
@@ -91,6 +94,7 @@ export default function EditProviderProfilePage({
   const [visibility, setVisibility] = useState<Record<string, boolean>>({})
   const [initialVisibility, setInitialVisibility] = useState<Record<string, boolean>>({})
   const [uploading, setUploading] = useState(false)
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   // Shown for every row of "Thông tin thêm" / for "Tên nghề" after a save attempt that was stopped.
   const [showExtraErrors, setShowExtraErrors] = useState(false)
   const [craftNameError, setCraftNameError] = useState('')
@@ -168,12 +172,15 @@ export default function EditProviderProfilePage({
     else setMedia(current => [...current, { file_id: result.file_id, category: 'Activity', url: result.url }])
   }
   async function uploadFiles(files: FileList | File[] | null | undefined, isCertificate = false) {
-    const list = Array.from(files ?? []).slice(0, isCertificate ? 1 : 20)
+    const list = Array.from(files ?? []).slice(0, isCertificate ? 1 : undefined)
     if (!list.length) return
     setUploading(true)
-    try { for (const file of list) await upload(file, isCertificate) }
-    catch (cause) { toast.error('Chưa tải lên được tệp', { detail: cause instanceof Error ? cause.message : 'Không thể tải file.' }) }
-    finally { setUploading(false) }
+    const total = Math.min(list.length, MAX_FILES_PER_UPLOAD)
+    // The photos that are accepted stay; each refused one is named with its reason.
+    try {
+      const failures = await uploadBatch(list, file => upload(file, isCertificate), done => { if (!isCertificate) setProgress({ done, total }) }, MAX_FILES_PER_UPLOAD)
+      if (failures.length) toast.error('Chưa tải lên được tệp', { detail: failures.join(' ') })
+    } finally { setUploading(false); setProgress(null) }
   }
   const movePhoto = (from: number, to: number) => setMedia(current => {
     if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return current
@@ -219,7 +226,7 @@ export default function EditProviderProfilePage({
         }
         router.refresh() // H18: the preview fetches the page again, not the client router cache
       } else {
-        failure(data.error || 'Lỗi khi lưu hồ sơ.', () => saveAgain.current())
+        failure(formError(data.error, data.issues, 'Lỗi khi lưu hồ sơ.'), () => saveAgain.current())
       }
     } catch {
       failure('Kết nối bị gián đoạn. Nội dung bạn nhập vẫn còn trên trang.', () => saveAgain.current())
@@ -300,10 +307,11 @@ export default function EditProviderProfilePage({
           <section className={`xe-card${dropping ? ' xe-drop--over' : ''}`}
             onDragOver={event => { if (hasFiles(event)) { event.preventDefault(); setDropping(true) } }}
             onDragLeave={() => setDropping(false)}
-            onDrop={event => { setDropping(false); if (hasFiles(event)) { event.preventDefault(); void uploadFiles(event.dataTransfer.files) } }}>
+            onDrop={event => { setDropping(false); if (hasFiles(event)) { event.preventDefault(); if (!uploading) void uploadFiles(event.dataTransfer.files) } }}>
             <SectionHeading action={addPhoto}>Ảnh xưởng</SectionHeading>
             <input ref={photoInput} type="file" multiple className="xe-hidden" tabIndex={-1} aria-hidden="true" accept="image/jpeg,image/png,image/webp"
               onChange={event => { void uploadFiles(event.target.files); event.target.value = '' }} />
+            <UploadProgress progress={progress} />
             {media.length > 0 && <div className="xe-photos">
               {media.map((image, index) => (
                 <div key={image.file_id} className="xe-photo" draggable

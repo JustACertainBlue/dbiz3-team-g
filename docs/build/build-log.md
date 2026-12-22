@@ -3341,3 +3341,14 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `ai-matching-thinking` (unit) and `ait-search-trace` (integration), seen failing first. No existing test changed. Full suite after merging `main` `a1377f3b`: 4651 passed, 226 skipped; `tsc` and `next build` pass |
 | Checked in a browser | `next dev` on a throw-away local PostgreSQL with the synthetic seed, 1280 px and 390 px: search, question-only turn, no match, reload, new conversation during the replay. Slow writer, missing trace and a failed search with simulated responses |
 | Not checked | Not tried on the deployed site or with a real model |
+
+### Entry: 22/12 Claude Code + human — why a registration was refused is shown under the button (`fix/register-refusal-visible`, from `origin/main` `809e4a9`)
+
+| Field | Content |
+|---|---|
+| Request | jade: the registration did not send the OTP email and never opened the OTP screen; show the error right under the submit button |
+| Cause | Render log: both attempts (20:05 and 20:06) answered 422, before any email is sent. The log did not hold the reason, so it is inferred from the code: email or Tax ID already used, or a file that is not PDF/JPEG/PNG. The page showed the reason only above the long form. The email service is not the cause: the three registrations of 20 and 21/12 answered 201 and their OTP was verified |
+| Changed | `src/app/register/page.tsx`, new `failure.ts`: the reason and every wrong field are listed under the button, each with "Sửa ô này", and the field is marked. `POST /api/register` logs `registration refused` with the fixed reason, never what was typed. At jade's request the public answers no longer tell that an email or a Tax ID is registered: register, verify-otp and resubmit answer `Check the login email and the Tax ID` for both, and the page marks both fields. This differs from spec-AUT FR-003 (`Email already exists`); the spec is not edited |
+| Tests | New `tests/unit/register-refusal-visible.test.ts`, seen failing first. No existing test changed. Full suite with a 30 s limit: 4821 passed, 227 skipped; the Tax ID hint and message (exactly 10 or exactly 13 digits; rule unchanged) were reworded after it, then the registration tests and `tsc` ran again |
+| Browser | `next dev`, 1280 px and 390 px, stubbed API answers: refused email or Tax ID, wrong file, failed email, wrong fields, success opens the OTP screen |
+| Not checked | The deployed site. Known and not changed: an applicant who leaves before entering the OTP cannot register again with the same email or Tax ID |

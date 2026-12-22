@@ -52,6 +52,7 @@
 /* Alerts and banners */
 .av3-alert { padding: 12px 14px; border-radius: 8px; font: 400 15px/22px var(--font-body); }
 .av3-alert p { margin: 2px 0 0; }
+.av3-alert__list { margin: 6px 0 0; padding-left: 20px; }
 .av3-alert--danger { background: #FDF3EC; border: 1.5px solid var(--color-danger-fg); color: var(--color-danger-fg); }
 .av3-alert--success { background: var(--color-brand-50); border: 1.5px solid var(--color-brand-600); color: var(--color-brand-700); }
 .av3-banner { padding: 16px 20px; border-radius: 8px; }

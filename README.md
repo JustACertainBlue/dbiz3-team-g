@@ -125,7 +125,6 @@ TypeScript, Next.js 14 (App Router), React 18, PostgreSQL and private file stora
 - **AI Tour Matching** works in three steps ([ADR 0003](docs/adr/0003-ai-matching-v2-brain.md)): rules read the message, and a language model is asked only when the rules are unsure; the search then filters the verified experiences with fixed rules (calendar, group size, price with a small margin) and ranks them; a language model writes the reply and the reasons last. A question the rules cannot place goes to the model with the facts of the workshops. Unusual wording may still be misunderstood.
 - **Explore:** there is no "nearby" search, because villages have no coordinates. The Explore ranking weights stay fixed: the weekly tuning of spec-EXP FR-017 (`weeklyOptimizationDecision` in `src/lib/explore/learning.ts`) has unit tests, but no job runs it.
 - **Hosting:** the free plan sleeps when idle, so the first page is slow. Only one server instance is supported.
-- **Email:** without a domain of our own, messages may arrive in Spam.
 - **Tests:** the tests that need a real database or storage are run by hand, not in CI.
 
 Open defects: [test report, sections 6, 7 and 9](docs/test/test-report.md).

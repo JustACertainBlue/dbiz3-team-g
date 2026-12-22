@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Public discovery screen for Guests. Shows only basic publicly available Village/Experience information. The starting price per guest is visible; the group price and contact details are hidden; public capacity and availability summary remain visible. Search and restricted actions redirect to Login.
+Public discovery screen for Guests. Shows only basic publicly available Village/Experience information. The starting price per guest is visible; the group price and contact details are hidden; public capacity and availability summary remain visible. A Guest can search and see the results page `/explore/search`; the AI block and the restricted actions (group price, contact, chat, booking request) redirect to Login.
 
 The controls and decisions below define the current screen specification.
 

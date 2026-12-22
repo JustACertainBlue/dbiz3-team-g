@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-After the Agency and Local Provider agree through Chat, the Local Provider creates a booking containing the Experience, date/time, group information, capacity, and agreed conditions.
+The Local Provider creates a booking for any Approved Tour Agency (no earlier Chat needed, spec-BKG question #85), from a booking request card in Chat or from "Tạo đặt chỗ". The booking contains the Experience, date/time, group information, capacity, and agreed conditions.
 
 The controls and decisions below define the current screen specification.
 

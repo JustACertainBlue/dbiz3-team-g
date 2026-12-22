@@ -2,7 +2,7 @@
 
 **AI rows (AI-04 … AI-22):** PR #416 (`fix/ai-test-2012`) fixed the same rows and was merged first. When `main` was merged in, this branch took `main`'s AI code and dropped its own AI changes and AI tests; the AI rows below describe what was found, the code on `main` is #416's. Tests: `tests/integration/ait-manual-sheet-2012.test.ts`.
 
-Source: `Test-cheo-Hanoi-Artisan-Bridge-20-12.xlsx` as filled in by Ng Thư (tab Hoàng, AI cases) and the testers of tab Ng Thư.
+Source: `Test-cheo-Hanoi-Artisan-Bridge-20-12.xlsx` tabs Hoàng (AI cases) and Ng Thư, as filled in by the testers.
 Every fix has a test that failed on `main` for the reason in the sheet (`tests/unit/test-cheo-2012-regressions.test.ts`,
 `tests/integration/test-cheo-2012-flows.test.ts`).
 

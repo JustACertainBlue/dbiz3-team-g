@@ -63,6 +63,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-003 | The Agency cannot edit or confirm a Booking. Refund amounts follow spec-BKG BR-021 to BR-024. | spec-BKG BR-002 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
+| SR-004 | In "Hoàn tất thanh toán", `contact_phone` is prefilled: the phone already saved on the Booking, else the phone in the Agency profile, else the account phone. The field stays editable. | F-SCHED-05; PR #433 (2026-12-22) |
 
 ## 7. Linked requirements
 

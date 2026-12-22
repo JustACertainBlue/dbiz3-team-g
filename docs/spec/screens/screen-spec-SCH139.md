@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Local Provider's schedule showing booked/on-hold time slots for availability management. Other Agencies' identities and booking details are not exposed.
+Local Provider's schedule showing booked/on-hold time slots for availability management. Since 30/11 it is the calendar block of DSH018, not a separate page: `/provider/<id>/schedule` redirects to `/provider/<id>/dashboard#lich`. Other Agencies' identities and booking details are not exposed.
 
 The controls and decisions below define the current screen specification.
 

@@ -31,7 +31,7 @@ The controls and decisions below define the current screen specification.
 | 5 | Create account | Button, right side of the title row | Opens the ADM117 popup. HDT creates UBND; UBND creates Provider | No | Enabled only when the linked permission/validation guard succeeds |
 | 6 | View account | Button / navigation | Read-only | No | Enabled only when the linked permission/validation guard succeeds |
 | 7 | Review submission | Button / navigation | Subtype and village checks | No | Enabled only when the linked permission/validation guard succeeds |
-| 8 | Manage access | Button / navigation | Disable/enable/reset password within scope | No | Enabled only when the linked permission/validation guard succeeds |
+| 8 | Manage access | Button / navigation | Disable/enable/reset password within scope | No | Enabled only when the linked permission/validation guard succeeds. As built (2026-12-22): the page has only the status switch; reset password is a server action (`POST /api/auth/users`, `reset_password`) with no button. |
 
 ## 4. States
 

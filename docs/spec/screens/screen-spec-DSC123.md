@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Guest views only basic public information about a Local Provider. Experiences show the starting price per guest; the group price and contact details remain hidden; public capacity and availability summary remain visible.
+Guest views only basic public information about a Local Provider. Experiences show the starting price per guest; the group price and contact details remain hidden; public capacity remains visible; availability is shown on the Experience page, not on the workshop page.
 
 The controls and decisions below define the current screen specification.
 
@@ -56,6 +56,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
 | SR-003 | Guest may see public participant capacity; availability is on the Experience page. The starting price per guest is visible. The group price, contact details and authenticated schedule interactions are restricted. | Function List and shared consistency contract |
+| SR-004 | "Xưởng hợp với" sits under the introduction: at most 6 tags, the most repeated first, then the most looked up. | PR #431 (2026-12-22) |
 
 ## 7. Linked requirements
 

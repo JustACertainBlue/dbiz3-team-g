@@ -33,7 +33,7 @@ The controls and decisions below define the current screen specification.
 | 7 | Contact info | Structured input | `contact_info` — F-PROFILE-02 | No | contact_info (Object{contact_person_name, phone_number, business_email}; Optional) |
 | 8 | Team size | Input | `team_size` — F-PROFILE-02 | No | team_size (Integer > 0; Optional) |
 | 9 | Tour types | Structured input | `tour_types` — F-PROFILE-02 | No | tour_types (Array<Enum>; Optional) |
-| 10 | Images | File input | `images` — F-PROFILE-02 | No | images (Array<Image: JPG/JPEG/PNG/WEBP, max 10MB, min 1280×720>; Optional) |
+| 10 | Images | File input | `images` — F-PROFILE-02 | No | images (Array<Image: JPG/JPEG/PNG/WEBP, max 10MB, min 1280×720>; Optional). As built (2026-12-22): not on the page. |
 | 11 | Current approved legal information | Read-only panel | F-PROFILE-02 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 12 | Pending legal-change review status | Read-only panel | F-PROFILE-02 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 13 | Save | Button / navigation | Major legal changes enter HDT review; non-major changes apply immediately | No | Enabled only when the linked permission/validation guard succeeds |

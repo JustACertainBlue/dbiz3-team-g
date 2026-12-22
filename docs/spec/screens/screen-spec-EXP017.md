@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Main discovery screen after Agency login. Displays verified Village/Experience cards through browsing sections. The search bar opens AI Tour Matching directly. User behavior within the session is recorded to update preferences and re-rank recommendations.
+Main discovery screen after Agency login. Displays verified Village/Experience cards through browsing sections. The search bar (keyword, date, group size) opens the search results page `/explore/search` with filters, sort and pages (spec-EXP clarification #34); the AI block opens AI Tour Matching. "Xem tất cả làng nghề" opens the list of all villages (`/villages`), whose cards lead to VIL030. User behavior within the session is recorded to update preferences and re-rank recommendations.
 
 The controls and decisions below define the current screen specification.
 
@@ -34,6 +34,9 @@ The controls and decisions below define the current screen specification.
 | 8 | Bookings | Button / navigation | Own bookings | No | Enabled only when the linked permission/validation guard succeeds |
 | 9 | Schedule | Button / navigation | Own schedule | No | Enabled only when the linked permission/validation guard succeeds |
 | 10 | Messages | Button / navigation | Agency chat | No | Enabled only when the linked permission/validation guard succeeds |
+| 11 | Shelves "Xem tiếp", "Vì …" and "Gợi ý bất ngờ" (with "Gợi ý khác") | Read-only panel | The Agency's own pattern (PR #425) | No | Agency only; hidden when the Agency has no signal |
+| 12 | Village tiles and "Xem tất cả làng nghề" / "Khám phá làng nghề" | Button / navigation | Villages with at least one image | No | Opens `/villages` or VIL030 |
+| 13 | AI block | Button / navigation | Opens AIT121 | No | Agency only |
 
 ## 4. States
 
@@ -64,6 +67,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
+| SR-003 | For a signed-in Tour Agency, the main row is re-ranked by that agency's own signals (bookings, quote requests, Explore clicks, crafts learned by AI matching), and shelves "Xem tiếp", "Vì …" and "Gợi ý bất ngờ" are shown. The stored ranking snapshot keeps the engine order. Guest sees the page unchanged. | spec-EXP US-2, BR-004, BR-005, BR-008, BR-017; PR #425 (2026-12-22) |
 
 ## 7. Linked requirements
 

@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Main entry point after Local Provider login, providing an overview of Experiences, bookings, schedule, conversations, and pending actions.
+Main entry point after Local Provider login, providing an overview of upcoming groups, pending bookings and the workshop calendar (SCH139 is a block of this screen). Conversations are reached through "Tin nhắn", not shown here.
 
 The controls and decisions below define the current screen specification.
 

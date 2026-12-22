@@ -61,7 +61,7 @@ No function has this priority. Quote requests and attachments were listed here b
 - Online payment. The Tour Agency pays the Local Provider directly; the platform records that the payment was reported, confirmed or refunded, and moves no money.
 - Native mobile application; MVP is responsive web.
 - Village catalogue CRUD or Village verification lifecycle. Village is a seeded, read-only reference catalogue; Provider verification determines eligibility.
-- Automatic AI model retraining. The System adjusts ranking parameters from recorded learning/quality data, promotes a qualified version automatically and rolls back on measured degradation; it does not retrain an AI model.
+- Automatic AI model retraining. Explore and AI Tour Matching learn each Tour Agency's preferences and re-rank for it; the automatic weekly tuning of the shared ranking parameters (F-EXPLORE-14 to F-EXPLORE-17, Should) is written and unit-tested but not run, so the seeded Active version stays in use. No AI model is retrained.
 - CMS, featured content, bulk notification, accounting, staff management or advanced moderation.
 
 ## 6. Key business rules

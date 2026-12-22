@@ -59,7 +59,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | Only disable/enable/reset_password actions, restricted by subtype and resource scope. Disable immediately invalidates active sessions. | Function List and shared consistency contract |
+| SR-003 | Only disable/enable/reset_password actions, restricted by subtype and resource scope. Disable immediately invalidates active sessions. As built (2026-12-22): the page has only the status switch; reset password is a server action (`POST /api/auth/users`, `reset_password`) with no button. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 

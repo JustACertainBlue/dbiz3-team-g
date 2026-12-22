@@ -25,11 +25,11 @@ Giá cho cả đoàn, thông tin liên hệ của xưởng, nhắn tin, gửi y�
 ## 2. Tài khoản
 
 - **Đăng nhập:** mọi vai dùng chung một màn hình, nhập email và mật khẩu. Web tự mở đúng trang của vai.
-- **Tài khoản do Sở hoặc UBND tạo:** web yêu cầu đổi mật khẩu ở lần đăng nhập đầu tiên.
+- **Tài khoản do Sở hoặc UBND tạo:** ở lần đăng nhập đầu tiên, thanh trên cùng chỉ có **Đổi mật khẩu tạm**; đổi xong mới dùng được các trang khác.
 - **Đổi thông tin cá nhân hoặc mật khẩu:** bấm ảnh đại diện, chọn **Tài khoản của tôi**.
 - **Đăng xuất:** bấm ảnh đại diện, chọn **Đăng xuất**.
 
-Công ty lữ hành đăng ký tại **Đăng ký tài khoản công ty lữ hành**: điền tài khoản, thông tin công ty, người liên hệ, tải giấy tờ lên, xác minh email bằng mã OTP rồi chờ Sở Du lịch duyệt. Xưởng nghề không tự đăng ký; UBND xã tạo tài khoản cho xưởng.
+Công ty lữ hành bấm **Đăng ký Agency** ở thanh trên cùng để mở **Đăng ký tài khoản công ty lữ hành**: điền tài khoản, thông tin công ty, người liên hệ, tải giấy tờ lên, xác minh email bằng mã OTP rồi chờ Sở Du lịch duyệt. Xưởng nghề không tự đăng ký; UBND xã tạo tài khoản cho xưởng.
 
 > Mã OTP có hiệu lực 10 phút. Nếu quên mật khẩu, bấm **Quên mật khẩu** ở màn hình đăng nhập để nhận đường dẫn đặt lại qua email; đường dẫn có hiệu lực 15 phút và chỉ dùng được một lần. Không thấy thư thì xem mục Thư rác.
 
@@ -39,14 +39,14 @@ Thanh trên cùng gồm **Khám phá**, **Lịch sử đặt chỗ**, **Lịch**
 
 ### Tìm trải nghiệm
 
-- **Tự tìm:** dùng **Khám phá** như ở phần 1. Sau khi đăng nhập, bạn thấy thêm giá đoàn và thông tin liên hệ.
-- **Nhờ AI:** mở **Ghép tour AI**, mô tả đoàn bằng câu thường, ví dụ "25 học sinh, muốn tự làm sản phẩm, dưới 200.000 ₫/khách". AI hỏi thêm nếu thiếu thông tin và giải thích vì sao từng trải nghiệm phù hợp. Kiểm tra lại giá và lịch ở trang trải nghiệm trước khi gửi yêu cầu.
+- **Tự tìm:** dùng **Khám phá** như ở phần 1. Sau khi đăng nhập, bạn thấy thêm giá đoàn và thông tin liên hệ. Trang Khám phá còn xếp theo những gì công ty đã xem, hỏi giá và đặt: **Xem tiếp** (trải nghiệm vừa xem), **Vì …** (thêm trải nghiệm cùng nghề bạn hay quan tâm) và **Gợi ý bất ngờ** (một nghề khác vẫn hợp giá và số khách quen của bạn; bấm **Gợi ý khác** để đổi).
+- **Nhờ AI:** mở **Ghép tour AI**, mô tả đoàn bằng câu thường, ví dụ "25 học sinh, muốn tự làm sản phẩm, dưới 200.000 ₫/khách". AI hỏi thêm nếu thiếu thông tin, trả lời câu hỏi về hoạt động và làng nghề, và giải thích vì sao từng trải nghiệm phù hợp. Trong lúc tìm, một dòng chữ cho biết AI đang ở bước nào; tìm xong, dòng "Đã chọn … trải nghiệm hợp với đoàn" ở trên câu trả lời, bấm vào để xem các bước. Kiểm tra lại giá và lịch ở trang trải nghiệm trước khi gửi yêu cầu.
 
 ### Đặt chỗ và thanh toán
 
 1. Ở trang trải nghiệm, chọn ngày, ca còn trống và số khách, ghi chú nếu cần, rồi bấm **Gửi yêu cầu đặt chỗ**. Yêu cầu xuất hiện trong **Tin nhắn** với xưởng. Lúc này chưa có chỗ nào được giữ.
 2. Khi xưởng tạo đặt chỗ, bạn nhận một thẻ trong tin nhắn. Đặt chỗ ở trạng thái **Chờ thanh toán** và được giữ 72 giờ, nhưng không muộn hơn 24 giờ trước giờ bắt đầu ca. Ví dụ ca 10:00 ngày 21/12 thì hạn muộn nhất là 10:00 ngày 20/12.
-3. Mở đặt chỗ, kiểm tra điều kiện, điền **Người liên hệ** và **Số điện thoại**.
+3. Mở đặt chỗ, kiểm tra điều kiện, điền **Người liên hệ** và **Số điện thoại**. Số điện thoại tự điền sẵn từ hồ sơ công ty; bạn sửa được.
 4. Chuyển tiền trực tiếp cho xưởng, rồi bấm **Hoàn tất thanh toán**. Web không thu tiền; nút này chỉ báo cho xưởng kiểm tra.
 5. Khi xưởng xác nhận đã nhận tiền, trạng thái đổi thành **Đã thanh toán**. Sau khi đoàn đến, trạng thái là **Hoàn thành**.
 
@@ -68,7 +68,7 @@ Ca còn dưới 24 giờ bị khoá: bạn không gửi được yêu cầu và 
 
 ### Tin nhắn và hồ sơ công ty
 
-- Trong **Tin nhắn** bạn gửi được chữ và 1–5 tệp mỗi lần (PDF, Word, Excel, JPG, PNG; tối đa 10 MB mỗi tệp).
+- Trong **Tin nhắn** bạn gửi được chữ và 1–5 tệp mỗi lần (PDF, Word, Excel, JPG, PNG; tối đa 10 MB mỗi tệp). Có thể chọn tệp nhiều lần, các tệp đã chọn vẫn giữ; bấm dấu xoá cạnh tệp để bỏ.
 - Sửa hồ sơ công ty ở ảnh đại diện, mục **Doanh nghiệp của tôi**. Đổi tên công ty hoặc mã số thuế phải chờ Sở duyệt; thông tin cũ vẫn dùng trong lúc chờ.
 
 ## 4. Xưởng nghề
@@ -77,7 +77,7 @@ Thanh trên cùng gồm **Tổng quan**, **Trải nghiệm**, **Lịch sử đ�
 
 ### Chuẩn bị hồ sơ và trải nghiệm
 
-1. Bấm ảnh đại diện, chọn **Doanh nghiệp của tôi**, rồi mở phần sửa hồ sơ. Điền các mục có dấu `*`, thêm ảnh và giờ nhận đoàn.
+1. Bấm ảnh đại diện, chọn **Doanh nghiệp của tôi**, rồi mở phần sửa hồ sơ. Điền các mục có dấu `*`, thêm ảnh và giờ nhận đoàn. Ảnh cần rộng ít nhất 1280 × 720 px. Có thể chọn nhiều ảnh một lần: ảnh đạt được giữ lại, ảnh nào bị từ chối thì web ghi tên và lý do.
 2. Bấm **Lưu hồ sơ**. Khi đủ mục bắt buộc, hồ sơ tự gửi cho UBND xã duyệt. Khách chỉ thấy xưởng sau khi được duyệt.
 3. Vào **Trải nghiệm**, bấm **Thêm trải nghiệm**. Cần có giá mỗi khách, số khách tối đa, thời lượng, ít nhất một ca, chính sách huỷ và ảnh của cả ba nhóm: hoạt động, không gian xưởng, sản phẩm.
 
@@ -128,6 +128,7 @@ Sở và UBND không sửa hồ sơ của doanh nghiệp và không thao tác tr
 | Trang tải rất lâu ở lần đầu | Chờ khoảng một phút rồi tải lại |
 | "Email chưa được cấu hình" | Dịch vụ gửi email đang tắt (thường gặp khi chạy trên máy cá nhân); dùng tài khoản được cấp |
 | Không chọn được ca | Ca đã có đoàn, đã qua, còn dưới 24 giờ hoặc xưởng nghỉ; chọn ngày khác hoặc nhắn xưởng |
+| "Bạn kiểm tra lại: …" khi lưu | Web nêu tên các ô cần sửa và đưa con trỏ tới ô sai đầu tiên |
 | Tin nhắn hoặc thẻ đặt chỗ mới chưa hiện | Trang tự cập nhật khoảng 15 giây một lần; chờ một chút hoặc tải lại |
 | Chọn thêm tệp thì mất tệp đã chọn | Chọn tất cả tệp trong cùng một lần |
 | Không đăng nhập được | Kiểm tra email, mật khẩu; tài khoản có thể đang chờ duyệt hoặc đã bị tắt |

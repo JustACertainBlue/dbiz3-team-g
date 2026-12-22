@@ -32,6 +32,9 @@ The controls and decisions below define the current screen specification.
 | 6 | Send requirements / clarification | Button / navigation | Analyze→clarify loop→build profile→retrieve→filter→rank | No | Enabled only when the linked permission/validation guard succeeds |
 | 7 | View Experience | Button / navigation | Matched candidate | No | Enabled only when the linked permission/validation guard succeeds |
 | 8 | Chat / Request Quote | Button / navigation | Retain Experience context; no separate quote form | No | Enabled only when the linked permission/validation guard succeeds |
+| 9 | "Cuộc ghép tour mới" and "Gần đây" (earlier matching sessions) | Button / navigation | Own matching sessions | No | Agency only |
+| 10 | Search step line and "Đã chọn … trải nghiệm hợp với đoàn" | Read-only panel | `search_trace` of the search that ran | No | Hidden when no search ran |
+| 11 | Guest notice "Chỉ dành cho công ty lữ hành" with "Đăng nhập công ty lữ hành" | Read-only panel | Guest only | No | No AI call for a Guest |
 
 ## 4. States
 
@@ -59,8 +62,10 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | Matching profile is built before retrieval; clarification loops until sufficient input or cancellation. AI unavailable returns Temporary AI Failure with Retry, not unapproved rule-based extraction. | Function List and shared consistency contract |
+| SR-003 | Matching profile is built before retrieval; clarification loops until sufficient input or cancellation. Rules read the message first and a language model is asked only when the rules are unsure (ADR 0003); when the model does not answer in time, the turn goes on with the rule result. A failed request shows a message with "Thử lại". | Function List and shared consistency contract |
 | SR-004 | Quote identity is Agency–Experience. Book/Schedule are not preference signals in this MVP. | Function List and shared consistency contract |
+| SR-005 | While a search runs, one changing line names the current step; after it, one closed line ("Đã chọn M trải nghiệm hợp với đoàn", or "Chưa có trải nghiệm phù hợp") stays above the answer and opens the steps. Counts come from the search that ran; the catalog size is not shown. | spec-AIT clarification #40; PR #426, PR #436 (2026-12-22) |
+| SR-006 | A message the rules cannot place is read by the language model. An in-scope question about activities or craft villages is answered, not refused as out of scope or searched on a wrong reading. | PR #436 (2026-12-22) |
 
 ## 7. Linked requirements
 

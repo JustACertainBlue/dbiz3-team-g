@@ -69,6 +69,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
 | SR-003 | Guest self-registers Agency only. Required fields, enums and files are exactly F-AUTH-02; no VNAT lookup, guest-segment or village-cluster registration requirement. | Function List and shared consistency contract |
 | SR-004 | Secure edit mode is available only through the server-issued single-use `resubmission_token`, which expires 24 hours after issue. A newly issued token or successful resubmission invalidates older active tokens. The flow edits the existing registration request, does not create a second account, and returns the request to Pending Approval. | AUT FR-026 and shared consistency contract |
+| SR-005 | A refused registration shows the reason under the submit button and marks the field to fix. A used email and a used Tax ID show the same message, "Chưa gửi được hồ sơ với thông tin này. Vui lòng kiểm tra lại email đăng nhập và mã số thuế.", on both fields, so the page never tells which one is taken. A Tax ID of 11 or 12 digits is refused: it must be exactly 10 or exactly 13 digits. An application still waiting for its OTP does not block registering again with the same email and Tax ID; one email gets at most 4 codes in 15 minutes. PR #439 (2026-12-22). | AUT FR-002, FR-003, FR-023 |
 
 ## 7. Linked requirements
 

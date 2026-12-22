@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Logged-in Agency views a Local Provider's public schedule. Calculated operating windows and anonymous Booked/On hold occupancy are shown; other Agencies and their booking details remain hidden.
+Logged-in Agency views a Local Provider's public schedule at `/explore/providers/<id>/schedule`. The workshop page no longer links to it (the "Lịch trống" block was removed, H20); free slots are chosen on the Experience page. Calculated operating windows and anonymous Booked/On hold occupancy are shown; other Agencies and their booking details remain hidden.
 
 The controls and decisions below define the current screen specification.
 

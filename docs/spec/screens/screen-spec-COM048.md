@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-The main communication screen for real-time text-based negotiation and clarification with the Craft Village partner.
+The main communication screen (refreshed about every 15 seconds) for text-based negotiation and clarification with the Craft Village partner.
 
 The controls and decisions below define the current screen specification.
 

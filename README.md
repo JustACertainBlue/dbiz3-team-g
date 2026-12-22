@@ -14,11 +14,11 @@ Hanoi Artisan Bridge is a responsive web platform that connects Tour Agencies wi
 
 The site runs on Render's free plan, so the first page can take up to a minute while the server wakes up. A Guest can open it without an account. Demo accounts for the four roles are given to the lecturer privately; no password is kept in this repository.
 
-Use synthetic data only and start anything you create with `[T-<your name>]`.
+The live site holds the team's demo data. Please use made-up data, and start the name of anything you create with `[T-<your name>]` so we can find and remove it.
 
 On the live site, workshop names and business contacts come from public web pages. Prices, schedules, bookings and accounts are synthetic.
 
-Email: when the Brevo variables below are set, as on the live site, the web sends real emails for new UBND and workshop accounts, agency registration (OTP), "Quên mật khẩu", admin password resets and registration review results. Without them these flows show "Email chưa được cấu hình"; on a laptop they can be tested with `HAB_EMAIL_MODE=dev-outbox`. Details: [docs/env/email.md](docs/env/email.md).
+Email: when the Brevo variables below are set, as on the live site, the web sends real emails for new UBND and workshop accounts, agency registration (OTP), "Quên mật khẩu" and registration review results. Without them these flows show "Email chưa được cấu hình"; on a laptop they can be tested with `HAB_EMAIL_MODE=dev-outbox`. Details: [docs/env/email.md](docs/env/email.md).
 
 ## Run from a clean clone
 
@@ -73,7 +73,7 @@ More detail: [database](docs/env/supabase-quickstart.md), [storage](docs/env/sup
 
 ### Local accounts
 
-These synthetic seed accounts accept any non-empty password in development only. Production rejects them.
+These synthetic seed accounts accept any non-empty password in development only. Production rejects them. The UBND account must change its temporary password at its first login (**Đổi mật khẩu tạm**).
 
 | Role | Email |
 | --- | --- |
@@ -118,13 +118,11 @@ TypeScript, Next.js 14 (App Router), React 18, PostgreSQL and private file stora
 
 ## Known limitations
 
-- **Payment:** the site takes no money. The agency pays the workshop directly; both sides record the payment and any refund by hand. The QR code on the payment screen is a sample.
+- **Payment:** there is no payment gateway; money goes from the agency to the workshop outside the site. The site records it with a manual confirmation flow: the agency presses "Hoàn tất thanh toán", the workshop checks its account and presses "Đã nhận tiền", and the booking becomes Booked. Refunds work the same way ("Xác nhận đã hoàn tiền", then "Xác nhận đã nhận tiền hoàn lại"). The QR code on the payment screen is a fixed sample image, not the workshop's real account.
 - **Chat and bookings refresh about every 15 seconds**, not instantly.
-- **Chat files:** choosing another file replaces the one chosen before. Choose all files at once.
-- **AI Tour Matching** reads requests with rules first and uses a language model only to help. Unusual wording may be misunderstood.
-- **Explore:** there is no "nearby" search, because villages have no coordinates. The weekly automatic ranking update is written and tested but not scheduled.
-- **Hosting:** the free plan sleeps when idle, so the first page is slow. Only one server instance is supported.
-- **Email:** without a domain of our own, messages may arrive in Spam.
+- **AI Tour Matching** works in three steps ([ADR 0003](docs/adr/0003-ai-matching-v2-brain.md)): rules read the message, and a language model is asked only when the rules are unsure; the search then filters the verified experiences with fixed rules (calendar, group size, price with a small margin) and ranks them; a language model writes the reply and the reasons last. A question the rules cannot place goes to the model with the facts of the workshops. Unusual wording may still be misunderstood.
+- **Explore:** there is no "nearby" search, because villages have no coordinates. The learning loop runs per Tour Agency: what it asks AI Tour Matching (`src/lib/preferences/chat-learning.ts`) and what it does on Explore (views, quote requests, bookings) update its preference weights, halved every 30 days, and Explore re-ranks with them ("Xem tiếp", "Vì …", "Gợi ý bất ngờ"). What is not run is the weekly tuning of the shared ranking weights for everyone (spec-EXP FR-015 to FR-017, Should): `src/lib/explore/learning.ts` has it with unit tests, but no job runs it.
+- **Hosting:** hosted on Render's free plan: after a quiet period the first page can take up to a minute. The app is built for a single server instance.
 - **Tests:** the tests that need a real database or storage are run by hand, not in CI.
 
 Open defects: [test report, sections 6, 7 and 9](docs/test/test-report.md).

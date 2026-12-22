@@ -18,6 +18,25 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 200: 22/12 Claude Code + human — performance fixes from the Grafana metrics (`perf/grafana-findings`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: do what can be done from the 7-day Grafana findings, on a separate branch so that the current version stays recoverable |
+| 1 Images | `/api/prf/media/[fileId]` already had ETag, 304 and the one-year cache. Now a public image reads no session, `If-None-Match` also matches weak ETags and lists, and the workshop profile reads `stored_files` by id (was the whole table once per image) |
+| 2 Client calls | `SessionHeader.tsx`: account and Chat summary once per page change (was twice). Header and page share a running session/account request (`shared-get.ts`). Chat polling stops after a 403 and does not run on `/messages` for a user without Chat. The 15 s interval and the pause on a hidden tab were there already |
+| 3 Explore events | The client already did not wait (`fetch` with `keepalive`). The route reads session and catalog in parallel. The write is still awaited: the answer says whether the ranking changed |
+| 4 500s | `/api/prf/experience/[experienceId]`: malformed bodies and values PostgreSQL refuses are 400 with a message; GET answers 404 for a row that has gone and a logged JSON 500 otherwise |
+| 5 Avatar | `has_avatar` in the own-account answer; `/account` asks for the picture only when there is one |
+| 6 Metrics | 30 s bucket; dashboard panels 3, 5, 6 filtered like panel 1; new panel "Top routes by total server time" |
+| Tests | 7 new files, each seen failing first; no existing test changed. Full suite in 3 parts with a 30 s limit per test: 4,668 passed, 226 skipped, 0 failed. `tsc` and `next build` pass |
+| Render log (22/12) | Read by jade's project assistant, lines "api route failed" of 7 days. **Experience 500s** (8, 20/12, version `3c2ab33a`): deleting an experience broke `explore_interactions_experience_id_fkey`. Already fixed on `main` by PR #418 (`6e8376e8`, same day, later): a referenced experience is archived. So item 4 above did not cause those 500s; it is kept because its input checks are right on their own. New tests only. **Booking 500s** (16-17/12, `846d1679`, `16f8cbc9`): `Unmapped persisted field: bookings.refund_status` / `policy_agreed_at`. There is no field list in the code: `async-store.ts` reads the columns from the database once per process. Migration `20261216100000` adds both columns and came with PR #395, so the likely cause is a deploy before the migration (or no restart after it); inferred, production not checked. No code change |
+| Tests of the log findings | `experience-delete-references` in `tests/prf/integration` (every ON DELETE RESTRICT table of `data/schema.sql`) and `tests/postgres-local` (the real foreign key, as `hab_app`). They pass on this branch; with the PR #418 check switched off, 7 of 9 fail, the PostgreSQL one with the logged constraint. Full suite 4,676 passed, 227 skipped, 0 failed; `tsc` and `next build` pass |
+| Local PostgreSQL | Throw-away PostgreSQL 19 cluster (own `initdb`, port 55439, all migrations, synthetic seed), Windows. `tests/postgres-local`: 138 passed, 47 failed, 12 skipped. All 47 are in the 10 files that test one-off data scripts through the `psql` program (h10 to h29); output shows CRLF line ends and `/c/...` paths, so Windows is the likely cause, not proven (`main` was not run for comparison). This branch changes none of those scripts |
+| Merge | `origin/main` `54858c6e` (#423, #424) merged in; only this file conflicted, both sides kept, this entry renumbered from 197 to 199. On the merged tree: full suite 4,693 passed, 227 skipped, 0 failed; `tsc` and `next build` pass. `tests/postgres-local` not run again |
+| Second merge | `origin/main` `33009d53` (#427, documents only) merged in; again only this file conflicted, both sides kept, this entry renumbered to 200. `tsc` and `next build` pass. Full suite on a laptop at 100% CPU: 4,690 passed, 227 skipped, 3 timed out at 30 s (`egress-round4`, `h24-speed`, `ai-matching-render`); the three files pass when run alone (26 tests) |
+| Not done | An agency view saved between the reference check and the delete could still give that 500 (not seen in the log). The delete page still says "xóa … không thể hoàn tác" for a viewed experience that will be archived. Not run in a browser; the gain is not measured. The dashboard has to be imported into Grafana by hand |
+
 ### Entry 199: 22/12 Claude Code + human — Spec Kit documents closed for the final submission (`docs/speckit-final`, from `origin/main` `54858c6e`)
 
 | Field | Content |

@@ -278,6 +278,22 @@ export async function createExperience(
   })
 }
 
+const INTEGER_MAX = 2_147_483_647 // PostgreSQL integer
+/** Fields of an update that PostgreSQL would refuse (experiences CHECKs, NOT NULL, integer range): a 400 that says which, not a 500. */
+function checkUpdateFields(input: Record<string, unknown>): void {
+  const refuse = (message: string): never => { throw new ExperienceError(message, 400) }
+  const number = (value: unknown) => typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN
+  const whole = (value: unknown, min: number) => { const n = number(value); return Number.isInteger(n) && n >= min && n <= INTEGER_MAX }
+  if (input.price_per_person !== undefined) { const price = number(input.price_per_person); if (!(price >= 0.01 && price < 1e16)) refuse('Giá mỗi khách phải lớn hơn 0.') }
+  if (input.duration_minutes !== undefined && !whole(input.duration_minutes, 1)) refuse('Thời lượng phải là số phút nguyên lớn hơn 0.')
+  if (input.max_participants !== undefined && !whole(input.max_participants, 1)) refuse('Số khách tối đa phải là số nguyên lớn hơn 0.')
+  if (input.notice_period_hours !== undefined && !whole(input.notice_period_hours, 0)) refuse('Thời gian báo trước phải là số giờ nguyên, từ 0 trở lên.')
+  if (input.name !== undefined && (typeof input.name !== 'string' || [...input.name].length > 255)) refuse('Tên trải nghiệm phải là chữ, tối đa 255 ký tự.')
+  if (input.description !== undefined && typeof input.description !== 'string') refuse('Mô tả phải là chữ.')
+  if (input.experience_location_address !== undefined && typeof input.experience_location_address !== 'string') refuse('Địa chỉ phải là chữ.')
+  if (input.images !== undefined && !Array.isArray(input.images)) refuse('Danh sách ảnh không hợp lệ.')
+}
+
 /** T027: Update Experience */
 export async function updateExperience(
   experienceId: string,
@@ -295,6 +311,7 @@ export async function updateExperience(
   if (!actor.authenticated || actor.role !== 'Local_Provider') {
     throw new ExperienceError('Forbidden: Only local providers can update experiences', 403)
   }
+  checkUpdateFields(input as Record<string, unknown>)
   for (const field of ['group_discounts', 'special_rates'] as const) {
     if (input[field] !== undefined && !ExperienceCreateSchema.shape[field].safeParse(input[field]).success) throw new ExperienceError('Invalid discount rules', 400)
     if (input[field] && new Set(input[field]!.map(rule=>rule.pax_threshold)).size !== input[field]!.length) throw new ExperienceError('Discount thresholds must be unique',400)

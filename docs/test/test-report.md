@@ -347,7 +347,7 @@ problems as cases BK-01 and PQ-07, which also passed. Nguyễn Thị Minh Thư c
 ## 8. Feedback from outside the team
 
 On 10 November 2026 a student from another team (H) completed an 8-step check on an iPhone 11 over 4G. Details:
-[deliverables checklist](../build/deliverables-checklist.md). No feedback from a real tour agency or craft workshop is recorded yet.
+[deliverables checklist](../build/deliverables-checklist.md). Around October 2026, before the product was complete, team members interviewed people from craft villages, tour agencies and a commune People's Committee (UBND) about their needs ([team sheet](../team/phan-cong.md), table 3); the repository has no notes of those interviews. No feedback on the web site from a real tour agency or craft workshop is recorded yet.
 
 ## 9. What is left to do
 

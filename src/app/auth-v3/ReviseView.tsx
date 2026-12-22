@@ -1,6 +1,8 @@
 // Screen 17a (png/17a): the supplement form as a plain view, so it can be rendered and tested without a token.
 import React from 'react'
+import { isOther } from '@/lib/auth/tour-types'
 import { COMPANY_LABELS, TOUR_LABELS } from './labels'
+import OtherTourField from './OtherTourField'
 import './auth-v3.css'
 
 export type Revision = { comments: string; full_name: string; email: string; company_name: string; company_type: string; tax_id: string; team_size: number; tour_types: string[]; location: Record<string,string>; contact_information: Record<string,string> }
@@ -39,7 +41,8 @@ export default function ReviseView({ data, setData, files, setFiles, confirmed, 
             <div className="av3-field"><label htmlFor="rv-size">Số nhân viên</label><input id="rv-size" type="number" min={1} required value={data.team_size} onChange={event => setData({ ...data, team_size: Number(event.target.value) })} /></div>
             {(['location','contact_information'] as const).flatMap(group => Object.entries(data[group]).map(([key,value]) => <div className="av3-field" key={`${group}.${key}`}><label htmlFor={`rv-${group}-${key}`}>{LABELS[key] ?? key}</label><input id={`rv-${group}-${key}`} value={value} onChange={event => setData({ ...data, [group]: { ...data[group], [key]: event.target.value } })} /></div>))}
           </div>
-          <div className="av3-field"><label htmlFor="rv-tours">Loại tour (chọn nhiều bằng Ctrl/Cmd)</label><select id="rv-tours" multiple value={data.tour_types} onChange={event => setData({ ...data, tour_types: Array.from(event.target.selectedOptions).map(option => option.value) })}>{['Cultural/Heritage','Craft Village/Experiential','Culinary','Educational/Study Tour','Corporate/MICE','Family/Leisure','Other'].map(value => <option key={value} value={value}>{TOUR_LABELS[value]}</option>)}</select></div>
+          <div className="av3-field"><label htmlFor="rv-tours">Loại tour (chọn nhiều bằng Ctrl/Cmd)</label><select id="rv-tours" multiple value={data.tour_types} onChange={event => setData({ ...data, tour_types: Array.from(event.target.selectedOptions).map(option => option.value) })}>{['Cultural/Heritage','Craft Village/Experiential','Culinary','Educational/Study Tour','Corporate/MICE','Family/Leisure','Other'].map(value => <option key={value} value={value === 'Other' ? data.tour_types.find(isOther) ?? value : value}>{TOUR_LABELS[value]}</option>)}</select></div>
+          <OtherTourField id="rv-tour-other" types={data.tour_types} onChange={tour_types => setData({ ...data, tour_types })} />
         </details>
       </section>
       <section className="av3-section av3-section--flag">

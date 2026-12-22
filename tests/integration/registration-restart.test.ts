@@ -46,7 +46,8 @@ describe.each(pgOn ? ['fixtures', 'PostgreSQL'] : ['fixtures'])('register again 
   it('a verified application still keeps its email and its Tax ID', async () => {
     await verify(await submit())
     await expect(submit({ tax_id: '9999999955' })).rejects.toThrow('Email already exists')
-    await expect(submit({ email: 'other@mail.example.net' })).rejects.toThrow('Tax ID already registered')
+    await expect(submit({ email: 'other@mail.example.net' })).rejects.toThrow(/^Tax ID already registered$/)
+    await expect(submit()).rejects.toThrow('Email already exists; Tax ID already registered')
   }, 30000)
   it('one email gets at most four codes in 15 minutes, over all its applications (spec-AUT FR-023)', async () => {
     const { id } = await submit()

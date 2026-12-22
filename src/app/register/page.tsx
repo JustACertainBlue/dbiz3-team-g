@@ -9,6 +9,8 @@ import { useHydrated } from "../auth-v3/useHydrated";
 import { accountMessage } from "../auth-v3/messages";
 import { useRegistrationAvailability } from "./RegistrationAvailability";
 import { registrationFailure } from "./failure";
+import { hasTourType, tidyTourTypes, toggleTourType } from "@/lib/auth/tour-types";
+import OtherTourField from "../auth-v3/OtherTourField";
 import Link from "next/link";
 import "../auth-v3/auth-v3.css";
 
@@ -104,20 +106,7 @@ export default function RegisterPage() {
   };
 
   const handleTourTypeToggle = (type: string) => {
-    setFormData((prev) => {
-      const exists = prev.tour_types.includes(type);
-      if (exists) {
-        return {
-          ...prev,
-          tour_types: prev.tour_types.filter((t) => t !== type),
-        };
-      } else {
-        return {
-          ...prev,
-          tour_types: [...prev.tour_types, type],
-        };
-      }
-    });
+    setFormData((prev) => ({ ...prev, tour_types: toggleTourType(prev.tour_types, type) }));
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -137,8 +126,10 @@ export default function RegisterPage() {
     setErrors({});
 
     // Client-side preview validation
+    const tourTypes = tidyTourTypes(formData.tour_types);
     const candidateData = {
       ...formData,
+      tour_types: tourTypes,
       contact_information: { ...formData.contact_information, business_email: formData.contact_information.business_email || undefined },
       registration_documents: files,
     };
@@ -190,7 +181,7 @@ export default function RegisterPage() {
         );
       }
 
-      formData.tour_types.forEach((type) => {
+      tourTypes.forEach((type) => {
         body.append("tour_types[]", type);
       });
 
@@ -274,11 +265,12 @@ export default function RegisterPage() {
               <legend id="tour_types" tabIndex={-1}>Loại tour công ty thường tổ chức <span className="av3-req" aria-hidden="true">*</span></legend>
               <div>
                 {TOUR_TYPES.map((type) => (
-                  <label key={type} className={`av3-chipcheck${formData.tour_types.includes(type) ? " av3-chipcheck--on" : ""}`}>
-                    <input type="checkbox" checked={formData.tour_types.includes(type)} onChange={() => handleTourTypeToggle(type)} />{TOUR_LABELS[type] ?? type}
+                  <label key={type} className={`av3-chipcheck${hasTourType(formData.tour_types, type) ? " av3-chipcheck--on" : ""}`}>
+                    <input type="checkbox" checked={hasTourType(formData.tour_types, type)} onChange={() => handleTourTypeToggle(type)} />{TOUR_LABELS[type] ?? type}
                   </label>
                 ))}
               </div>
+              <OtherTourField id="other_tour_type" required types={formData.tour_types} error={errors["other_tour_type"]} onChange={(tour_types) => setFormData((prev) => ({ ...prev, tour_types }))} />
               <p className="av3-field__hint">Chọn ít nhất một loại. Giúp AI gợi ý trải nghiệm hợp với đoàn của bạn.</p>
               {errors["tour_types"] && <span className="av3-field__err" role="alert">{errors["tour_types"]}</span>}
             </fieldset>

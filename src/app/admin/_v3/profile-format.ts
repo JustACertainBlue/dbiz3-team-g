@@ -1,5 +1,5 @@
 // Screen 41a: text formatting of submitted profile fields (stored as strings, JSON strings or arrays).
-import { TOUR_LABELS } from '../../auth-v3/labels'
+import { tourLabel } from '../../auth-v3/labels'
 
 export function readable(value: unknown, sep = ', '): string {
   if (value === null || value === undefined || value === '') return ''
@@ -12,7 +12,7 @@ export function readable(value: unknown, sep = ', '): string {
   return String(value)
 }
 
-export const tourTypes = (value: unknown) => readable(value, '\n').split('\n').map(type => TOUR_LABELS[type] ?? type).join('; ')
+export const tourTypes = (value: unknown) => readable(value, '\n').split('\n').map(tourLabel).join('; ')
 
 /** Street, ward, district, city: PostgreSQL jsonb returns the keys in its own order. */
 export function agencyAddress(value: unknown): string {

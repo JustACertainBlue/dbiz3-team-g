@@ -9,3 +9,5 @@ export const TOUR_LABELS: Record<string, string> = {
   'Other': 'Khác',
 }
 export const COMPANY_LABELS: Record<string, string> = { 'Travel Agency': 'Công ty lữ hành', 'Tour Operator': 'Công ty điều hành tour', 'TMC': 'Công ty quản lý du lịch (TMC)' }
+/** "Other: <text>" is what the company typed under "Khác". */
+export const tourLabel = (type: string): string => TOUR_LABELS[type] ?? type.replace(/^Other: /, 'Khác: ')

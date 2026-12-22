@@ -1,9 +1,10 @@
 // Vietnamese text for the messages of the account APIs and the registration form. The API messages are contract values
 // (spec-AUT §5.1) and stay in English; only the pages translate them.
-import { CHECK_IDENTITY } from '@/lib/auth/registration-refusal'
+import { BOTH_REFUSED, EMAIL_REFUSED, TAX_REFUSED } from '@/lib/auth/registration-refusal'
 
-/** Never says that an email or a Tax ID is already registered. */
-const CHECK_IDENTITY_VI = 'Chưa gửi được hồ sơ với thông tin này. Vui lòng kiểm tra lại email đăng nhập và mã số thuế.'
+/** These say what to do, never that the email or the Tax ID is already registered. */
+const EMAIL_REFUSED_VI = 'Không dùng được email này để đăng ký. Hãy nhập email khác, hoặc đăng nhập nếu đây là tài khoản của bạn.'
+const TAX_REFUSED_VI = 'Không dùng được mã số thuế này để đăng ký. Hãy so lại từng số với giấy phép kinh doanh. Nếu số đã đúng, hãy liên hệ Sở Du lịch Hà Nội.'
 const MESSAGES: Record<string, string> = {
   'Full name is required': 'Vui lòng nhập họ và tên.',
   'Full name must be at most 100 characters': 'Họ và tên tối đa 100 ký tự.',
@@ -30,13 +31,17 @@ const MESSAGES: Record<string, string> = {
   'Team size must be an integer': 'Số nhân viên phải là số nguyên.',
   'Team size must be at least 1': 'Số nhân viên phải từ 1 trở lên.',
   'At least one tour type must be selected': 'Vui lòng chọn ít nhất một loại tour.',
+  'Describe the other tour type': 'Vui lòng ghi rõ loại tour khác.',
+  'Invalid tour type': 'Loại tour chưa hợp lệ. Phần ghi thêm tối đa 100 ký tự.',
   'At least one registration document is required': 'Vui lòng tải lên ít nhất một giấy tờ.',
   'Registration document required': 'Vui lòng tải lên ít nhất một giấy tờ.',
   'Upload 1–5 documents, up to 10 MB each.': 'Tải lên từ 1 đến 5 tệp, mỗi tệp tối đa 10 MB.',
   'Documents must be PDF, JPEG or PNG.': 'Giấy tờ phải là tệp PDF, JPG hoặc PNG.',
-  [CHECK_IDENTITY]: CHECK_IDENTITY_VI,
-  'Email already exists': CHECK_IDENTITY_VI,
-  'Tax ID already registered': CHECK_IDENTITY_VI,
+  [EMAIL_REFUSED]: EMAIL_REFUSED_VI,
+  [TAX_REFUSED]: TAX_REFUSED_VI,
+  [BOTH_REFUSED]: 'Chưa gửi được hồ sơ. Vui lòng sửa 2 ô dưới đây rồi gửi lại.',
+  'Email already exists': EMAIL_REFUSED_VI,
+  'Tax ID already registered': TAX_REFUSED_VI,
   'Registration could not be completed.': 'Chưa gửi được hồ sơ đăng ký. Vui lòng thử lại.',
   'Invalid OTP': 'Mã OTP chưa đúng.',
   'Invalid OTP request': 'Mã OTP chưa đúng.',

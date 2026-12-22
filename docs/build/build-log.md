@@ -3375,3 +3375,15 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Changed | Such an application no longer blocks a new one. Several can be open; `verifyRegistration` (unchanged) checks the email and the Tax ID again under their locks, so only the first verified one becomes an account. FR-023 is counted per email over all its applications: four codes in 15 minutes, then 429. No migration |
 | Tests | New `tests/integration/registration-restart.test.ts` (6), five seen failing first; it also runs on a local PostgreSQL with `HAB_LOCAL_PG_URL` (passed on PostgreSQL 16, two simultaneous verifications included). One existing test changed because jade changed the rule: `aut-registration-flow` expected the second application to be refused. Full suite: 4827 passed, 227 skipped |
 | Not checked | The deployed site. An admin still cannot create an account with the email of an unfinished application (`lifecycle.ts`, unchanged). Unfinished applications and their files are not cleaned up |
+
+### Entry: 22/12 Claude Code + human — registration form: text for "Khác", error on the right field (`feat/register-other-tour-type`, from `origin/main` `2d56074`)
+
+| Field | Content |
+|---|---|
+| Request | jade: ticking "Khác" must open a box to fill in; mark only the field that has the problem, with enough guidance, and both only when both have one |
+| Changed | "Khác" opens "Loại tour khác" (required on the registration form, at most 100 characters), stored in `tour_types` as `Other: <text>`; no migration. The company page, its edit page, the resubmission form and the admin review show or edit the text. A bare `Other` of an older company stays valid there |
+| Changed | A refused email or Tax ID is marked on its own field with what to do. This replaces the neutral answer for both of the same day: a careful reader can now tell which value the system does not accept, but the text never says that it is registered |
+| Spec | spec-AUT F-AUTH-02 lists seven fixed `tour_types` values; `Other: <text>` extends the last one. The spec is not edited |
+| Tests | New `tests/unit/register-other-tour-type.test.ts`, seen failing first; `register-refusal-visible` and `registration-restart` updated to the new request. Full suite: 4837 passed, 227 skipped; `registration-restart` also on a local PostgreSQL 16 |
+| Browser | `next dev`, 1280 px and 390 px, stubbed API answers |
+| Not checked | The deployed site |

@@ -1,9 +1,11 @@
 // What the form shows when POST /api/register refuses the registration. No OTP was sent in that case, so the page stays here.
-import { CHECK_IDENTITY } from '@/lib/auth/registration-refusal'
+import { BOTH_REFUSED, EMAIL_REFUSED, TAX_REFUSED } from '@/lib/auth/registration-refusal'
 import { accountMessage } from '../auth-v3/messages'
 
 /** Refusals that are about one field; the API sends them as a single message (contract values, spec-AUT §5.1). */
 const FIELD: Record<string, string> = {
+  [EMAIL_REFUSED]: 'email',
+  [TAX_REFUSED]: 'tax_id',
   'Registration document required': 'registration_documents',
   'Upload 1–5 documents, up to 10 MB each.': 'registration_documents',
   'Documents must be PDF, JPEG or PNG.': 'registration_documents',
@@ -18,8 +20,7 @@ export function registrationFailure(answer: unknown): { errors: Record<string, s
   }
   const raw = data.error_message || data.message
   const message = accountMessage(raw, 'Chưa gửi được hồ sơ đăng ký. Vui lòng thử lại.')
-  // Both fields, whichever it was: the page must not tell them apart.
-  if (raw === CHECK_IDENTITY) return { errors: { email: 'Kiểm tra lại email đăng nhập hoặc thử email khác.', tax_id: 'Kiểm tra lại mã số thuế trên giấy phép.' }, message }
+  if (raw === BOTH_REFUSED) return { errors: { email: accountMessage(EMAIL_REFUSED), tax_id: accountMessage(TAX_REFUSED) }, message }
   const field = raw ? FIELD[raw] : undefined
   return { errors: field ? { [field]: message } : {}, message }
 }

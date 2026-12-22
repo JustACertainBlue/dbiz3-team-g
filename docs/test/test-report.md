@@ -238,7 +238,7 @@ BK-25 was first marked as failed. The tester had typed the address wrong and cha
 | HC-11 | Blocked | Past days in the agency calendar were not dimmed, so the step could not be checked | Fixed in [#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419) (`unit/test-cheo-2012-r3`); passed on the retest |
 | PQ-28 | Blocked | The order of workshops before and after the actions was not written down, so nothing could be compared | No code change; passed on the retest |
 | HC-16 | Not run | Cleaning up the test accounts comes after the test | Passed on the retest, run last |
-| AI-25 | Not run | AI Tour Matching on a phone | Passed on the retest on an Android phone (Chrome); not run on an iPhone |
+| AI-25 | Not run | AI Tour Matching on a phone | Passed on the retest on an Android phone (Chrome); run on an iPhone on 22 December (confirmed by Nguyễn Thị Minh Thư), result not recorded |
 
 On 20 December AI-25 was tried only in a browser with a simulated phone screen; the retest used a real Android phone.
 
@@ -353,4 +353,4 @@ On 10 November 2026 a student from another team (H) completed an 8-step check on
 ## 9. What is left to do
 
 1. Mark rows 50 and 57 as fixed in the bug-log sheet, and decide on rows 22, 23, 40, 42 and 56.
-2. Run AI-25 on an iPhone, and record which phones were used for EX-21 and BK-16.
+2. Record the result of AI-25 on an iPhone, and which phones were used for EX-21 and BK-16.

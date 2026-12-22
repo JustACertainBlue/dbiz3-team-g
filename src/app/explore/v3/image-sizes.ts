@@ -18,3 +18,5 @@ export const VILLAGE_CARD_SIZES = '(min-width: 1140px) 350px, (min-width: 900px)
 export const RESULT_SIZES = '(min-width: 768px) 520px, 112px'
 /** 21 hold banner: fixed 96 px wide. */
 export const BANNER_SIZES = '96px'
+/** Photo tiles of the workshop forms (Sửa hồ sơ, Tạo/Sửa trải nghiệm): 4 columns at every width, inside an 880 px page. */
+export const FORM_PHOTO_SIZES = '(min-width: 880px) 200px, 25vw'

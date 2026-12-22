@@ -18,6 +18,18 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 198: 22/12 Claude Code + human — image weight per display position (`perf/image-sizes`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: check the size of every image against where it is shown; a small frame gets a low-resolution, light file |
+| Already fine | Public cards, village tiles, galleries, result cards, hold banner (`CoverImage`, steps 2A/2B): 400/800/1600 WebP variants with `sizes`. Not changed |
+| Changed | Workshop photo tiles (Sửa hồ sơ, experience form), the 56 px experience thumbnail and `MediaImage` sent the original: they now use the stored variants. Phones get `login-hero-640/800.webp` and `explore-hero-768.webp`. A chat image thumbnail asks for `?thumb=1` (600 px WebP made on request, same access check, still a download); lightbox and download keep the original. A new avatar is stored with its short side at 256 px |
+| Weight | `/login` on a phone 229 → 97 KB (2x screen); `/explore` hero on a phone 121 → 52 KB; one live workshop photo 623 KB original → 26 KB at `?w=400` |
+| Tests | New `tests/unit/image-weight.test.ts` (12; 10 failed before the code, the other 2 guard unchanged behaviour). No existing test changed. Full suite in 3 parts, 30 s limit per test: 4,637 passed, 226 skipped, 0 failed; `tsc` and `next build` pass |
+| Checked in a browser | `/login` at 390 and 1440 px on the production build; the two `/explore` hero files side by side in the phone frame |
+| Not checked | `/explore`, chat, workshop forms and avatar in a running app (no database in the test copy). Avatars uploaded before this change stay at their old size |
+
 ### Entry 196: 21/12 Claude Code + human — FR-007 and FR-008 follow the screen, AI-04 row (`docs/align-main-2026-12-20`)
 
 | Field | Content |

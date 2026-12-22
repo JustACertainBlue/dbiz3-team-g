@@ -29,7 +29,7 @@ export const INTENT_NEEDS: Record<Audience, { default_kinds: ExperienceKind[]; m
   secondary_students: { default_kinds: ['hands_on'], mention: ['hands_on', 'max_participants'], label_vi: 'học sinh THCS/THPT', label_en: 'secondary school students' },
   university_students: { default_kinds: [], mention: ['craft_story', 'hands_on'], label_vi: 'sinh viên', label_en: 'university students' },
   families_with_kids: { default_kinds: ['hands_on'], mention: ['hands_on', 'duration'], label_vi: 'gia đình có trẻ nhỏ', label_en: 'families with children' },
-  seniors: { default_kinds: ['tour_only'], mention: ['duration', 'distance'], label_vi: 'khách lớn tuổi', label_en: 'senior travellers' },
+  seniors: { default_kinds: ['hands_on'], mention: ['duration', 'hands_on'], label_vi: 'khách lớn tuổi', label_en: 'senior travellers' },
   corporate: { default_kinds: ['hands_on'], mention: ['max_participants', 'hands_on'], label_vi: 'đoàn công ty', label_en: 'corporate groups' },
   foreign_tourists: { default_kinds: [], mention: ['languages', 'hands_on'], label_vi: 'khách nước ngoài', label_en: 'international visitors' },
   general: { default_kinds: [], mention: [], label_vi: 'khách lẻ', label_en: 'general visitors' },

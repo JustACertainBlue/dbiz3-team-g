@@ -31,6 +31,9 @@ describe('reasons follow the original intent', () => {
       },
     })
     const reasons = await runReasonJob(prepareReasonJob([item], profile, { audience: 'primary_students' }))
-    expect(reasons.get('e1')).toMatch(/^Các em được tự tay nặn gốm trong 90 phút\. Chưa xác nhận được: .*phù hợp học sinh tiểu học\.$/)
+    // jade 22/12: no fact confirms the audience, so the card says what the activity's kind and duration suggest, as a
+    // guess, and what to ask the workshop, instead of "Chưa xác nhận được: phù hợp học sinh tiểu học".
+    expect(reasons.get('e1')).toMatch(/^Các em được tự tay nặn gốm trong 90 phút\. Có thể hợp với học sinh tiểu học vì .+; nên hỏi xưởng về .+\.$/)
+    expect(reasons.get('e1')).not.toContain('Chưa xác nhận được')
   })
 })

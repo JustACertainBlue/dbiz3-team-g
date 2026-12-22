@@ -18,6 +18,15 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 199: 22/12 Claude Code + human — team assignment table, `PCCV - GROUP G.docx` removed (`docs/team-assignment`, from `origin/main` `54858c6e`)
+
+| Field | Content |
+|---|---|
+| Request | jade: write `docs/team/phan-cong.md` from Git (commits, merged PRs, reviews per member) and remove `PCCV - GROUP G.docx` |
+| Changed | New `docs/team/phan-cong.md` (three tables: build phase, cross-test 20/12, work not visible in Git, left empty for the team). `git rm "PCCV - GROUP G.docx"`: the file stays in Git history (last commit `7e6c2ae4`, "Add files via upload"). No code, spec or data file touched |
+| Decisions | Author names merged by the human: Ng Thư = `Ng Thu` + `nguyenthu-0505`; Việt Hoàng = `JustACertainBlue` + `A Certain Blue` (+ 2 commits of PR #416 under an agent email); Tiến Quang = `mizaki311`; the 3 `x <x@x>` commits of PR #398 count for Ng Thư (69 commits). The 42 `Claude` commits are counted for nobody |
+| Not checked | Roles and the table of work not visible in Git are not in the repository; those cells are left for the team. Review counts include comment-only reviews |
+| Tests | None (documents only) |
 ### Entry 200: 22/12 Claude Code + human — performance fixes from the Grafana metrics (`perf/grafana-findings`, from `origin/main` `cddb8837`)
 
 | Field | Content |

@@ -61,8 +61,8 @@ function submitLabel(nowMs: number, date: string, time: string): string {
 // Opened from "Lịch sử đặt chỗ" nothing is locked (unchanged). The server checks the request again (create-booking.ts).
 export interface LockedFields { agency: boolean; experience: boolean }
 
-export default function CreateBookingForm({ providerId, experiences, slots = [], availability, initialAgency, requestMessageId, initial, locked, requestNote }: {
-  providerId: string; experiences: ExperienceOption[]; slots?: SlotOption[]; availability?: Availability; initialAgency?: AgencyOption; requestMessageId?: string
+export default function CreateBookingForm({ providerId, experiences, slots = [], availability, initialAgency, requestMessageId, sourceChatId, initial, locked, requestNote }: {
+  providerId: string; experiences: ExperienceOption[]; slots?: SlotOption[]; availability?: Availability; initialAgency?: AgencyOption; requestMessageId?: string; sourceChatId?: string
   initial?: { experienceId?: string; date?: string; time?: string; guests?: string; perGuest?: string; discount?: string }
   locked?: LockedFields; requestNote?: string
 }) {
@@ -123,6 +123,7 @@ export default function CreateBookingForm({ providerId, experiences, slots = [],
           experience_id: experienceId, agency_id: agencyId, start_at: `${date}T${startTime}:00+07:00`, duration, group_size: guests,
           price_per_guest: Number(perGuest), discount_percent: parseDiscount(discount),
           booking_conditions: experience.conditions, agreed_conditions: conditions, request_message_id: requestMessageId || undefined,
+          source_chat_session_id: sourceChatId || undefined, // FR-003: the chat this form was opened from
         }),
       })
       const json = await response.json() as { data?: { booking_id: string }; error?: { code: string; message: string } }

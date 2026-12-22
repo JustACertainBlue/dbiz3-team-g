@@ -8,7 +8,7 @@ Hanoi Artisan Bridge is a responsive web platform that connects Tour Agencies wi
 - **Test results:** [docs/test/test-report.md](docs/test/test-report.md)
 - **Team and who owns what:** [docs/team-allocation.md](docs/team-allocation.md)
 - **How AI was used:** [docs/ai-native-process.md](docs/ai-native-process.md)
-- **Demo video:** TODO, link to be added before submission
+- **Demo video:** [Watch the demo](docs/demo/demo-video.mp4) (under 4 minutes, English voice, Vietnamese subtitles)
 
 ## Try the live site
 

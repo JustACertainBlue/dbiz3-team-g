@@ -46,8 +46,8 @@ Theo phiếu của từng thành viên ngày 22/12/2026. Ô trống là chưa ai
 
 | Việc | Ai làm | Ghi chú |
 |---|---|---|
-| Thiết kế (UI, mockup) | Khánh Linh | Thiết kế UI v3 |
-| Test tay | Ng Thư, Vũ Thư, Khánh Linh, Trúc Linh, Việt Hoàng | Ng Thư: test tay AI; Trúc Linh: QA và kiểm thử chấp nhận; Việt Hoàng: rà màn xưởng và tài khoản ngày 27/11; cả năm người test chéo 20/12 |
+| Thiết kế (UI, mockup) | Khánh Linh, Ng Thư | Khánh Linh: thiết kế UI v3; Ng Thư: thiết kế UI trang admin |
+| Test tay | Ng Thư, Vũ Thư, Khánh Linh, Trúc Linh, Việt Hoàng | Ng Thư: test tay AI và kiểm tra trang admin; Trúc Linh: QA và kiểm thử chấp nhận; Việt Hoàng: rà màn xưởng và tài khoản ngày 27/11; cả năm người test chéo 20/12 |
 | Phỏng vấn người dùng | | |
 | Duyệt tài liệu | Trúc Linh, Tiến Quang | Trúc Linh: System Configuration, User Flow, kiểm tra ERD và cơ sở dữ liệu; Tiến Quang: kiểm tra danh sách màn hình |
 | Video | | |

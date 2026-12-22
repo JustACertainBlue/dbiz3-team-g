@@ -29,6 +29,18 @@ did and what the humans decided.
 | Checked in a browser | Static render of the real component and CSS with a portrait, a square and a landscape photo, very long texts and no photo: 978, 550 and 338 px before, 360 px for all after at 1280 and 768 px; 390 px without sideways scroll; focus ring visible |
 | Not checked | The running app with real photos, the deployed site |
 
+### Entry 202: 22/12 Claude Code + human — "Xưởng hợp với" under the intro, at most 6 tags (`feat/workshop-tags-form-errors-surprise-card`)
+
+| Field | Content |
+|---|---|
+| Request | jade: lay out "Xưởng hợp với" on the workshop profile better and limit the tags, most repeated first, then most looked up |
+| Changed | `ProviderProfileBody.tsx` and `explore-v3.css`: the tags sit in rows under "Giới thiệu xưởng", no side column. `topSuitableFor` in `v3-provider.ts`: at most 6 tags, ordered by repeats across the workshop's experiences, then Explore interest points (`explore_quality`), then vocabulary order. Both profile pages load `ranking: true`, so the owner preview shows the same tags |
+| Limit | Searches per tag are not recorded, so "most looked up" uses the interaction points of the experiences that carry the tag |
+| Reads | One more query per page, cached 5 minutes on the live store; H24 rounds unchanged (4) |
+| Tests | New: 2 tests for the order and the limit, 1 for the place of the block (seen failing with the old markup). Existing tests changed: `h18b` source checks and 6 `*.reads.json` (+1 query, +5 rows each; no HTML fixture changed); `round-meter.ts` now passes `exploreQuality` through as the one query it is; `h24-speed` query ceiling of this page 18 → 19, chosen by jade on 22/12. `h24-speed`, `v3-provider-profile`, `h18b` and `tsc` pass |
+| Known failure | `egress-round4` (/explore, Tour Agency) exceeds the 5 s limit on this laptop, as in Entry 194; it passes with `--testTimeout 30000` |
+| Not checked | Full suite; the running app or the deployed site (only a static render with 9 tags at 1280 and 500 px) |
+
 ### Entry 201: 22/12 Claude Code + human — experience form errors in Vietnamese, not raw zod JSON (`fix/experience-form-errors`, from `origin/main` `5bfe9edd`)
 
 | Field | Content |

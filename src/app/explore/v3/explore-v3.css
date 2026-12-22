@@ -420,7 +420,7 @@ body:has(.hab-nav--hidden):has(.v3d-tabs--agency) .v3d-sec { scroll-margin-top: 
 .v3p-together__t { font-size: 17px; }
 .v3p-together__link { align-self: flex-end; font-size: 15px; }
 .v3p-hl__h { font-size: 24px; }
-.v3p-lead { font-size: 18px; line-height: 29px; }
+.v3p-lead { max-width: 860px; font-size: 18px; line-height: 29px; }
 .v3p-exgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
 .v3p-ex { overflow: hidden; display: flex; flex-direction: column; }
 .v3p-ex__img { display: block; aspect-ratio: 16 / 9; }

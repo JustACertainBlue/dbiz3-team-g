@@ -3,8 +3,11 @@
  * #5, #9, #10: workshop highlights, "Xưởng hợp với", "Bạn và xưởng này", month calendar, info rows, FAQ.
  */
 import { describe, expect, it } from 'vitest'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import ProviderProfileBody from '@/app/explore/v3/ProviderProfileBody'
 import type { ExploreSeed } from '@/lib/explore/catalog'
-import { monthCalendar, providerView } from '@/lib/explore/v3-provider'
+import { monthCalendar, providerView, SUITABLE_FOR_LIMIT, topSuitableFor } from '@/lib/explore/v3-provider'
 import { withVillageCovers } from '../helpers/village-covers'
 
 const NOW = new Date('2026-11-18T03:00:00.000Z')
@@ -52,7 +55,7 @@ describe('providerView', () => {
       { title: 'Hướng dẫn tiếng Việt, tiếng Anh cơ bản', sub: 'Ngôn ngữ hướng dẫn' },
       { title: 'Nhận đoàn Thứ 2 – Thứ 6', sub: '08:00 – 17:00' },
     ])
-    expect(view.suitableFor).toEqual(['Đoàn học sinh', 'Khách quốc tế', 'Tour nửa ngày']) // vocabulary order
+    expect(view.suitableFor).toEqual(['Đoàn học sinh', 'Khách quốc tế', 'Tour nửa ngày']) // most repeated first, then vocabulary order
     expect(view.info.map(row => row.label)).toEqual(['Địa chỉ', 'Giờ nhận đoàn', 'Sức chứa', 'Ngôn ngữ hướng dẫn', 'Đỗ xe', 'Điện thoại', 'Email'])
     expect(view.info[0].value).toBe('Bát Tràng, Gia Lâm, Hà Nội · cách trung tâm khoảng 13 km')
     expect(view.info[1].value).toBe('Thứ 2 – Thứ 6, 08:00–17:00')
@@ -75,6 +78,36 @@ describe('providerView', () => {
   })
   it('null for an unknown or unpublished workshop', () => {
     expect(providerView(seed(), 'nope', guest, NOW, false)).toBeNull()
+  })
+})
+
+describe('topSuitableFor ("Xưởng hợp với")', () => {
+  const row = (id: string, ...tags: string[]) => ({ experience_id: id, suitable_for: JSON.stringify(tags) })
+  it('most repeated in the workshop first, then most looked at on Explore, then vocabulary order', () => {
+    const own = [row('e1', 'Đoàn học sinh', 'Team building', 'Sản phẩm mang về'), row('e2', 'Sản phẩm mang về', 'Khách quốc tế')]
+    const all = [...own, row('e9', 'Team building')]
+    expect(topSuitableFor(own, all)).toEqual(['Sản phẩm mang về', 'Đoàn học sinh', 'Khách quốc tế', 'Team building'])
+    expect(topSuitableFor(own, all, [{ experience_id: 'e9', points: '5' }, { experience_id: 'e2', points: '2' }]))
+      .toEqual(['Sản phẩm mang về', 'Team building', 'Khách quốc tế', 'Đoàn học sinh'])
+  })
+  it('keeps only the first tags and counts a tag once per experience', () => {
+    const own = [row('e1', 'Đoàn học sinh', 'Đoàn gia đình', 'Khách quốc tế', 'Team building', 'Tour nửa ngày', 'Tour văn hoá – di sản', 'Xem nghệ nhân làm việc'),
+      row('e2', 'Xem nghệ nhân làm việc'), row('e3', 'Đoàn gia đình', 'Đoàn gia đình', 'Đoàn gia đình')]
+    const top = topSuitableFor(own, own)
+    expect(top).toHaveLength(SUITABLE_FOR_LIMIT)
+    expect(top.slice(0, 3)).toEqual(['Đoàn gia đình', 'Xem nghệ nhân làm việc', 'Đoàn học sinh'])
+    expect(topSuitableFor([], own)).toEqual([])
+  })
+})
+
+describe('ProviderProfileBody: place of "Xưởng hợp với"', () => {
+  it('the tags sit under "Giới thiệu xưởng" in the main column, with no side column', () => {
+    ;(globalThis as { React?: typeof React }).React = React // classic JSX runtime under Vitest
+    const view = { ...providerView(seed(), 'p1', { kind: 'guest' }, NOW, false)!, about: [{ lead: '', text: 'Xưởng gốm gia đình.' }], suitableFor: ['Đoàn học sinh', 'Khách quốc tế'] }
+    const html = renderToStaticMarkup(React.createElement(ProviderProfileBody, { view, mode: 'guest', searchParams: {} }))
+    // The main column directly holds the intro block, then the tag block, then closes together with v3d-about and the section.
+    expect(html).toMatch(/<div class="v3d-about__main"><div class="v3d-stack"><h2[^>]*>Giới thiệu xưởng<\/h2><p[^>]*>Xưởng gốm gia đình\.<\/p><\/div><div><h2[^>]*>Xưởng hợp với<\/h2><div class="v3d-gchips">.*?Đoàn học sinh<\/span>.*?Khách quốc tế<\/span><\/div><\/div><\/div><\/div><\/section>/)
+    expect(html).not.toContain('v3d-about__side')
   })
 })
 

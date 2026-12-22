@@ -18,6 +18,18 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 199: 22/12 Claude Code + human — Spec Kit documents closed for the final submission (`docs/speckit-final`, from `origin/main` `54858c6e`)
+
+| Field | Content |
+|---|---|
+| Request | linhkhanh-vu: constitution v1.1.0 with two exceptions, runtime note in every `plan.md`, close the open PRF and EXP tasks, log, tests. Not pushed, nothing merged, no `.env*` read, `docs/spec/` and `data/` untouched, no PROD command run |
+| Changed | `.specify/memory/constitution.md` (v1.1.0, 22/12/2026: exception to principle V for agent pushes with non-author review still required, with the honest count 18 of 277 PRs merged up to 18/12 with a review by a non-author, counted with `gh pr list --state merged --json number,author,mergedAt,reviews`; exception to principle IV for workshop contact details that workshops published themselves, with source links, numbers without a public source hidden before submission; no number or email written; the five principles unchanged; "Amendments" section added). All 21 `specs/*/plan.md`: a "Ghi chú 22/12" block under the title saying the JSON runtime, Drizzle and Next 15/16 in the plan are the original design, the running system is Supabase Postgres and Next.js 14 on Render; plan bodies untouched. `specs/001-exp-core/tasks.md` T027 closed as "Không làm" with file:line evidence. `docs/ai-use-log.md` one row |
+| PRF T002, T005 | Already closed on 20/12 as "not done, replaced" (Entry 194) and still true on `main`: `package.json` has no `drizzle`, there is no `drizzle.config.ts` or `src/db`, the tables are in `supabase/migrations/` and `data/schema.sql`. Not edited again |
+| EXP T027 | Not done, so not claimed: no Nearby filter in `src/app/explore/page.tsx`, no ranking worker started in `src/instrumentation.ts` (`shouldRollback` at `src/lib/explore/learning.ts:198` is tested logic only). Login, quote, chat, PostgreSQL and pictures were already connected (status of 20/12) |
+| AUT tasks | Not touched (Việt Hoàng) |
+| Tests | Documents only; no code or test changed. Results of `npm test` and `npm run lint` in the run report |
+| Not checked | The count was redone with `gh` on 22/12; bot reviewers, if any, count as "someone other than the author" |
+
 ### Entry 198: 22/12 Claude Code + human — image weight per display position (`perf/image-sizes`, from `origin/main` `cddb8837`)
 
 | Field | Content |

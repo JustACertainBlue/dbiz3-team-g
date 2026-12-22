@@ -83,7 +83,8 @@ describe('H24 | page data: round trips one after the other (Tour Agency signed i
     // Queries after must be at least 2 fewer (the session no longer reads the account three times).
     ['Khám phá /explore', () => import('@/app/explore/page'), () => ({ searchParams: {} }), 4, 22, 15],
     ['Chi tiết trải nghiệm', () => import('@/app/explore/experiences/[id]/page'), () => ({ params: { id: EXPERIENCE }, searchParams: {} }), 4, 21, 14],
-    ['Hồ sơ xưởng', () => import('@/app/explore/providers/[id]/page'), () => ({ params: { id: PROVIDER_ID }, searchParams: {} }), 4, 20, 13],
+    // Hồ sơ xưởng: 21 (was 20) = one more query, the cached popularity points that order "Xưởng hợp với" (jade, 22/12).
+    ['Hồ sơ xưởng', () => import('@/app/explore/providers/[id]/page'), () => ({ params: { id: PROVIDER_ID }, searchParams: {} }), 4, 21, 13],
     ['Trang làng', () => import('@/app/village/[villageId]/page'), () => ({ params: { villageId: villageOf() }, searchParams: {} }), 4, 20, 13],
     ['Lịch sử đặt chỗ', () => import('@/app/agency/[agencyId]/bookings/page'), () => ({ params: { agencyId: AGENCY_ID }, searchParams: {} }), 8, 30, 21],
   ] as const

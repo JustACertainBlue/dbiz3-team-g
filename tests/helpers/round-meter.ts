@@ -19,7 +19,7 @@ export function roundStore(inner: ApplicationStore): { store: ApplicationStore; 
   })
   const source = inner as unknown as Record<string, unknown>
   const store: Record<string, unknown> = {}
-  for (const key of ['all', 'find', 'where', 'project', 'dueHolds', 'activeAgencies', 'providerBookingCounts', 'providerBookingPage', 'snapshot',
+  for (const key of ['all', 'find', 'where', 'project', 'dueHolds', 'activeAgencies', 'providerBookingCounts', 'providerBookingPage', 'exploreQuality', 'snapshot',
     'insert', 'update', 'remove', 'updateWhere', 'removeWhere', 'applyBatch', 'transaction', 'atomic']) {
     const method = source[key] as ((...args: unknown[]) => Promise<unknown>) | undefined
     if (!method) continue

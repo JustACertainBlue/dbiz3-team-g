@@ -1,6 +1,6 @@
 {
-  "queries": 15,
-  "rows": 191,
+  "queries": 16,
+  "rows": 196,
   "scans": {
     "experiences": 1,
     "provider_profiles": 1,

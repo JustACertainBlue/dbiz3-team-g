@@ -44,6 +44,29 @@ export function openingHoursText(rows: CsvRow[]): string {
   }).join('; ')
 }
 
+/** "Xưởng hợp với" shows at most this many tags, however many the workshop's experiences carry. */
+export const SUITABLE_FOR_LIMIT = 6
+
+/**
+ * Tags of "Xưởng hợp với": first the ones on most of this workshop's experiences, then the ones agencies look at most
+ * (Explore interaction points, explore_quality, summed over every listed experience with the tag; tag searches themselves are not
+ * recorded), then vocabulary order. Without explore_quality in the snapshot the second step is skipped.
+ */
+export function topSuitableFor(own: CsvRow[], all: CsvRow[], quality: CsvRow[] = [], limit = SUITABLE_FOR_LIMIT): string[] {
+  const points = new Map(quality.map(row => [row.experience_id, Number(row.points) || 0]))
+  const sumByTag = (rows: CsvRow[], value: (row: CsvRow) => number) => {
+    const totals = new Map<string, number>()
+    for (const row of rows) for (const tag of new Set(parseStringList(row.suitable_for))) totals.set(tag, (totals.get(tag) ?? 0) + value(row))
+    return totals
+  }
+  const repeats = sumByTag(own, () => 1)
+  const interest = sumByTag(all, row => points.get(row.experience_id) ?? 0)
+  const position = (tag: string) => { const index = SUITABLE_FOR.indexOf(tag as never); return index < 0 ? SUITABLE_FOR.length : index }
+  return [...repeats.keys()]
+    .sort((a, b) => repeats.get(b)! - repeats.get(a)! || (interest.get(b) ?? 0) - (interest.get(a) ?? 0) || position(a) - position(b))
+    .slice(0, limit)
+}
+
 export interface ProviderView {
   id: string; initials: string; eyebrow: string; name: string; address: string; villageId: string; villageTitle: string
   images: ImageRef[]; owner: { initials: string; name: string; title: string; phone: string | null; email: string | null }
@@ -70,8 +93,7 @@ export function providerView(seed: ExploreSeed, providerId: string, viewer: View
   const owner = seed.user_accounts.find(row => row.user_id === provider.user_id)?.full_name ?? ''
   const max = own.reduce((value, row) => Math.max(value, Number(row.experience.max_participants)), 0)
   const languages = [...new Set(own.flatMap(row => parseStringList(row.experience.guide_languages)))]
-  const suitable = new Set(own.flatMap(row => parseStringList(row.experience.suitable_for)))
-  const suitableFor = [...suitable].sort((a, b) => SUITABLE_FOR.indexOf(a as never) - SUITABLE_FOR.indexOf(b as never))
+  const suitableFor = topSuitableFor(own.map(row => row.experience), all.map(row => row.experience), seed.explore_quality)
   const hours = hoursOf(seed, providerId)
   const founded = Number(provider.founded_year)
   const km = parseDistance(village.distance_km)

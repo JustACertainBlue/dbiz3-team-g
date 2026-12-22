@@ -14,6 +14,7 @@ import { experienceAutoFaq } from './faq-auto'
 import { paymentsEnabled } from '../flags'
 import { lockedCount, parseSlotStarts, planSlotChanges, SlotRuleError, type SlotPlan } from './experience-slots'
 import { ZodError } from 'zod'
+import { experienceIssuesMessage } from './experience-errors'
 import { ContentFieldError, parseExperienceContent, type ContentChanges } from './experience-content'
 import { recordAuditLog } from './audit-logger'
 
@@ -204,7 +205,7 @@ export async function createExperience(
   } catch (err) {
     if (err instanceof ZodError) {
       if (err.issues.some(issue => issue.path[0] === 'category')) throw new ExperienceError(INVALID_CATEGORY_MESSAGE, 400) // #88
-      throw new ExperienceError(err.message, 400)
+      throw new ExperienceError(experienceIssuesMessage(err.issues), 400)
     }
     throw err
   }

@@ -2,7 +2,7 @@
 
 import { useHydrated } from '@/app/provider/v3/useHydrated'
 import { readCategories, readCategoryOther } from '@/lib/prf/experience-categories'
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
@@ -103,12 +103,20 @@ export default function EditExperiencePage({
   }, [])
 
   // One failure path: the toast of design 07/12 says "Chưa lưu được thay đổi" + the reason (the server's own text when it refused) + "Thử lại".
-  const fail = (reason: string, retry = false) => { toast.error('Chưa lưu được thay đổi', { detail: reason, onRetry: retry ? () => { void save() } : undefined }); setSaving(false) }
+  // "Thử lại" runs the save of the last render, so it sends what is in the form now; a new failure replaces the old toast.
+  const saveAgain = useRef(() => {})
+  const failureToast = useRef(0)
+  const fail = (reason: string, retry = false) => {
+    toast.dismiss(failureToast.current)
+    failureToast.current = toast.error('Chưa lưu được thay đổi', { detail: reason, onRetry: retry ? () => saveAgain.current() : undefined })
+    setSaving(false)
+  }
 
   const save = async () => {
     // "Thông tin thêm": a row with a name but no content (or the reverse), or a repeated name, stops the save and is marked on its row.
     // "Câu hỏi thường gặp" is checked the same way (every row is marked after a stopped save).
     if (extraInfoError(content.extra_info) || faqError(content.faq)) { setShowExtraErrors(true); return }
+    toast.dismiss(failureToast.current)
     setSaving(true)
     if (!authorized) return fail('Chỉ tài khoản xưởng của trải nghiệm này mới được sửa.')
     const missing = missingCategories(images)
@@ -151,6 +159,7 @@ export default function EditExperiencePage({
       fail(userMessage(err instanceof Error ? err.message : '', 'Có lỗi xảy ra khi lưu.'), true)
     }
   }
+  saveAgain.current = () => { void save() }
   const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); if (!saving) void save() }
 
   if (loadError) return <main className="prf-container"><h1>Không thể mở trang chỉnh sửa</h1><p role="alert">{loadError}</p><Link href={`/provider/${params.providerId}/experiences`}>Quay lại danh sách</Link></main>

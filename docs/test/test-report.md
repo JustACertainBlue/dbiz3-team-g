@@ -348,7 +348,16 @@ problems as cases BK-01 and PQ-07, which also passed; the sheet still says not f
 ## 8. Feedback from outside the team
 
 On 10 November 2026 a student from another team (H) completed an 8-step check on an iPhone 11 over 4G. Details:
-[deliverables checklist](../build/deliverables-checklist.md). No feedback from a real tour agency or craft workshop is recorded yet.
+[deliverables checklist](../build/deliverables-checklist.md).
+
+### Real user feedback
+
+One tour guide tested on 21 December 2026 in the tour agency role, on a laptop with Chrome and on a real phone: 8 of 9
+questions marked "Đạt" (pass), including question 9 on the phone; verdict "Đủ" (ready for the demo). Sheet:
+[user-feedback/2026-12-21-hdv.md](user-feedback/2026-12-21-hdv.md).
+
+- Main defect (question 2): when the agency pressed "Hoàn tất thanh toán" and then cancelled before the workshop
+  confirmed the money, there was no refund flow. Fixed in PR #444 and retested with the user.
 
 ## 9. What is left to do
 

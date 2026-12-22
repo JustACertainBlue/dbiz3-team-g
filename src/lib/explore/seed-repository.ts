@@ -54,29 +54,42 @@ export interface ExploreLoadOptions {
   bookings?: false;
   /** The Explore ranking will run (demoRuntime): also load the popularity points summed in SQL (explore_quality). */
   ranking?: boolean;
+  /** /explore personal feed: also load the bookings (any status) and quote requests of the agency that owns the Explore session,
+   *  by key. The owner comes from the session row, so nothing waits for the login (H24); the page still keeps only the rows of
+   *  the agency that is signed in. */
+  history?: boolean;
 }
 
 export async function loadExploreRuntime(options: ExploreLoadOptions = {}): Promise<ExploreSeed> {
   const repository = demoRepository();
   const columns = SNAPSHOT_BOOKING_COLUMNS;
+  const session = options.exploreSession && UUID.test(options.exploreSession) ? options.exploreSession : '';
+  const sessionRow = session ? repository.where('explore_sessions', { session_id: session }) : Promise.resolve([]);
+  const agency = options.history ? sessionRow.then(rows => rows[0]?.agency_id || null) : Promise.resolve(null);
+  const quotes = async () => {
+    const agencyId = await agency;
+    return agencyId ? repository.select('quote_requests', { where: { agency_id: agencyId }, columns: ['quote_request_id', 'agency_id', 'experience_id', 'created_at'] }) : [];
+  };
   const bookings = async () => {
     if (options.bookings === false) return [];
     const providerId = options.providerBookings && UUID.test(options.providerBookings) ? options.providerBookings : '';
-    // One query: (status On hold / Booked) OR (provider_id = the workshop of the page).
-    return repository.select('bookings', { where: providerId ? [{ status: BLOCKING_STATUSES }, { provider_id: providerId }] : { status: BLOCKING_STATUSES }, columns });
+    const agencyId = await agency;
+    // One query: (status On hold / Booked) OR (provider_id = the workshop of the page) OR (the agency's own, for its personal feed).
+    const own: Array<Record<string, string>> = [...(providerId ? [{ provider_id: providerId }] : []), ...(agencyId ? [{ agency_id: agencyId }] : [])];
+    return repository.select('bookings', { where: own.length ? [{ status: BLOCKING_STATUSES }, ...own] : { status: BLOCKING_STATUSES }, columns });
   };
-  const session = options.exploreSession && UUID.test(options.exploreSession) ? options.exploreSession : '';
-  const [catalog, live, quality, explore_sessions, explore_interactions, accounts] = await Promise.all([
+  const [catalog, live, quality, explore_sessions, explore_interactions, accounts, quote_requests] = await Promise.all([
     Promise.all(CATALOG_TABLES.map(async name => [name, await catalogRows(name)] as const)).then(Object.fromEntries),
     bookings(),
     // Cached under the table it is summed from, so a new interaction written by this process drops it.
     options.ranking ? cachedRows('explore_interactions', () => repository.exploreQuality()) : Promise.resolve(undefined),
-    session ? repository.where('explore_sessions', { session_id: session }) : Promise.resolve([]),
+    sessionRow,
     session ? repository.where('explore_interactions', { session_id: session }) : Promise.resolve([]),
     // Cached under user_accounts: only these four columns, never password hashes.
     cachedRows('user_accounts', () => repository.project('user_accounts', ACCOUNT_COLUMNS)),
+    options.history ? quotes() : Promise.resolve(undefined),
   ]);
-  return { ...catalog, bookings: live, explore_quality: quality, explore_sessions, explore_interactions, user_accounts: accounts } as unknown as ExploreSeed;
+  return { ...catalog, bookings: live, explore_quality: quality, explore_sessions, explore_interactions, user_accounts: accounts, ...(quote_requests ? { quote_requests } : {}) } as unknown as ExploreSeed;
 }
 
 /**

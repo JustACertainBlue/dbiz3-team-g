@@ -12,6 +12,7 @@ import { villageView } from '@/lib/explore/v3-village'
 import { currentServerSession } from '@/lib/auth/server-session'
 import { GuestsField } from '@/app/explore/v3/GuestsInput'
 import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
+import ExploreTracker from '@/app/explore/ExploreTracker'
 import AiBox from '@/app/explore/v3/AiBox'
 import ChatButton from '@/app/explore/v3/ChatButton'
 import { CHAT_LOGIN_LABEL, chatLoginHref, pathWithQuery } from '@/app/messages/chat-open'
@@ -47,6 +48,7 @@ export default async function VillagePage({ params, searchParams }: { params: { 
   const hasNotes = view.notes.length > 0
 
   return <div className="v3v">
+    {isAgency && <ExploreTracker demoAgencyId={viewer.agencyId} quiet />}
     <section className="hab-band v3d-sec v3d-sec--top">
       <nav aria-label="Đường dẫn" className="v3-crumbs v3v-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href="/villages">Làng nghề</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav>
       <div className="v3v-head">

@@ -6,8 +6,9 @@ import { loadExploreRuntime } from '../../../lib/explore/seed-repository';
 import { currentServerSession } from '../../../lib/auth/server-session';
 import { validateFutureDate } from '../../../lib/explore/date';
 import { hanoiDate } from '../../../lib/booking/clock';
-import { activeFilterCount, clearFiltersHref, parseSearch, PAGE_SIZE, searchExperiences, searchSubtitle, SORT_OPTIONS } from '../../../lib/explore/v3-search';
+import { activeFilterCount, clearFiltersHref, craftFilterKeys, parseSearch, PAGE_SIZE, searchExperiences, searchSubtitle, SORT_OPTIONS } from '../../../lib/explore/v3-search';
 import Pagination from '../../components/ui/Pagination';
+import ExploreTracker from '../ExploreTracker';
 import SearchBar from '../v3/SearchBar';
 import ResultCard from '../v3/ResultCard';
 import FilterPanel, { SortSelect } from './FilterPanel';
@@ -45,7 +46,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const to = Math.min(result.page * PAGE_SIZE, result.total);
   const aiAction = isAgency ? '/ai-matching' : '/login';
   const panel = <Suspense fallback={null}>
-    <FilterPanel crafts={result.facets.crafts} durations={result.facets.durations} villages={result.facets.villages}
+    <FilterPanel craftKeys={isAgency ? craftFilterKeys(seed) : undefined} crafts={result.facets.crafts} durations={result.facets.durations} villages={result.facets.villages}
       fit={result.facets.fit} cap15={result.facets.cap15} free={result.facets.free} guests={query.guests} dateLabel={dateLabel} />
   </Suspense>;
   // The AI box: in the filter column from 900 px; below 900 px after the third result (human review 2026-11-19).
@@ -56,6 +57,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   </form>;
 
   return <div className="v3p">
+    {isAgency && <ExploreTracker demoAgencyId={viewer.agencyId} quiet />}
     <section className="hab-band v3s-top">
       <SearchBar q={query.q} date={dateState.validDate} dateError={dateState.error} today={today} guests={query.guests ? String(query.guests) : ''} label="Sửa tìm kiếm" />
       <nav aria-label="Đường dẫn" className="v3-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href="/explore">Khám phá</Link><span aria-hidden="true">›</span><span aria-current="page">Tất cả trải nghiệm</span></nav>

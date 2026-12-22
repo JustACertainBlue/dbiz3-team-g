@@ -120,7 +120,7 @@ TypeScript, Next.js 14 (App Router), React 18, PostgreSQL and private file stora
 
 ## Known limitations
 
-- **Payment:** the site takes no money. The agency pays the workshop directly; both sides record the payment and any refund by hand. The QR code on the payment screen is a sample.
+- **Payment:** there is no payment gateway; money goes from the agency to the workshop outside the site. The site records it with a manual confirmation flow: the agency presses "Hoàn tất thanh toán", the workshop checks its account and presses "Đã nhận tiền", and the booking becomes Booked. Refunds work the same way ("Xác nhận đã hoàn tiền", then "Xác nhận đã nhận tiền hoàn lại"). The QR code on the payment screen is a fixed sample image, not the workshop's real account.
 - **Chat and bookings refresh about every 15 seconds**, not instantly.
 - **AI Tour Matching** reads requests with rules first; a message the rules cannot place goes to a language model. Unusual wording may still be misunderstood.
 - **Explore:** there is no "nearby" search, because villages have no coordinates. The weekly automatic ranking update is written and tested but not scheduled.

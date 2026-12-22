@@ -23,7 +23,7 @@ Thay thế file `PCCV - GROUP G.docx` (file cũ vẫn còn trong lịch sử Git
 | Vũ Minh Thư | Module Explore | Tìm kiếm và ô ngày, làm spec. Theo phiếu ngày 22/12, Vũ Minh Thư ghi việc chính là "Explore cho Guest, Explore cho Agency, phần Agency" và phụ trách "Explore cho Agency, UBND" | 42 | 21 | 12 (merge 12) |
 | Đào Trúc Linh | Module Tài khoản | Tài khoản (AUT: đăng ký, đăng nhập, quản lý tài khoản), lịch, hủy và hoàn tiền | 41 | 8 | 10 (merge 2) |
 | Vũ Việt Hoàng | Module Explore và dữ liệu | Explore (EXP), email tài khoản, tích hợp AUT, gói dữ liệu mẫu (`data/`) | 50 | 18 | 9 (merge 6) |
-| Đỗ Tiến Quang | Spec chat | Spec chat và bản chat đầu tiên (PR #16, đã đóng vì được thay bằng #44) | 1 | 0 | 3 (merge 0) |
+| Đỗ Tiến Quang | Spec chat | Spec chat và bản chat đầu tiên (PR #16, đã đóng vì được thay bằng #44) | 1 | 0 | 3 (merge 0; phiếu kể thêm #164, #173, không có dấu vết trên GitHub) |
 
 ## Bảng 2. Test chéo 20/12/2026
 
@@ -37,7 +37,7 @@ Kết quả chạy: [test report, mục 6](../test/test-report.md#6-cross-test-o
 | Vũ Khánh Linh | HC-01 đến HC-16 | 16 | Cặp 2, đóng công ty lữ hành |
 | Đào Trúc Linh | PQ-01 đến PQ-28 | 28 | Cặp 2, đóng xưởng |
 | Vũ Việt Hoàng | AI-01 đến AI-25 | 25 | Làm một mình. Claude bấm các case trên web thật bằng tài khoản công ty của Vũ Việt Hoàng; Vũ Việt Hoàng xem lại kết quả (phiếu ngày 22/12) |
-| Đỗ Tiến Quang | Không có case; gom phản hồi người dùng, thử README trên Windows | 0 | |
+| Đỗ Tiến Quang | Không có case trong đợt này | 0 | |
 | **Tổng** | | **119** | |
 
 ## Bảng 3. Việc không thấy qua Git
@@ -47,7 +47,7 @@ Theo phiếu của từng thành viên ngày 22/12/2026. Ô trống là chưa ai
 | Việc | Ai làm | Ghi chú |
 |---|---|---|
 | Thiết kế (UI, mockup) | Vũ Khánh Linh, Nguyễn Thị Minh Thư | Vũ Khánh Linh: thiết kế UI v3; Nguyễn Thị Minh Thư: thiết kế UI trang admin |
-| Test tay | Nguyễn Thị Minh Thư, Vũ Minh Thư, Vũ Khánh Linh, Đào Trúc Linh, Vũ Việt Hoàng | Nguyễn Thị Minh Thư: test tay AI và kiểm tra trang admin; Vũ Minh Thư: kiểm tra trang admin của UBND; Đào Trúc Linh: QA và kiểm thử chấp nhận; Vũ Việt Hoàng: rà màn xưởng và tài khoản ngày 27/11; cả năm người test chéo 20/12 |
+| Test tay | Nguyễn Thị Minh Thư, Vũ Minh Thư, Vũ Khánh Linh, Đào Trúc Linh, Vũ Việt Hoàng, Đỗ Tiến Quang | Đỗ Tiến Quang: test lần 1; Nguyễn Thị Minh Thư: test tay AI và kiểm tra trang admin; Vũ Minh Thư: kiểm tra trang admin của UBND; Đào Trúc Linh: QA và kiểm thử chấp nhận; Vũ Việt Hoàng: rà màn xưởng và tài khoản ngày 27/11; cả năm người test chéo 20/12 |
 | Phỏng vấn người dùng | | |
 | Duyệt tài liệu | Đào Trúc Linh, Đỗ Tiến Quang | Đào Trúc Linh: System Configuration, User Flow, kiểm tra ERD và cơ sở dữ liệu; Đỗ Tiến Quang: kiểm tra danh sách màn hình |
 | Video | | |

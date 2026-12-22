@@ -108,7 +108,9 @@
   .ch9-actions { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 2px; }
   .ch9-actions .ch9-btn { flex: none; min-height: 40px; padding: 0 14px; font-size: 14px; }
   .ch9-head .ch9-avatar { width: 40px; height: 40px; font-size: 14px; }
-  .ch9-head h2 { font-size: 20px; line-height: 26px; }
+  /* Header box of the conversation (jade, 22/12): smaller text; the name takes two lines at most, the experience one. */
+  .ch9-head h2 { font-size: 16px; line-height: 22px; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .ch9-head p { font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ch9-log { padding: 16px 12px; }
   .ch9-msg { max-width: 82%; }
   .ch9-composer { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); gap: 8px; }
@@ -234,6 +236,10 @@
 .ch9--full .ch9-hbtn { height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #24513A; border-radius: 10px; background: #fff; color: #24513A; font: 600 14px/20px var(--font-body); text-decoration: none; white-space: nowrap; }
 .ch9--full .ch9-hbtn--pri { background: #24513A; color: #fff; }
 .ch9--full .ch9-actions { margin-left: auto; display: flex; gap: 10px; width: auto; }
+@media (max-width: 767px) {
+  .ch9--full .ch9-hbtn { height: 44px; padding: 0 12px; font-size: 13px; }
+}
+@media (max-width: 359px) { .ch9-head .ch9-avatar { display: none; } } /* room for the name beside the button */
 
 /* Below 900 px (decision Q7): the list or the conversation, one at a time, with the back button (same is-thread logic as phones). */
 @media (max-width: 899px) {

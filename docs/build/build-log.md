@@ -18,7 +18,7 @@ did and what the humans decided.
 
 ## 2. Run entries
 
-### Entry 201: 22/12 Claude Code + human — phone layout: one messages button, payment buttons on one row (`fix/mobile-duplicate-messages`, from `origin/main` `5bfe9edd`)
+### Entry 205: 22/12 Claude Code + human — phone layout: one messages button, payment buttons on one row (`fix/mobile-duplicate-messages`, from `origin/main` `5bfe9edd`)
 
 | Field | Content |
 |---|---|
@@ -27,6 +27,16 @@ did and what the humans decided.
 | Tests | New `tests/unit/mobile-menu-and-pay-row.test.ts` (7), seen failing first. No existing test changed. Only the related tests, `tsc` and `lint:tokens` were run |
 | Checked in a browser | The real components on a temporary local page (removed), no database: menu for guest, agency, provider, HDT and UBND; buttons on one row at 360, 375, 390 and 430 px, 48 px high; at 320 px they wrap |
 | Not checked | The deployed site, a real phone, the full test suite |
+
+### Entry 204: 22/12 Claude Code + human — phone layout of the experience detail and the conversation header (`fix/mobile-experience-detail`, from `origin/main` `5bfe9edd`)
+
+| Field | Content |
+|---|---|
+| Request | jade, with two phone screenshots: make the experience detail easier to use on a phone and show the screens for approval; smaller text in the header box of the conversation (not the nav bar) |
+| Changed | CSS only, below 768 px. `explore-v3.css`: highlights in one column with the full text (was 2 columns with one letter visible), pin on the address line, price left and share right, booking button full width, title 28 px (was 38). `HighlightGrid` and `.v3d-provider` are shared, so the workshop page and the owner previews change too. `chat-v9.css`: name 16 px (was 20, two lines at most), experience 13 px (was 14, one line), header button 13 px and 44 px high; below 360 px the initials are hidden to leave room for the name |
+| Tests | New `tests/unit/mobile-experience-detail-ux.test.ts` (5), seen failing first. No existing test changed. Only the related tests, `tsc` and `lint:tokens` were run |
+| Checked in a browser | The real components in headless Edge with made-up data and no database (temporary route, removed): 320, 360, 390, 430, 767, 768 and 1280 px, long names, no highlights and no images; agency, guest and owner preview; chat for both roles |
+| Not checked | The deployed site, a real phone, the workshop page in a browser, the full test suite |
 
 ### Entry 203: 22/12 Claude Code + human — fixed height for the "Gợi ý bất ngờ" card (`fix/surprise-card-height`, from `origin/main` `5bfe9edd`)
 

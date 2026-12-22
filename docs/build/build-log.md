@@ -18,6 +18,17 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 203: 22/12 Claude Code + human — fixed height for the "Gợi ý bất ngờ" card (`fix/surprise-card-height`, from `origin/main` `5bfe9edd`)
+
+| Field | Content |
+|---|---|
+| Request | jade: give the surprise card on `/explore` a fixed height and crop the image if needed, instead of showing it full size |
+| Cause | `height: 100%` of the image had no fixed row to refer to, so the photo's own size set the height of the card |
+| Changed | `explore-v3.css` only: 360 px from 768 px up, the same for every suggestion; the photo is cropped (`object-fit: cover`). Title 28 → 24 px, at most 2 lines, reason at most 2 lines, place and duration one line with "…". Phone: photo 200 px, text at its natural height |
+| Tests | New `tests/unit/surprise-card-height.test.ts` (4), seen failing first. No existing test changed. 26 files that read this CSS or this page: 264 passed, 2 exceeded their 30 s limit while loading `/explore` in the parallel run (`explore-personal-page`, `h24-speed`) and both files pass alone. `tsc` and `lint:tokens` pass |
+| Checked in a browser | Static render of the real component and CSS with a portrait, a square and a landscape photo, very long texts and no photo: 978, 550 and 338 px before, 360 px for all after at 1280 and 768 px; 390 px without sideways scroll; focus ring visible |
+| Not checked | The running app with real photos, the deployed site |
+
 ### Entry 201: 22/12 Claude Code + human — experience form errors in Vietnamese, not raw zod JSON (`fix/experience-form-errors`, from `origin/main` `5bfe9edd`)
 
 | Field | Content |

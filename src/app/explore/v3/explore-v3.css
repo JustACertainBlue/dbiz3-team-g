@@ -130,21 +130,29 @@
 .v3-again__item:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 3px; }
 .v3-again__img { flex: none; width: 72px; height: 56px; border-radius: 6px; }
 .v3-again__text { min-width: 0; display: flex; flex-direction: column; font: 700 16px/22px var(--font-body); }
-.v3-surprise { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border-radius: 12px; background: var(--c-surface-green); }
-.v3-surprise__img { width: 100%; height: 100%; min-height: 320px; }
-.v3-surprise__body { display: flex; flex-direction: column; gap: 16px; justify-content: center; padding: 32px; }
+/* One height for every suggestion, so "Gợi ý khác" moves nothing: the photo is cropped, long texts end with "…". */
+.v3-surprise { height: 360px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 100%; overflow: hidden; border-radius: 12px; background: var(--c-surface-green); }
+.v3-surprise__img { width: 100%; height: 100%; min-height: 0; }
+.v3-surprise__body { min-width: 0; display: flex; flex-direction: column; gap: 12px; justify-content: center; padding: 24px 32px; }
 .v3-surprise__eyebrow { margin: 0; display: flex; gap: 8px; align-items: center; font: 700 16px/24px var(--font-body); color: var(--c-accent); }
 .v3-surprise__eyebrow svg { width: 20px; height: 20px; }
-.v3-surprise__card { display: flex; flex-direction: column; gap: 8px; }
-.v3-surprise__name { margin: 0; font: 700 28px/36px var(--font-body); color: var(--c-primary-dark); }
+.v3-surprise__card { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.v3-surprise__name, .v3-surprise__why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.v3-surprise__card :is(.v3-xcard__place, .v3-xcard__meta) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-surprise__card .v3-xcard__place svg { margin-right: 6px; vertical-align: -3px; }
+.v3-surprise__name { margin: 0; -webkit-line-clamp: 2; font: 700 24px/32px var(--font-body); color: var(--c-primary-dark); }
+/* The clamp would cut the focus ring of the link: the title draws it. */
+.v3-surprise__name:has(a:focus-visible) { outline: 3px solid var(--c-primary); outline-offset: 3px; }
+.v3-surprise__name a:focus-visible { outline: none; }
 .v3-surprise__why { margin: 0; font: 400 16px/24px var(--font-body); color: var(--c-text-2); }
 .v3-surprise__price { margin: 0; }
 .v3-surprise__row { display: flex; gap: 12px; flex-wrap: wrap; }
 .v3-surprise__row svg { width: 18px; height: 18px; }
 @media (max-width: 767px) {
-  .v3-surprise { grid-template-columns: 1fr; }
+  .v3-surprise { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
   .v3-surprise__img { height: 200px; min-height: 0; }
   .v3-surprise__body { padding: 20px; }
+  .v3-surprise__card :is(.v3-xcard__place, .v3-xcard__meta) { white-space: normal; }
 }
 
 /* ---- Village grid ---- */

@@ -6,13 +6,16 @@ import { currentServerSession } from '@/lib/auth/server-session'
 import { demoRepository } from '@/lib/db/application-store'
 import { canViewAgencyBooking } from '@/lib/booking/booking-access'
 import { getBookingDetail } from '@/lib/booking/booking-detail'
+import { bookingEventMessageId } from '@/lib/booking/booking-events'
 import { bookingView } from '@/lib/booking/booking-view'
+import { paymentWasConfirmed } from '@/lib/booking/refund-policy'
 import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { isPastTourDate } from '@/lib/booking/list-tabs'
 import AgencyCancel from './AgencyCancel'
 import AgencyRefundConfirm from './AgencyRefundConfirm'
 import BookerForm from './BookerForm'
+import RefundRequested from './RefundRequested'
 import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import ExperienceCard from './ExperienceCard'
 import { resolveViewer } from '@/lib/explore/catalog'
@@ -27,7 +30,7 @@ const STEPS = ['Gửi yêu cầu', 'Xưởng giữ chỗ', 'Thanh toán', 'Hoàn
 
 // Screens 06 (On hold, chờ thanh toán) and 07 (Booked, Completed, Cancelled): BKG138, mockup 19/11.
 // The Agency never creates a Booking; it can save booker info and cancel while On hold (UI v3 decisions #1, #5).
-export default async function AgencyBookingDetailPage({ params }: { params: { agencyId: string; bookingId: string } }) {
+export default async function AgencyBookingDetailPage({ params, searchParams }: { params: { agencyId: string; bookingId: string }; searchParams?: { refund?: string } }) {
   const session = await currentServerSession()
   // Egress round 4: every read below is keyed (find() read each whole table, bookings twice).
   const found = (await demoRepository().where('bookings', { booking_id: params.bookingId }))[0]
@@ -64,9 +67,15 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
   const refundStatus = booking.refund_status || ''
   const refundAmount = Number(booking.refund_amount ?? 0)
   const refundPercent = Number(booking.refund_percentage ?? 0)
+  // Cancelled after a payment report that the workshop never confirmed: the refund is a request the workshop still has to check.
+  const unconfirmed = view.status === 'Cancelled' && !!booking.paid_reported_at && !paymentWasConfirmed(history)
+  const notReceived = unconfirmed && refundStatus === 'none'
+    && (await repository.where('chat_messages', { message_id: bookingEventMessageId(booking.booking_id, 'refund_not_received') })).length > 0
 
   return <main className="v3a">
     <AutoRefresh />
+    {searchParams?.refund === 'requested' && unconfirmed && refundStatus === 'pending' && refundAmount > 0 && <RefundRequested bookingId={booking.booking_id}
+      providerName={view.providerName} amount={refundAmount} percent={refundPercent} paid={view.price.total} closeHref={`/agency/${params.agencyId}/bookings/${booking.booking_id}`} />}
     <Link href={`/agency/${params.agencyId}/bookings`} className="v3a-back">‹ Lịch sử đặt chỗ</Link>
     {view.step > 0 && <ol className="v3a-steps" aria-label="Tiến trình đặt chỗ">
       {STEPS.map((label, index) => {
@@ -99,7 +108,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
         </div>
       </aside>
       {view.status === 'On hold'
-        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || agencyPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} conditions={booking.agreed_conditions ?? ''} amount={view.price.total} code={view.code} />
+        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || agencyPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} reported={!!booking.paid_reported_at} experienceName={view.experienceName} dateLabel={`${view.dateLong} · ${view.range}`} conditions={booking.agreed_conditions ?? ''} amount={view.price.total} code={view.code} />
         : <div className="v3a-right">
           {view.status === 'Booked' && <div className="v3a-banner"><b>Đặt chỗ của đoàn đã được xác nhận!</b>
             <p className="v3a-sm">{pastBooked ? <><b className="v3a-warn">Chờ xưởng xác nhận</b> — Ngày tour ({view.dateLong}) đã qua; đang chờ {view.providerName} xác nhận đoàn đã đến.</> : <>{view.providerName} đã nhận {vnd(view.price.total)} và đang chờ đón đoàn {view.price.guests} khách lúc {view.range.slice(0, 5)}, {view.dateLong}.</>}</p></div>}
@@ -123,13 +132,18 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
               <div className="v3a-sp"><span>Tỷ lệ hoàn tiền</span><span>{refundPercent}%</span></div>
               <div className="v3a-sp"><span>Số tiền được hoàn lại</span><b className="v3a-money">{vnd(refundAmount)}</b></div>
               <p className="v3a-sm" style={{ marginTop: 8 }}>
-                {refundStatus === 'pending' && 'Đang chờ xưởng xác nhận hoàn tiền.'}
+                {refundStatus === 'pending' && (unconfirmed ? 'Đang chờ xưởng kiểm tra khoản thanh toán và xác nhận hoàn tiền.' : 'Đang chờ xưởng xác nhận hoàn tiền.')}
                 {refundStatus === 'sent' && 'Xưởng đã xác nhận hoàn tiền. Vui lòng kiểm tra tài khoản và xác nhận khi đã nhận được.'}
                 {refundStatus === 'received' && 'Bạn đã xác nhận nhận được tiền hoàn lại. Quy trình hoàn tiền đã hoàn tất.'}
               </p>
               {refundStatus === 'sent' && <div className="v3a-actions" style={{ marginTop: 10 }}><AgencyRefundConfirm bookingId={booking.booking_id} /></div>}
             </div>
           )}
+          {notReceived && <div className="v3a-card" aria-label="Thông tin hoàn tiền">
+            <p className="v3a-ct">Thông tin hoàn tiền</p>
+            <p className="v3a-sm" style={{ marginBottom: 12 }}>Xưởng báo chưa nhận được {vnd(view.price.total)} nên chưa có tiền để hoàn. Nếu bạn đã chuyển, hãy gửi biên lai cho xưởng.</p>
+            <ChatOpenButton className="v3a-btn v3a-btn--s" bookingId={booking.booking_id} label="Nhắn xưởng" />
+          </div>}
           {view.status === 'Booked' && <div className="v3a-card v3a-ask">
             <div>
               <p className="v3a-ct" style={{ marginBottom: 4 }}>Cần hỏi gì thêm?</p>

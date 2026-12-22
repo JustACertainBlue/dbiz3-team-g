@@ -85,6 +85,7 @@ export async function changeBookingStatus(
         refundPercent: refundEval.refundPercent,
         refundAmount: refundEval.refundAmount,
         beforeDeadline: refundEval.beforeDeadline,
+        paymentUnconfirmed: refundEval.paymentUnconfirmed,
       } : {}),
     })
     // BR-019, #44: status, history and message in one persist.

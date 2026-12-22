@@ -13,9 +13,9 @@ import { useHydrated } from '@/app/auth-v3/useHydrated'
 
 const vnd = (value: number) => `${value.toLocaleString('vi-VN')} ₫`
 
-export default function BookerForm({ bookingId, companyName, email, contactName, contactPhone, note, saved, conditions = '', amount, code }: {
+export default function BookerForm({ bookingId, companyName, email, contactName, contactPhone, note, saved, reported = false, conditions = '', amount, code, experienceName = '', dateLabel = '' }: {
   bookingId: string; companyName: string; email: string; contactName: string; contactPhone: string; note: string; saved: boolean; conditions?: string
-  amount: number; code: string
+  amount: number; code: string; reported?: boolean; experienceName?: string; dateLabel?: string
 }) {
   const hydrated = useHydrated()
   const router = useRouter()
@@ -68,9 +68,9 @@ export default function BookerForm({ bookingId, companyName, email, contactName,
       {done && <p className="v3a-ok" role="status">Đã gửi xưởng thông báo bạn đã thanh toán. Xưởng sẽ xác nhận khi nhận tiền.</p>}
       <div className="v3a-actions v3a-actions--pay">
         <button type="submit" className="v3a-btn v3a-btn--p" disabled={!hydrated || pending}>{pending ? 'Đang gửi…' : 'Hoàn tất thanh toán'}</button>
-        <AgencyCancel bookingId={bookingId} />
+        <AgencyCancel bookingId={bookingId} reported={reported} experienceName={experienceName} dateLabel={dateLabel} />
       </div>
-      <p className="v3a-cap" style={{ marginTop: 12 }}>Bạn chưa thanh toán nên báo huỷ lúc này không mất phí.</p>
+      <p className="v3a-cap" style={{ marginTop: 12 }}>{reported ? 'Nếu huỷ lúc này, số tiền hoàn tính theo chính sách huỷ đã thống nhất.' : 'Bạn chưa thanh toán nên báo huỷ lúc này không mất phí.'}</p>
     </section>
   </form>
 }

@@ -21,6 +21,19 @@ did and what the humans decided.
 Note (22/12): entry numbers are not unique. Some numbers appear more than once and 72, 109 and 111–113 are not used. Entries are
 not renumbered because other documents cite them; use the date and branch in the heading to tell repeated numbers apart.
 
+### Entry 210: 22/12 Claude Code + human — refund when the agency cancels before the workshop confirmed the payment (`fix/refund-before-confirm`, from `origin/main` `78a2a09`)
+
+| Field | Content |
+|---|---|
+| Request | jade: after "Hoàn tất thanh toán", a cancel before the workshop confirms the money had no refund flow. Not eligible: say so in the cancel popup. Eligible: cancel, show a "refund request sent" popup with the amount of the agreed policy, send it to the workshop in the chat, then the normal flow with the amount filled in. jade approved screens 1–7, which include the proposed "Chưa nhận được tiền" |
+| Changed | `refund-policy.ts`: a reported payment counts when the Agency cancels an On hold booking. `change-status.ts`, `booking-events.ts`, `booking-event-card.ts`, `chat-service.ts`: the cancel card is the request, with "Xử lý hoàn tiền" while the refund is pending. `refund-booking.ts`: new action `mark_not_received` (pending → none, once, workshop only, refused when the money had been confirmed; audit row and one card). Screens: cancel box is now a popup, new `RefundRequested.tsx` and `NotReceivedDialog.tsx`. `docs/user-guide.md` |
+| Migration | None: existing columns and status values |
+| Differs from the spec | BR-021 and US-7 scenario 2 of spec-BKG say an On hold cancel refunds nothing. The spec text is a separate commit; jade decides whether to push it |
+| Tests | New `tests/unit/refund-before-confirm.test.ts` (13), 12 seen failing first. No existing test changed. Full suite with a 30 s limit: 4,850 passed, 227 skipped; then only one CSS rule and documents changed. `tsc`, `lint:tokens` and `next build` pass |
+| Checked in a browser | `next dev` on a throw-away local PostgreSQL 16 with the synthetic seed: late cancel, request → refunded → received, request → not received, and a cancel after the workshop confirmed (unchanged) |
+| Not checked | The deployed site, a real phone |
+| Left as is | A hold that expires, or a cancel by the workshop, after a payment report still creates no refund. An On hold booking with a payment report but no valid refund rule can no longer be cancelled by the Agency (BR-023); the hold still expires |
+
 ### Entry 209: 22/12 Claude Code + human — final audit before submission and document fixes (`docs/final-fixes-2212`, from `origin/main` `0c280bdb`)
 
 | Field | Content |

@@ -32,7 +32,7 @@ The controls and decisions below define the current screen specification.
 | 6 | Mark Group Arrival (“Đoàn đã đến”) | Button / navigation | Booked only, current time>=start_at | No | Enabled only when the linked permission/validation guard succeeds |
 | 7 | Payment received (“Đã nhận tiền”) | Button | On hold → Booked — F-SCHED-05 | No | Enabled only when the linked permission/validation guard succeeds |
 | 8 | Cancel (“Huỷ đặt chỗ”) | Button | On hold or Booked; reason required; a Booked Booking shows the 100% refund — F-SCHED-05 | No | Enabled only when the linked permission/validation guard succeeds |
-| 9 | Refund sent | Button | Cancelled with a pending refund only — F-SCHED-05 | No | Enabled only when the linked permission/validation guard succeeds |
+| 9 | Refund sent / Not received (“Chưa nhận được tiền”) | Button | Cancelled with a pending refund only — F-SCHED-05. “Chưa nhận được tiền” only when the Local Provider never confirmed the payment; it asks for confirmation and sets the refund to none (BR-024) | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States
 
@@ -50,7 +50,7 @@ The controls and decisions below define the current screen specification.
 |---|---|---|---|---|
 | 1 | Edit (“Sửa đặt chỗ”) | Select | Opens the edit form while On hold | BKG144 |
 | 2 | Mark Group Arrival (“Đoàn đã đến”) | Select | Booked only, current time>=start_at | BKG136 |
-| 3 | Payment received / Cancel / Refund sent | Select | Confirmation, then the new state and one card in Chat | stay |
+| 3 | Payment received / Cancel / Refund sent / Not received | Select | Confirmation, then the new state and one card in Chat | stay |
 
 Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
@@ -67,7 +67,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | Module | FR ID | Function ID | Screen responsibility |
 |---|---|---|---|
 | BKG | FR-007 | F-SCHED-07 | View Booking Detail |
-| BKG | FR-005 | F-SCHED-05 | Confirm payment, cancel, confirm refund sent |
+| BKG | FR-005 | F-SCHED-05 | Confirm payment, cancel, confirm refund sent or that no money arrived |
 
 ## 8. Responsive and accessibility notes
 

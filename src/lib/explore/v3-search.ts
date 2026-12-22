@@ -4,7 +4,7 @@
 import type { CsvRow, ExploreSeed, Viewer } from './catalog'
 import { eligibleRows } from './catalog'
 import { calculateAvailability } from './availability'
-import { cardFallbackImage, cardImage, durationLabel, listableRows, placeLine } from './v3-home'
+import { cardFallbackImage, cardImage, durationLabel, listableRows, placeLine, rankableRow } from './v3-home'
 import type { ImageRef } from '../prf/media-urls'
 import { craftLabel, parseDistance, parseHighlights, parseInclusions, parseStringList, rowCraft } from './vocabulary'
 import { effectivePrice, groupDiscountRules, reachedGroupDiscount } from '../matching/effective-price'
@@ -296,6 +296,17 @@ export function searchExperiences(seed: ExploreSeed, query: SearchQuery, viewer:
       villages: villages.map(village => ({ value: village.village_id, label: village.name, n: count('village', row => row.village.village_id === village.village_id) })),
     },
   }
+}
+
+/** Craft filter label → craft preference (the key AI matching learns), for the labels that stand for exactly one. */
+export function craftFilterKeys(seed: ExploreSeed): Record<string, string> {
+  // A label shared by several crafts ("Nghề khác") says nothing about one craft, so it is left out.
+  const crafts = new Map<string, Set<string | undefined>>()
+  for (const row of listableRows(seed)) {
+    const label = rowCraft(row.version.craft_type, row.village, row.version.craft_name)
+    if (label) crafts.set(label, (crafts.get(label) ?? new Set()).add(rankableRow(row).craft))
+  }
+  return Object.fromEntries([...crafts].flatMap(([label, set]) => { const [craft] = set; return set.size === 1 && craft ? [[label, craft]] : [] }))
 }
 
 /** Subtitle "Cho đoàn 10 khách, ngày Thứ Ba 24/11/2026". */

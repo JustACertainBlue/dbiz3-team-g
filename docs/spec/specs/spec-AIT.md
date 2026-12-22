@@ -371,6 +371,7 @@ sequenceDiagram
 - 2026-11-04 #37: Metalwork matches "đúc đồng", "đồ đồng", "metal", "bronze", "đúc"; "đồng" alone (currency) matches no craft.
 - 2026-12-18 #38: The language model is an aid, not a gate. When it is slow or down, explicitly stated values are still read by the rule parser and matching proceeds; Temporary AI Failure is shown only when the request cannot be processed. Decision record: docs/adr/0003-ai-matching-v2-brain.md.
 - 2026-12-18 #39 (replaces #29): Matching runs as soon as the Agency has stated at least one criterion (an Experience preference, a village, group size, date, budget, pickup or audience) or asks to browse. Hard constraints apply only to values the Agency stated; none is defaulted or invented. The same reply asks for the next missing OQ #4 field, one question per turn, in the order Experience preference, group size, date, budget, pickup.
+- 2026-12-22 #40: While a search runs, AIT121 shows one changing line that names the current step (reading the request, looking at verified Experiences, checking the calendar, filtering, choosing). Above the answer it leaves one closed line, "Đã xét N trải nghiệm, chọn M"; the steps open on click. Steps and counts come from the search itself: a step that did not run is not shown, and a turn without a search shows none. Without these counts the answer and cards show as before. Once the answer is ready, the remaining steps delay it by under 1 second.
 
 **10. Open questions**
 

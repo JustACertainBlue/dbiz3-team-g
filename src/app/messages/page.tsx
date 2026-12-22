@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { Fragment, FormEvent, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import type { SessionContext } from '@/lib/auth/session'
-import { readSessionContext } from '@/lib/auth/client-session'
+import { lastReadSession, readSessionContext } from '@/lib/auth/client-session'
+import { canUseChat } from '@/lib/auth/session-view'
 import { renderChatMarkdown } from '@/lib/iac/markdown-utils'
 import { composerState } from './composer-state'
 import { closedNotice } from './close-chat'
@@ -83,6 +84,12 @@ function MessagesContent() {
   useEffect(() => { const log = logRef.current; if (log) log.scrollTop = log.scrollHeight }, [history?.chat_session_id, lastMessageId])
 
   const loadList = useCallback(async () => {
+    // The page already knows a session without Chat (Guest, Admin): read it again first and ask for the list only if that changed (Grafana 21/12: 403s).
+    const known = lastReadSession()
+    if (known && !canUseChat(known)) {
+      const current = await readSessionContext()
+      if (!canUseChat(current)) { setSession(current); return }
+    }
     const [sessionContext, listResponse] = await Promise.all([
       readSessionContext(),
       fetch('/api/iac/chats', { cache: 'no-store' }),
@@ -177,7 +184,7 @@ function MessagesContent() {
     setHistory(current => mergeUpdates(current, updates) ?? current)
     threadCursor.current = { chatId: selectedId, cursor: updates.poll_cursor }
     setChats(list => list.map(chat => chat.chat_session_id === selectedId ? { ...chat, unread_count: 0 } : chat))
-  })
+  }, session === null || canUseChat(session))
 
   async function loadOlder() {
     if (!history?.message_history.length) return

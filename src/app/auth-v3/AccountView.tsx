@@ -8,7 +8,7 @@ import { useHydrated } from './useHydrated'
 import { statusLabel } from '@/lib/status-labels'
 import './auth-v3.css'
 
-export type Account = { full_name: string; title: string; phone: string; email: string; account_status?: string; created_at?: string; role: string; admin_type: string | null; data_scope: string; organization: string; business_href: string | null }
+export type Account = { full_name: string; title: string; phone: string; email: string; account_status?: string; created_at?: string; role: string; admin_type: string | null; data_scope: string; organization: string; business_href: string | null; has_avatar?: boolean }
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(-2).map(part => part[0]).join('').toUpperCase() || '?'
 
 export type AccountViewProps = {

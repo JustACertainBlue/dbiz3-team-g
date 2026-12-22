@@ -1,3 +1,5 @@
+import { normalizeCraftPreference } from '../matching/craft-taxonomy';
+
 export type ExploreAction = 'click_card' | 'expand_preview' | 'view_detail' | 'apply_filter' | 'scroll' | 'request_quote' | 'open_chat';
 export interface ExploreEvent {
   action_type: ExploreAction;
@@ -45,6 +47,9 @@ export function analyzeSession(events: ExploreEvent[], catalog: RankableExperien
         const value = item.filter_values[key];
         if (value) signals.push({ key: `${key === 'category' ? 'category' : 'provider'}:${value}`, kind: 'explicit' });
       }
+      // The craft filter of /explore/search: the same `craft:` keys AI matching learns.
+      const craft = normalizeCraftPreference(item.filter_values.craft);
+      if (craft) signals.push({ key: `craft:${craft}`, kind: 'explicit' });
     }
     if (['request_quote', 'open_chat'].includes(item.action_type) && item.experience_id) {
       const experience = byId.get(item.experience_id);

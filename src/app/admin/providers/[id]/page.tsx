@@ -77,7 +77,7 @@ export default async function AdminProviderDetail({ params }: { params: { id: st
       <section className="adm-card" aria-labelledby="av3-docs"><h2 id="av3-docs">Giấy tờ đính kèm</h2>
         <div className="av3-docs">{certificate ? <div className="av3-doc"><span><b>{String(certificate.file_name)}</b>{fileSize(certificate.file_size_bytes) ? ` · ${fileSize(certificate.file_size_bytes)}` : ''}{!certificateAvailable && <span className="av3-cap"> · chưa có file gốc để mở</span>}</span>
           {certificateAvailable && <a className="av3-ul" href={mediaUrl(String(certificate.storage_key))} target="_blank" rel="noreferrer" aria-label={`Mở ${String(certificate.file_name)}`}>Mở</a>}</div> : <p className="av3-empty" style={{ padding: 0 }}>Hồ sơ chưa có giấy đăng ký kinh doanh.</p>}</div>
-        {images.length > 0 && <><h3 className="av3-subhead">Ảnh xưởng</h3><div className="av3-gallery">{images.map(file => <MediaImage key={String(file.file_id)} src={mediaUrl(String(file.storage_key))} alt={String(file.file_name)} />)}</div></>}
+        {images.length > 0 && <><h3 className="av3-subhead">Ảnh xưởng</h3><div className="av3-gallery">{images.map(file => <MediaImage key={String(file.file_id)} src={mediaUrl(String(file.storage_key), file.file_size_bytes)} alt={String(file.file_name)} />)}</div></>}
       </section>
 
       </div>

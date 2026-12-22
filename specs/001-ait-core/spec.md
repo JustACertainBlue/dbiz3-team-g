@@ -1,4 +1,4 @@
-<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-AIT.md sha256=a1674721ff2700cd6af84e7250b0ce09dc9e827256680533f66cb0c4a5f794f4 taken=2026-12-19T09:23Z -->
+<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-AIT.md sha256=2b0399f0603c5d0adf2b9f835787506498a73904e1428622fd268168003eacae taken=2026-12-22T05:10Z -->
 <!-- Read-only copy for Spec Kit. Do not edit here. Edit docs/spec/specs/spec-AIT.md, then run:
      uv run tools/start_feature.py --refresh -->
 
@@ -375,6 +375,7 @@ sequenceDiagram
 - 2026-11-04 #37: Metalwork matches "đúc đồng", "đồ đồng", "metal", "bronze", "đúc"; "đồng" alone (currency) matches no craft.
 - 2026-12-18 #38: The language model is an aid, not a gate. When it is slow or down, explicitly stated values are still read by the rule parser and matching proceeds; Temporary AI Failure is shown only when the request cannot be processed. Decision record: docs/adr/0003-ai-matching-v2-brain.md.
 - 2026-12-18 #39 (replaces #29): Matching runs as soon as the Agency has stated at least one criterion (an Experience preference, a village, group size, date, budget, pickup or audience) or asks to browse. Hard constraints apply only to values the Agency stated; none is defaulted or invented. The same reply asks for the next missing OQ #4 field, one question per turn, in the order Experience preference, group size, date, budget, pickup.
+- 2026-12-22 #40: While a search runs, AIT121 shows one changing line that names the current step (reading the request, looking at verified Experiences, checking the calendar, filtering, choosing). Above the answer it leaves one closed line, "Đã xét N trải nghiệm, chọn M"; the steps open on click. Steps and counts come from the search itself: a step that did not run is not shown, and a turn without a search shows none. Without these counts the answer and cards show as before. Once the answer is ready, the remaining steps delay it by under 1 second.
 
 **10. Open questions**
 

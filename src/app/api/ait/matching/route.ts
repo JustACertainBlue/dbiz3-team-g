@@ -49,6 +49,8 @@ import {
 } from '@/lib/ai/pickup-locations'
 import { logger } from '@/lib/log'
 import { recentShownIds, withShownTurn } from '@/lib/ait/recent-shown'
+import { criteriaUsed, type SearchTrace } from '@/lib/ait/search-trace'
+import { summary } from '@/lib/ait/v2/brain'
 
 export async function POST(request: Request) {
   const requestStartedAt = performance.now()
@@ -301,6 +303,20 @@ export async function POST(request: Request) {
       eligible_candidate_count: eligible.length,
       ranked_candidate_count: ranked.length,
     })
+    // The counts behind the "thinking" line. Not for a tapped suggestion or "Gợi ý thêm" alone: those are not a search.
+    const searchTrace = (top: number, more: number): { search_trace?: SearchTrace } => suggestionsOnly || selectedExperienceId ? {} : {
+      search_trace: {
+        understood: sessionState ? summary(sessionState) : '',
+        considered: rawCandidates.length,
+        skipped_shown: rawCandidates.length - notExcluded.length,
+        ...(hasWantedDate ? { date: { wanted: wantedDate, blocked: dateBlocked.length } } : {}),
+        criteria: criteriaUsed(nearestOtherCrafts ? { ...constraints, craft_preferences: [] } : constraints),
+        ...(constraints !== strictConstraints ? { budget_widened_pct: budgetTolerance } : {}),
+        fitting: eligible.length,
+        top,
+        more,
+      },
+    }
     let selectedCandidate: typeof enrichedCandidates[number] | undefined
     if (selectedExperienceId) {
       selectedCandidate = enrichedCandidates.find(candidate => candidate.experience_id === selectedExperienceId)
@@ -470,6 +486,7 @@ export async function POST(request: Request) {
           conversation_prompt: villagePrompt || shownPrompt || heldPrompt || relaxation.conversation_prompt,
         },
         ...(hasWantedDate ? dateNotes(wantedDate, blockedMatches, []) : {}),
+        ...searchTrace(0, 0),
       })
     }
 
@@ -646,6 +663,7 @@ export async function POST(request: Request) {
       ...(typeof wantedBudget === 'number' && budgetTolerance > 0 ? overBudgetNotes((suggestionsOnly ? suggestionItems : topMatches).map(item => lookup(item.experience_id) ?? item), wantedBudget) : {}),
       ...(recs.reason_job && reasonJobId && visibleItems.length > 0 ? { reasons_pending: true, reason_job_id: reasonJobId } : {}),
       ...(hasWantedDate ? dateNotes(wantedDate, dateBlocked.filter(c => matchesCraftPreferences(c, requestedCrafts)), visibleItems.map(item => lookup(item.experience_id) ?? item)) : {}),
+      ...searchTrace(topMatches.length, suggestionItems.length),
     })
   } catch (err: any) {
     // Database or host details stay on the server; the browser only gets a generic text.

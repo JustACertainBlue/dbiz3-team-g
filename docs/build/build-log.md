@@ -27,6 +27,36 @@ did and what the humans decided.
 | Decisions | Author names merged by the human: Ng Thư = `Ng Thu` + `nguyenthu-0505`; Việt Hoàng = `JustACertainBlue` + `A Certain Blue` (+ 2 commits of PR #416 under an agent email); Tiến Quang = `mizaki311`; the 3 `x <x@x>` commits of PR #398 count for Ng Thư (69 commits). The 42 `Claude` commits are counted for nobody |
 | Not checked | Roles and the table of work not visible in Git are not in the repository; those cells are left for the team. Review counts include comment-only reviews |
 | Tests | None (documents only) |
+### Entry 200: 22/12 Claude Code + human — performance fixes from the Grafana metrics (`perf/grafana-findings`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: do what can be done from the 7-day Grafana findings, on a separate branch so that the current version stays recoverable |
+| 1 Images | `/api/prf/media/[fileId]` already had ETag, 304 and the one-year cache. Now a public image reads no session, `If-None-Match` also matches weak ETags and lists, and the workshop profile reads `stored_files` by id (was the whole table once per image) |
+| 2 Client calls | `SessionHeader.tsx`: account and Chat summary once per page change (was twice). Header and page share a running session/account request (`shared-get.ts`). Chat polling stops after a 403 and does not run on `/messages` for a user without Chat. The 15 s interval and the pause on a hidden tab were there already |
+| 3 Explore events | The client already did not wait (`fetch` with `keepalive`). The route reads session and catalog in parallel. The write is still awaited: the answer says whether the ranking changed |
+| 4 500s | `/api/prf/experience/[experienceId]`: malformed bodies and values PostgreSQL refuses are 400 with a message; GET answers 404 for a row that has gone and a logged JSON 500 otherwise |
+| 5 Avatar | `has_avatar` in the own-account answer; `/account` asks for the picture only when there is one |
+| 6 Metrics | 30 s bucket; dashboard panels 3, 5, 6 filtered like panel 1; new panel "Top routes by total server time" |
+| Tests | 7 new files, each seen failing first; no existing test changed. Full suite in 3 parts with a 30 s limit per test: 4,668 passed, 226 skipped, 0 failed. `tsc` and `next build` pass |
+| Render log (22/12) | Read by jade's project assistant, lines "api route failed" of 7 days. **Experience 500s** (8, 20/12, version `3c2ab33a`): deleting an experience broke `explore_interactions_experience_id_fkey`. Already fixed on `main` by PR #418 (`6e8376e8`, same day, later): a referenced experience is archived. So item 4 above did not cause those 500s; it is kept because its input checks are right on their own. New tests only. **Booking 500s** (16-17/12, `846d1679`, `16f8cbc9`): `Unmapped persisted field: bookings.refund_status` / `policy_agreed_at`. There is no field list in the code: `async-store.ts` reads the columns from the database once per process. Migration `20261216100000` adds both columns and came with PR #395, so the likely cause is a deploy before the migration (or no restart after it); inferred, production not checked. No code change |
+| Tests of the log findings | `experience-delete-references` in `tests/prf/integration` (every ON DELETE RESTRICT table of `data/schema.sql`) and `tests/postgres-local` (the real foreign key, as `hab_app`). They pass on this branch; with the PR #418 check switched off, 7 of 9 fail, the PostgreSQL one with the logged constraint. Full suite 4,676 passed, 227 skipped, 0 failed; `tsc` and `next build` pass |
+| Local PostgreSQL | Throw-away PostgreSQL 19 cluster (own `initdb`, port 55439, all migrations, synthetic seed), Windows. `tests/postgres-local`: 138 passed, 47 failed, 12 skipped. All 47 are in the 10 files that test one-off data scripts through the `psql` program (h10 to h29); output shows CRLF line ends and `/c/...` paths, so Windows is the likely cause, not proven (`main` was not run for comparison). This branch changes none of those scripts |
+| Merge | `origin/main` `54858c6e` (#423, #424) merged in; only this file conflicted, both sides kept, this entry renumbered from 197 to 199. On the merged tree: full suite 4,693 passed, 227 skipped, 0 failed; `tsc` and `next build` pass. `tests/postgres-local` not run again |
+| Second merge | `origin/main` `33009d53` (#427, documents only) merged in; again only this file conflicted, both sides kept, this entry renumbered to 200. `tsc` and `next build` pass. Full suite on a laptop at 100% CPU: 4,690 passed, 227 skipped, 3 timed out at 30 s (`egress-round4`, `h24-speed`, `ai-matching-render`); the three files pass when run alone (26 tests) |
+| Not done | An agency view saved between the reference check and the delete could still give that 500 (not seen in the log). The delete page still says "xóa … không thể hoàn tác" for a viewed experience that will be archived. Not run in a browser; the gain is not measured. The dashboard has to be imported into Grafana by hand |
+
+### Entry 199: 22/12 Claude Code + human — Spec Kit documents closed for the final submission (`docs/speckit-final`, from `origin/main` `54858c6e`)
+
+| Field | Content |
+|---|---|
+| Request | linhkhanh-vu: constitution v1.1.0 with two exceptions, runtime note in every `plan.md`, close the open PRF and EXP tasks, log, tests. Not pushed, nothing merged, no `.env*` read, `docs/spec/` and `data/` untouched, no PROD command run |
+| Changed | `.specify/memory/constitution.md` (v1.1.0, 22/12/2026: exception to principle V for agent pushes with non-author review still required, with the honest count 18 of 277 PRs merged up to 18/12 with a review by a non-author, counted with `gh pr list --state merged --json number,author,mergedAt,reviews`; exception to principle IV for workshop contact details that workshops published themselves, with source links, numbers without a public source hidden before submission; no number or email written; the five principles unchanged; "Amendments" section added). All 21 `specs/*/plan.md`: a "Ghi chú 22/12" block under the title saying the JSON runtime, Drizzle and Next 15/16 in the plan are the original design, the running system is Supabase Postgres and Next.js 14 on Render; plan bodies untouched. `specs/001-exp-core/tasks.md` T027 closed as "Không làm" with file:line evidence. `docs/ai-use-log.md` one row |
+| PRF T002, T005 | Already closed on 20/12 as "not done, replaced" (Entry 194) and still true on `main`: `package.json` has no `drizzle`, there is no `drizzle.config.ts` or `src/db`, the tables are in `supabase/migrations/` and `data/schema.sql`. Not edited again |
+| EXP T027 | Not done, so not claimed: no Nearby filter in `src/app/explore/page.tsx`, no ranking worker started in `src/instrumentation.ts` (`shouldRollback` at `src/lib/explore/learning.ts:198` is tested logic only). Login, quote, chat, PostgreSQL and pictures were already connected (status of 20/12) |
+| AUT tasks | Not touched (Việt Hoàng) |
+| Tests | Documents only; no code or test changed. Results of `npm test` and `npm run lint` in the run report |
+| Not checked | The count was redone with `gh` on 22/12; bot reviewers, if any, count as "someone other than the author" |
 
 ### Entry 198: 22/12 Claude Code + human — image weight per display position (`perf/image-sizes`, from `origin/main` `cddb8837`)
 
@@ -3189,6 +3219,17 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `test-cheo-2012-r4` (unit 4, integration 4), each failed on `main`. No existing test changed. Full suite 0 failures; `tsc` and `next build` pass |
 | Not checked | Not tried on the deployed site. PQ-28 not changed (needs the before/after order) |
 
+### Entry 194: 22/12 Claude Code + human — personal Explore feed and "Gợi ý bất ngờ" (`feat/explore-personalize`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: personalise `/explore` from what the agency does on Explore and other pages, re-rank and change the layout so it is less monotonous, and add a surprise |
+| Change | New `src/lib/explore/personal-feed.ts`: learns a pattern per craft from the agency's own bookings (4 points, not Cancelled), quote requests (3), clicks and views of its current Explore session (2 / 1) and the `craft:` weights learned in AI matching, halved every 30 days; then re-ranks the cards (engine order + interest, at most one craft and one workshop twice in a row), adds the shelves "Xem tiếp", "Vì …" and "Gợi ý bất ngờ" (`SurpriseSpot.tsx`, several picks, "Gợi ý khác" without a request; it changes by day and after each newly opened experience). Shelf order follows the pattern: an agency that keeps to one craft sees the surprise before "more of the same". Clicks on search, village and workshop pages and the craft filter of the search page are now Explore events (`ExploreTracker` `quiet`, `experience-href.ts`, `craft:` explicit signal in `analyzeSession`) |
+| Reads | `loadExploreRuntime({ history: true })`: the agency's bookings join the existing bookings query (OR scope) and its quote requests are read by key, both for the agency that owns the Explore session row, so nothing waits for the login (H24 rounds unchanged). Guest: unchanged page (BR-017) |
+| Not stored | The feed order is computed on the page; the ranking snapshot of FR-010 is still the engine's order, so KPI attribution (FR-014/16) uses the engine's positions, not the shown ones |
+| Tests | New `tests/unit/explore-personal-feed.test.ts` (19) and `tests/integration/explore-personal-page.test.ts` (4), seen failing first. No existing test changed. Full suite in 3 shards: 2 failures, `egress-round4` /explore agency and `egress-round5` booking detail, both 5 s timeouts that fail the same way on `origin/main` on this laptop and pass with `--testTimeout=30000`. `npm run lint` clean |
+| Browser | `next dev` against a throw-away local PostgreSQL 19 (migrations + synthetic seed + 2 copies of each experience): as `thanhvien13`, "Vì công ty bạn từng đặt “Đan mây tre”", the surprise card and "Gợi ý khác", a craft filter stored as `craft:silk` 0.1, a click shown in "Xem tiếp"; phone width checked. No images (no Storage locally) |
+| Not checked | The deployed site; a real catalog with many experiences per craft |
 ### Entry 197: 22/12 Claude Code + human — MSG-08, several files in the chat dialog (`fix/chat-attach-add-files`, from `origin/main` `cddb8837`)
 
 | Field | Content |
@@ -3199,3 +3240,16 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/msg08-attach-add-files.test.ts` (5), seen failing first. No existing test changed. Full suite: 4628 passed, 2 failed on the 5 s time limit (`egress-round4`, `egress-round5`); both files pass with a 60 s limit. `tsc` passes |
 | UI check | `/messages` in a browser at desktop and phone width, with stubbed APIs and no database: 1 + 2 + 3 files listed, sixth blocked, one removed, 5 files sent in one request |
 | Not checked | Not tried on the deployed site or against the real upload API. `/register` and the resubmission form still replace earlier files (not changed) |
+
+### Entry 198: 22/12 Claude Code + human — the "thinking" line of Ghép tour AI (`member/ait-thinking-line`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: instead of one fixed "AI đang phân tích…" sentence, three moving dots and a sentence that keeps changing; the small thinking flow opens only on click |
+| Changed | `/api/ait/matching` also returns `search_trace` (`src/lib/ait/search-trace.ts`): counts taken from the search that ran. `src/app/ai-matching/thinking.ts` turns it into steps; `page.tsx` shows them one at a time while the reply is written, then one closed line above the answer ("Đã xét N trải nghiệm, chọn M"). Understanding, filtering, scoring and the cards are unchanged |
+| Waiting time | jade: at most 1 second more than before. The steps run while the reply is written; once the answer is ready the steps left take at most 220 ms each (four steps, under 0.9 s) |
+| Spec | At jade's request (22/12): `spec-AIT.md` clarification #40, and `search_trace` in `specs/001-ait-core/contracts/matching-api.md` |
+| Rules kept | A step that did not run is left out; a turn without a search shows none; without `search_trace` the cards show as before |
+| Tests | New `ai-matching-thinking` (unit) and `ait-search-trace` (integration), seen failing first. No existing test changed. Full suite after merging `main` `a1377f3b`: 4651 passed, 226 skipped; `tsc` and `next build` pass |
+| Checked in a browser | `next dev` on a throw-away local PostgreSQL with the synthetic seed, 1280 px and 390 px: search, question-only turn, no match, reload, new conversation during the replay. Slow writer, missing trace and a failed search with simulated responses |
+| Not checked | Not tried on the deployed site or with a real model |

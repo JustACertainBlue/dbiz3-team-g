@@ -122,6 +122,10 @@ There is no `/api/ait/decay` endpoint; time decay (FR-015, BR-021) is a library 
   }
   ```
   The explanation names only evaluated profile factors (#25); the wording above is illustrative.
+  Since 2026-12-22 (#40) both `200` responses also carry `search_trace`, the counts of the search that ran: `understood`,
+  `considered`, `skipped_shown`, `date` (`wanted`, `blocked`; only with a wanted date), `criteria`, `budget_widened_pct`
+  (only when the budget was widened), `fitting`, `top`, `more`. It is absent with `suggestions_only` or
+  `selected_experience_id`. Type: `src/lib/ait/search-trace.ts`.
 - **Response `200 OK` (no match, FR-012)**:
   ```json
   {

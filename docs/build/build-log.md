@@ -21,6 +21,15 @@ did and what the humans decided.
 Note (22/12): entry numbers are not unique. Some numbers appear more than once and 72, 109 and 111–113 are not used. Entries are
 not renumbered because other documents cite them; use the date and branch in the heading to tell repeated numbers apart.
 
+### Entry 212: 22/12 Claude Code + human — replace the user guide with Trúc Linh's rewrite (`docs/user-guide-final`, from `origin/main` `8a9e13e5`)
+
+| Field | Content |
+|---|---|
+| Request | Khánh Linh: replace `docs/user-guide.md` with the rewrite, check the email, expiry and chat file statements against the code, check links and the table of contents |
+| Author of the text | Trúc Linh wrote the new guide. Claude Code did not write it, apart from the corrections listed below |
+| Changed | `docs/user-guide.md` replaced; one wording fix in section 4 step 4; three refund statements corrected to the rule of `refund-policy.ts` (a reported payment counts when the Agency cancels an On hold booking); one limitation line in `docs/test/test-report.md` section 9 |
+| Checked in the code, not run | OTP and reset link go through the configured email provider; OTP 10 minutes, reset link 15 minutes and single use; chat 5 files of 10 MB, formats as written. Guide links in the repository all point to existing files; the 5 table of contents links match their headings |
+| Not checked | The guide was not clicked through on the site |
 ### Entry 211: 22/12 Claude Code + human — phone layout of "Ghép tour AI" (`fix/mobile-ai-matching`, from `origin/main` `8a9e13e5`)
 
 | Field | Content |

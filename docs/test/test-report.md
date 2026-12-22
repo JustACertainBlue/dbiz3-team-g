@@ -354,3 +354,4 @@ On 10 November 2026 a student from another team (H) completed an 8-step check on
 
 1. Mark rows 50 and 57 as fixed in the bug-log sheet, and decide on rows 22, 23, 40, 42 and 56.
 2. Record which phones were used for EX-21 and BK-16.
+3. Hướng dẫn sử dụng chưa có: màn Lịch của công ty lữ hành, bổ sung hồ sơ công ty khi Sở yêu cầu, sửa/xoá trải nghiệm.

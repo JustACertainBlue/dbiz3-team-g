@@ -14,7 +14,7 @@ Hanoi Artisan Bridge is a responsive web platform that connects Tour Agencies wi
 
 The site runs on Render's free plan, so the first page can take up to a minute while the server wakes up. A Guest can open it without an account. Demo accounts for the four roles are given to the lecturer privately; no password is kept in this repository.
 
-Use synthetic data only and start anything you create with `[T-<your name>]`.
+The live site holds the team's demo data. Please use made-up data, and start the name of anything you create with `[T-<your name>]` so we can find and remove it.
 
 On the live site, workshop names and business contacts come from public web pages. Prices, schedules, bookings and accounts are synthetic.
 
@@ -45,8 +45,6 @@ You need Node.js 22, Python 3 and your own empty Supabase project (PostgreSQL 17
    | `SUPABASE_STORAGE_BUCKET` | `hab-private` |
    | `HAB_EMAIL_MODE` | Optional: `dev-outbox` writes emails to `.demo-data/` instead of sending them; `brevo` also needs `BREVO_API_KEY`, `HAB_EMAIL_FROM` and `NEXT_PUBLIC_APP_URL` |
    | `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_*` | Optional: language models for AI Tour Matching, which is rule-based first |
-
-   Delete the empty `DATABASE_APP_URL=` line copied from `.env.example`. If it is there, the next step skips it and `db:check:app` fails.
 
 3. Create the database. `db:provision-app` writes `DATABASE_APP_URL` to `.env.local` for you.
 
@@ -123,8 +121,8 @@ TypeScript, Next.js 14 (App Router), React 18, PostgreSQL and private file stora
 - **Payment:** there is no payment gateway; money goes from the agency to the workshop outside the site. The site records it with a manual confirmation flow: the agency presses "Hoàn tất thanh toán", the workshop checks its account and presses "Đã nhận tiền", and the booking becomes Booked. Refunds work the same way ("Xác nhận đã hoàn tiền", then "Xác nhận đã nhận tiền hoàn lại"). The QR code on the payment screen is a fixed sample image, not the workshop's real account.
 - **Chat and bookings refresh about every 15 seconds**, not instantly.
 - **AI Tour Matching** works in three steps ([ADR 0003](docs/adr/0003-ai-matching-v2-brain.md)): rules read the message, and a language model is asked only when the rules are unsure; the search then filters the verified experiences with fixed rules (calendar, group size, price with a small margin) and ranks them; a language model writes the reply and the reasons last. A question the rules cannot place goes to the model with the facts of the workshops. Unusual wording may still be misunderstood.
-- **Explore:** there is no "nearby" search, because villages have no coordinates. The Explore ranking weights stay fixed: the weekly tuning of spec-EXP FR-017 (`weeklyOptimizationDecision` in `src/lib/explore/learning.ts`) has unit tests, but no job runs it.
-- **Hosting:** the free plan sleeps when idle, so the first page is slow. Only one server instance is supported.
+- **Explore:** there is no "nearby" search, because villages have no coordinates. Explore does re-rank for each Tour Agency from its own views, quote requests and bookings ("Xem tiếp", "Vì …", "Gợi ý bất ngờ"), but the shared ranking weights stay fixed: the weekly tuning of spec-EXP FR-017, a Should function (`weeklyOptimizationDecision` in `src/lib/explore/learning.ts`), has unit tests, but no job runs it.
+- **Hosting:** hosted on Render's free plan: after a quiet period the first page can take up to a minute. The app is built for a single server instance.
 - **Tests:** the tests that need a real database or storage are run by hand, not in CI.
 
 Open defects: [test report, sections 6, 7 and 9](docs/test/test-report.md).

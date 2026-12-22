@@ -42,6 +42,7 @@ const MESSAGES: Record<string, string> = {
   'Invalid OTP request': 'Mã OTP chưa đúng.',
   'Expired OTP': 'Mã OTP đã hết hạn. Chọn "Gửi lại mã" để nhận mã mới.',
   'Maximum Attempts Exceeded': 'Bạn đã nhập sai 5 lần. Chọn "Gửi lại mã" để nhận mã mới.',
+  'Too many codes requested': 'Email này đã nhận quá nhiều mã. Vui lòng thử lại sau 15 phút.',
   'Resend Limit Exceeded': 'Không gửi lại mã được nữa. Mỗi hồ sơ chỉ gửi lại tối đa 3 lần trong 15 phút đầu.',
   'Verification Failed': 'Không xác minh được hồ sơ này. Mã có thể đã được thay bằng mã mới.',
   'Invalid registration request': 'Không tìm thấy hồ sơ đăng ký.',

@@ -3351,4 +3351,14 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Changed | `src/app/register/page.tsx`, new `failure.ts`: the reason and every wrong field are listed under the button, each with "Sửa ô này", and the field is marked. `POST /api/register` logs `registration refused` with the fixed reason, never what was typed. At jade's request the public answers no longer tell that an email or a Tax ID is registered: register, verify-otp and resubmit answer `Check the login email and the Tax ID` for both, and the page marks both fields. This differs from spec-AUT FR-003 (`Email already exists`); the spec is not edited |
 | Tests | New `tests/unit/register-refusal-visible.test.ts`, seen failing first. No existing test changed. Full suite with a 30 s limit: 4821 passed, 227 skipped; the Tax ID hint and message (exactly 10 or exactly 13 digits; rule unchanged) were reworded after it, then the registration tests and `tsc` ran again |
 | Browser | `next dev`, 1280 px and 390 px, stubbed API answers: refused email or Tax ID, wrong file, failed email, wrong fields, success opens the OTP screen |
-| Not checked | The deployed site. Known and not changed: an applicant who leaves before entering the OTP cannot register again with the same email or Tax ID |
+| Not checked | The deployed site. |
+
+### Entry: 22/12 Claude Code + human — register again before the OTP was entered (`fix/register-refusal-visible`)
+
+| Field | Content |
+|---|---|
+| Request | jade: whoever leaves before entering the OTP, or presses "Sửa email đăng ký", must be able to register again with the same Tax ID |
+| Cause | `submitRegistration` treated an application still `Awaiting OTP` as the owner of its email and its Tax ID, for ever |
+| Changed | Such an application no longer blocks a new one. Several can be open; `verifyRegistration` (unchanged) checks the email and the Tax ID again under their locks, so only the first verified one becomes an account. FR-023 is counted per email over all its applications: four codes in 15 minutes, then 429. No migration |
+| Tests | New `tests/integration/registration-restart.test.ts` (6), five seen failing first; it also runs on a local PostgreSQL with `HAB_LOCAL_PG_URL` (passed on PostgreSQL 16, two simultaneous verifications included). One existing test changed because jade changed the rule: `aut-registration-flow` expected the second application to be refused. Full suite: 4827 passed, 227 skipped |
+| Not checked | The deployed site. An admin still cannot create an account with the email of an unfinished application (`lifecycle.ts`, unchanged). Unfinished applications and their files are not cleaned up |

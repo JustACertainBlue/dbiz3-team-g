@@ -1,13 +1,13 @@
 # Test report
 
-Product: Hanoi Artisan Bridge. Version tested automatically: `main` at `6c1ce1ac` (22 December 2026, after #436). Report date: 22 December 2026.
+Product: Hanoi Artisan Bridge. Version tested automatically: `main` at `809e4a9e` (22 December 2026, after #438). Report date: 22 December 2026.
 Test plan: [test-plan.md](test-plan.md).
 
 ## 1. Summary
 
 | What | Result |
 |---|---|
-| Automated tests on GitHub (Windows and macOS) | 4,788 passed, 0 failed, 227 skipped, on each system |
+| Automated tests on GitHub (Windows and macOS) | 4,811 passed, 0 failed, 227 skipped, on each system |
 | AI conversation checks | 127 of 127 pass on our catalogue copy; 121 of 127 on the sample data |
 | Manual cases, AI Tour Matching, earlier round | 72 cases: all pass after fixes; 22 failed at first |
 | Manual cases, AI Tour Matching, 18 December | 43 cases: all pass after fixes; 7 failed at first |
@@ -21,8 +21,8 @@ This report lists only manual cases that were run. Where a date, a tester or a t
 ## 2. Automated tests
 
 Run on every pull request and on `main`: sample-data check, all tests, type check and production build.
-[CI run for `6c1ce1ac`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/51048639221): 590 test files passed, 36 skipped.
-Pull request #437 (error messages, several photos at once) was still open and is not counted.
+[CI run for `809e4a9e`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/51066798502): 593 test files passed, 36 skipped.
+The branch `fix/register-refusal-visible` (registration refusal message) was not merged yet and is not counted.
 The skipped tests need a database or an external service and are started separately. Their results are not part of this report.
 
 To run them yourself: `npm ci`, `python data/scripts/validate_seed.py`, `npm test`, `npm run lint`.

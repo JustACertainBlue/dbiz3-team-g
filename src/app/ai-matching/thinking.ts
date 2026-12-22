@@ -36,9 +36,10 @@ export function thinkingView(body: any): ThinkingView | undefined {
 
   const steps: ThinkingStep[] = []
   if (trace.understood) steps.push({ done: `Hiểu yêu cầu: ${trace.understood}` })
+  // jade 22/12: the size of the whole catalog is not shown (it says little to the Agency and reads as a small platform).
   steps.push({
-    live: `Đang xem ${trace.considered} trải nghiệm đã xác minh`,
-    done: `Xem ${trace.considered} trải nghiệm đã xác minh${trace.skipped_shown > 0 ? `, bỏ ${trace.skipped_shown} trải nghiệm vừa gợi ý` : ''}`,
+    live: 'Đang xem các trải nghiệm đã xác minh',
+    done: `Xem các trải nghiệm đã xác minh${trace.skipped_shown > 0 ? `, bỏ ${trace.skipped_shown} trải nghiệm vừa gợi ý` : ''}`,
   })
   if (trace.date) {
     const day = shortDate(trace.date.wanted)
@@ -62,7 +63,7 @@ export function thinkingView(body: any): ThinkingView | undefined {
     steps.push({ live: 'Đang xếp theo độ hợp với đoàn', done: 'Xếp theo độ hợp với đoàn: chưa trải nghiệm nào đủ hợp' })
   }
   return {
-    line: `Đã xét ${trace.considered} trải nghiệm, ${trace.top > 0 ? `chọn ${trace.top}` : 'chưa có trải nghiệm phù hợp'}`,
+    line: trace.top > 0 ? `Đã chọn ${trace.top} trải nghiệm hợp với đoàn` : 'Chưa có trải nghiệm phù hợp',
     steps,
   }
 }

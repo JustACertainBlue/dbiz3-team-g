@@ -114,8 +114,12 @@ describe('reasons are written only from the facts of the retrieved candidate', (
     }))
     const result = await build([silk('e1')], PROFILE)
     const explanation = result.top_matches[0].explanation
-    expect(explanation).toMatch(/Chưa xác nhận được: .*số khách 10.*ngân sách tối đa 250\.000/)
-    expect(explanation).not.toMatch(/Chưa xác nhận được:[^.]*nghề/)
+    // jade 22/12: the group size and the budget are filters every card passed; they are never listed as not confirmed.
+    expect(explanation).not.toMatch(/Chưa xác nhận được/)
+    const ids = new Set(['e1#craft'])
+    const raw = { claims: [{ text: 'Dệt lụa trên khung cửi.', fact_id: 'e1#craft' }], criteria: [] }
+    expect(composeGroundedReason(raw, ids, [{ id: 'group_size', label: 'số khách 10' }, { id: 'audience', label: 'phù hợp gia đình có trẻ nhỏ' }]).unconfirmed)
+      .toEqual(['phù hợp gia đình có trẻ nhỏ'])
   })
 
   it('every criterion covered by a valid fact adds no "not confirmed" sentence', async () => {
@@ -141,7 +145,10 @@ describe('reasons are written only from the facts of the retrieved candidate', (
       },
     }))
     const result = await build([silk('e1')], PROFILE)
-    expect(result.top_matches[0].explanation).toMatch(/Chưa xác nhận được/)
+    // Only the group size and the budget were asked, and those are filters (jade 22/12): nothing is listed.
+    expect(result.top_matches[0].explanation).not.toMatch(/Chưa xác nhận được/)
+    const raw = { claims: [{ text: 'Dệt lụa truyền thống trên khung cửi.', fact_id: 'e1#craft' }], criteria: [{ criterion_id: 'audience', fact_id: 'e9#craft' }] }
+    expect(composeGroundedReason(raw, new Set(['e1#craft']), [{ id: 'audience', label: 'phù hợp người cao tuổi' }]).unconfirmed).toEqual(['phù hợp người cao tuổi'])
   })
 
   it('still rejects a false number inside a claim that does cite a fact', async () => {

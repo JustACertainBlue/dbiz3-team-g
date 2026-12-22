@@ -67,7 +67,7 @@ export const AUDIENCE_PHRASES: Array<{ audience: Audience; phrases: string[]; ki
   { audience: 'families_with_kids', phrases: ['tre con', 'tre em', 'be', 'cac be', 'con nho', 'gia dinh co con', 'gia dinh co'] },
   { audience: 'seniors', phrases: ['nguoi gia', 'cao tuoi', 'cac cu', 'ong ba', 'huu tri'], kinds: ['tour_only'] },
   { audience: 'corporate', phrases: ['cong ty', 'nhan vien', 'team building', 'gan ket'], purpose: 'team_building' },
-  { audience: 'foreign_tourists', phrases: ['khach tay', 'khach nuoc ngoai', 'khach quoc te', 'khach han', 'khach nhat'] },
+  { audience: 'foreign_tourists', phrases: ['khach tay', 'khach nuoc ngoai', 'nguoi nuoc ngoai', 'nguoi tay', 'du khach nuoc ngoai', 'khach quoc te', 'khach han', 'khach nhat'] },
 ]
 /** "học sinh" alone: students of unknown level. */
 export const GENERIC_STUDENT = ['hoc sinh', 'cac em']
@@ -121,6 +121,14 @@ export const MORE_OPTIONS = ['cho khac', 'them cho', 'con gi nua', 'con cho nao 
 export const WHY = ['tai sao', 'sao lai', 'vi sao', 'sao khong co', 'sao goi y', 'sao']
 export const WHAT_UNDERSTOOD = ['hieu gi', 'hieu la gi', 'tom lai', 'yeu cau cua toi la gi', 'yeu cau cua t', 'hieu yeu cau']
 export const QUESTION_WORDS = ['co gi', 'la gi', 'the nao', 'nhu the nao', 'bao lau', 'o dau', 'o xa khong', 'xa khong', 'co mat phi', 'mat phi', 'lam sao', 'bao nhieu tien', 'co duoc khong', 'khong?']
+/** "có hoạt động nào …", "có xưởng nào …" (jade 22/12): asking what there is is a search, never a platform question. */
+export const DISCOVERY = /\bco (?:hoat dong|trai nghiem|xuong|cho|lang nghe|tour|dia diem|diem)(?: \w+){0,2} (?:nao|gi)\b/
+/** Time of day: evening, opening hours. */
+export const TIME_OF_DAY = /\b(?:buoi toi|ban dem|buoi dem|toi muon|ca toi|di toi|may gio|gio nao|khung gio|gio mo cua|mo cua|dong cua|buoi sang|buoi chieu)\b/
+/** Safety: danger, injury, hazards for children or seniors. */
+export const SAFETY = /\b(?:nguy hiem|an toan|bi thuong|dut tay|bong tay|doc hai|tai nan|rui ro)\b/
+/** Why a price is what it is: "có gì mà tận 120k", "sao đắt vậy", "giá vậy có gì". */
+export const PRICE_WHY = /\b(?:co gi ma|sao (?:lai )?(?:dat|mac|cao)|dat (?:vay|the|qua|zay)|mac (?:vay|the|qua)|tan \d|gia (?:vay|the) (?:co|la) gi|vi sao gia|tai sao gia)\b/
 export const SEARCH_WORDS = ['tim', 'kiem', 'goi y', 'cho xem', 'co cho nao', 'muon', 'can', 'tour', 'trai nghiem', 'workshop', 'di', 'lam']
 export const PLATFORM_TOPICS = ['dang ky', 'tai khoan', 'huy booking', 'huy dat', 'dat cho', 'thanh toan', 'hoan tien', 'chinh sach']
 export const OUT_OF_SCOPE = ['thoi tiet', 'bai tho', 'lam tho', 'viet tho', 'ke chuyen', 'tin tuc', 'chung khoan', 'bong da']

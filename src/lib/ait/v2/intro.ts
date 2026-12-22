@@ -55,7 +55,7 @@ export function noteProblem(note: string, mayAsk: boolean, job: Pick<ReasonJob, 
   return factProblem(text, job, extraFacts)
 }
 
-function factProblem(text: string, job: Pick<ReasonJob, 'requirements' | 'experiences'>, extraFacts: unknown): string | undefined {
+export function factProblem(text: string, job: Pick<ReasonJob, 'requirements' | 'experiences'>, extraFacts: unknown): string | undefined {
   if (!postCheckReply(text).ok) return 'unsafe'
   if (SUPERLATIVE.test(text)) return 'superlative'
   const known = knownNumbers([job.requirements, job.experiences, extraFacts, job.experiences.length])

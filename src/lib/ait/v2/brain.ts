@@ -11,12 +11,16 @@ import { loadConversationState, saveConversationState } from '@/lib/ai/conversat
 import { craftLabelFor, craftLabelVi, craftSuggestionTargets } from '@/lib/ai/turn-guards'
 import { preCheckTurn } from '@/lib/ai/turn-validators'
 import { postCheckReply, CANONICAL_HOW_IT_WORKS_VI, CANONICAL_OUT_OF_SCOPE_VI } from '@/lib/ai/postcheck'
-import { queryKnowledgeBase } from '@/lib/ai/knowledge-base'
+import { queryKnowledgeBase, knowledgeAnswerVi } from '@/lib/ai/knowledge-base'
+import { classifyCandidateCraft } from '@/lib/matching/craft-taxonomy'
+import { demoRepository } from '@/lib/demo/json-repository'
 import { loadExperiences, loadVillages } from '@/lib/db/seed-loader'
 import { isProductionRuntime } from '@/lib/ai/runtime-mode'
 import { logger } from '@/lib/log'
 import type { CraftProfile, LlmTurn } from '@/lib/ai/llm-turn'
 import { parseTurn } from './parse'
+import { writeOpenAnswer } from './answer'
+import { PRICE_WHY } from './lexicon'
 import { mergeTurn, nextAsk, villageIds, type AskField, type MergeResult } from './merge'
 import { fold } from './normalize'
 import { LLM_PARSE_PROMPT_VERSION, modelParse } from './llm-parse'
@@ -195,9 +199,97 @@ async function budgetConflict(text: string, state: AitConversationState): Promis
   return `Ngân sách ${money(budget)}/người khó đi cùng chương trình ${wish}: ${reasons.join('; ')}. Đoàn muốn ưu tiên giữ ngân sách, hay ưu tiên chương trình ${wish} rồi mình tìm theo mức giá phù hợp?`
 }
 
+/** The workshops a question is about: the card named or shown first, else those of the craft asked about or saved. */
+async function questionWorkshops(state: AitConversationState, crafts: string[], amount?: number): Promise<any[]> {
+  const rows = await loadExperiences()
+  const wanted = crafts.length ? crafts : state.crafts ?? []
+  if (!crafts.length && state.last_shown_experience_ids?.length) {
+    const ids = state.referenced_experience_id ? [state.referenced_experience_id] : state.last_shown_experience_ids.slice(0, 3)
+    const shown = ids.map(id => rows.find(row => row.experience_id === id)).filter(Boolean)
+    if (shown.length) return shown
+  }
+  if (!wanted.length) return []
+  const ofCraft = rows.filter(row => wanted.includes(classifyCandidateCraft({ provider_name: row.provider_name, name: row.name, craft_type: (row as any).craft_type }) ?? ''))
+  // "có gì mà tận 120k": the workshop at that price first.
+  const priced = amount ? ofCraft.filter(row => Number(row.price_per_person) === amount) : []
+  return [...priced, ...ofCraft.filter(row => !priced.includes(row))].slice(0, 3)
+}
+
+const SAFETY_FACTS = /trẻ|tuổi|an toàn|người lớn|đi kèm|dụng cụ|kim|dao|lửa|lò|bảo hộ|găng|giám sát|hướng dẫn/i
+
+/** jade 22/12: a safety question is answered from what the workshops' own profiles say; nothing is promised. */
+async function safetyAnswer(state: AitConversationState, crafts: string[]): Promise<string> {
+  const workshops = await questionWorkshops(state, crafts)
+  const found = workshops.map(exp => {
+    const lines = [...(exp.experience_extra_info ?? []), ...(exp.experience_faq ?? []), ...(exp.workshop_extra_info ?? []), ...(exp.workshop_faq ?? [])]
+      .filter((line: unknown): line is string => typeof line === 'string' && SAFETY_FACTS.test(line))
+      .map(line => line.replace(/^[^:|]{1,30}:\s*/, '').replace(/^Hỏi:.*?\|\s*Đáp:\s*/, '').trim().replace(/[.!]?$/, '.'))
+    return { exp, lines: [...new Set(lines)].slice(0, 2) }
+  }).filter(item => item.lines.length)
+  const close = 'Mức độ an toàn còn tuỳ độ tuổi của bé và cách xưởng hướng dẫn, bạn nên hỏi trực tiếp xưởng qua Chat với xưởng trước khi chốt nhé.'
+  if (found.length) {
+    return `Hồ sơ xưởng ghi: ${found.map(item => `${item.exp.name}${item.exp.provider_name ? ` (${item.exp.provider_name})` : ''}: ${item.lines.join(' ')}`).join(' ')} ${close}`
+  }
+  if (workshops.length) return `Hồ sơ trải nghiệm ${workshops.map(exp => exp.name).join(', ')} chưa ghi thông tin về an toàn cho trẻ em. ${close}`
+  return `Mình chưa có thông tin an toàn của xưởng nào cho câu này. ${close}`
+}
+
+const hm = (value: unknown) => String(value ?? '').slice(0, 5)
+/** jade 22/12: a time-of-day question ("đi buổi tối được không") is answered from the workshops' sessions or hours. */
+async function hoursAnswer(state: AitConversationState, text: string): Promise<string> {
+  const evening = /\b(?:toi|dem)\b/.test(fold(text))
+  const workshops = await questionWorkshops(state, [])
+  const repository = demoRepository() as any
+  const windows: Array<{ name: string; spans: string[] }> = []
+  for (const exp of workshops) {
+    let spans: string[] = []
+    try {
+      const slots = await repository.where('experience_slots', { experience_id: exp.experience_id })
+      spans = slots.map((slot: any) => `${hm(slot.start_time)}–${hm(slot.end_time)}`).filter((span: string) => span.length > 2)
+    } catch { /* no sessions table here */ }
+    if (!spans.length && exp.provider_id) {
+      try {
+        const hours = await repository.where('provider_operating_hours', { provider_id: exp.provider_id })
+        spans = hours.map((row: any) => `${hm(row.local_start)}–${hm(row.local_end)}`)
+      } catch { /* no hours table here */ }
+    }
+    windows.push({ name: exp.name, spans: [...new Set(spans)].sort().slice(0, 3) })
+  }
+  const known = windows.filter(item => item.spans.length)
+  const check = 'Bạn bấm "Xem lịch trống" trên thẻ để xem giờ từng ngày, hoặc hỏi xưởng qua Chat với xưởng nhé.'
+  if (!known.length) {
+    return workshops.length
+      ? `Hồ sơ trải nghiệm ${workshops.map(exp => exp.name).join(', ')} chưa ghi khung giờ${evening ? ' buổi tối' : ''}. ${check}`
+      : `Giờ đón khách tuỳ từng xưởng. Bạn cho mình biết nghề hoặc xưởng muốn đi, mình xem giúp khung giờ nhé.`
+  }
+  const late = known.filter(item => item.spans.some(span => span.slice(6) >= '18:00'))
+  const listed = known.map(item => `${item.name}: ${item.spans.join(', ')}`).join('; ')
+  if (!evening) return `Khung giờ theo hồ sơ xưởng: ${listed}. ${check}`
+  return late.length
+    ? `Có xưởng nhận khách buổi tối: ${late.map(item => `${item.name} (${item.spans.join(', ')})`).join('; ')}. ${check}`
+    : `Theo hồ sơ, các xưởng này chỉ nhận khách ban ngày (${listed}), chưa có ca buổi tối. ${check}`
+}
+
+/** Questions the writing model answers from the workshops' facts (the rule answer is its fallback and a hint). */
+const OPEN_QUESTIONS = new Set<string>(['other', 'knowledge', 'safety', 'hours', 'card'])
+
 /** Answers a question from the saved state, the shown cards, or the platform knowledge base. No search. */
-async function answerQuestion(kind: MergeResult['question'], state: AitConversationState, text: string): Promise<string> {
+async function answerQuestion(kind: MergeResult['question'], state: AitConversationState, text: string, crafts: string[] = [], amount?: number): Promise<string> {
   const what = summary(state)
+  if (kind === 'safety') return safetyAnswer(state, crafts)
+  if (kind === 'knowledge' && PRICE_WHY.test(fold(text))) {
+    // jade 22/12, "có gì mà tận 120k": what the price buys, from the workshop's own data.
+    const rows = await questionWorkshops(state, crafts, amount)
+    if (rows.length) {
+      return rows.slice(0, amount && Number(rows[0].price_per_person) === amount ? 1 : 2).map(exp => {
+        const parts = [Number(exp.duration_minutes) > 0 ? `kéo dài khoảng ${exp.duration_minutes} phút` : '', exp.category === 'Workshop/Hands-on' ? 'khách tự tay làm' : 'khách xem nghệ nhân làm tại xưởng']
+          .filter(Boolean).join(', ')
+        const about = String(exp.description ?? '').split(/(?<=[.!])\s/)[0]?.trim()
+        return `${exp.name}${exp.provider_name ? ` (${exp.provider_name})` : ''} giá ${money(Number(exp.price_per_person))}/người, ${parts}.${about ? ` ${about.replace(/[.!]?$/, '.')}` : ''}`
+      }).join(' ') + ' Muốn biết chi tiết giá gồm những gì, bạn hỏi xưởng qua Chat với xưởng nhé.'
+    }
+  }
+  if (kind === 'hours') return hoursAnswer(state, text)
   if (kind === 'what_understood') {
     const base = what ? `Mình đang hiểu yêu cầu của đoàn là: ${what}.` : 'Mình chưa có tiêu chí nào của đoàn.'
     const why = state.last_no_match_reasons?.length ? ` Chưa có xưởng khớp vì ${state.last_no_match_reasons.join('; ')}.` : ''
@@ -223,13 +315,14 @@ async function answerQuestion(kind: MergeResult['question'], state: AitConversat
   }
   if (kind === 'platform') {
     const hit = queryKnowledgeBase(text)[0]
-    if (hit) return hit.contentVi
+    if (hit) return knowledgeAnswerVi(hit)
   }
   if (kind === 'knowledge') {
     return 'Mình chưa có thêm dữ liệu ngoài thông tin trên thẻ xưởng. Bạn có thể hỏi trực tiếp xưởng qua Chat với xưởng nhé.'
   }
-  const hit = queryKnowledgeBase(text)[0]
-  if (hit) return hit.contentVi
+  // jade 22/12: only an item whose topic the question names answers it (a word shared by chance is not enough).
+  const hit = queryKnowledgeBase(text, { topicOnly: true })[0]
+  if (hit) return knowledgeAnswerVi(hit)
   return 'Mình chưa có dữ liệu để trả lời câu này. Bạn có thể hỏi trực tiếp xưởng qua Chat với xưởng nhé.'
 }
 
@@ -319,13 +412,38 @@ export async function runBrainV2(
     return blank(state, conflict, 'tour_matching')
   }
 
+  // jade 22/12: what the rules call out of scope, or cannot place, may still be about the tour (a pregnant guest, a
+  // question about price or safety). The writing model reads it with the workshops' facts and answers, asks to search,
+  // or confirms it is not about craft-village tours. Injection is never sent.
+  if (merged.kind === 'blocked' && merged.blocked !== 'injection') {
+    const open = await writeOpenAnswer(latest, state, summary(state), await questionWorkshops(state, parsed.crafts))
+    if (open.answer) {
+      await saveConversationState(sessionId, state)
+      return blank(state, open.answer, 'tour_matching')
+    }
+    if (open.search) merged = { state, kind: hasPrevious(current) ? 'modify' : 'new_request', search: true, changed: [] }
+  }
   if (merged.kind === 'blocked') {
     await saveConversationState(sessionId, state)
     return blank(state, CANONICAL_OUT_OF_SCOPE_VI, 'out_of_scope')
   }
   if (merged.kind === 'question') {
+    const amount = parsed.budget?.amount
+    const rule = await answerQuestion(merged.question, state, latest, parsed.crafts, amount)
+    const open = OPEN_QUESTIONS.has(merged.question ?? 'other')
+      ? await writeOpenAnswer(latest, state, summary(state), await questionWorkshops(state, parsed.crafts, amount), rule)
+      : {}
     await saveConversationState(sessionId, state)
-    return blank(state, await answerQuestion(merged.question, state, latest), 'platform_guidance')
+    return blank(state, open.answer ?? rule, 'platform_guidance')
+  }
+  // A message neither the rules nor the reading model could place, and that searches nothing: answered, not "chưa rõ".
+  if (merged.kind === 'unclear' && !merged.search && !keepState && !pastDate) {
+    const open = await writeOpenAnswer(latest, state, summary(state), await questionWorkshops(state, parsed.crafts))
+    if (open.answer) {
+      await saveConversationState(sessionId, state)
+      return blank(state, open.answer, 'tour_matching')
+    }
+    if (open.search && !state.craft_no_data) merged = { ...merged, state, kind: hasPrevious(current) ? 'modify' : 'new_request', search: true }
   }
 
   // The reply: what was understood (or what changed), then one question.
@@ -359,7 +477,9 @@ export async function runBrainV2(
     if (soft) lines.push(`Mình ưu tiên các xưởng ${soft}.`)
   }
   // A group larger than any hands-on session (V5): say so, the cards are the workshops that take the whole group.
-  if (state.group_size && (state.soft_prefs?.kinds?.includes('hands_on') || state.experience_types?.includes('hands_on'))) {
+  // Said when the group or the wanted kind changes, not again on every turn (jade 22/12: it was repeated as the answer).
+  const groupLineDue = merged.kind === 'new_request' || merged.changed.some(slot => slot === 'group_size' || slot === 'audience' || slot === 'soft')
+  if (groupLineDue && state.group_size && (state.soft_prefs?.kinds?.includes('hands_on') || state.experience_types?.includes('hands_on'))) {
     const experiences = await loadExperiences()
     const handsOnMax = Math.max(0, ...experiences.filter(row => row.category === 'Workshop/Hands-on').map(row => Number(row.max_participants) || 0))
     // Only when some workshop takes the whole group; otherwise the no-match reply says the group is too large (TC-UI-20).

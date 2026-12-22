@@ -61,6 +61,9 @@ export function parseRawGroundedReason(value: unknown): RawGroundedReason | null
   return { claims, criteria }
 }
 
+/** Criteria the search filters on before any card is shown. */
+const FILTERED_CRITERIA = new Set(['group_size', 'budget'])
+
 export interface ComposedReason {
   claims: string[]
   /** Labels of the customer criteria that no fact of this experience confirms. */
@@ -89,11 +92,14 @@ export function composeGroundedReason(
   const confirmed = new Set(raw.criteria
     .filter(entry => entry.fact_id !== null && factIds.has(entry.fact_id))
     .map(entry => entry.criterion_id))
+  // jade 22/12: the group size and the budget are filters every card has passed, so they are never "not confirmed"
+  // ("Chưa xác nhận được: số khách 1, ngân sách tối đa 200.000" on a card that fits both read as a doubt).
+  const open = criteria.filter(criterion => !FILTERED_CRITERIA.has(criterion.id))
   const unconfirmed = claims.length === 0
     ? []
-    : confirmed.size > 0 && confirmed.size < criteria.length
-      ? criteria.map(criterion => criterion.label)
-      : criteria.filter(criterion => !confirmed.has(criterion.id)).map(criterion => criterion.label)
+    : confirmed.size > 0 && confirmed.size < open.length
+      ? open.map(criterion => criterion.label)
+      : open.filter(criterion => !confirmed.has(criterion.id)).map(criterion => criterion.label)
   return { claims, unconfirmed }
 }
 

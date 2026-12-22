@@ -66,7 +66,7 @@ export default function BookerForm({ bookingId, companyName, email, contactName,
       <p className="v3a-pay">Thanh toán xong, bấm Hoàn tất thanh toán. Xưởng sẽ xác nhận khi nhận được tiền.</p>
       {error && <p className="v3a-err" role="alert">{error}</p>}
       {done && <p className="v3a-ok" role="status">Đã gửi xưởng thông báo bạn đã thanh toán. Xưởng sẽ xác nhận khi nhận tiền.</p>}
-      <div className="v3a-actions">
+      <div className="v3a-actions v3a-actions--pay">
         <button type="submit" className="v3a-btn v3a-btn--p" disabled={!hydrated || pending}>{pending ? 'Đang gửi…' : 'Hoàn tất thanh toán'}</button>
         <AgencyCancel bookingId={bookingId} />
       </div>

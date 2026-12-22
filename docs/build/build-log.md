@@ -18,6 +18,16 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 201: 22/12 Claude Code + human — phone layout: one messages button, payment buttons on one row (`fix/mobile-duplicate-messages`, from `origin/main` `5bfe9edd`)
+
+| Field | Content |
+|---|---|
+| Request | jade, with two phone screenshots: the menu repeats "Tin nhắn" next to the message icon, remove the text one; put the two payment buttons on one row with "Hoàn tất thanh toán" as the primary button |
+| Changed | `AppHeader.tsx`: the text item is gone from the phone menu (it had the same condition as the icon, which stays at every width with its unread badge and label); new prop `mobileMenuOpen` for tests. `BookerForm.tsx`, `agency-booking-v3.css`: `v3a-actions--pay`, below 768 px the buttons share the row and the primary one is wider. After seeing the screens jade asked to swap them: on one row "Huỷ đặt chỗ" is left and "Hoàn tất thanh toán" right (CSS order, phones only). Behaviour, wording and desktop unchanged |
+| Tests | New `tests/unit/mobile-menu-and-pay-row.test.ts` (7), seen failing first. No existing test changed. Only the related tests, `tsc` and `lint:tokens` were run |
+| Checked in a browser | The real components on a temporary local page (removed), no database: menu for guest, agency, provider, HDT and UBND; buttons on one row at 360, 375, 390 and 430 px, 48 px high; at 320 px they wrap |
+| Not checked | The deployed site, a real phone, the full test suite |
+
 ### Entry 200: 22/12 Claude Code + human — performance fixes from the Grafana metrics (`perf/grafana-findings`, from `origin/main` `cddb8837`)
 
 | Field | Content |

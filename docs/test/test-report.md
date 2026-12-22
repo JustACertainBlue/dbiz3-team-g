@@ -1,13 +1,13 @@
 # Test report
 
-Product: Hanoi Artisan Bridge. Version tested automatically: `main` at `cddb8837` (21 December 2026). Report date: 21 December 2026.
+Product: Hanoi Artisan Bridge. Version tested automatically: `main` at `32df1a2d` (22 December 2026). Report date: 22 December 2026.
 Test plan: [test-plan.md](test-plan.md).
 
 ## 1. Summary
 
 | What | Result |
 |---|---|
-| Automated tests on GitHub (Windows and macOS) | 4,625 passed, 0 failed, 226 skipped, on each system |
+| Automated tests on GitHub (Windows and macOS) | 4,777 passed, 0 failed, 227 skipped, on each system |
 | AI conversation checks | 127 of 127 pass on our catalogue copy; 121 of 127 on the sample data |
 | Manual cases, AI Tour Matching, earlier round | 72 cases: all pass after fixes; 22 failed at first |
 | Manual cases, AI Tour Matching, 18 December | 43 cases: all pass after fixes; 7 failed at first |
@@ -21,7 +21,7 @@ This report lists only manual cases that were run. Where a date, a tester or a t
 ## 2. Automated tests
 
 Run on every pull request and on `main`: sample-data check, all tests, type check and production build.
-[CI run for `cddb8837`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/50783956259): 570 test files passed, 35 skipped.
+[CI run for `32df1a2d`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/51027052991): 588 test files passed, 36 skipped.
 The skipped tests need a database or an external service and are started separately. Their results are not part of this report.
 
 To run them yourself: `npm ci`, `python data/scripts/validate_seed.py`, `npm test`, `npm run lint`.
@@ -179,7 +179,7 @@ Cases with steps and results: [provider-agency-cases.csv](manual/provider-agency
 | **Total** | **19** | **1** |
 
 The failed case is MSG-08: choosing a second file in chat replaces the first, so files picked one at a time cannot be sent together.
-It is still open on `main` at `cddb8837`.
+It was fixed on `main` by [#423](https://github.com/JustACertainBlue/dbiz3-team-g/pull/423) on 22 December 2026 and has not been retested on the live site.
 
 ## 6. Cross-test of 20 December
 
@@ -321,7 +321,7 @@ The other 6 remain open or cannot be assessed: rows 22, 23, 40, 42, 56 and 57.
 | 54 | Rework the cancellation flow | – | TrLinh | Not fixed | [#395](https://github.com/JustACertainBlue/dbiz3-team-g/pull/395), 2026-12-16 | Merged change found; retest and update the sheet |
 | 55 | Pages load slowly and show a skeleton | Vũ Thư | KLinh | Fixed | [#383](https://github.com/JustACertainBlue/dbiz3-team-g/pull/383), 2026-12-13 |  |
 | 56 | Improve Explore, using HanoiGo as reference | – | KLinh | Not fixed | – | Open: improvement request |
-| 57 | Chat: choosing another file drops the files chosen before | – | Vũ Thư | Not fixed | – | Open: confirmed in the code (`src/app/messages/page.tsx`) |
+| 57 | Chat: choosing another file drops the files chosen before | – | Vũ Thư | Not fixed | [#423](https://github.com/JustACertainBlue/dbiz3-team-g/pull/423), 2026-12-22 | Fixed by #423 (MSG-08); the sheet still says not fixed |
 | 58 | Keep the section tabs visible while scrolling | – | – | No status | [#388](https://github.com/JustACertainBlue/dbiz3-team-g/pull/388), 2026-12-13 | No status in the sheet; same subject as row 34 |
 | 59 | Use one date format | – | – | No status | [#370](https://github.com/JustACertainBlue/dbiz3-team-g/pull/370), 2026-12-11 | No status in the sheet; same subject as row 43 |
 
@@ -335,6 +335,6 @@ what the team changed. Leave this section as it is if there is none.
 
 ## 9. What is left to do
 
-1. Retest the fixed cases of the cross-test on the live site and the phone layouts on a real phone. Run HC-11, PQ-28, HC-16 and AI-25, and run PQ-07, PQ-18 and PQ-19 again.
-2. Fix MSG-08 and decide on the other open bug-log entries.
+1. Retest the fixed cases of the cross-test on the live site (the retest sheet of 22 December was handed out; no results had come back when this report was written) and the phone layouts on a real phone. Run HC-11, PQ-28, HC-16 and AI-25, and run PQ-07, PQ-18 and PQ-19 again.
+2. Retest MSG-08 (fixed by #423) and decide on the other open bug-log entries.
 3. Retest the 14 entries that have a merged change but are not marked as fixed.

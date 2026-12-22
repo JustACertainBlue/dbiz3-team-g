@@ -6,6 +6,10 @@ the person who actually checked the change. On 2026-12-22 each member wrote down
 and the pull requests of others they checked (date and how); those answers were copied into this table. An agent never adds a check
 that a member did not state.
 
+Key prompts and agent output: each entry of the [build log](build/build-log.md) has a "Command and argument" row with the command or
+prompt given to the agent (54 entries), followed by what the agent changed, the test results and what the human decided.
+Where humans overruled or corrected the agent: [AI-native process, section 3](ai-native-process.md#3-where-humans-overruled-or-corrected-the-work).
+
 | Date | PR / branch | Part | AI tool | What the AI did | Checked by | How it was checked |
 |---|---|---|---|---|---|---|
 | 2026-10-14 | #6 `001-ait-core` | `src/lib/matching/*`, `src/lib/ai/extractor.ts`, `src/app/api/ait/*`, `specs/001-ait-core`, `tests/unit`, `tests/integration` | Antigravity agent (Gemini 3.8 Flash) | AIT core: matching pipeline, API, review fixes | linhkhanh-vu (CHANGES_REQUESTED, CHANGES_REQUESTED) | PR review by linhkhanh-vu |

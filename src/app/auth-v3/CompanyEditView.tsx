@@ -3,7 +3,9 @@
 import React from 'react'
 import Link from 'next/link'
 import { COMPANY_TYPES, TOUR_TYPES } from '@/lib/auth/registration-validation'
-import { COMPANY_LABELS, TOUR_LABELS } from './labels'
+import { hasTourType, isOther, toggleTourType } from '@/lib/auth/tour-types'
+import { COMPANY_LABELS, tourLabel } from './labels'
+import OtherTourField from './OtherTourField'
 import './auth-v3.css'
 
 export interface AgencyFormData {
@@ -20,7 +22,7 @@ export default function CompanyEditView({ form, setForm, saving, hydrated, messa
     <div className="av3-field"><label htmlFor={id}>{label}{extra.required && <span className="av3-req" aria-hidden="true"> *</span>}</label>
       <input id={id} type={extra.type ?? 'text'} required={extra.required} value={String(form[key])} onChange={event => setForm({ ...form, [key]: extra.type === 'number' ? Number(event.target.value) : event.target.value })} />
       {extra.hint && <span className="av3-field__hint">{extra.hint}</span>}</div>)
-  const toggle = (type: string) => setForm({ ...form, tour_types: form.tour_types.includes(type) ? form.tour_types.filter(t => t !== type) : [...form.tour_types, type] })
+  const toggle = (type: string) => setForm({ ...form, tour_types: toggleTourType(form.tour_types, type) })
 
   return <main className="av3-narrow">
     <header className="av3-reg__head">
@@ -51,7 +53,8 @@ export default function CompanyEditView({ form, setForm, saving, hydrated, messa
           </div>
         </fieldset>
         <fieldset className="av3-tours"><legend>Loại tour công ty thường tổ chức</legend>
-          <div>{[...TOUR_TYPES, ...form.tour_types.filter(type => !(TOUR_TYPES as readonly string[]).includes(type))].map(type => <label key={type} className={`av3-chipcheck${form.tour_types.includes(type) ? ' av3-chipcheck--on' : ''}`}><input type="checkbox" checked={form.tour_types.includes(type)} onChange={() => toggle(type)} />{TOUR_LABELS[type] ?? type}</label>)}</div>
+          <div>{[...TOUR_TYPES, ...form.tour_types.filter(type => !isOther(type) && !(TOUR_TYPES as readonly string[]).includes(type))].map(type => <label key={type} className={`av3-chipcheck${hasTourType(form.tour_types, type) ? ' av3-chipcheck--on' : ''}`}><input type="checkbox" checked={hasTourType(form.tour_types, type)} onChange={() => toggle(type)} />{tourLabel(type)}</label>)}</div>
+          <OtherTourField id="ce-tour-other" types={form.tour_types} onChange={tour_types => setForm({ ...form, tour_types })} />
         </fieldset>
         <div className="av3-field"><label htmlFor="ce-desc">Giới thiệu</label><textarea id="ce-desc" rows={4} className="av3-textarea" value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} /></div>
         <div className="av3-cols">

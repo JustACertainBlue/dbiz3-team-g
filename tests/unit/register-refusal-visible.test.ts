@@ -3,7 +3,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registrationFailure } from '@/app/register/failure'
-import { accountMessage } from '@/app/auth-v3/messages'
 import { publicRefusal } from '@/lib/auth/registration-refusal'
 import { RegistrationError, submitRegistration } from '@/lib/auth/registration-service'
 import { POST } from '@/app/api/register/route'
@@ -25,13 +24,18 @@ describe('registrationFailure', () => {
     expect(failure.errors[field]).toMatch(text)
     expect(failure.message).toMatch(text)
   })
-  it('a used email and a used Tax ID look exactly the same, and nothing says that either is registered (jade, 22/12)', () => {
-    const [email, tax] = ['Email already exists', 'Tax ID already registered'].map(reason => registrationFailure({ message: publicRefusal(reason) }))
-    expect(email).toEqual(tax)
-    expect(Object.keys(email.errors)).toEqual(['email', 'tax_id'])
-    for (const text of [email.message, ...Object.values(email.errors), accountMessage('Email already exists'), accountMessage('Tax ID already registered')]) expect(text).not.toMatch(/đã (được|bị|có)|tồn tại|trùng/)
-    expect(publicRefusal('Invalid OTP')).toBe('Invalid OTP')
+  it.each([
+    ['Email already exists', ['email']],
+    ['Tax ID already registered', ['tax_id']],
+    ['Email already exists; Tax ID already registered', ['email', 'tax_id']],
+  ])('%s marks only the fields with the problem, with advice and without saying that they are registered (jade, 22/12)', (reason, fields) => {
+    const failure = registrationFailure({ message: publicRefusal(reason) })
+    expect(Object.keys(failure.errors)).toEqual(fields)
+    for (const text of [failure.message, ...Object.values(failure.errors)]) expect(text).not.toMatch(/đã (được|bị|có)|tồn tại|trùng/)
+    if (failure.errors.email) expect(failure.errors.email).toMatch(/nhập email khác/)
+    if (failure.errors.tax_id) expect(failure.errors.tax_id).toMatch(/so lại từng số/)
   })
+  it('other refusals pass through', () => { expect(publicRefusal('Invalid OTP')).toBe('Invalid OTP') })
   it('keeps the field errors of the server validation', () => {
     const failure = registrationFailure({ validation_errors: [{ field: 'full_name', message: 'Full name is required' }] })
     expect(failure.errors).toEqual({ full_name: 'Vui lòng nhập họ và tên.' })
@@ -54,7 +58,7 @@ describe('register page', () => {
 })
 
 describe('POST /api/register', () => {
-  it.each(['Email already exists', 'Tax ID already registered'])('%s: the answer is neutral and only the log has the reason, without personal data', async reason => {
+  it.each([['Email already exists', 'Use another login email'], ['Tax ID already registered', 'Check the Tax ID']])('%s: the answer is neutral and only the log has the reason, without personal data', async (reason, answer) => {
     vi.mocked(submitRegistration).mockRejectedValueOnce(new RegistrationError(reason))
     const lines: string[] = []
     for (const level of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation((...args) => { lines.push(args.join(' ')) })
@@ -66,7 +70,7 @@ describe('POST /api/register', () => {
     expect(response.status).toBe(422)
     const line = lines.find(text => text.includes('registration refused'))
     expect(line).toContain(reason)
-    expect(await response.json()).toEqual({ is_valid: false, message: 'Check the login email and the Tax ID' })
+    expect(await response.json()).toEqual({ is_valid: false, message: answer })
     expect(lines.join('\n')).not.toMatch(/someone@mail|9998887771|Synthetic Person/)
   })
 })
@@ -75,6 +79,6 @@ describe('the other public registration routes', () => {
   const post = (body: unknown) => new Request('http://localhost/x', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   it('verify-otp and resubmit are neutral too', async () => {
     const answers = [await verifyOtp(post({ registration_request_id: '00000000-0000-4000-8000-000000000000', otp_code: '123456' })), await resubmit(post({ token: 't', data: {} }))]
-    for (const answer of answers) expect((await answer.json()).error_message).toBe('Check the login email and the Tax ID')
+    for (const answer of answers) expect((await answer.json()).error_message).toBe('Check the Tax ID')
   })
 })

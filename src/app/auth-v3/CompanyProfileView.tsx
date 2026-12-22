@@ -1,7 +1,7 @@
 // Screen 28 (png/28): the company profile body as a plain view, so it can be rendered and tested without a sign-in.
 import React from 'react'
 import Link from 'next/link'
-import { COMPANY_LABELS, TOUR_LABELS } from './labels'
+import { COMPANY_LABELS, tourLabel } from './labels'
 import { isFakeContact } from '@/lib/contact/fake-contact'
 import './auth-v3.css'
 
@@ -56,7 +56,7 @@ export default function CompanyProfileView({ agency, agencyId }: { agency: Agenc
     {agency.tour_types !== undefined && <section className="av3-card av3-card--block">
       <h2>Loại tour &amp; khách thường phục vụ</h2>
       {agency.tour_types.length > 0
-        ? <ul className="av3-chips">{agency.tour_types.map(type => <li key={type}>{TOUR_LABELS[type] ?? type}</li>)}</ul>
+        ? <ul className="av3-chips">{agency.tour_types.map(type => <li key={type}>{tourLabel(type)}</li>)}</ul>
         : <p className="av3-lead">Chưa cập nhật.</p>}
     </section>}
 

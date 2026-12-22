@@ -44,9 +44,10 @@ export async function submitRegistration(input: unknown, files: DemoRow[], deliv
     },
   }, tables => {
     const email = data.email.trim().toLowerCase()
-    if (table(tables, 'user_accounts').some(row => row.email.toLowerCase() === email)
-      || table(tables, 'agency_registration_requests').some(row => row.email.toLowerCase() === email && row.current_status !== 'Awaiting OTP')) fail('Email already exists')
-    if (table(tables, 'agency_profiles').some(row => row.tax_id === data.tax_id)) fail('Tax ID already registered')
+    const emailUsed = table(tables, 'user_accounts').some(row => row.email.toLowerCase() === email)
+      || table(tables, 'agency_registration_requests').some(row => row.email.toLowerCase() === email && row.current_status !== 'Awaiting OTP')
+    const taxUsed = table(tables, 'agency_profiles').some(row => row.tax_id === data.tax_id)
+    if (emailUsed || taxUsed) fail([emailUsed && 'Email already exists', taxUsed && 'Tax ID already registered'].filter(Boolean).join('; '))
     if (recentCodes(table(tables, 'registration_otp_challenges'), email) >= 4) fail('Too many codes requested', 429)
     if (!files.length) fail('Registration document required')
     hand({ to: email, registration_request_id: id, otp, expires_at: expires })

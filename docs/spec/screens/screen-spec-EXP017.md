@@ -64,6 +64,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
+| SR-003 | For a signed-in Tour Agency, the main row is re-ranked by that agency's own signals (bookings, quote requests, Explore clicks, crafts learned by AI matching), and shelves "Xem tiếp", "Vì …" and "Gợi ý bất ngờ" are shown. The stored ranking snapshot keeps the engine order. Guest sees the page unchanged. | spec-EXP US-2, BR-004, BR-005, BR-008, BR-017; PR #425 (2026-12-22) |
 
 ## 7. Linked requirements
 

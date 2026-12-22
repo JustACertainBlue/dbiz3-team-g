@@ -82,7 +82,7 @@ Written traces of problems logged and fixed this way:
   #416 have no comment from a teammate; neither have #421 and #422, merged on 21 December.
 - The [AI use log](ai-use-log.md) was partly filled in afterwards: the rows for #264 to #399 on 2026-12-19, those for #333, #334 and #401
   to #419 on 2026-12-20 and #420 on 2026-12-22. On 22 December each member stated in a form the AI tool of their own pull requests and
-  the changes of others they had checked; those answers were copied in. Every row now names an AI tool. 177 of the 306 rows still name
+  the changes of others they had checked; those answers were copied in. Every row names an AI tool except #433, whose author has not stated it. 190 of the 320 rows still name
   nobody who checked the change, most of them changes by Khánh Linh.
 - From 5 November to 13 December agents could push feature branches, against constitution principle V. It was a recorded deviation (build
   log §4, rows 46 and 78) and it has ended: the hook blocks every push (Entry 176), and [AGENTS.md](../AGENTS.md) rule 5 and the constitution

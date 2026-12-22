@@ -120,8 +120,7 @@ TypeScript, Next.js 14 (App Router), React 18, PostgreSQL and private file stora
 
 - **Payment:** the site takes no money. The agency pays the workshop directly; both sides record the payment and any refund by hand. The QR code on the payment screen is a sample.
 - **Chat and bookings refresh about every 15 seconds**, not instantly.
-- **Chat files:** choosing another file replaces the one chosen before. Choose all files at once.
-- **AI Tour Matching** reads requests with rules first and uses a language model only to help. Unusual wording may be misunderstood.
+- **AI Tour Matching** reads requests with rules first; a message the rules cannot place goes to a language model. Unusual wording may still be misunderstood.
 - **Explore:** there is no "nearby" search, because villages have no coordinates. The weekly automatic ranking update is written and tested but not scheduled.
 - **Hosting:** the free plan sleeps when idle, so the first page is slow. Only one server instance is supported.
 - **Email:** without a domain of our own, messages may arrive in Spam.

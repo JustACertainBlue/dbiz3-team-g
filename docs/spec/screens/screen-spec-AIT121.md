@@ -61,6 +61,8 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
 | SR-003 | Matching profile is built before retrieval; clarification loops until sufficient input or cancellation. AI unavailable returns Temporary AI Failure with Retry, not unapproved rule-based extraction. | Function List and shared consistency contract |
 | SR-004 | Quote identity is Agency–Experience. Book/Schedule are not preference signals in this MVP. | Function List and shared consistency contract |
+| SR-005 | While a search runs, one changing line names the current step; after it, one closed line "Đã xét N trải nghiệm, chọn M" stays above the answer and opens the steps. Counts come from the search that ran. | spec-AIT clarification #40; PR #426 (2026-12-22) |
+| SR-006 | A message the rules cannot place is read by the language model. An in-scope question about activities or craft villages is answered, not refused as out of scope or searched on a wrong reading. | PR #436 (2026-12-22) |
 
 ## 7. Linked requirements
 

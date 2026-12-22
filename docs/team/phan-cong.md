@@ -20,7 +20,7 @@ Thay thế file `PCCV - GROUP G.docx` (file cũ vẫn còn trong lịch sử Git
 |---|---|---|---|---|---|
 | Khánh Linh | Tích hợp, backend, hạ tầng | Booking và lịch (BKG), chat (IAC), cơ sở dữ liệu và lưu trữ, deploy và giám sát, tích hợp các module; `AGENTS.md`, tài liệu vận hành; hầu hết PR sửa lỗi sau test chéo | 459 | 236 | 1 |
 | Ng Thư | Module Hồ sơ và AI, tài liệu chung | Hồ sơ (PRF), AI Tour Matching (AIT), README, user guide, PRD, test report, AI process; bố cục trang admin; test tay AI | 69 (gồm 3 commit tên Git x trong PR #398) | 22 | 2 |
-| Vũ Thư | Module Admin | Admin dashboard (ADM), tìm kiếm và ô ngày, làm spec | 42 | 21 | 2 |
+| Vũ Thư | Module Admin, Explore | Admin dashboard (ADM), tìm kiếm và ô ngày, làm spec. Theo phiếu ngày 22/12, Vũ Thư ghi việc chính là "Explore cho Guest, Explore cho Agency, phần Agency" và phụ trách "Explore cho Agency, UBND" | 42 | 21 | 2 |
 | Trúc Linh | Module Tài khoản | Tài khoản (AUT: đăng ký, đăng nhập, quản lý tài khoản), lịch, hủy và hoàn tiền | 40 | 7 | 8 |
 | Việt Hoàng | Module Explore và dữ liệu | Explore (EXP), email tài khoản, tích hợp AUT, gói dữ liệu mẫu (`data/`) | 50 | 18 | 5 |
 | Tiến Quang | Spec chat | Spec chat và bản chat đầu tiên (PR #16, đã đóng vì được thay bằng #44) | 1 | 0 | 2 |
@@ -36,20 +36,20 @@ Kết quả chạy: [test report, mục 6](../test/test-report.md#6-cross-test-o
 | Vũ Thư | BK-01 đến BK-29 | 29 | Cặp 1, đóng xưởng |
 | Khánh Linh | HC-01 đến HC-16 | 16 | Cặp 2, đóng công ty lữ hành |
 | Trúc Linh | PQ-01 đến PQ-28 | 28 | Cặp 2, đóng xưởng |
-| Việt Hoàng | AI-01 đến AI-25 | 25 | Làm một mình |
+| Việt Hoàng | AI-01 đến AI-25 | 25 | Làm một mình. Claude bấm các case trên web thật bằng tài khoản công ty của Hoàng; Hoàng xem lại kết quả (phiếu ngày 22/12) |
 | Tiến Quang | Không có case; gom phản hồi người dùng, thử README trên Windows | 0 | |
 | **Tổng** | | **119** | |
 
 ## Bảng 3. Việc không thấy qua Git
 
-Nhóm điền. Không có số liệu trong repo, nên các ô để trống.
+Theo phiếu của từng thành viên ngày 22/12/2026. Ô trống là chưa ai khai.
 
 | Việc | Ai làm | Ghi chú |
 |---|---|---|
-| Thiết kế (UI, mockup) | | |
-| Test tay | | |
+| Thiết kế (UI, mockup) | Khánh Linh | Thiết kế UI v3 |
+| Test tay | Ng Thư, Vũ Thư, Khánh Linh, Trúc Linh, Việt Hoàng | Ng Thư: test tay AI; Trúc Linh: QA và kiểm thử chấp nhận; Việt Hoàng: rà màn xưởng và tài khoản ngày 27/11; cả năm người test chéo 20/12 |
 | Phỏng vấn người dùng | | |
-| Duyệt tài liệu | | |
+| Duyệt tài liệu | Trúc Linh, Tiến Quang | Trúc Linh: System Configuration, User Flow, kiểm tra ERD và cơ sở dữ liệu; Tiến Quang: kiểm tra danh sách màn hình |
 | Video | | |
 | Thuyết trình, booth | | |
 

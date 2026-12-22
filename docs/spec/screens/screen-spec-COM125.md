@@ -56,6 +56,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
 | SR-003 | 1–5 files, <=10MB/file, PDF/DOC/DOCX/XLS/XLSX/JPG/JPEG/PNG. All files must pass validation before message creation. | Function List and shared consistency contract |
+| SR-004 | Files can be chosen in several picks; files already chosen stay, each with a remove button. A sixth file shows "Tối đa 5 tệp" and Send stays disabled until one is removed. | spec-IAC BR-010; PR #423 (2026-12-22) |
 
 ## 7. Linked requirements
 

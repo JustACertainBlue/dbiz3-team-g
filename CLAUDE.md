@@ -83,8 +83,8 @@ Details, arguments to paste, and the MVP Alpha gates G1–G8: `docs/build/claude
 - Deadline: tag `mvp-alpha` on `main` with `docs/build/mvp-alpha-checklist.md` filled in. The tag
   `mvp-alpha` already exists (created by Ng Thu on `1004f50`): keep it, do not move it; a new tag
   (e.g. `alpha-r2`) only if the human asks.
-State checked on 20 Dec 2026 at `main` = `f9392bdd` (PR #419). CI green on Windows and macOS: 565 test files passed,
-34 skipped; 4,590 tests passed, 225 skipped. Current results: `docs/test/test-report.md`; what each function maps to in code
+State checked on 22 Dec 2026 at `main` = `6c1ce1ac` (PR #436). CI green on Windows and macOS: 590 test files passed,
+36 skipped; 4,788 tests passed, 227 skipped. Current results: `docs/test/test-report.md`; what each function maps to in code
 and tests: `docs/spec/docs/traceability-matrix.md`; who owns what: `docs/team-allocation.md`. The dated bullets below are
 history from November: where they disagree with those files or with the code, those files and the code win.
 - **Now**: the site runs on Render (https://hanoi-artisan-bridge.onrender.com) with Supabase PostgreSQL and private Storage.

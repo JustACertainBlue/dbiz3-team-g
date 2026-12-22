@@ -26,12 +26,12 @@ export interface ImageMetadata {
 /** BR-008: null when the image is acceptable, otherwise the reason. */
 export function imageMetadataError(meta: ImageMetadata): string | null {
   if (!(IMAGE_MEDIA_TYPES as readonly string[]).includes(meta.media_type)) {
-    return 'Invalid image format: use JPG/JPEG/PNG/WEBP (BR-008)'
+    return 'Invalid image format: use JPG/JPEG/PNG/WEBP'
   }
-  if (!Number.isInteger(meta.file_size_bytes) || meta.file_size_bytes <= 0) return 'Image file is empty (BR-008)'
-  if (meta.file_size_bytes > MAX_IMAGE_BYTES) return 'Image is larger than 10 MB (BR-008)'
-  if (!Number.isInteger(meta.width_px) || meta.width_px < MIN_IMAGE_WIDTH) return `Image must be at least ${MIN_IMAGE_WIDTH} px wide (BR-008)`
-  if (!Number.isInteger(meta.height_px) || meta.height_px < MIN_IMAGE_HEIGHT) return `Image must be at least ${MIN_IMAGE_HEIGHT} px high (BR-008)`
+  if (!Number.isInteger(meta.file_size_bytes) || meta.file_size_bytes <= 0) return 'Image file is empty'
+  if (meta.file_size_bytes > MAX_IMAGE_BYTES) return 'Image is larger than 10 MB'
+  if (!Number.isInteger(meta.width_px) || meta.width_px < MIN_IMAGE_WIDTH) return `Image must be at least ${MIN_IMAGE_WIDTH} px wide`
+  if (!Number.isInteger(meta.height_px) || meta.height_px < MIN_IMAGE_HEIGHT) return `Image must be at least ${MIN_IMAGE_HEIGHT} px high`
   return null
 }
 

@@ -217,7 +217,7 @@ export async function createExperience(
   // BR-009: one image of each required category (FR-006 error "Required Image Category Missing").
   const missing = missingCategories(parsed.images)
   if (missing.length > 0) {
-    throw new ExperienceError(`Required Image Category Missing: ${missing.join(', ')} (BR-009)`, 400)
+    throw new ExperienceError(`Required Image Category Missing: ${missing.join(', ')}`, 400)
   }
 
   ;(await Promise.all(parsed.images.map(async image=>(await assertUploadedImage(image,actor.userId || '')))))
@@ -327,7 +327,7 @@ export async function updateExperience(
 
   // BR-002: Ownership check. Special fixture IDs stay supported by the unit tests.
   if ((stored && actor.providerId !== stored.provider_id) || (!stored && actor.providerId && actor.providerId !== DEFAULT_OWNER_ID)) {
-    throw new ExperienceError('Forbidden: Only owning provider can update experience (BR-002)', 403)
+    throw new ExperienceError('Forbidden: Only owning provider can update experience', 403)
   }
 
   // H17 (deviation row 52 on BR-014, decision 09/12): no field is locked by an On hold / Booked Booking any more. Each Booking
@@ -410,7 +410,7 @@ async function planImageUpdate(experienceId: string, images: unknown[]) {
   })
   const missing = missingCategories(resolved)
   if (missing.length > 0) {
-    throw new ExperienceError(`Last Required Category Image Cannot Be Deleted: ${missing.join(', ')} (BR-015)`, 400)
+    throw new ExperienceError(`Last Required Category Image Cannot Be Deleted: ${missing.join(', ')}`, 400)
   }
   return resolved
 }
@@ -448,14 +448,14 @@ export async function deleteExperience(
   const repository = demoRepository()
   const stored = experienceId ? (await repository.where('experiences', { experience_id: experienceId }))[0] : undefined
   if ((stored && actor.providerId !== stored.provider_id) || (!stored && actor.providerId && actor.providerId !== DEFAULT_OWNER_ID)) {
-    throw new ExperienceError('Forbidden: Only owning provider can delete experience (BR-002)', 403)
+    throw new ExperienceError('Forbidden: Only owning provider can delete experience', 403)
   }
 
   const bookings = (await repository.where('bookings', { experience_id: experienceId }))
   const hasActiveBooking = experienceId === 'exp-with-active-booking' || bookings.some(row => row.status === 'On hold' || row.status === 'Booked')
   // BR-019: Active booking blocks delete
   if (hasActiveBooking) {
-    throw new ExperienceError('Cannot delete experience with active bookings (BR-019)', 409)
+    throw new ExperienceError('Cannot delete experience with active bookings', 409)
   }
 
   // EX-01 (test 20/12): rows of these tables point at the experience with ON DELETE RESTRICT, so a hard delete failed with

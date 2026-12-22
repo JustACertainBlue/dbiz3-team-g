@@ -9,6 +9,7 @@ import Link from 'next/link'
 import MediaImage from '@/app/components/MediaImage'
 import { readSessionContext } from '@/lib/auth/client-session'
 import type { SessionContext } from '@/lib/auth/session'
+import { userMessage } from '@/lib/prf/user-message'
 import { providerPageView } from '@/lib/prf/provider-page-view'
 import { providerBkgLinks } from '@/lib/booking/nav-links'
 import StatusBadge from '@/app/components/StatusBadge'
@@ -94,7 +95,7 @@ export default function LegacyProviderProfile({
         body: JSON.stringify({ decision, revision_comments: revisionComments }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Lỗi khi thẩm định hồ sơ')
+      if (!res.ok) throw new Error(userMessage(data.error, 'Lỗi khi thẩm định hồ sơ'))
       setReviewMessage({ type: 'success', text: `Đã cập nhật trạng thái thẩm định: ${statusLabel('provider', data.verification_status)}` })
       await loadProfile()
     } catch (err: unknown) {
@@ -237,7 +238,7 @@ export default function LegacyProviderProfile({
           <div style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '1.5rem', marginTop: '2rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <div style={{ fontWeight: 800, color: '#991b1b', fontSize: '0.85rem', textTransform: 'uppercase' }}>
-                UBND thẩm định hồ sơ (US-6, BR-005)
+                UBND thẩm định hồ sơ
               </div>
               <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#991b1b' }}>
                 Trạng thái: <StatusBadge family="provider" status={provider.verification_status} />

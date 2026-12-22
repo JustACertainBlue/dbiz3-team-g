@@ -36,7 +36,7 @@ export default async function AgencyProviderSchedulePage({ params, searchParams 
   const selectedDay = searchParams.day && days.includes(searchParams.day) ? searchParams.day : ''
 
   return <main className="bkg-page bkg-list">
-    <header><p>HANOI ARTISAN BRIDGE · SCH140</p><h1>Provider Schedule – Agency View</h1><span>Khung giờ trống và khung giờ đã có đoàn (ẩn thông tin Agency khác)</span></header>
+    <header><p>HANOI ARTISAN BRIDGE</p><h1>Provider Schedule – Agency View</h1><span>Khung giờ trống và khung giờ đã có đoàn (ẩn thông tin Agency khác)</span></header>
     <p className="bkg-actions">
       <Link href={`${base}?date_from=${addDays(dateFrom, -30)}`}>← 30 ngày trước</Link>
       <span>{dateFrom} → {addDays(dateFrom, 29)}</span>

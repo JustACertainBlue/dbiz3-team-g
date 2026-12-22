@@ -19,6 +19,7 @@ import { EXPERIENCE_IMAGE_CATEGORIES, imageMetadataError, missingCategories } fr
 import { variantSrcSet } from '@/lib/prf/media-urls'
 import { FORM_PHOTO_SIZES } from '@/app/explore/v3/image-sizes'
 import './experience-form.css'
+import { uploadBatch } from '@/lib/prf/upload-batch'
 import { userMessage } from '@/lib/prf/user-message'
 
 export interface ExperienceImageItem {
@@ -81,25 +82,23 @@ export default function ExperienceImagesField({ images, onChange, onBusyChange }
     setUploading(true); onBusyChange?.(true)
     setProgress({ done: 0, total: files.length })
     try {
-      for (const [index, file] of files.entries()) {
-        setProgress({ done: index, total: files.length })
+      const failures = await uploadBatch(files, async file => {
         let dimensions = { width: 0, height: 0 }
-        try { dimensions = await readDimensions(file) } catch { setError(`${file.name}: không đọc được ảnh (JPG/JPEG/PNG/WEBP).`); continue }
+        try { dimensions = await readDimensions(file) } catch { throw new Error('Không đọc được ảnh (JPG/JPEG/PNG/WEBP).') }
         const item: ExperienceImageItem = {
           url: `upload://${crypto.randomUUID()}/${encodeURIComponent(file.name)}`, file_name: file.name,
           category: '', media_type: file.type, file_size_bytes: file.size, width_px: dimensions.width, height_px: dimensions.height,
         }
         const reason = imageMetadataError(item)
-        if (reason) { setError(`${file.name}: ${reason}`); continue }
-        try {
-          const form = new FormData(); form.set('file', file); form.set('provider_id', params.providerId)
-          const response = await fetch('/api/prf/media', { method: 'POST', body: form }); const data = await response.json()
-          if (!response.ok) throw new Error(userMessage(data.error, 'Chưa tải được ảnh.'))
-          // The new photo starts in the first group that has none yet, else in "Hoạt động"; the select on the tile changes it.
-          const category = missingCategories(latest.current)[0] ?? EXPERIENCE_IMAGE_CATEGORIES[0].value
-          onChange([...latest.current, { ...data, file_id: undefined, category, previewUrl: data.url }])
-        } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể tải ảnh.') }
-      }
+        if (reason) throw new Error(reason)
+        const form = new FormData(); form.set('file', file); form.set('provider_id', params.providerId)
+        const response = await fetch('/api/prf/media', { method: 'POST', body: form }); const data = await response.json()
+        if (!response.ok) throw new Error(userMessage(data.error, 'Chưa tải được ảnh.'))
+        // The new photo starts in the first group that has none yet, else in "Hoạt động"; the select on the tile changes it.
+        const category = missingCategories(latest.current)[0] ?? EXPERIENCE_IMAGE_CATEGORIES[0].value
+        onChange([...latest.current, { ...data, file_id: undefined, category, previewUrl: data.url }])
+      }, done => setProgress({ done, total: files.length }))
+      if (failures.length) setError(failures.join(' '))
     } finally { setUploading(false); setProgress(null); onBusyChange?.(false) }
   }
 

@@ -68,7 +68,7 @@ export async function updateAgencyProfile(
     actor.role !== 'Tour_Agency' ||
     actor.agencyId !== agencyId
   ) {
-    throw new AgencyError('Forbidden: Only agency owner can edit agency profile (BR-001)', 403)
+    throw new AgencyError('Forbidden: Only agency owner can edit agency profile', 403)
   }
 
   const repository = demoRepository()

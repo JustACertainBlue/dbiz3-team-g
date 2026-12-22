@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/app/components/ui'
+import { userMessage } from '@/lib/prf/user-message'
 
 export type DecisionTarget = { type: 'agency'; id: string; kind: 'registration' | 'change' } | { type: 'provider'; id: string }
 const AGENCY = [
@@ -36,7 +37,7 @@ export default function DecisionForm({ target, backHref }: { target: DecisionTar
         ? await fetch('/api/auth/agency-reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: target.id, kind: target.kind, decision, comment }) })
         : await fetch(`/api/prf/provider/${target.id}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision, revision_comments: decision === 'Request Revision' ? comment : undefined }) })
       const body = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(body.error || 'Không thể lưu quyết định.')
+      if (!response.ok) throw new Error(userMessage(body.error, 'Không thể lưu quyết định.'))
       router.push(`${backHref}?tab=processed`); router.refresh()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể lưu quyết định.'); setBusy(false) }
   }

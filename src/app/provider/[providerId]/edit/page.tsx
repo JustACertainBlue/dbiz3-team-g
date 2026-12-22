@@ -40,6 +40,8 @@ import {
 import { craftLabel } from '@/lib/explore/vocabulary'
 import { PROVIDER_EXTRA_SUGGESTIONS, extraInfoError } from '@/lib/prf/extra-info'
 import { PROVIDER_FAQ_SUGGESTIONS, faqError } from '@/lib/prf/faq'
+import { MAX_FILES_PER_UPLOAD, uploadBatch } from '@/lib/prf/upload-batch'
+import { formError } from '@/lib/prf/user-message'
 import { variantSrc, variantSrcSet } from '@/lib/prf/media-urls'
 import { FORM_PHOTO_SIZES } from '@/app/explore/v3/image-sizes'
 import { CRAFT_NAME_MAX, CRAFT_NAME_TEXT } from '@/lib/prf/craft-name'
@@ -168,12 +170,14 @@ export default function EditProviderProfilePage({
     else setMedia(current => [...current, { file_id: result.file_id, category: 'Activity', url: result.url }])
   }
   async function uploadFiles(files: FileList | File[] | null | undefined, isCertificate = false) {
-    const list = Array.from(files ?? []).slice(0, isCertificate ? 1 : 20)
+    const list = Array.from(files ?? []).slice(0, isCertificate ? 1 : undefined)
     if (!list.length) return
     setUploading(true)
-    try { for (const file of list) await upload(file, isCertificate) }
-    catch (cause) { toast.error('Chưa tải lên được tệp', { detail: cause instanceof Error ? cause.message : 'Không thể tải file.' }) }
-    finally { setUploading(false) }
+    // The photos that are accepted stay; each refused one is named with its reason.
+    try {
+      const failures = await uploadBatch(list, file => upload(file, isCertificate), undefined, MAX_FILES_PER_UPLOAD)
+      if (failures.length) toast.error('Chưa tải lên được tệp', { detail: failures.join(' ') })
+    } finally { setUploading(false) }
   }
   const movePhoto = (from: number, to: number) => setMedia(current => {
     if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return current
@@ -219,7 +223,7 @@ export default function EditProviderProfilePage({
         }
         router.refresh() // H18: the preview fetches the page again, not the client router cache
       } else {
-        failure(data.error || 'Lỗi khi lưu hồ sơ.', () => saveAgain.current())
+        failure(formError(data.error, data.issues, 'Lỗi khi lưu hồ sơ.'), () => saveAgain.current())
       }
     } catch {
       failure('Kết nối bị gián đoạn. Nội dung bạn nhập vẫn còn trên trang.', () => saveAgain.current())

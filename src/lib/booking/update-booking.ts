@@ -42,7 +42,7 @@ function validateFields(input: Record<string, unknown>): void {
   const keys = Object.keys(input)
   if (keys.length === 0) invalid('at least one field must be provided')
   const unknown = keys.filter(key => !EDITABLE_FIELDS.includes(key))
-  if (unknown.length) invalid(`fields not editable by F-SCHED-04: ${unknown.join(', ')}`) // BR-007, #48
+  if (unknown.length) invalid(`fields not editable: ${unknown.join(', ')}`) // BR-007, #48
   if ('start_at' in input && !(typeof input.start_at === 'string' && Number.isFinite(Date.parse(input.start_at)))) invalid('start_at must be a date-time')
   if ('duration' in input && !isPositiveInteger(input.duration)) invalid('duration must be an integer > 0')
   if ('group_size' in input && !isPositiveInteger(input.group_size)) invalid('group_size must be an integer > 0')

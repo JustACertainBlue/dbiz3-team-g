@@ -525,14 +525,14 @@ export async function reviewProvider(
     actor.assignedVillageId !== provider.village_id
   ) {
     throw new ForbiddenError(
-      'Forbidden: UBND admin is not assigned to this provider village (BR-005)',
+      'Forbidden: UBND admin is not assigned to this provider village',
     )
   }
 
   if (decision === 'Request Revision') {
     if (!revisionComments || revisionComments.trim().length === 0) {
       const err = new Error(
-        'revision_comments are required when requesting revision (US-6 AC3)',
+        'revision_comments are required when requesting revision',
       )
       ;(err as unknown as { statusCode: number }).statusCode = 400
       throw err
@@ -541,7 +541,7 @@ export async function reviewProvider(
     const versions = await loadProviderProfileVersions()
     const reviewed = versions.find(v => v.provider_id === providerId && v.version_no === Number(provider.current_version_no || provider.published_version_no || 1))
     if (reviewStatus(provider, reviewed) !== 'Pending Verification') {
-      const err = new Error('Request Revision applies only to a profile version in Pending Verification (spec-PRF #33)')
+      const err = new Error('Request Revision applies only to a profile version in Pending Verification')
       ;(err as unknown as { statusCode: number }).statusCode = 409
       throw err
     }

@@ -18,6 +18,19 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 206: 22/12 Claude Code + human — error messages without rule codes, one refused photo no longer stops the batch (`fix/hide-rule-codes-in-errors`, from `origin/main` `581018a1`)
+
+| Field | Content |
+|---|---|
+| Request | jade, with a screenshot of the workshop profile page ("Image must be at least 1280 px wide (BR-008)"): errors must not show rules or documents. Then: uploads should not be rigid about size, and several photos should work |
+| Cause | `userMessage` (PR #418, #431) was used on the experience pages only; the workshop profile page showed the server text. Its batch upload (#341) stopped at the first refused photo, so the photos after it were lost |
+| Changed | Codes removed from the server messages (`experience-images.ts`, `experience-service.ts`, `provider-service.ts`, `agency-service.ts`, `update-booking.ts`, handoff route) and from two headings. `user-message.ts`: more messages in Vietnamese, any bracketed code is dropped, new `formError` names the fields of a "Validation Error". New `upload-batch.ts`, used by the workshop profile and the experience form. Also translated: company profile and admin decision pages. Error codes, statuses and checks are unchanged |
+| Decision | jade, 22/12: keep the 1280×720 minimum (BR-008). No relaxed limit exists on any branch, PR head, bundle or unreachable commit; the database checks it too (`stored_file_image_minsize_chk`) |
+| Tests | New `tests/unit/user-errors-no-rule-codes.test.ts` (14), 11 seen failing first; it scans every string in `src`. One existing assertion changed: `prf-adm-pending.test.ts` looked for "BR-005" in the message, now for the sentence. Full suite in 3 shards on this laptop: 4,789 passed, 227 skipped, 5 failed. Two failures were the new test, one was `xuong-h2-edit-profile` (the page no longer contained `data.error`; the call was changed, not the test), two were the known 5 s timeouts `egress-round4` / `egress-round5`. After the corrections those files and the related ones pass with a 30 s limit (55 files, 700 tests); the full suite was not run a second time. `tsc` passes |
+| Checked in a browser | The real workshop profile page with `next dev` and made-up API answers, no database: 5 photos, 2 too small: 3 stay, both refused ones are named with the reason; a refused save names the fields |
+| Not checked | The deployed site, real Storage, the experience form in a browser |
+| Left as is | "PRF021" caption on the company edit page (approved design, fixture test); the registration and resubmission forms still replace files chosen earlier |
+
 ### Entry 205: 22/12 Claude Code + human — phone layout: one messages button, payment buttons on one row (`fix/mobile-duplicate-messages`, from `origin/main` `5bfe9edd`)
 
 | Field | Content |

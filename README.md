@@ -10,6 +10,19 @@ Hanoi Artisan Bridge is a responsive web platform that connects Tour Agencies wi
 - **How AI was used:** [docs/ai-native-process.md](docs/ai-native-process.md)
 - **Demo video:** [Watch the demo](docs/demo/demo-video.mp4) (under 4 minutes, English voice, Vietnamese subtitles)
 
+## Where to find each deliverable
+
+| Deliverable | Where |
+|---|---|
+| 1. Source code | This repository; how to run it: [Run from a clean clone](#run-from-a-clean-clone) |
+| 2. Production link | https://hanoi-artisan-bridge.onrender.com |
+| 3. User guide | [docs/user-guide.md](docs/user-guide.md) |
+| 4. Spec Kit artifacts | [Constitution](.specify/memory/constitution.md); spec, plan and tasks per feature in [specs/](specs/) |
+| 5. Spec Document and ERD | [Module specifications](docs/spec/specs/), [Function List](docs/spec/docs/function-list.md), [screen specs](docs/spec/screens/); ERD: [data/08-physical-erd.mmd](data/08-physical-erd.mmd), [data/06-physical-data-model.md](data/06-physical-data-model.md) |
+| 6. Test report | [docs/test/test-report.md](docs/test/test-report.md) |
+| 7. AI usage log | [docs/ai-use-log.md](docs/ai-use-log.md); process: [docs/ai-native-process.md](docs/ai-native-process.md) |
+| 8. Demo video and team sheet | [Demo video](docs/demo/demo-video.mp4); [team sheet](docs/team/phan-cong.md), [team allocation](docs/team-allocation.md) |
+
 ## Try the live site
 
 The site runs on Render's free plan, so the first page can take up to a minute while the server wakes up. A Guest can open it without an account. Demo accounts for the four roles are given to the lecturer privately; no password is kept in this repository.

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-import { READING_TEXT, SEARCHING_TEXT, STEP_MS, thinkingView } from '@/app/ai-matching/thinking'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { READING_TEXT, SEARCHING_TEXT, STEP_MS, replaySteps, thinkingView } from '@/app/ai-matching/thinking'
 
 // The changing "thinking" line of Ghép tour AI (jade 22/12): one line while searching, one closed line afterwards,
 // the steps only on click. Every step and number comes from the search that ran.
@@ -63,6 +63,39 @@ describe('thinkingView', () => {
 
   it('the whole replay takes under 2 seconds', () => {
     expect(thinkingView({ search_trace: TRACE })!.steps.length * STEP_MS).toBeLessThan(2000)
+  })
+})
+
+describe('replaySteps: the steps add less than 1 second to an answer that is ready (jade 22/12)', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+  const steps = thinkingView({ search_trace: TRACE })!.steps
+  const live = steps.flatMap(step => step.live ?? [])
+
+  /** Runs the replay with the answer ready after `readyAt` ms; returns what was shown and when the replay ended. */
+  async function run(readyAt: number, alive = () => true) {
+    const shown: string[] = []
+    const started = Date.now()
+    let ended = -1
+    const ready = new Promise<void>(resolve => { setTimeout(resolve, readyAt) })
+    void replaySteps(steps, text => shown.push(text), ready, alive).then(() => { ended = Date.now() - started })
+    await vi.advanceTimersByTimeAsync(10_000)
+    return { shown, ended }
+  }
+
+  it.each([0, 100, 300, 500, 900, 1300])('answer ready after %i ms: every step is shown and the answer waits under 1 second', async readyAt => {
+    const { shown, ended } = await run(readyAt)
+    expect(shown).toEqual(live)
+    expect(ended - readyAt).toBeLessThan(1000)
+  })
+
+  it('answer still being written: each step keeps its full time', async () => {
+    expect((await run(5000)).ended).toBe(live.length * STEP_MS)
+  })
+
+  it('stops when another conversation is opened', async () => {
+    let calls = 0
+    expect((await run(5000, () => ++calls <= 2)).shown).toEqual(live.slice(0, 2))
   })
 })
 

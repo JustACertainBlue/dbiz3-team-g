@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, matchingNotices, messageOutcome, nextOptionsView, noMatchText, noMatchView, pendingReasonJob, type NextOptionView, understoodDateLine, withArrivedReasons, writerStreamEvent, type WriterStreamEvent } from './matching-view'
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
-import { READING_TEXT, SEARCHING_TEXT, STEP_MS, WRITING_TEXT, thinkingView, type ThinkingView } from './thinking'
+import { READING_TEXT, SEARCHING_TEXT, WRITING_TEXT, replaySteps, thinkingView, type ThinkingView } from './thinking'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
 import { bookingContextFromProfile, hasRecommendationDetails, recommendationCardView, recommendationPriceSummary } from './card-view'
 import { additionalSuggestionPrompt } from './suggestion-prompt'
@@ -277,13 +277,8 @@ export default function AiMatchingScreen() {
   }
 
   /** Shows the steps of the finished search one after another on the loading line; the reply is being written meanwhile. */
-  const replayThinking = async (thinking: ThinkingView | undefined, epoch: number) => {
-    for (const step of thinking?.steps ?? []) {
-      if (epoch !== epochRef.current) return
-      if (!step.live) continue
-      setThinkingText(step.live)
-      await wait(STEP_MS)
-    }
+  const replayThinking = async (thinking: ThinkingView | undefined, epoch: number, ready: Promise<void>) => {
+    await replaySteps(thinking?.steps ?? [], setThinkingText, ready, () => epoch === epochRef.current)
     if (epoch === epochRef.current) setThinkingText(WRITING_TEXT)
   }
 
@@ -420,7 +415,8 @@ export default function AiMatchingScreen() {
       return
     }
     const thinking = thinkingView(result.body)
-    const thought = replayThinking(thinking, epoch)
+    let answerReady!: () => void
+    const thought = replayThinking(thinking, epoch, new Promise<void>(resolve => { answerReady = resolve }))
     const { top: rawTopMatches, additional } = matchResultsView(result.body)
     const topMatches = groupRecommendationsByCraft(rawTopMatches)
     rememberShown([...topMatches, ...additional])
@@ -446,6 +442,7 @@ export default function AiMatchingScreen() {
       let note = ''
       const arrived: Record<string, string> = {}
       const say = (piece: string) => {
+        answerReady()
         const text = piece.trim()
         if (!text) return
         chain = chain.then(async () => {
@@ -529,6 +526,7 @@ export default function AiMatchingScreen() {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
       // The reply first (a few words at a time), then the no-match explanation's options.
+      answerReady()
       await thought
       if (epoch !== epochRef.current) return
       const assistantId = settleAssistant(introId, { text: '', thinking })

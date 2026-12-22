@@ -10,8 +10,10 @@ export const READING_TEXT = 'Đang đọc yêu cầu'
 export const SEARCHING_TEXT = 'Đang tìm trải nghiệm phù hợp'
 /** Shown when the steps are over and the written reply has not arrived yet. */
 export const WRITING_TEXT = 'Đang viết câu trả lời'
-/** How long each step stays on the changing line. The written reply is prepared during the same time. */
+/** How long each step stays on the changing line while the reply is still being written. */
 export const STEP_MS = 380
+/** Once the answer is ready each step left stays at most this long: four steps, so the answer waits under 1 second. */
+export const READY_STEP_MS = 220
 
 /** `live` is the text of the changing line; the first step has none, its text was shown while the message was read. */
 export interface ThinkingStep { live?: string; done: string }
@@ -62,5 +64,17 @@ export function thinkingView(body: any): ThinkingView | undefined {
   return {
     line: `Đã xét ${trace.considered} trải nghiệm, ${trace.top > 0 ? `chọn ${trace.top}` : 'chưa có trải nghiệm phù hợp'}`,
     steps,
+  }
+}
+
+const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms) })
+
+/** Shows the steps one after another. `ready` resolves when the answer could be shown; the steps left then go faster. */
+export async function replaySteps(steps: readonly ThinkingStep[], show: (text: string) => void, ready: Promise<void>, alive: () => boolean): Promise<void> {
+  for (const step of steps) {
+    if (!step.live) continue
+    if (!alive()) return
+    show(step.live)
+    await Promise.race([wait(STEP_MS), ready.then(() => wait(READY_STEP_MS))])
   }
 }

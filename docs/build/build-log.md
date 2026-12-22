@@ -18,6 +18,16 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 208: 22/12 Claude Code + human — reasons guess from the activity instead of "Chưa xác nhận được" (`fix/ai-reasons-inference-1222`, from `origin/main` `9cdd30b1`)
+
+| Field | Content |
+|---|---|
+| Request | jade: a card for "12 khách lớn tuổi" said "Chưa xác nhận được: phù hợp khách lớn tuổi" on every card; reason further instead (a tour means walking, making something means sitting). Also the three messages "12 khách lớn tuổi, thích việc nhẹ nhàng, ngồi là chính", "Đoàn 20 học sinh tiểu học", "12 người muốn chỗ để chụp ảnh" |
+| Changed | `recommendation-service.ts` (`audienceGuess`, `wishGuess`): an audience or a photo, take-home or storytelling wish with no supporting fact is written as a guess from the activity's kind and duration, with what to ask the workshop. Safety and health stay "Chưa xác nhận được". Seniors rank hands-on first (`intent-profile.ts`, `lexicon.ts`); "khách lớn tuổi" and "ngồi là chính" are read (`lexicon.ts`, `soft.ts`); the reply names the group (`brain.ts` `summary`). `intro.ts`: the intro and note may not state parking, walking, vehicle or facility claims that no fact has |
+| Spec | `spec-AIT.md` open question #38 (no access data for experiences) |
+| Tests | New `tests/unit/ait-reason-inference-2212.test.ts` (5), seen failing first on `origin/main` (5 of 5 failed). Changed at jade's request: `tests/unit/ait-reason-intent.test.ts` now expects the guess. Full suite: 4811 passed, 227 skipped; contract suite Pass 127/127 with the model on and off; `tsc` passes |
+| Not checked | The deployed site and a real model (the three messages were run through the rules only) |
+
 ### Entry 207: 22/12 Claude Code + human — upload progress on the workshop profile page (`fix/hide-rule-codes-in-errors`, on top of Entry 206)
 
 | Field | Content |

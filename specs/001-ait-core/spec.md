@@ -1,4 +1,4 @@
-<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-AIT.md sha256=2b0399f0603c5d0adf2b9f835787506498a73904e1428622fd268168003eacae taken=2026-12-22T05:10Z -->
+<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-AIT.md sha256=6b4bac951936e6db93ada50c27607028fe72791b6aa1ec7bea47d96bb7ee307e taken=2026-12-22T12:58Z -->
 <!-- Read-only copy for Spec Kit. Do not edit here. Edit docs/spec/specs/spec-AIT.md, then run:
      uv run tools/start_feature.py --refresh -->
 
@@ -417,6 +417,7 @@ sequenceDiagram
 | 35 | #29 requires an origin "stated by the Agency". Which wording counts as a stated origin, and does a named craft village count? | No | BA / AI | **Closed** | "from X", "near X", or a named Hanoi district or city (e.g. Hoàn Kiếm, Old Quarter, Hanoi) is a stated origin. A craft village named only as a place to visit (e.g. "workshop in Bat Trang") is a destination, not an origin. Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-04. |
 | 36 | #33 says Retry re-analyzes the stored conversation. What does Retry do when the Agency message never reached the server (network error)? | No | UI/UX / Tech | **Closed** | On a network error the message was not stored, so Retry sends that same message again (no duplicate is possible). On a 503 (AI failure) the message is stored, so Retry only re-analyzes the stored conversation (#33). Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-04. |
 | 37 | #32 maps "đồng" to Metalwork, but "đồng" is also the Vietnamese currency (e.g. "500.000 đồng"). When does it count as a Metalwork preference? | No | BA / AI | **Closed** | Metalwork matches "đúc đồng", "đồ đồng", "metal", "bronze" and "đúc". "đồng" on its own (currency) does not match any craft. This amends the #32 keyword list. Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-04. |
+| 38 | Experiences have no field for access (walking distance, parking, seats, stairs, toilets). How should AI Matching judge whether an activity suits seniors or guests who cannot walk much? | No | BA / Data | Open | Until answered (jade 22/12): the reason is written as a guess from the activity type and duration only ("Có thể hợp… vì khách làm tại chỗ, ít phải đi lại…; nên hỏi xưởng về…"), and the AI may not state any access or facility claim that no fact has. |
 
 **11. Traceability to DBIZ2**
 

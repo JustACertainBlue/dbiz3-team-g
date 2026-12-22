@@ -26,7 +26,7 @@ The controls and decisions below define the current screen specification.
 |---|---|---|---|---|---|
 | 1 | Booking History | Heading | Booking History | No | Static screen title |
 | 2 | Own Agency bookings: On hold, Booked, Completed, Cancelled | Read-only panel | F-SCHED-02 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 3 | Status/date filters | Read-only panel | F-SCHED-02 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 3 | Status tabs and search ("Tìm theo mã đặt chỗ hoặc tên xưởng") | Read-only panel | F-SCHED-02 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 4 | Booking detail | Button / navigation | Own Agency booking | No | Enabled only when the linked permission/validation guard succeeds |
 | 5 | Schedule | Button / navigation | Own schedule | No | Enabled only when the linked permission/validation guard succeeds |
 

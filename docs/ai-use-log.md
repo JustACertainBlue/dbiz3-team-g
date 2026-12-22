@@ -172,7 +172,7 @@ Where humans overruled or corrected the agent: [AI-native process, section 3](ai
 ## Backfilled on 2026-12-19 and 2026-12-20: merged PRs #264 to #420
 
 These rows were missing. An agent rebuilt them on 2026-12-19 from GitHub pull requests, commit co-author lines and the build log.
-The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20, and the row for #420 on 2026-12-22. The rows for #423 to #437 (#437 still open) were added on 2026-12-22.
+The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20, and the row for #420 on 2026-12-22. The rows for #423 to #438 were added on 2026-12-22.
 "AI tool" is what the commits state, or what the PR author wrote in the form of 2026-12-22.
 "Checked by" is empty where no member stated a check of that change. PR #398 also has the four detailed rows of 17 and 18 December above.
 
@@ -341,4 +341,5 @@ The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20, 
 | 2026-12-22 | #432 `fix/mobile-experience-detail` | 4 files | Claude Code (Claude Opus 5.6) | Phone layout of the experience page and the chat header | nguyenthu-0505 |  |  |
 | 2026-12-22 | #434 `fix/mobile-duplicate-messages` | 5 files | Claude Code (Claude Opus 5.6) | Phone menu without a second messages item; payment buttons on one row | nguyenthu-0505 |  |  |
 | 2026-12-22 | #433 `ui/travel-agency-phone-autofill` | 2 files | _author to state_ (commits name no tool) | Payment form fills in the agency phone number from the company profile | linh-daotruc | nguyenthu-0505 | 2026-12-22: approved on GitHub |
-| 2026-12-22 | #437 `fix/hide-rule-codes-in-errors` (open pull request) | 21 files | Claude Code (Claude Opus 5.6) | Error messages without rule codes; refused photos named one by one, accepted ones kept; upload progress | nguyenthu-0505 |  |  |
+| 2026-12-22 | #437 `fix/hide-rule-codes-in-errors` | 21 files | Claude Code (Claude Opus 5.6) | Error messages without rule codes; refused photos named one by one, accepted ones kept; upload progress | nguyenthu-0505 |  |  |
+| 2026-12-22 | #438 `fix/ai-reasons-inference-1222` | 12 files | Claude Code (Claude Opus 5.5) | "Vì sao hợp" reasons guess from the activity kind and duration instead of "Chưa xác nhận được"; seniors rank hands-on activities first | nguyenthu-0505 |  |  |

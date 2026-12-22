@@ -70,7 +70,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
 | SR-003 | Incomplete Save Changes remains Draft; the first complete save submits Pending Verification. No autosave. A major revision of a Verified profile retains the previously published Verified version until approval. | Function List and shared consistency contract |
 | SR-004 | Operating hours are optional weekly ranges; no configured ranges means no calculated available periods. Images <=10MB and >=1280×720; a portrait additionally needs height>=900, hence minimum1280×900. No independent six-photo submission requirement. | Function List and shared consistency contract |
-| SR-005 | Several photos can be added in one go (at most 20). Accepted photos stay, each refused one is named with its reason (the 1280 × 720 minimum of BR-008 is unchanged), and "Đang tải ảnh 2/5…" shows the progress. Error messages name the fields, never a rule code. | PR #437 (open, 2026-12-22) |
+| SR-005 | Several photos can be added in one go (at most 20). Accepted photos stay, each refused one is named with its reason (the 1280 × 720 minimum of BR-008 is unchanged), and "Đang tải ảnh 2/5…" shows the progress. Error messages name the fields, never a rule code. | PR #437 (2026-12-22) |
 
 ## 7. Linked requirements
 

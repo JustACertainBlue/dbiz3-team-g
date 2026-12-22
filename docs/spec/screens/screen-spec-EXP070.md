@@ -72,7 +72,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
 | SR-003 | Update only own Experience. All fields stay editable while On hold/Booked references exist; each Booking keeps the terms it was created with. | Function List and shared consistency contract |
 | SR-004 | Delete the last image in a required category only after replacement. | Function List and shared consistency contract |
-| SR-005 | A rejected save shows each error in Vietnamese under its field, with no rule code, and puts the focus on the first wrong field. When several photos are added, accepted photos stay and each refused one is named with its reason; a progress line shows the upload. | PR #431 (2026-12-22); PR #437 (open) |
+| SR-005 | A rejected save shows each error in Vietnamese under its field, with no rule code, and puts the focus on the first wrong field. When several photos are added, accepted photos stay and each refused one is named with its reason; a progress line shows the upload. | PR #431 (2026-12-22); PR #437 |
 
 ## 7. Linked requirements
 

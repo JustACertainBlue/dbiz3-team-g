@@ -1,6 +1,6 @@
 # Team allocation: who owns what
 
-Team G, Hanoi Artisan Bridge. State on 22 December 2026, `main` at `6c1ce1ac` (after PR #436); members confirmed their rows on 22 December 2026.
+Team G, Hanoi Artisan Bridge. State on 22 December 2026, `main` at `809e4a9e` (after PR #438); members confirmed their rows on 22 December 2026.
 
 Built from the repository: the owner columns of the [Alpha checklist](build/mvp-alpha-checklist.md), the [build log](build/build-log.md) and merged pull
 requests. It shows who led the code, not who did the most work: testing, design, discussion and presentation leave few traces in Git.
@@ -12,13 +12,13 @@ Each member checked their own row in a form on 22 December 2026. Their answers, 
 | Member | GitHub account | Main responsibility | Merged pull requests | Confirmed by the member |
 |---|---|---|---|---|
 | Vũ Khánh Linh | `linhkhanh-vu` | Booking and schedule, chat, database and storage, deployment and monitoring, integration of other modules | 238 | Confirmed, 2026-12-22. Also: UI v3 design, moving the database to the new production Supabase project (29 Nov), cutting Supabase egress, documents and build log, tests, cross-test of 20 Dec |
-| Nguyễn Thị Minh Thư (jade) | `nguyenthu-0505` | Profiles, AI Tour Matching, Admin dashboard, shared documents, manual AI tests | 30 | Confirmed, 2026-12-22. Also: manual AI tests, UI design and checks of the admin pages, cross-test of 20 Dec (Explore, search, permissions) |
+| Nguyễn Thị Minh Thư (jade) | `nguyenthu-0505` | Profiles, AI Tour Matching, Admin dashboard, shared documents, manual AI tests | 31 | Confirmed, 2026-12-22. Also: manual AI tests, UI design and checks of the admin pages, cross-test of 20 Dec (Explore, search, permissions) |
 | Vũ Việt Hoàng | `JustACertainBlue` | Explore, account emails, integration of the account module, sample data | 18 | Confirmed, 2026-12-22. Also: moving the modules to Supabase PostgreSQL and Storage (#72 to #74), AI matching fixes (#333, #416), data package, screen review of 27 Nov |
 | Đào Trúc Linh | `linh-daotruc` | Accounts (registration, login, account management), calendars, cancellation and refund | 8 | Confirmed, 2026-12-22. Also: QA and acceptance testing, cross-test of 20 Dec, reviews of 8 pull requests (9 Nov), System Configuration and User Flow documents, checking the ERD and database |
 | Vũ Minh Thư | `thuvutp-prog` | Explore search and date fields, specification work | 21 | Corrected by the member, 2026-12-22: main work "Explore cho Guest, Explore cho Agency, phần Agency", lead of "Explore cho Agency, UBND". Also: checks of the UBND admin pages, cross-test of 20 Dec, reviews (#419, #423, #424) |
 | Đỗ Tiến Quang | `mizaki311` | Chat specification and first chat version (PR #16, replaced by #44) | 0 | Confirmed, 2026-12-22. Also: checked the screen list |
 
-Pull requests merged up to 22 December 2026 (PR #436), counted with `gh pr list --state merged`. Their sizes differ a lot, so the numbers are not a measure of effort.
+Pull requests merged up to 22 December 2026 (PR #438), counted with `gh pr list --state merged`. Their sizes differ a lot, so the numbers are not a measure of effort.
 Work before the code (product requirements, specification, data model) was shared; the split is in [docs/team/phan-cong.md](team/phan-cong.md), which replaced `PCCV - GROUP G.docx`.
 
 ## 2. Modules and code

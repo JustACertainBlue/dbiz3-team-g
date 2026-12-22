@@ -1,4 +1,4 @@
-<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-IAC.md sha256=6b16cf371a4f808ff99656f50266b2b7b3c8f2ecb8a6b9d06104980e4755bb20 taken=2026-12-19T17:24Z -->
+<!-- DBIZ3-SNAPSHOT source=docs/spec/specs/spec-IAC.md sha256=f76ab4669fdb28b13078ece46926da9b05e6d9504df4ed463756a142cef41737 taken=2026-12-22T15:40Z -->
 <!-- Read-only copy for Spec Kit. Do not edit here. Edit docs/spec/specs/spec-IAC.md, then run:
      uv run tools/start_feature.py --refresh -->
 
@@ -280,7 +280,7 @@ sequenceDiagram
 | **BR-018** | Chat does not itself create a Booking. | Booking remains Local Provider-controlled. |
 | **BR-020** | A Closed Chat keeps its messages, attachments and conversation history. | Preserves collaboration records. |
 | **BR-021** | A Closed Chat never accepts new messages/attachments and is never reopened; a later interaction creates a new Active Chat. | Maintains clear Chat lifecycle state. |
-| **BR-022** | Automatic booking cards (spec-BKG FR-008) have no sender, use neutral wording for both participants and are written once per event. The hold reminder is shown to the Tour Agency only. | Both sides read the same history without duplicates. |
+| **BR-022** | Automatic booking cards (spec-BKG FR-008) are written once per event. The stored message keeps as sender the user whose action caused the event; each participant sees the card on the side of whoever acted and worded for their own role (for example "Bạn đã tạo đặt chỗ" for the Local Provider, "Xưởng đã giữ chỗ cho đoàn của bạn" for the Tour Agency). Events of the system itself (hold expiry, hold reminder) are shown in the centre without a sender. The hold reminder is shown to the Tour Agency only. | Both sides read the same history without duplicates. |
 | **BR-023** | A booking request (spec-EXP FR-011) is a request card in the Chat. The Local Provider opens the create-booking form from it. | Keeps negotiation and Booking creation connected. |
 
 **6. Key entities (mandatory)**

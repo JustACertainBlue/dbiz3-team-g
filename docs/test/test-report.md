@@ -351,12 +351,18 @@ On 10 November 2026 a student from another team (H) completed an 8-step check on
 
 ### Real user feedback
 
+Two real users have tested the live site.
+
 One tour guide tested on 21 December 2026 in the tour agency role, on a laptop with Chrome and on a real phone: 8 of 9
 questions marked "Đạt" (pass), including question 9 on the phone; verdict "Đủ" (ready for the demo). Sheet:
 [user-feedback/2026-12-21-hdv.md](user-feedback/2026-12-21-hdv.md).
 
 - Main defect (question 2): when the agency pressed "Hoàn tất thanh toán" and then cancelled before the workshop
   confirmed the money, there was no refund flow. Fixed in PR #444 and retested with the user.
+
+One Product Owner at a SaaS company tested all five roles on 22 December 2026, with Chrome on a computer: the main flow works from start
+to end for the tour agency and the workshop, with 1 blocking defect (an agency that has paid cannot cancel when the experience has no
+cancellation policy) and 6 defects rated very hard to use. Report: [user-feedback/2026-12-22-po.md](user-feedback/2026-12-22-po.md).
 
 ## 9. What is left to do
 

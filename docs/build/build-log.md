@@ -21,6 +21,17 @@ did and what the humans decided.
 Note (22/12): entry numbers are not unique. Some numbers appear more than once and 72, 109 and 111–113 are not used. Entries are
 not renumbered because other documents cite them; use the date and branch in the heading to tell repeated numbers apart.
 
+### Entry 211: 22/12 Claude Code + human — phone layout of "Ghép tour AI" (`fix/mobile-ai-matching`, from `origin/main` `8a9e13e5`)
+
+| Field | Content |
+|---|---|
+| Request | jade: the AI Matching screen on a phone is hard to use, make it user friendly (urgent); then, with two screenshots of the Claude phone app: lay it out like that |
+| Cause | "Gần đây" had a fixed height of at most 156 px, which cut a row in half, and its arrow was a picture, not a button. The rail and the heading took 213 px before the conversation; the placeholder was cut; the reply was indented by the icon |
+| Changed | `page.tsx` and `ai-matching.css`. Below 900 px: one row with two round buttons (menu, new conversation); "Gần đây" is a left drawer (labelled dialog while open; closes by the backdrop, Escape, its button and choosing a conversation; focus moves in and returns). Below 768 px: greeting in the middle, suggestions in one swipeable row above a pill composer, short placeholder, reply as plain text without the icon, cards at full width with 44 px buttons, the "latest message" arrow at the right. Site colours and icons. No AI logic, API or data change |
+| Tests | New `tests/unit/ai-matching-phone.test.ts` (4), fails on the old files; written after the code. No existing test changed. Only the related tests, `tsc` and `lint:tokens` were run |
+| Checked in a browser | The real page on a temporary local route (removed) with made-up data, no database and no AI call: 320, 360, 390 and 430 px; drawer open, close and focus at 390 px; at 1280 px the screenshots before and after are identical |
+| Not checked | A real phone (on-screen keyboard, iPhone safe area), a real AI answer, the deployed site, the full test suite |
+
 ### Entry 210: 22/12 Claude Code + human — refund when the agency cancels before the workshop confirmed the payment (`fix/refund-before-confirm`, from `origin/main` `78a2a09`)
 
 | Field | Content |

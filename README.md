@@ -18,7 +18,7 @@ The live site holds the team's demo data. Please use made-up data, and start the
 
 On the live site, workshop names and business contacts come from public web pages. Prices, schedules, bookings and accounts are synthetic.
 
-Email: when the Brevo variables below are set, as on the live site, the web sends real emails for new UBND and workshop accounts, agency registration (OTP), "Quên mật khẩu", admin password resets and registration review results. Without them these flows show "Email chưa được cấu hình"; on a laptop they can be tested with `HAB_EMAIL_MODE=dev-outbox`. Details: [docs/env/email.md](docs/env/email.md).
+Email: when the Brevo variables below are set, as on the live site, the web sends real emails for new UBND and workshop accounts, agency registration (OTP), "Quên mật khẩu" and registration review results. Without them these flows show "Email chưa được cấu hình"; on a laptop they can be tested with `HAB_EMAIL_MODE=dev-outbox`. Details: [docs/env/email.md](docs/env/email.md).
 
 ## Run from a clean clone
 

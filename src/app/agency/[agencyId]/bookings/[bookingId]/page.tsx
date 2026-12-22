@@ -41,6 +41,14 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
   const ownerName = providerUser?.full_name || version?.contact_person_name || ''
   const agency = await repository.find('agency_profiles', row => row.agency_id === booking.agency_id)
   const user = agency && await repository.find('user_accounts', row => row.user_id === agency.user_id)
+  const agencyPhone = (() => {
+    try {
+      const parsed = agency?.contact_info ? JSON.parse(agency.contact_info) as { phone_number?: unknown } : null
+      return typeof parsed?.phone_number === 'string' ? parsed.phone_number.trim() : ''
+    } catch {
+      return ''
+    }
+  })()
   // Same view model as screen 04 (image, workshop line, tags); null when the experience is no longer listed.
   const seed = await loadExploreRuntime()
   const card = detailView(seed, booking.experience_id, resolveViewer(seed, params.agencyId, true), { date: '', guests: null }, [], false)
@@ -84,7 +92,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
         </div>
       </aside>
       {view.status === 'On hold'
-        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} conditions={booking.agreed_conditions ?? ''} />
+        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || agencyPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} conditions={booking.agreed_conditions ?? ''} />
         : <div className="v3a-right">
           {view.status === 'Booked' && <div className="v3a-banner"><b>Đặt chỗ của đoàn đã được xác nhận!</b>
             <p className="v3a-sm">{pastBooked ? <><b className="v3a-warn">Chờ xưởng xác nhận</b> — Ngày tour ({view.dateLong}) đã qua; đang chờ {view.providerName} xác nhận đoàn đã đến.</> : <>{view.providerName} đã nhận {vnd(view.price.total)} và đang chờ đón đoàn {view.price.guests} khách lúc {view.range.slice(0, 5)}, {view.dateLong}.</>}</p></div>}

@@ -603,7 +603,7 @@ See [runtime-persistence.md](runtime-persistence.md) for the approved Matching s
 ## Columns and tables added since 2026-11-17
 
 These were added by the migrations in `../supabase/migrations/` and exist in the live database.
-`schema.sql` and the seed CSVs keep the original 47 tables; every column below is optional or has a default,
+The seed CSVs keep the original 47 tables (`schema.sql` now creates 51); every column below is optional or has a default,
 so the seed still loads. "Migration" gives the first part of the file name.
 
 | Table | Column | Type | Null | Meaning / constraint | Migration |

@@ -8,7 +8,7 @@ specs). Booking status enum is **On hold / Booked / Completed / Cancelled** ("Bo
 No real person's or business's records belong in seed data.
 
 This revision applies the review punch-list (see `CHANGELOG_SUMMARY.md`): **47 tables/entities**.
-The Supabase development deployment uses PostgreSQL 17, guarded migrations and the restricted server login. Live rollback integration tests cover Auth, Matching, Explore, Provider editing and Quote/Chat/Booking/Schedule. The live database also has two later tables (`experience_slots`, `image_sources`) and added columns, listed at the end of [07-data-dictionary.md](07-data-dictionary.md). See [runtime-persistence.md](runtime-persistence.md) for approved runtime additions, and [Supabase quickstart](../docs/env/supabase-quickstart.md) for deployment commands.
+The Supabase development deployment uses PostgreSQL 17, guarded migrations and the restricted server login. Live rollback integration tests cover Auth, Matching, Explore, Provider editing and Quote/Chat/Booking/Schedule. `schema.sql` and the live database have 51 tables: those 47, plus four added later (`experience_slots`, `image_sources`, and the technical tables `hab_runtime.auth_rate_limits` and `hab_runtime.ai_quota_cooldowns`). Later columns are listed at the end of [07-data-dictionary.md](07-data-dictionary.md). See [runtime-persistence.md](runtime-persistence.md) for approved runtime additions, and [Supabase quickstart](../docs/env/supabase-quickstart.md) for deployment commands.
 
 ## Read in order
 

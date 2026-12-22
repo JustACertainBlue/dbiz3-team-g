@@ -18,6 +18,19 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+Note (22/12): entry numbers are not unique. Some numbers appear more than once and 72, 109 and 111–113 are not used. Entries are
+not renumbered because other documents cite them; use the date and branch in the heading to tell repeated numbers apart.
+
+### Entry 209: 22/12 Claude Code + human — final audit before submission and document fixes (`docs/final-fixes-2212`, from `origin/main` `0c280bdb`)
+
+| Field | Content |
+|---|---|
+| Request | Khánh Linh: read-only check of the eight submission items before submission, then fix the findings assigned to Khánh Linh and Claude. User guide (A2) is left to Trúc Linh; spec mismatches (A5), the AI matching comparison and AI-25 on an iPhone to Nguyễn Thu |
+| Changed | 6 files: `docs/ai-native-process.md` (build log, AI use log and bug log counts), `docs/test/test-report.md` (team TODO removed from section 8), `docs/build/build-log.md` (note on repeated and unused entry numbers, this entry), `data/README.md`, `data/06-physical-data-model.md`, `data/07-data-dictionary.md` (51 tables, the 7 missing from the table groups added). Also added: the AI use log row and the audit report `docs/build/drafts/kiem-tra-cuoi-2212.md` |
+| Tests | On `0c280bdb` with Node 22: `npm ci`, lint and build passed; `npm test` 4,832 passed, 222 skipped. After the document edits: `validate_seed.py` passed, links in the six edited files resolve; the suite was not run again |
+| Not done | Demo video link in `README.md` (no link yet) |
+| Human decision | `data/` changes need Việt Hoàng (data owner) to approve the pull request |
+
 ### Entry 208: 22/12 Claude Code + human — reasons guess from the activity instead of "Chưa xác nhận được" (`fix/ai-reasons-inference-1222`, from `origin/main` `9cdd30b1`)
 
 | Field | Content |

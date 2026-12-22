@@ -65,7 +65,7 @@ export const AUDIENCE_PHRASES: Array<{ audience: Audience; phrases: string[]; ki
   { audience: 'secondary_students', phrases: ['thcs', 'thpt', 'trung hoc', 'lop 6', 'lop 7', 'lop 8', 'lop 9', 'lop 10', 'lop 11', 'lop 12'], purpose: 'education' },
   { audience: 'university_students', phrases: ['sinh vien', 'dai hoc'] },
   { audience: 'families_with_kids', phrases: ['tre con', 'tre em', 'be', 'cac be', 'con nho', 'gia dinh co con', 'gia dinh co'] },
-  { audience: 'seniors', phrases: ['nguoi gia', 'cao tuoi', 'cac cu', 'ong ba', 'huu tri'], kinds: ['tour_only'] },
+  { audience: 'seniors', phrases: ['nguoi gia', 'cao tuoi', 'lon tuoi', 'cac cu', 'ong ba', 'huu tri'], kinds: ['hands_on'] },
   { audience: 'corporate', phrases: ['cong ty', 'nhan vien', 'team building', 'gan ket'], purpose: 'team_building' },
   { audience: 'foreign_tourists', phrases: ['khach tay', 'khach nuoc ngoai', 'nguoi nuoc ngoai', 'nguoi tay', 'du khach nuoc ngoai', 'khach quoc te', 'khach han', 'khach nhat'] },
 ]

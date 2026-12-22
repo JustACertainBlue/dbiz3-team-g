@@ -31,6 +31,8 @@ export interface RecommendationOutput {
 /** Input of one reason-writing call (LLM #2). Facts only; no chat text. */
 export interface ReasonJob {
   crafts: string[]
+  /** Who the group is, for the "có thể hợp vì…" line when no fact confirms it (jade 22/12). */
+  audience?: Audience
   requirements: Record<string, unknown>
   criteria: CriterionEntry[]
   experiences: Array<{ experience_id: string; facts: Record<string, unknown> }>
@@ -409,6 +411,7 @@ export function prepareReasonJob(items: any[], profile: any, intent: ReasonInten
   ]
   return {
     crafts,
+    ...(audience && intent.audience ? { audience: intent.audience } : {}),
     requirements,
     criteria,
     experiences: items.map(item => ({ experience_id: item.experience_id, facts: factsFor(item) })),
@@ -459,8 +462,79 @@ export function reasonFromRaw(job: ReasonJob, experienceId: string, raw: Paramet
   const item = { experience_id: experience.experience_id, recommendation_facts: experience.facts }
   const composed = composeGroundedReason(raw, validFactIds(experience.experience_id, experience.facts), job.criteria)
   if (composed.claims.length === 0) return ''
-  const sentence = [composed.claims.join(' '), unconfirmedSentence(composed.unconfirmed)].filter(Boolean).join(' ')
+  // jade 22/12: who the group is ("phù hợp khách lớn tuổi") has no field to confirm it, so instead of "Chưa xác nhận
+  // được" on every card the reason says what the activity's own data suggests, as a guess, and what to ask the workshop.
+  const audienceLabel = job.criteria.find(criterion => criterion.id === 'audience')?.label
+  const guess = audienceLabel && composed.unconfirmed.includes(audienceLabel) ? audienceGuess(job.audience, experience.facts) : ''
+  let unconfirmed = guess ? composed.unconfirmed.filter(label => label !== audienceLabel) : composed.unconfirmed
+  // The same for wishes (jade 22/12, "12 người muốn chỗ để chụp ảnh"): a guess from the activity's kind when it says something.
+  const wishGuesses: string[] = []
+  for (const criterion of job.criteria) {
+    if (!criterion.id.startsWith('wish_') || !unconfirmed.includes(criterion.label)) continue
+    const line = wishGuess(criterion.id.slice(5), experience.facts)
+    if (!line) continue
+    wishGuesses.push(line)
+    unconfirmed = unconfirmed.filter(label => label !== criterion.label)
+  }
+  const sentence = [composed.claims.join(' '), guess, ...wishGuesses, unconfirmedSentence(unconfirmed)].filter(Boolean).join(' ')
   return sentence ? acceptedReason(sentence, item, job.crafts, usedReasons) : ''
+}
+
+const ASK_WORKSHOP: Partial<Record<Audience, string>> = {
+  seniors: 'chỗ ngồi nghỉ và lối đi trong xưởng',
+  families_with_kids: 'độ tuổi phù hợp của bé',
+  primary_students: 'độ tuổi phù hợp và số người hướng dẫn',
+  secondary_students: 'cách chia nhóm cho học sinh',
+  foreign_tourists: 'ngôn ngữ hướng dẫn',
+  corporate: 'cách chia nhóm cho đoàn',
+}
+
+/**
+ * "Có thể hợp với khách lớn tuổi vì khách làm tại chỗ, ít phải đi lại, thời lượng 60 phút; nên hỏi xưởng về chỗ ngồi
+ * nghỉ và lối đi trong xưởng." Inferred only from the activity's kind and duration; '' when they say nothing.
+ */
+export function audienceGuess(audience: Audience | undefined, facts: Record<string, unknown>): string {
+  if (!audience || audience === 'general') return ''
+  const label = INTENT_NEEDS[audience].label_vi
+  const kinds = (Array.isArray(facts.activity_types) ? facts.activity_types : []).map(value => String(value))
+  const minutes = Number(facts.duration_minutes)
+  const seniors = audience === 'seniors'
+  const why: string[] = []
+  if (kinds.includes('Workshop/Hands-on')) why.push(seniors ? 'khách làm tại chỗ, ít phải đi lại' : 'khách được tự tay làm')
+  else if (kinds.includes('Cultural Show')) why.push('chủ yếu là xem nghệ nhân biểu diễn')
+  else if (kinds.includes('Combo')) why.push('có cả phần xem và phần tự tay làm')
+  else if (kinds.includes('Sightseeing')) why.push(seniors ? 'là chuyến tham quan có đi lại trong xưởng, hợp nếu đoàn đi lại được' : 'là chuyến tham quan xem nghệ nhân làm')
+  if (Number.isFinite(minutes) && minutes > 0 && minutes <= 90) why.push(`thời lượng ngắn (${minutes} phút)`)
+  if (!why.length) return ''
+  const ask = ASK_WORKSHOP[audience]
+  return `Có thể hợp với ${label} vì ${why.join(', ')}${ask ? `; nên hỏi xưởng về ${ask}` : ''}.`
+}
+
+const WISH_GUESS: Record<string, { says: string; ask: string; why: Record<string, string> }> = {
+  photo: {
+    says: 'Có thể có góc chụp ảnh',
+    ask: 'chỗ nào trong xưởng được chụp ảnh',
+    why: { Sightseeing: 'đoàn đi tham quan không gian xưởng', Combo: 'có phần tham quan xưởng', 'Cultural Show': 'có phần xem nghệ nhân biểu diễn', 'Workshop/Hands-on': 'khách chụp lại được lúc tự tay làm' },
+  },
+  take_home: {
+    says: 'Có thể có sản phẩm mang về',
+    ask: 'khách có được mang sản phẩm về không',
+    why: { 'Workshop/Hands-on': 'khách tự tay làm ra sản phẩm', Combo: 'có phần tự tay làm' },
+  },
+  storytelling: {
+    says: 'Có thể được nghe kể chuyện nghề',
+    ask: 'nghệ nhân có kể chuyện nghề không',
+    why: { 'Cultural Show': 'có nghệ nhân biểu diễn', Sightseeing: 'đoàn xem nghệ nhân làm tại xưởng', Combo: 'có phần xem nghệ nhân làm' },
+  },
+}
+
+/** "Có thể có góc chụp ảnh vì đoàn đi tham quan không gian xưởng; nên hỏi xưởng chỗ nào trong xưởng được chụp ảnh." */
+export function wishGuess(wish: string, facts: Record<string, unknown>): string {
+  const entry = WISH_GUESS[wish]
+  if (!entry) return ''
+  const kinds = (Array.isArray(facts.activity_types) ? facts.activity_types : []).map(value => String(value))
+  const why = kinds.map(kind => entry.why[kind]).find(Boolean)
+  return why ? `${entry.says} vì ${why}; nên hỏi xưởng ${entry.ask}.` : ''
 }
 
 /** Runs LLM #2 for a prepared job and keeps only grounded, checked sentences. An unavailable model gives no reasons. */

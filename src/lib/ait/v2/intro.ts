@@ -24,6 +24,9 @@ Nếu khách muốn chụp ảnh: không khẳng định "cảnh đẹp"; có th
 Không nói đã đặt chỗ hay đã xác nhận.
 Trả về JSON: {"intro":"...","note":"..."}`
 
+/** Access and facilities nobody has entered in the data (folded). */
+const UNVERIFIED_CLAIMS = ['do xe', 'bai xe', 'di bo', 'thang may', 'xe lan', 'nha ve sinh', 'dieu hoa', 'wifi', 'bac thang', 'loi di', 'gan cua', 'mai che', 'phong cho']
+
 const SUPERLATIVE = /(?:đẹp|hay|độc đáo|độc lạ|lạ|nổi tiếng|tuyệt|đặc sắc|chuẩn|xịn) nhất|duy nhất|cảnh đẹp|view đẹp|tuyệt đẹp/iu
 
 /** Every number written anywhere in the facts and requirements (prices, group size, counts, dates). */
@@ -58,6 +61,15 @@ export function noteProblem(note: string, mayAsk: boolean, job: Pick<ReasonJob, 
 export function factProblem(text: string, job: Pick<ReasonJob, 'requirements' | 'experiences'>, extraFacts: unknown): string | undefined {
   if (!postCheckReply(text).ok) return 'unsafe'
   if (SUPERLATIVE.test(text)) return 'superlative'
+  // jade 22/12: "các xưởng đều có khoảng thời gian đi bộ ngắn từ chỗ đỗ xe… chọn xe 16 chỗ" was not in any data.
+  // Access and facility claims are kept only when the facts say so.
+  const factText = fold(JSON.stringify([job.requirements, job.experiences, extraFacts]))
+  const folded = fold(text)
+  for (const word of UNVERIFIED_CLAIMS) {
+    const said = new RegExp(`\\b${word}\\b`)
+    if (said.test(folded) && !said.test(factText)) return 'unverified_claim'
+  }
+  if (/\bxe \d+ cho\b/.test(folded)) return 'unverified_claim'
   const known = knownNumbers([job.requirements, job.experiences, extraFacts, job.experiences.length])
   if (hasUnknownAmount(text, known)) return 'unknown_amount'
   const knownFolded = new Set(known.map(n => String(Math.round(n))))

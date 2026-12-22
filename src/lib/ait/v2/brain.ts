@@ -19,6 +19,7 @@ import { isProductionRuntime } from '@/lib/ai/runtime-mode'
 import { logger } from '@/lib/log'
 import type { CraftProfile, LlmTurn } from '@/lib/ai/llm-turn'
 import { parseTurn } from './parse'
+import { INTENT_NEEDS } from '@/lib/ait/intent-profile'
 import { writeOpenAnswer } from './answer'
 import { PRICE_WHY } from './lexicon'
 import { mergeTurn, nextAsk, villageIds, type AskField, type MergeResult } from './merge'
@@ -39,13 +40,19 @@ const dmy = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}/${
 const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
 const weekday = (iso: string) => WEEKDAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()]
 
+/** Audiences whose label is already a noun for the guests ("12 khách lớn tuổi", "20 học sinh tiểu học"). */
+const GUEST_NOUN = new Set<string>(['seniors', 'foreign_tourists', 'primary_students', 'secondary_students', 'university_students'])
+
 /** "làm gốm ở làng Bát Tràng cho 10 khách, ngày Chủ nhật 20/12/2026, dưới 300.000 ₫/người, đón ở Phố cổ". */
 export function summary(state: AitConversationState): string {
   const parts: string[] = []
   if (state.craft_no_data && state.craft) parts.push(state.craft)
   else if (state.crafts?.length) parts.push(state.crafts.map(craftLabelVi).join(' và '))
   if (state.villages?.length) parts.push(`ở làng ${state.villages.join(', ')}`)
-  if (state.group_size) parts.push(`cho ${state.group_size} khách`)
+  const who = state.audience && state.audience !== 'general' ? INTENT_NEEDS[state.audience].label_vi : ''
+  // jade 22/12: the reply says who the group is ("cho 12 khách lớn tuổi"), not only how many.
+  if (state.group_size) parts.push(who && GUEST_NOUN.has(state.audience!) ? `cho ${state.group_size} ${who}` : `cho ${state.group_size} khách${who ? ` (${who})` : ''}`)
+  else if (who) parts.push(`cho đoàn ${who}`)
   if (state.date) parts.push(`ngày ${weekday(state.date)} ${dmy(state.date)}`)
   if (state.budget_per_person) {
     parts.push(state.budget_scope === 'total' && state.budget_amount_raw

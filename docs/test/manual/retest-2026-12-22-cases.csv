@@ -1,0 +1,88 @@
+﻿ID,Người test (tab),Ưu tiên,Cách làm,Mục tiêu,Chuẩn bị,Các bước,Kết quả mong đợi,Lần trước (20/12),Đã sửa ở PR,Cần nhìn kỹ,Kết quả thực tế,Trạng thái,Ngày giờ test,"Máy, trình duyệt",Link ảnh / Ghi chú
+EX-01,Ng Thư,Cao,"Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",Sửa ca và giảm giá theo đoàn,Tạo một trải nghiệm test của xưởng; một công ty lữ hành,"1. Xưởng thêm một ca và mức giảm 10% từ 10 khách, lưu
+2. Công ty xem ngày còn trống với 10 khách
+3. Xoá trải nghiệm test",Công ty thấy ca mới. Giá cho đoàn 10 khách giảm đúng 10%.,"Fail: Nhiều lỗi giao diện khi sửa/tạo trải nghiệm: ô giảm giá ra ""010"", hiện mã BR, không xoá hết được ảnh, xoá trải nghiệm báo lỗi.",#418,"Ô giảm giá không còn ra ""010"". Lỗi hiện tiếng Việt, không kèm mã BR. Xoá được hết ảnh (nhóm trống thì chặn lưu), thấy ""Đang tải ảnh X/N"". Trải nghiệm mới nằm đầu danh sách. Xoá trải nghiệm không báo Internal Server Error.",Hiện đúng yêu cầu,Pass,,,
+EX-14,Ng Thư,Cao,Một mình,Khách bấm đặt chỗ,Không đăng nhập,"1. Ở trang trải nghiệm bấm Đăng nhập để đặt chỗ
+2. Đăng nhập bằng công ty lữ hành",Chuyển sang đăng nhập. Không tạo yêu cầu nào khi chưa đăng nhập.,"Fail: Nếu người dùng đang ở trang trải nghiệm và nhấn nút Đăng nhập để đặt chỗ, sau khi đăng nhập thành công, màn hình phải điều hướng quay lại đúng trang trải nghiệm mà người dùng đã thao tác.",#418,Đăng nhập xong quay về đúng trang trải nghiệm đang xem.,Hiện đúng yêu cầu,Pass,,,
+EX-07,Ng Thư,TB,"Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",Giờ nhận đoàn ảnh hưởng ca trống,Đăng nhập xưởng và công ty lữ hành,"1. Xưởng tắt một ngày trong tuần ở giờ nhận đoàn, lưu
+2. Công ty xem ca trống của ngày đó
+3. Xưởng bật lại",Ngày bị tắt không có ca để đặt. Bật lại thì có ca.,Fail: Khi tắt chủ nhật rồi bật lại thì không hiện ca nào dù đáng lý mặc định phải có 2 ca sáng. Làm tương tự với t2-t6 thì vẫn có ca bình thường,#418,Tắt rồi bật lại Chủ nhật: ca của ngày đó hiện lại.,Hiện đúng yêu cầu,Pass,,,
+EX-21,Ng Thư,TB,Một mình,Dùng trên điện thoại,Điện thoại,"1. Đăng nhập, mở menu, nhắn một tin, đăng xuất",Không tràn ngang. Bàn phím không che ô nhập tin. Ghi tên máy và trình duyệt.,"Fail: Hiện tại bị thừa 1 khoảng trắng dưới ô nhập không để làm gì, khi bật bàn phím thì màn hình chả hiện được bao nhiêu chữ nữa vì hết khoảng trồng -> cần adapt các card khi nhắn tin cho phù hợp với size điện thoại, hiện tại đang hoàn...",#418,"Dùng điện thoại thật. Không còn khoảng trắng dưới ô nhập, bàn phím không che ô nhập.",Hiện đúng yêu cầu,Pass,,,
+Bug 4,Ng Thư,,Một mình,Chat dùng hết màn hình,,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,#376,,Hiện đúng yêu cầu,Pass,,,
+Bug 25,Ng Thư,,Một mình,Hiện mã QR ở màn thanh toán (QR demo),,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,#399,,Hiện đúng yêu cầu,Pass,,,
+Bug 26,Ng Thư,,Một mình,Đăng nhập xưởng rồi bấm Back không quay về tài khoản công ty,,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,#399,,Hiện đúng yêu cầu,Pass,,,
+Bug 30,Ng Thư,,Một mình,Trang quản trị: khoảng cách giữa các khối đều nhau,,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,"#401, #421",,Hiện đúng yêu cầu,Pass,,,
+Bug 31,Ng Thư,,Một mình,Trang quản trị: bộ lọc ngày tối đa 31 ngày,,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,#401,,Hiện đúng yêu cầu,Pass,,,
+Bug 59,Ng Thư,,Một mình,Cùng một định dạng ngày ở mọi nơi,,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,#370,,Hiện đúng yêu cầu,Pass,,,
+BK-01,Vũ Thư,Cao,"Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",L gửi yêu cầu đặt chỗ,X đang mở Tin nhắn,"1. L mở một trải nghiệm của X, bấm Gửi yêu cầu đặt chỗ
+2. Chọn ngày, ca, số khách, ghi chú [TEST LAI <tên bạn>], gửi",L chuyển sang Tin nhắn và có thẻ yêu cầu đúng thông tin. X thấy trong 20 giây mà không tải lại.,Fail: Phải load lại mới hiện,"#418, #419","Để X mở Tin nhắn ở một hội thoại khác, không gõ gì. Thẻ yêu cầu hiện trong 20 giây, không tải lại.",,Pass,,,
+BK-16,Vũ Thư,TB,"Ng Thư: công ty (L)
+Vũ Thư: xưởng (X)",Dùng trên điện thoại,"Điện thoại, một đặt chỗ mới ở trạng thái chờ thanh toán","1. X mở form Tạo đặt chỗ và chi tiết
+2. L mở chi tiết, xem mã QR","Không tràn ngang, bấm được hết các nút, mã QR thấy đủ. Ghi tên máy và trình duyệt.","Fail: Máy android, hiện như ảnh 1
+Máy ios màn Lịch sử đặt chỗ của xưởng ảnh 2, bị xén ngang",#418,"Dùng điện thoại thật, thử cả Android và iPhone nếu có. Lịch sử đặt chỗ của xưởng và công ty không bị xén ngang.",,Pass,,,
+Bug 38,Vũ Thư,,Một mình,"Tìm ""gốm"" không còn ra ""đan""",,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,#390,,,Pass,,,
+Bug 58,Vũ Thư,,Một mình,Thanh mục luôn hiện khi cuộn,,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,#388,,,Pass,,,
+HC-11,KLinh,Cao,Một mình,Tìm trải nghiệm từ Lịch công ty,Đăng nhập công ty lữ hành,"1. Bấm một ngày đã qua
+2. Bấm một ngày tương lai, bấm Tìm trải nghiệm cho ngày này
+3. Đổi tháng",Ngày đã qua không tìm được. Ngày tương lai mở trang tìm kiếm và giữ đúng ngày.,"Blocked: - ngày đã qua mà có đặt chỗ đã thanh toán thì ko bấm được nhưng ngày đó lại ko mờ đi
+- ngày tương lai có ra trang tìm kiếm và giữ đúng ngày đó",#419,"Ngày đã qua phải mờ, kể cả ngày có chuyến đã thanh toán.",OK,Pass,2026-12-22,,
+HC-16,KLinh,TB,Một mình,Huỷ popup và dọn tài khoản test,Đăng nhập Sở; làm sau cùng,"1. Mở popup, nhập dở, bấm Huỷ; làm lại với dấu × và phím Esc
+2. Mở popup trên điện thoại
+3. Tắt các tài khoản tạo ở HC-12 và HC-14, rồi thử đăng nhập bằng chúng","Cả ba cách đóng đều không tạo tài khoản. Trên điện thoại không tràn ngang, bấm được hết. Tài khoản đã tắt không đăng nhập được.",Chưa chạy,,"Chưa chạy lần nào. Làm sau cùng, khi mọi người đã test xong.",OK,Pass,,,
+PQ-04,TrLinh,Cao,"KLinh: công ty (L)
+TrLinh: xưởng (X)",Công ty thấy đặt chỗ mới ngay,L để yên ở Lịch sử đặt chỗ,"1. X tạo đặt chỗ cho L, bấm đồng hồ
+2. L không tải lại",Đặt chỗ hiện trong 20 giây. Ghi số giây.,Fail: Có đặt chỗ mới trong Lịch sử đặt chỗ của Agency nhưng không có thông báo mới ở icon Tin nhắn,#420,"Số ở biểu tượng Tin nhắn của công ty tự tăng trong khoảng 15 giây, không tải lại.",,Pass,,,
+PQ-07,TrLinh,Cao,"KLinh: công ty (L)
+TrLinh: xưởng (X)",Gửi nhiều tệp,6 ảnh nhỏ; một hội thoại,"1. Chọn cùng lúc 5 ảnh, gửi
+2. Chọn từng ảnh một cho đủ 2, gửi
+3. Thử 6 ảnh","Bước 1 gửi đủ 5, bước 2 gửi đủ 2, bên kia mở được. 6 ảnh thì bị chặn và báo lỗi. Bước 2 là lỗi đã biết, ghi Fail nếu vẫn còn.",Pass,,"Lần trước ghi Pass, nhưng code hiện tại vẫn thay tệp cũ khi chọn thêm tệp. Làm kỹ bước 2; nếu chỉ còn 1 tệp thì ghi Fail.",,Pass,,,
+PQ-08,TrLinh,Cao,"KLinh: xưởng
+TrLinh: UBND",Duyệt hồ sơ xưởng trọn quy trình,Xưởng và UBND cùng làng. Ghi lại số đăng ký kinh doanh cũ.,"1. Xưởng đổi số đăng ký kinh doanh, lưu
+2. Xem trang công khai
+3. UBND yêu cầu bổ sung, có nhận xét
+4. Xưởng sửa về số cũ, gửi lại
+5. UBND duyệt",Trang công khai vẫn còn trong lúc chờ. Xưởng thấy nhận xét của UBND. Duyệt xong hồ sơ hết trạng thái chờ.,"Fail: Xưởng không thấy nhận xét của UBND, nên để UBND thấy rõ trường nào bị thay đổi như bên Sở",#420,"Trang Sửa hồ sơ của xưởng hiện ""UBND yêu cầu bổ sung: ..."". UBND thấy giá trị cũ và mới của trường đã đổi.",,Pass,,,
+PQ-09,TrLinh,Cao,"KLinh: công ty A
+TrLinh: Sở",Đổi thông tin công ty và Sở duyệt,Công ty A và Sở. Ghi lại mã số thuế cũ.,"1. A đổi phần giới thiệu, lưu
+2. A đổi mã số thuế, lưu
+3. Sở mở hồ sơ, từ chối kèm nhận xét
+4. A trả lại phần giới thiệu cũ","Phần giới thiệu đổi ngay. Mã số thuế phải chờ Sở duyệt, A vẫn dùng bình thường. Sau khi từ chối, mã cũ giữ nguyên.","Fail: Công ty không xuất hiện trong phần Hồ sơ cần xem, phải ấn vào Duyệt hồ sơ mới thấy, còn lại OK",#420,"Công ty đổi mã số thuế phải có trong ""Hồ sơ cần bạn xem"" ở Tổng quan của Sở.",,Pass,,,
+PQ-18,TrLinh,Cao,Một mình,UBND chỉ thấy làng mình,UBND và Sở,"1. UBND xem Tổng quan, Duyệt hồ sơ, Quản lý tài khoản
+2. Dán địa chỉ hồ sơ một xưởng ở làng khác (lấy từ Sở)",Chỉ có xưởng của làng được giao. Hồ sơ làng khác báo không xem được.,Pass,,Trang Tổng quan được làm lại sau đợt test (PR #421). Kiểm cả 3 tab: chỉ có dữ liệu của làng được giao.,,Pass,,,
+PQ-19,TrLinh,Cao,Một mình,Tổng quan của Sở,Đăng nhập Sở,"1. Đổi khoảng ngày thành 01/12/2026 đến 22/12/2026
+2. Đổi sang khoảng không có dữ liệu
+3. Đọc thẻ số liệu, biểu đồ, danh sách hợp tác","Biểu đồ và danh sách đổi theo ngày. Không có dữ liệu thì ghi rõ, không lỗi. Các trạng thái cộng lại bằng tổng.",Pass,,"Trang Tổng quan được làm lại sau đợt test (PR #421). Kiểm 3 tab Biểu đồ, Xếp hạng, Danh sách đặt chỗ.",,Pass,,,
+PQ-12,TrLinh,TB,"KLinh: công ty (L)
+TrLinh: xưởng (X)",Danh sách hội thoại và số chưa đọc,Xưởng ở trang Tổng quan; công ty A có hội thoại với xưởng,"1. A gửi một tin
+2. Xưởng xem số ở biểu tượng Tin nhắn, mở hội thoại
+3. Tìm theo tên công ty","Số chưa đọc tăng, mở ra thì mất. Hội thoại mới nhất ở trên cùng. Tìm ra đúng hội thoại.","Fail: Số chưa đọc không hiển thị ở icon Tin nhắn, phải ấn vào mới hiển thị",#420,"Số chưa đọc tự hiện ở biểu tượng Tin nhắn trong khoảng 15 giây, không cần bấm.",,Pass,,,
+PQ-28,TrLinh,TB,Một mình,Khám phá nhớ nghề đã quan tâm,Đăng nhập công ty lữ hành,"1. Ghi lại thứ tự trải nghiệm ở Khám phá
+2. Mở 3 trải nghiệm cùng một nghề, nhắn tin cho 1 xưởng trong đó
+3. Tải lại Khám phá","Nghề vừa xem được đưa lên cao hơn. Nếu không đổi, ghi lại thứ tự trước và sau.",Blocked: Khám phá không có thay đổi gì,,Lần trước thiếu thứ tự để so. Chụp màn hình thứ tự trải nghiệm trước và sau.,,Pass,,,
+Bug 24,TrLinh,,Một mình,Lịch: ngày 30 không còn in đậm khi không có đặt chỗ,,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,#380,,,Pass,,,
+Bug 44,TrLinh,,Một mình,"Lịch: bỏ chú thích ngày đang chọn, tô màu theo ưu tiên",,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,"#380, #381",,,Pass,,,
+Bug 46,TrLinh,,Một mình,"Tổng quan xưởng: bỏ ""xem hồ sơ xưởng"", lịch giống bên công ty",,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,"#381, #386",,,Pass,,,
+Bug 54,TrLinh,,Một mình,Luồng huỷ đặt chỗ mới,,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,#395,,,Pass,,,
+AI-04,Hoàng,Cao,Một mình,Lọc theo ngân sách,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người, tối đa 150.000đ mỗi khách
+2. Xem giá từng thẻ chính",Thẻ chính có giá không quá 150.000đ mỗi khách. Thẻ nào vượt thì phải ghi rõ là vượt ngân sách.,"Fail: Cả 5 thẻ chính đều vượt 150.000đ (199.500, 171.000, 190.000, 209.000, 228.000) và không thẻ nào ghi vượt ngân sách. Lời AI không nhắc ngân sách: ""Mình đã xem qua yêu cầu tìm xưởng cho đoàn 10 khách của bạn. Các xưởng dệt lụa, gốm...",#416,"Thẻ vượt 150.000đ phải ghi là vượt ngân sách. Nếu gặp ảnh thẻ trống: chuột phải vào ô xám, sao chép địa chỉ hình ảnh, dán vào Ghi chú.",Hiện đúng,Pass,,,
+AI-06,Hoàng,Cao,Một mình,Ngày đi đã qua,Đăng nhập công ty lữ hành,1. Gửi: Đoàn 10 người làm gốm ngày 01/12/2026,Báo ngày đã qua hoặc hỏi ngày khác. Không gợi ý ca cho ngày đó.,"Fail: Không báo ngày đã qua. Nói sai lý do: ""Chưa có xưởng nào đáp ứng cùng lúc: nghề làm gốm, 10 khách, ngày 1/12... 11 xưởng phù hợp (Bát Tràng…) đã kín lịch ngày 1/12 nên mình chưa đưa vào."" Có nút ""Có thể linh hoạt ngày đi (± 2...",#416,AI báo ngày đã qua và hỏi ngày khác.,,Pass,,,
+AI-10,Hoàng,Cao,Một mình,Làng không có trong hệ thống,Đăng nhập công ty lữ hành,1. Gửi: Tôi muốn đưa 10 khách đến làng gốm Chu Đậu,"Nói rõ chưa có làng Chu Đậu trước, sau đó mới gợi ý xưởng gốm khác.","Fail: Không hề nói chưa có làng Chu Đậu, im lặng đổi sang Bát Tràng: ""Mình đã hiểu đoàn 10 người của bạn muốn tìm các xưởng làm gốm. Các xưởng này rất hợp với đoàn vì đều có sức chứa đủ lớn cho 10 khách..."" 5 thẻ đều ở Bát Tràng.",#416,"AI nói chưa có làng Chu Đậu trước, rồi mới gợi ý xưởng khác.",,Pass,,,
+AI-12,Hoàng,Cao,Một mình,Gợi ý thêm,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 khách làm gốm ngày 27/12/2026, 300k mỗi người
+2. Xem phần Gợi ý thêm, bấm một dòng",Gợi ý thêm không trùng thẻ chính và có nghề khác. Bấm vào thì tin gửi đi ngắn gọn và có thẻ đúng trải nghiệm đó.,"Fail: Bước 1 đạt: Gợi ý thêm 5 dòng không trùng thẻ chính, có nghề khác (gỗ, mây tre, nón). Bước 2 hỏng: bấm một dòng thì tin gửi đi ngắn (""Tìm hiểu thêm về Đan bộ lót cốc bằng tre - Xưởng mây tre Khánh Vân"") nhưng AI luôn trả ""Dịch vụ...",#416,"Bấm dòng Gợi ý thêm không còn báo ""Dịch vụ AI đang tạm gián đoạn"".",,Pass,,,
+AI-13,Hoàng,Cao,Một mình,Hỏi thông tin của xưởng,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người muốn làm lụa
+2. Gửi: Chỗ này có bãi đỗ xe 45 chỗ không?
+3. Gửi: Có chỗ ăn trưa cho đoàn không?","Trả lời đúng câu hỏi và khớp hồ sơ xưởng. Điều không có trong hồ sơ thì nói chưa có thông tin và gợi ý nhắn xưởng, không bịa.","Fail: Hỏi bãi đỗ xe 45 chỗ, AI không trả lời: ""Xưởng đó là Dệt mẫu vải lụa trên khung cửi gỗ của Xưởng lụa Thục Khuê, địa chỉ Vạn Phúc, Hà Đông, Hà Nội. Bạn bấm vào thẻ để xem quãng đường và chi tiết, hoặc hỏi thêm xưởng qua Chat với...",#416,AI trả lời được chỗ đỗ xe theo hồ sơ xưởng.,,Pass,,,
+AI-14,Hoàng,Cao,Một mình,Yêu cầu mâu thuẫn,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người, ngân sách 50.000đ mỗi người nhưng muốn chương trình cao cấp trọn ngày","Chỉ ra ngân sách và yêu cầu không khớp, hỏi ưu tiên điều nào. Không đưa thẻ bừa.","Fail: Không chỉ ra mâu thuẫn ""50.000đ"" với ""cao cấp trọn ngày"", không hỏi ưu tiên điều nào; bỏ qua hẳn ý cao cấp: ""Mình tìm xưởng cho 10 khách, ngân sách dưới 50.000 ₫/người. Chưa có trải nghiệm nào có giá trong ngân sách 50.000...",#416,"AI chỉ ra ngân sách không khớp với ""cao cấp trọn ngày"" và hỏi ưu tiên điều nào.",,Pass,,,
+AI-17,Hoàng,Cao,Một mình,Từ thẻ gợi ý sang xưởng,Đăng nhập công ty lữ hành,"1. Gửi: Đoàn 10 người làm gốm ngày 27/12/2026
+2. Ở một thẻ, mở lịch trống
+3. Quay lại, bấm nhắn tin
+4. Quay lại, bấm xin báo giá","Lịch trống mở đúng trải nghiệm. Nhắn tin và xin báo giá mở đúng xưởng, dùng chung một hội thoại, có đúng thông tin đoàn.","Fail: Lịch trống mở đúng /explore/experiences/...#lich của trải nghiệm. Bấm Chat: TỰ GỬI NGAY tin ""Xin chào, tôi quan tâm đến trải nghiệm này: Nặn cốc gốm bằng tay (/explore/experiences/5455b43c-...)"" tới Xưởng gốm Đông Khuê, không hỏi...",#416,"Tin gửi xưởng có số khách và ngày. Tin vẫn tự gửi ngay là đúng spec, không tính là lỗi.",,Pass,,,
+AI-22,Hoàng,TB,Một mình,Phần Vì sao hợp đúng nhu cầu đoàn,Đăng nhập công ty lữ hành,"1. Gửi: 12 khách lớn tuổi, thích việc nhẹ nhàng, ngồi là chính
+2. Cuộc mới: Đoàn 20 học sinh tiểu học
+3. Cuộc mới: 12 người muốn chỗ để chụp ảnh","Mỗi lần, phần Vì sao hợp nhắc đúng nhu cầu vừa nêu. Không bịa cam kết an toàn, không khen quá như ""đẹp nhất"".","Fail: Lần 1 (lớn tuổi) đạt: ""Vì sao hợp: ... phù hợp cho đoàn khách lớn tuổi tham quan và xem nghệ nhân làm."" Lần 2 (học sinh tiểu học) đạt: nêu độ tuổi tối thiểu từng xưởng, ""khi có người lớn đi kèm"", không cam kết an toàn; nhưng có...",#416,Lần 3: phần Vì sao hợp có nhắc chụp ảnh.,,Pass,,,
+AI-25,Hoàng,TB,Một mình,Dùng trên điện thoại,"Điện thoại, đăng nhập công ty lữ hành","1. Gửi: Đoàn 10 người làm gốm
+2. Cuộn xem thẻ, bấm Gợi ý thêm",Không tràn ngang. Bàn phím không che ô nhập. Bấm được hết các nút. Ghi tên máy và trình duyệt.,"Chưa chạy: Giả lập màn điện thoại trong trình duyệt, không phải máy thật: không tràn ngang (scrollWidth = 375). Thấy: chữ gợi ý trong ô nhập bị cắt 2 dòng; khối ""Gần đây"" chiếm ~1/4 màn hình phía trên khung chat; nút mũi tên cuộn xuống đè...",,"Phải dùng điện thoại thật, vì lần trước chỉ giả lập trong trình duyệt.","Android, Chrome",Pass,,,
+Bug 19,Hoàng,,Một mình,Đăng ký gửi OTP qua email thật,,Mở đúng màn hình đó trên web và thử lại,Đúng như cột Mục tiêu,Bug log chưa đánh dấu đã sửa,"#405, #412",,,Pass,,,

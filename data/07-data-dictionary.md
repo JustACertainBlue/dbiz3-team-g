@@ -405,6 +405,9 @@ definitions are authoritative in `schema.sql`.
 |---|---|---|---|
 | `agency_id` | uuid | NN | PK, FK→agency_profiles |
 | `preference_weights` | jsonb | NN |  |
+| `matching_context` | jsonb | NN | Default `{}`; Matching session and chat-learning context (20261107043615) |
+| `affinity_tags` | jsonb | NN | Default `{}`; tag weights (20261107043615) |
+| `baseline_preference_weights` | jsonb | ? | Explore weight baseline (20261107043615) |
 | `updated_at` | timestamptz | NN |  |
 
 ## `preference_signals`
@@ -458,6 +461,7 @@ definitions are authoritative in `schema.sql`.
 | `occurred_at` | timestamptz | NN |  |
 | `duration_on_previous_screen` | integer | ? |  |
 | `filter_values` | jsonb | ? |  |
+| `client_event_id` | varchar(128) | ? | UQ with `session_id` when present; a browser retry is not counted twice (20261107043615) |
 
 ## `ranking_parameter_versions`
 
@@ -498,7 +502,7 @@ definitions are authoritative in `schema.sql`.
 | `status` | varchar(16) | NN |  |
 | `created_at` | timestamptz | NN |  |
 | `updated_at` | timestamptz | NN |  |
-| `hold_expires_at` | timestamptz | NN |  |
+| `hold_expires_at` | timestamptz | NN | > `created_at`, at most 72 h after it (20261220100000). The application sets min(`created_at` + 72 h, `start_at` − 24 h) |
 | `end_at` | timestamptz | NN |  |
 | `arrival_at` | timestamptz | ? |  |
 
@@ -595,3 +599,73 @@ definitions are authoritative in `schema.sql`.
 ## Supabase runtime persistence addendum (2026-11-07)
 
 See [runtime-persistence.md](runtime-persistence.md) for the approved Matching status, Explore retry ID, preference-profile attributes and private Auth request-limit table, including types, constraints and rationale. The business entity count stays 47; the technical rate-limit table starts empty. Live services now use PostgreSQL through the shared async application store.
+
+## Columns and tables added since 2026-11-17
+
+These were added by the migrations in `../supabase/migrations/` and exist in the live database.
+`schema.sql` and the seed CSVs keep the original 47 tables; every column below is optional or has a default,
+so the seed still loads. "Migration" gives the first part of the file name.
+
+| Table | Column | Type | Null | Meaning / constraint | Migration |
+|---|---|---|---|---|---|
+| `bookings` | `contact_name` | varchar(120) | ? | Contact person given by the Agency | 20261121100000 |
+| `bookings` | `contact_phone` | varchar(32) | ? | Contact phone | 20261121100000 |
+| `bookings` | `note` | text | ? | Note of the Agency | 20261121100000 |
+| `bookings` | `agreed_conditions` | text | ? | Agreed terms in words | 20261208110000 |
+| `bookings` | `paid_reported_at` | timestamptz | ? | First time the Agency reported its payment; the status does not change | 20261208110000 |
+| `bookings` | `source_request_message_id` | uuid | ? | FK→chat_messages; unique when present (one Booking per request card) | 20261212100000 |
+| `bookings` | `refund_status` | varchar(16) | ? | none / pending / sent / received | 20261216100000 |
+| `bookings` | `refund_percentage` | numeric(5,2) | ? | Refund % applied at cancellation | 20261216100000 |
+| `bookings` | `refund_amount` | numeric(18,2) | ? | VND, ≥ 0 | 20261216100000 |
+| `bookings` | `refund_sent_at`, `refund_received_at` | timestamptz | ? | When each side confirmed its step | 20261216100000 |
+| `bookings` | `refund_sent_by`, `refund_received_by` | uuid | ? | FK→user_accounts | 20261216100000 |
+| `bookings` | `policy_agreed_at` | timestamptz | ? | When the cancellation policy was fixed for the Booking | 20261216100000 |
+| `bookings` | `policy_agreed_by` | uuid | ? | FK→user_accounts | 20261216100000 |
+| `experiences` | `highlights` | jsonb | ? | Array of 1–4 items | 20261117120000, 20261119100000 |
+| `experiences` | `group_note` | text | ? | Note for groups | 20261117120000 |
+| `experiences` | `inclusions` | jsonb | ? | Included / not included items | 20261118120000 |
+| `experiences` | `guide_languages`, `suitable_for` | text[] | ? | Guide languages; suitable groups (fixed list) | 20261118120000 |
+| `experiences` | `child_policy` | text | ? | Older text, replaced by `extra_info` | 20261118120000 |
+| `experiences` | `show_on_profile` | boolean | NN | Default true; list on the workshop page only | 20261203100000 |
+| `experiences` | `categories` | text[] | NN | Activity types; `category` is the first one | 20261208100000 |
+| `experiences` | `category_other` | varchar(60) | ? | Free text for "Khác" | 20261208100000 |
+| `experiences` | `extra_info`, `faq` | jsonb | ? | At most 10 entries each | 20261209100000, 20261209110000 |
+| `provider_profiles` | `founded_year` | integer | ? | 1000–2100 | 20261118120000 |
+| `provider_profiles` | `parking_note` | text | ? | Older text, replaced by `extra_info` | 20261118120000 |
+| `provider_profiles` | `highlights` | jsonb | ? | Array of 1–4 items | 20261203100000 |
+| `provider_profiles` | `extra_info`, `faq` | jsonb | ? | At most 10 entries each | 20261209100000, 20261209110000 |
+| `provider_profile_versions` | `craft_name` | varchar(60) | ? | Craft name when the type is Other | 20261209100000 |
+| `villages` | `description`, `editorial_craft`, `tour_suggestion` | text | ? | Village page content | 20261117120000 |
+| `villages` | `distance_km` | numeric(6,1) | ? | ≥ 0 | 20261118120000 |
+| `villages` | `visit_notes`, `tour_suggestion_detail`, `highlights` | jsonb | ? | Village page content; at most 4 highlights | 20261118120000 |
+| `villages` | `cover_image_id` | uuid | ? | FK→stored_files | 20261118120000 |
+
+### `experience_slots`
+
+| Column | Type | Null | Key / notes |
+|---|---|---|---|
+| `slot_id` | uuid | NN | PK |
+| `experience_id` | uuid | NN | FK→experiences, deleted with it |
+| `label` | varchar(80) | NN | Ca sáng / Ca trưa / Ca chiều / Ca tối |
+| `start_time`, `end_time` | time | NN | `end_time` > `start_time` |
+| `weekdays` | smallint[] | NN | ISO weekdays 1–7, at least one |
+
+### `image_sources`
+
+| Column | Type | Null | Key / notes |
+|---|---|---|---|
+| `file_id` | uuid | NN | PK, FK→stored_files, deleted with it |
+| `source_type` | varchar(20) | NN | unsplash / pexels / pixabay / commons_cc0 / flickr_pd / tu_chup |
+| `page_url`, `license_url` | text | ? | `page_url` required unless `tu_chup` |
+| `nguoi_chup` | varchar(255) | ? | Photographer; required for `tu_chup` |
+| `ngay_chup` | date | ? | Photo date; required for `tu_chup` |
+| `co_nguoi_ro_mat`, `da_xin_phep` | boolean | NN | A recognisable person needs permission |
+| `created_at` | timestamptz | NN | |
+
+### Other changes
+
+- `ubnd_village_assignments.village_id` is unique: one UBND account per village (20261129100000).
+- The capacity trigger of `bookings` runs only when the group size or Experience changes, so a Booking above a later, lower limit stays valid (20261209170000).
+- `bookings.hold_expires_at`: the old check demanded exactly `created_at` + 72 hours; since 20261220100000 it is an upper bound, because a hold never runs past 24 hours before the start.
+- `hab_runtime.auth_rate_limits` counts password-recovery requests: `runtime_id` (uuid, PK), `key` (varchar(64), hashed), `at` (bigint, epoch milliseconds). It is a technical table, not a business entity (20261107043615).
+- `hab_runtime.ai_quota_cooldowns` stores AI models that are paused after a quota error: `cooldown_id`, `provider_name`, `model_name`, `exhausted_at`, `cooldown_until`, `reason`, `is_active`, `created_at`. It is a technical table, not a business entity.

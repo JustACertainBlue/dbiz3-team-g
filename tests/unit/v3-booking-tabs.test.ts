@@ -17,8 +17,9 @@ describe('listProviderBookings tab=todo', () => {
 
   it('returns only On hold bookings ordered by hold_expires_at ascending, not by tour date', async () => {
     // created later but the tour is earlier: the hold that expires first must still come first
-    const late = (await createBooking(provider, body('2026-11-23T09:00:00+07:00'), at('2026-11-21T10:00:00+07:00'))).booking_id
-    const early = (await createBooking(provider, body('2026-11-30T09:00:00+07:00'), at('2026-11-20T10:00:00+07:00'))).booking_id
+    // H27: hold = min(created + 72 h, start − 24 h), so the tours are far enough for the 72 h to decide (was 23/11 and 30/11).
+    const late = (await createBooking(provider, body('2026-11-30T09:00:00+07:00'), at('2026-11-21T10:00:00+07:00'))).booking_id
+    const early = (await createBooking(provider, body('2026-12-07T09:00:00+07:00'), at('2026-11-20T10:00:00+07:00'))).booking_id
     const result = await listProviderBookings(provider, { tab: 'todo' }, at('2026-11-21T11:00:00+07:00'))
     const ids = result.bookings.map(b => b.booking_id)
     expect(ids.indexOf(early)).toBeLessThan(ids.indexOf(late))

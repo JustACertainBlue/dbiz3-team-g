@@ -52,6 +52,8 @@ export async function saveAgencyPreferenceProfile(params: {
   }
 
   const profile: AgencyPreferenceProfile = {
+    // Keep what other writers stored in matching_context (the AI matching learning loop's chat_learning).
+    ...(existing ?? {}),
     agency_id: params.agencyId,
     session_id: params.sessionId,
     tour_preference_profile: params.tourPreferenceProfile,
@@ -132,4 +134,15 @@ export async function rerankExploreForAgency(
     ...item,
     rank: idx + 1,
   }))
+}
+
+/** Internal signal fields (learning loop) an agency never sees (BR-015). */
+const INTERNAL_PROFILE_FIELDS = ['chat_learning', 'chat_applied'] as const
+
+/** The profile as the agency may read it: without the internal signals it was learned from (BR-015). */
+export function publicPreferenceProfile<T extends Record<string, any> | null>(profile: T): T {
+  if (!profile) return profile
+  const copy: Record<string, any> = { ...profile }
+  for (const field of INTERNAL_PROFILE_FIELDS) delete copy[field]
+  return copy as T
 }

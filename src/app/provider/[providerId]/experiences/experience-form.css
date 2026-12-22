@@ -56,6 +56,8 @@
 .v3h3 .v3x-photo__group .v3c-select > select.v3c-select__el { min-height: 30px; height: 30px; padding: 0 32px 0 10px; border: 0; border-radius: 8px; font-size: 13px; background: #fff; color: #1E2F27; }
 .v3h3 .v3x-photo__group .v3c-select__icon { width: 14px; height: 14px; }
 .v3h3-photo-error { padding: 10px 14px; border-radius: 10px; background: #FDECEA; color: #B42318; font-size: 14px; }
+.v3h3-photo-progress { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.v3h3-photo-progress progress { flex: 1; max-width: 240px; height: 8px; }
 .v3h3-photo-file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; }
 
 /* tags (Bao gồm) */
@@ -76,6 +78,7 @@
 .v3h3-slot__name span { color: #5F6B65; margin-left: 4px; }
 .v3h3-slot .v3x-remove { margin-left: auto; width: 32px; height: 32px; }
 .v3h3-slot .v3x-remove[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.v3h3-err { font-size: 14px; color: var(--c-danger); }
 .v3h3-slots__err { margin: 0; font-size: 14px; color: #B42318; }
 .v3h3-slots__empty { margin: 0; font-size: 14px; color: #5F6B65; }
 

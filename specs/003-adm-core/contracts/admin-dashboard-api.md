@@ -1,6 +1,6 @@
 # Contract: Admin Dashboard REST API
 
-**Feature**: `003-adm-core` | **Spec**: [specs/003-adm-core/spec.md](spec.md)
+**Feature**: `003-adm-core` | **Spec**: [specs/003-adm-core/spec.md](../spec.md)
 
 This contract defines the HTTP REST interface exposed by the Next.js App Router API routes to support Screen `ADM079` (Admin Dashboard).
 

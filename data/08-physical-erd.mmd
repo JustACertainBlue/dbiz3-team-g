@@ -66,10 +66,25 @@ erDiagram
     quote_requests ||--o{ chat_sessions : primary_context
     bookings ||--o{ chat_sessions : primary_context
     stored_files ||--o| user_accounts : avatar_of
+    experiences ||--o{ experience_slots : runs_in
+    stored_files ||--o| image_sources : credited_by
+    stored_files |o--o{ villages : covers
+    chat_messages |o--o| bookings : requests
+    user_accounts |o--o{ bookings : confirms_refund
 
     %% Private operational state, intentionally outside the 47 business entities.
     hab_runtime_auth_rate_limits {
         uuid runtime_id PK
         varchar key "hashed email; not a UserAccount FK"
         bigint at "epoch milliseconds"
+    }
+    hab_runtime_ai_quota_cooldowns {
+        uuid cooldown_id PK
+        varchar provider_name
+        varchar model_name
+        bigint exhausted_at "epoch milliseconds"
+        bigint cooldown_until "epoch milliseconds"
+        text reason
+        boolean is_active
+        timestamptz created_at
     }

@@ -1,5 +1,8 @@
 # Implementation Plan: EXP Explore prototype
 
+> **Ghi chú 22/12: Runtime = Supabase Postgres + Next.js 14 trên Render.**
+> The JSON runtime, Drizzle, Next.js 15/16 and similar choices described below are the original design (written before the build), not what runs now. The running system is Next.js 14 (App Router) and React 18 on Render, with Supabase PostgreSQL through `src/lib/db/application-store.ts` and private Supabase Storage for files. Ordinary tests use isolated JSON fixtures. The body of this plan is kept unchanged as the historical record; for the current runtime see `AGENTS.md` §2 and `docs/build/build-log.md`.
+
 **Branch**: `001-exp-core` | **Date**: 2026-10-13 | **Spec**: [snapshot](spec.md), from `docs/spec/specs/spec-EXP.md`
 
 ## Summary

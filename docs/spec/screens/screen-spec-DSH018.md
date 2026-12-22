@@ -25,10 +25,10 @@ The controls and decisions below define the current screen specification.
 | # | Element | Type | Content / data source | Required | Validation |
 |---|---|---|---|---|---|
 | 1 | Local Provider Dashboard | Heading | Local Provider Dashboard | No | Static screen title |
-| 2 | Profile completion and review status | Read-only panel | F-PROFILE-03, F-SCHED-01, F-SCHED-10, F-CHAT-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 2 | Notice when UBND asked for changes | Read-only panel | F-PROFILE-03, F-SCHED-01, F-SCHED-10, F-CHAT-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 3 | Own booking action summary | Read-only panel | F-PROFILE-03, F-SCHED-01, F-SCHED-10, F-CHAT-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 4 | Own schedule summary | Read-only panel | F-PROFILE-03, F-SCHED-01, F-SCHED-10, F-CHAT-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 5 | Recent conversations | Read-only panel | F-PROFILE-03, F-SCHED-01, F-SCHED-10, F-CHAT-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 4 | Upcoming groups, totals and the schedule calendar (SCH139) | Read-only panel | F-PROFILE-03, F-SCHED-01, F-SCHED-10, F-CHAT-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 5 | Operating hours | Read-only panel | F-PROFILE-03, F-SCHED-01, F-SCHED-10, F-CHAT-03 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
 | 6 | Complete/edit profile | Button / navigation | Incomplete-profile action | No | Enabled only when the linked permission/validation guard succeeds |
 | 7 | Experiences | Button / navigation | Own | No | Enabled only when the linked permission/validation guard succeeds |
 | 8 | Bookings | Button / navigation | Own | No | Enabled only when the linked permission/validation guard succeeds |
@@ -55,7 +55,7 @@ The controls and decisions below define the current screen specification.
 | 4 | Schedule | Select | Own | SCH139 |
 | 5 | Messages | Select | Provider chat | COM065 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 

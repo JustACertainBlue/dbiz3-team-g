@@ -49,7 +49,8 @@ export async function createMatchingSession(
 }
 
 export async function getMatchingSession(sessionId: string): Promise<MatchingSession | null> {
-  const row = (await demoRepository().find('matching_sessions', item => item.matching_session_id === sessionId))
+  // Egress round 7: one row by key, without conversation_context (loadConversationState reads that column on its own).
+  const row = (await demoRepository().findBy('matching_sessions', { matching_session_id: sessionId }, ['matching_session_id', 'agency_id', 'started_at', 'last_activity_at', 'status']))
   if (!row) return null
   return {
     matching_session_id: row.matching_session_id,
@@ -74,7 +75,7 @@ export async function addMessage(
   }
 
   const repository = demoRepository()
-  const session = (await repository.find('matching_sessions', row => row.matching_session_id === sessionId))
+  const session = (await repository.findBy('matching_sessions', { matching_session_id: sessionId }, ['matching_session_id']))
   if (!session) throw new Error('Matching session not found')
   const now = new Date().toISOString()
   ;(await repository.updateWhere('matching_sessions', { matching_session_id: sessionId }, { last_activity_at: now }))
@@ -118,16 +119,16 @@ export interface MatchingSessionSummary {
   last_activity_at: string
 }
 
-/** Screen 22 history: the company's own sessions with at least one Agency message, newest first (read-only). */
+/**
+ * Screen 22 history: the company's own sessions with at least one Agency message, newest first (read-only).
+ * Egress round 6: light columns of the company's sessions (never conversation_context) and, in SQL, only the first Agency
+ * message of each of them (firstAgencyMessages): no message of another company leaves the database.
+ */
 export async function listMatchingSessions(agencyId: string, limit = 20): Promise<MatchingSessionSummary[]> {
   const repository = demoRepository()
-  const sessions = (await repository.where('matching_sessions', { agency_id: agencyId }))
-  const messages = (await repository.where('matching_messages', { sender: 'Agency' }))
-  const firstText = new Map<string, { sent_at: string; text: string }>()
-  for (const row of messages) {
-    const seen = firstText.get(row.matching_session_id)
-    if (!seen || Date.parse(row.sent_at) < Date.parse(seen.sent_at)) firstText.set(row.matching_session_id, { sent_at: row.sent_at, text: row.text })
-  }
+  const sessions = (await repository.select('matching_sessions', { where: { agency_id: agencyId }, columns: ['matching_session_id', 'started_at', 'last_activity_at'] }))
+  const first = await repository.firstAgencyMessages!(sessions.map(row => row.matching_session_id))
+  const firstText = new Map(first.map(row => [row.matching_session_id, { sent_at: row.sent_at, text: row.text }]))
   return sessions
     .filter(row => firstText.has(row.matching_session_id))
     .sort((a, b) => Date.parse(b.last_activity_at) - Date.parse(a.last_activity_at))

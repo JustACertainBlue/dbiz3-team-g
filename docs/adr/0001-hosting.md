@@ -32,7 +32,8 @@ lives inside the server process: the timer that cancels expired On hold Bookings
    "any non-empty password" login stays off in production.
 5. **Email**: no email service. Registration OTP, password recovery, account creation and admin password
    reset show "Email chưa được cấu hình" and create no OTP, token, account or temporary password (EARS line in
-   spec-AUT).
+   spec-AUT). Amended 2026-12-20: account creation sends real email through the Brevo HTTPS API when `HAB_EMAIL_MODE=brevo`.
+   The same settings also send registration OTP, recovery links, temporary passwords and review results ([email.md](../env/email.md)).
 
 ## Environment variables on the web service (names only)
 
@@ -43,7 +44,9 @@ lives inside the server process: the timer that cancels expired On hold Bookings
 | `SUPABASE_STORAGE_BUCKET` | Optional (default `hab-private`) |
 | `DATABASE_SSL_CA_FILE` | Optional (repo CA file used when empty) |
 | `DATABASE_URL` | **Not** on the web service (owner login, migrations only) |
-| `HAB_EMAIL_MODE` | **Not** set in production |
+| `HAB_EMAIL_MODE` | `brevo` for all account emails (2026-12-20); never `dev-outbox` in production |
+| `BREVO_API_KEY`, `HAB_EMAIL_FROM` | Required with `brevo`; server only. The sender is verified in Brevo |
+| `NEXT_PUBLIC_APP_URL` | Public address of the web, used for the login link in the email |
 
 The test-account passwords are needed only where `db:set-test-passwords` runs (a laptop with the production
 `DATABASE_APP_URL`), not on the web service.
@@ -54,8 +57,8 @@ The test-account passwords are needed only where `db:set-test-passwords` runs (a
   current free-plan behaviour and limits of Render and of Supabase (database size, pausing of inactive
   projects, storage, egress) are **to re-check** before deploying; no numbers are assumed here.
 - **One instance**: no horizontal scaling until the expiry timer moves out of the process.
-- **No email**: outside users cannot self-register or recover a password; they use the "[T-Khach]" test
-  Agency account.
+- **Email** (updated 2026-12-20): registration and password recovery send real emails through Brevo. Until then outside
+  users could only use the "[T-Khach]" test Agency account.
 - **Shared test data**: data created by testers persists; testers prefix it with `[T-<name>]`.
 
 ## Flow for outside testers (Session 11 public link)
@@ -69,8 +72,8 @@ Use a Must flow from `docs/prd.md`, not Request Quote (Could):
 ## Notice for testers (copy into the message that shares the link)
 
 > This is a test version. Use only the test account you were given and do not enter real personal data.
-> Start anything you create with [T-<your name>]. Registration and "forgot password" need email, which is not
-> set up: you will see "Email chưa được cấu hình". The first page may take a while if the server was asleep.
+> Start anything you create with [T-<your name>]. Registration and "forgot password" send a real
+> email: use a mailbox you can open and check the Spam folder. The first page may take a while if the server was asleep.
 
 ## Alternatives not chosen
 

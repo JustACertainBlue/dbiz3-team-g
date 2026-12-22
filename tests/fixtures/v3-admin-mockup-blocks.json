@@ -2,17 +2,19 @@
  "38": {
   "file": "QuanTriTongQuan.dc.html",
   "phrases": [
-   "Tổng quan",
-   "Hợp tác Xưởng nghề & Công ty lữ hành",
-   "Từ ngày",
-   "Đến ngày",
-   "Đặt chỗ theo tháng",
-   "Từ trò chuyện đến hoàn thành tour",
-   "5 Xưởng nghề nhận nhiều đặt chỗ nhất",
-   "5 Công ty lữ hành đặt nhiều nhất",
-   "Hồ sơ cần bạn xem",
-   "Giao dịch T{"
-  ]
+      "Tổng quan",
+      "Từ ngày",
+      "Đến ngày",
+      "Hồ sơ cần bạn xem",
+      "Giao dịch T{",
+      "Hợp tác Xưởng nghề & Công ty lữ hành",
+      "Đặt chỗ mới theo ngày",
+      "Trạng thái đặt chỗ",
+      "Từ trò chuyện đến hoàn thành tour"
+    ], "notInMockup": [
+      "Đặt chỗ mới theo ngày",
+      "Trạng thái đặt chỗ"
+    ]
  },
  "39": {
   "file": "QuanLyNguoiDung.dc.html",

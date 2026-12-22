@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { chatOpenOutcome } from './chat-open'
+import { chatLoginHref, chatOpenOutcome, currentPath } from './chat-open'
 
 // BKG135 / BKG138 "Chat": open (or reuse) the pair's Active Chat with source Booking (spec-IAC #19, #24).
 export default function ChatOpenButton({ bookingId, label = 'Chat', className = 'bkg-chat-button', children }: { bookingId: string; label?: string; className?: string; children?: ReactNode }) {
@@ -22,6 +22,7 @@ export default function ChatOpenButton({ bookingId, label = 'Chat', className = 
       .catch(() => ({ networkError: true as const }))
     const outcome = chatOpenOutcome(result)
     if (outcome.kind === 'success') return router.push(outcome.navigateTo)
+    if (outcome.kind === 'login') return router.push(chatLoginHref(currentPath()))
     setError(outcome.message)
     opening.current = false
     setBusy(false)

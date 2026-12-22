@@ -19,7 +19,8 @@ describe('ROB-06 | numbers are not cut at "." or ","', () => {
     expect(splitClauses('khoảng 1,5 triệu')).toEqual(['khoảng 1,5 triệu'])
   })
   it('the tour-matching intro keeps the whole amount', () => {
-    const state = { ...emptyConversationState() }
+    // The amount is the customer's own budget; an amount nobody gave is dropped (test session 15/12).
+    const state = { ...emptyConversationState(), budget_per_person: 1_500_000 }
     expect(sanitizeTourMatchingIntro('Mình ghi nhận ngân sách 1.500.000 đồng mỗi khách.', state, true))
       .toBe('Mình ghi nhận ngân sách 1.500.000 đồng mỗi khách.')
   })
@@ -45,7 +46,8 @@ describe('INP-07 | system-written texts follow the Agency language', () => {
   })
   it('the relaxation prompt', async () => {
     const en = await buildRelaxationSuggestions([], {}, { language: 'English' })
-    expect(en.conversation_prompt).toMatch(/^No experience reaches/)
+    expect(en.conversation_prompt).toMatch(/^No verified workshop fits/)
+    expect(en.conversation_prompt).not.toMatch(/\d+\/100|score/i)
     const cap = await buildRelaxationSuggestions([], { group_size: 200 }, { largest_group_size: 16, language: 'English' })
     expect(cap.conversation_prompt).toContain('largest group')
   })

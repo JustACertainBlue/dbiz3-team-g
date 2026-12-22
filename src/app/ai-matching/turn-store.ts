@@ -1,11 +1,13 @@
 /**
  * Screen 22 memory of answered turns, kept in the browser only (localStorage), per agency id + session id.
- * The server stores only the Agency's messages; the answers, chips and cards of each turn live here so an
+ * The server stores only the Agency's messages; the answers and cards of each turn live here so an
  * earlier conversation reopens exactly as it was, on the same browser. Every call is wrapped: a blocked, full or
  * missing storage never breaks the screen.
  */
 export const MAX_STORED_SESSIONS = 20
-const PREFIX = 'hab.ai-matching.v1'
+// v1 cards had no booking date/guest context. Rebuild them from server messages on first reopen;
+// never infer a missing date from display chips or attach a later turn's criteria to an earlier card.
+const PREFIX = 'hab.ai-matching.v2'
 
 export interface StorageLike {
   readonly length: number
@@ -17,7 +19,6 @@ export interface StorageLike {
 
 export interface StoredTurns<M = { id: string; sender: 'Agency' | 'Assistant'; text: string; sent_at: string; [more: string]: unknown }> {
   messages: M[]
-  chips: string[]
 }
 
 export const turnKey = (agencyId: string, sessionId: string) => `${PREFIX}:${agencyId}:${sessionId}`
@@ -26,9 +27,9 @@ export function loadTurns(storage: StorageLike | null, agencyId: string, session
   try {
     const raw = storage?.getItem(turnKey(agencyId, sessionId))
     if (!raw) return null
-    const data = JSON.parse(raw) as { messages?: unknown; chips?: unknown }
+    const data = JSON.parse(raw) as { messages?: unknown }
     if (!Array.isArray(data.messages) || data.messages.length === 0) return null
-    return { messages: data.messages as StoredTurns['messages'], chips: Array.isArray(data.chips) ? data.chips as string[] : [] }
+    return { messages: data.messages as StoredTurns['messages'] }
   } catch {
     return null
   }
@@ -37,7 +38,7 @@ export function loadTurns(storage: StorageLike | null, agencyId: string, session
 export function saveTurns(storage: StorageLike | null, agencyId: string, sessionId: string, turns: StoredTurns, now: Date = new Date()): void {
   if (!storage) return
   try {
-    storage.setItem(turnKey(agencyId, sessionId), JSON.stringify({ savedAt: now.toISOString(), ...turns }))
+    storage.setItem(turnKey(agencyId, sessionId), JSON.stringify({ savedAt: now.toISOString(), messages: turns.messages }))
   } catch {
     return
   }

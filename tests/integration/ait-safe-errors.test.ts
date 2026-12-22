@@ -4,6 +4,9 @@ import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as chatRoute from '@/app/api/ait/sessions/[id]/chat/route'
 import * as quoteRoute from '@/app/api/ait/sessions/[id]/quote/route'
 import * as messagesRoute from '@/app/api/ait/sessions/[id]/messages/route'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 const failure = vi.hoisted(() => ({ error: null as unknown }))
 vi.mock('@/lib/demo/commercial-handoff-service', async importOriginal => {

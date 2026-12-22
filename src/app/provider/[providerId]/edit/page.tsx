@@ -40,6 +40,8 @@ import {
 import { craftLabel } from '@/lib/explore/vocabulary'
 import { PROVIDER_EXTRA_SUGGESTIONS, extraInfoError } from '@/lib/prf/extra-info'
 import { PROVIDER_FAQ_SUGGESTIONS, faqError } from '@/lib/prf/faq'
+import { variantSrc, variantSrcSet } from '@/lib/prf/media-urls'
+import { FORM_PHOTO_SIZES } from '@/app/explore/v3/image-sizes'
 import { CRAFT_NAME_MAX, CRAFT_NAME_TEXT } from '@/lib/prf/craft-name'
 import StatusBadge from '@/app/components/StatusBadge'
 import './edit-profile.css'
@@ -73,6 +75,8 @@ export default function EditProviderProfilePage({
   const [formData, setFormData] = useState<ProviderEditForm>(EMPTY_FORM)
   const [authorized, setAuthorized] = useState<boolean | null>(null)
   const [status, setStatus] = useState<string>('')
+  // PQ-08 (test chéo 20/12): the UBND comment of the revision that needs changes, shown where the workshop makes them.
+  const [revisionComment, setRevisionComment] = useState('')
   const [loading, setLoading] = useState(true)
   const hydrated = useHydrated()
   const [saving, setSaving] = useState(false)
@@ -129,6 +133,7 @@ export default function EditProviderProfilePage({
         setInitial(form)
         setFormData(form)
         setStatus(profile.verification_status || '')
+        setRevisionComment(typeof profile.revision_comments === 'string' ? profile.revision_comments : '')
       } catch {
         toast.error('Chưa tải được hồ sơ', { detail: 'Lỗi kết nối khi tải hồ sơ.' })
       } finally {
@@ -206,6 +211,7 @@ export default function EditProviderProfilePage({
       if (res.ok) {
         setInitial({ ...formData, founded_year: formData.founded_year.trim() }); setInitialCertificate(certificate?.file_id || ''); setInitialMedia(JSON.stringify(media)); setInitialVisibility(visibility)
         if (data.new_version_pending) {
+          setRevisionComment('') // the save sends the revision back to UBND
           toast.success('Đã lưu thay đổi', 'Thay đổi nằm trong bản chờ UBND duyệt; trang công khai vẫn hiện bản cũ.')
         } else {
           setStatus(data.verification_status)
@@ -260,6 +266,7 @@ export default function EditProviderProfilePage({
               {status ? <StatusBadge family="provider" status={status} /> : <span>Chưa có hồ sơ</span>}
             </div>
             <p className="xe-note">Đổi tên xưởng, nhóm nghề, tên nghề hoặc số đăng ký kinh doanh thì bản sửa chờ UBND duyệt.</p>
+            {revisionComment && <p className="xe-revision"><strong>UBND yêu cầu bổ sung:</strong> {revisionComment}</p>}
           </div>
 
           <section className="xe-card">
@@ -304,7 +311,7 @@ export default function EditProviderProfilePage({
                   onDragEnd={() => { dragFrom.current = null }}
                   onDragOver={event => { if (dragFrom.current !== null) event.preventDefault() }}
                   onDrop={event => { if (dragFrom.current === null) return; event.preventDefault(); event.stopPropagation(); movePhoto(dragFrom.current, index); dragFrom.current = null }}>
-                  {image.url && <img src={image.url} alt={`Ảnh xưởng ${index + 1}`} draggable={false} onError={event => { event.currentTarget.style.display = 'none' }} />}
+                  {image.url && <img src={image.url} srcSet={variantSrcSet(image.url) ?? undefined} sizes={FORM_PHOTO_SIZES} decoding="async" alt={`Ảnh xưởng ${index + 1}`} draggable={false} onError={event => { event.currentTarget.style.display = 'none' }} />}
                   {index === 0 && <span className="xe-photo__cover">Ảnh bìa</span>}
                   <RemoveButton variant="onImage" label="Xoá ảnh" onClick={() => setMedia(current => current.filter((_, i) => i !== index))} />
                   <span className="xe-photo__group">
@@ -343,7 +350,7 @@ export default function EditProviderProfilePage({
             <SectionHeading action={addExperience}>Trải nghiệm trên trang xưởng</SectionHeading>
             {experiences.map(item => (
               <div key={item.experience_id} className="xe-exp">
-                <span className="xe-exp__thumb">{item.image_url && <img src={item.image_url} alt="" onError={event => { event.currentTarget.style.display = 'none' }} />}</span>
+                <span className="xe-exp__thumb">{item.image_url && <img src={variantSrc(item.image_url, 400)} loading="lazy" decoding="async" alt="" onError={event => { event.currentTarget.style.display = 'none' }} />}</span>
                 <div className="xe-exp__txt">
                   <strong>{item.name}</strong>
                   {item.duration_minutes ? <span>{item.duration_minutes} phút · tối đa {item.max_participants} khách/ca</span> : null}
@@ -370,7 +377,7 @@ export default function EditProviderProfilePage({
                 return (
                   <div key={day} className="xe-day">
                     <span className="xe-day__name">{name}</span>
-                    <Switch checked={Boolean(row)} label={`Mở cửa ${name}`} onChange={open => setFormData(prev => ({ ...prev, operating_hours: setDayOpen(prev.operating_hours, day, open) }))} />
+                    <Switch checked={Boolean(row)} label={`Mở cửa ${name}`} onChange={open => setFormData(prev => ({ ...prev, operating_hours: setDayOpen(prev.operating_hours, day, open, initial.operating_hours) }))} />
                     {row
                       ? <span className="xe-range">
                         <input type="time" className="xe-in xe-time" aria-label="Từ giờ" value={row.local_start} onChange={e => setFormData(prev => ({ ...prev, operating_hours: setDayTime(prev.operating_hours, day, 'local_start', e.target.value) }))} />

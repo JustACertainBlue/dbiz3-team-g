@@ -1,6 +1,6 @@
 {
-  "queries": 16,
-  "rows": 199,
+  "queries": 17,
+  "rows": 200,
   "scans": {
     "experiences": 1,
     "provider_profiles": 1,
@@ -13,7 +13,6 @@
     "provider_version_media": 1,
     "ranking_parameter_versions": 1,
     "agency_profiles": 1,
-    "agency_preference_profiles": 1,
-    "bookings": 1
+    "agency_preference_profiles": 1
   }
 }

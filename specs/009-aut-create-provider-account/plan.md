@@ -2,6 +2,9 @@
 
 # Implementation Plan: US-8 Create Local Provider Account
 
+> **Ghi chú 22/12: Runtime = Supabase Postgres + Next.js 14 trên Render.**
+> The JSON runtime, Drizzle, Next.js 15/16 and similar choices described below are the original design (written before the build), not what runs now. The running system is Next.js 14 (App Router) and React 18 on Render, with Supabase PostgreSQL through `src/lib/db/application-store.ts` and private Supabase Storage for files. Ordinary tests use isolated JSON fixtures. The body of this plan is kept unchanged as the historical record; for the current runtime see `AGENTS.md` §2 and `docs/build/build-log.md`.
+
 Feature folder: `specs/009-aut-create-provider-account`
 Branch: `001-aut-registration`
 Stack: TypeScript 5.x, Node.js ≥ 22.0.0, Next.js App Router (`src/` layout), PostgreSQL, Vitest

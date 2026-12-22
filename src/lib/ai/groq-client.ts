@@ -3,7 +3,9 @@
  * Second provider in the chain Cloudflare Workers AI -> Groq -> OpenRouter. Used when Cloudflare is out of quota,
  * unavailable or returns unusable output. Without GROQ_API_KEY the client is simply not configured and is skipped.
  */
+import { attemptTimeoutMs, budgetExhausted, type CallBudget } from './call-budget'
 import type { OpenRouterChatMessage, OpenRouterResponse } from './openrouter-client'
+import { logger } from '../log'
 
 export type GroqChatMessage = OpenRouterChatMessage
 export type GroqResponse = OpenRouterResponse
@@ -17,7 +19,8 @@ export interface GroqClientOptions {
 }
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
-const DEFAULT_MODEL = 'llama-3.3-70b-versatile'
+// llama-3.3-70b-versatile is gone from Groq (404 in jade's real run 17/12); gpt-oss-20b is fast and supports strict JSON.
+const DEFAULT_MODEL = 'openai/gpt-oss-20b'
 
 /** gpt-oss models support strict json_schema and spend tokens on reasoning first. */
 const isGptOss = (model: string) => model.startsWith('openai/gpt-oss')
@@ -45,7 +48,8 @@ export class GroqClient {
   }
 
   get timeoutMs(): number {
-    return this.options?.timeoutMs || 25000
+    const configured = Number(process.env.AIT_BACKEND_TIMEOUT_MS)
+    return this.options?.timeoutMs || (Number.isFinite(configured) && configured > 0 ? configured : 25000)
   }
 
   isConfigured(): boolean {
@@ -59,9 +63,9 @@ export class GroqClient {
     return lower.includes('rate limit') || lower.includes('quota') || lower.includes('tokens per day')
   }
 
-  private async request(model: string, messages: GroqChatMessage[], options: { temperature?: number; max_tokens?: number; response_format?: ResponseFormat } | undefined, format: ResponseFormat | undefined) {
+  private async request(model: string, messages: GroqChatMessage[], options: ({ temperature?: number; max_tokens?: number; response_format?: ResponseFormat } & CallBudget) | undefined, format: ResponseFormat | undefined) {
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs)
+    const timeoutId = setTimeout(() => controller.abort(), attemptTimeoutMs(this.timeoutMs, options))
     try {
       const response = await fetch(GROQ_URL, {
         method: 'POST',
@@ -86,10 +90,13 @@ export class GroqClient {
 
   async runChat(
     messages: GroqChatMessage[],
-    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: ResponseFormat },
+    options?: { model?: string; temperature?: number; max_tokens?: number; response_format?: ResponseFormat } & CallBudget,
   ): Promise<GroqResponse> {
     if (!this.isConfigured()) {
       return { success: false, isQuotaExhausted: false, isNetworkError: false, error: 'Groq API key not configured (GROQ_API_KEY missing)' }
+    }
+    if (budgetExhausted(this.timeoutMs, options)) {
+      return { success: false, isQuotaExhausted: false, isNetworkError: true, error: 'AIT call budget used up' }
     }
     const model = options?.model || this.primaryModel
     // Only gpt-oss accepts json_schema; other models get plain JSON mode (the prompt already demands JSON).
@@ -100,7 +107,12 @@ export class GroqClient {
       let result = await this.request(model, messages, options, format)
       // The model refused the response format: retry once in plain JSON mode before giving up on Groq.
       if (!result.ok && result.status === 400 && format?.type === 'json_schema') {
+        logger.warn('[AIT] Groq rejected JSON schema; retrying in JSON mode', { provider: 'groq', model })
         result = await this.request(model, messages, options, { type: 'json_object' })
+      } else if (!result.ok && result.status === 400 && format?.type === 'json_object') {
+        // JSON mode refused or its check failed (real run 17/12: 6 of 16 writing calls): once more without it;
+        // the prompt already asks for JSON and the caller checks the answer.
+        result = await this.request(model, messages, options, undefined)
       }
       if (!result.ok) {
         return {

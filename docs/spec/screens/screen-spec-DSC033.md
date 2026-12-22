@@ -32,7 +32,8 @@ The controls and decisions below define the current screen specification.
 | 6 | Request Quote | Button / navigation | Once per Agency–Experience; opens chat and sends initial message; optional dates/group | No | Enabled only when the linked permission/validation guard succeeds |
 | 7 | Chat | Button / navigation | Direct chat allowed | No | Enabled only when the linked permission/validation guard succeeds |
 | 8 | Provider | Button / navigation | View profile | No | Enabled only when the linked permission/validation guard succeeds |
-| 9 | Provider schedule | Button / navigation | Authenticated masked calendar | No | Enabled only when the linked permission/validation guard succeeds |
+| 9 | Send booking request | Form | Date, free slot, group size, optional note (max 500) — F-EXPLORE-11; opens COM048 with a request card | No | Slot must be free and start more than 24 hours from now (a nearer slot is shown locked with a "Nhắn xưởng" button); group size at most max_participants |
+| 10 | Provider schedule | Button / navigation | Authenticated masked calendar | No | Enabled only when the linked permission/validation guard succeeds |
 
 ## 4. States
 
@@ -53,7 +54,7 @@ The controls and decisions below define the current screen specification.
 | 3 | Provider | Select | View profile | DSC122 |
 | 4 | Provider schedule | Select | Authenticated masked calendar | SCH140 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 

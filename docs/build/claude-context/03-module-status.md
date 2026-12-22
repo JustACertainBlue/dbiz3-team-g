@@ -1,5 +1,8 @@
 # 03 — Module status board
 
+> **History.** This board stops at November 2026. For the current state read the [traceability matrix](../../spec/docs/traceability-matrix.md),
+> the [test report](../../test/test-report.md) and the [team allocation](../../team-allocation.md).
+
 Keep this file current. Each row: what is verified, by whom, at which commit. Anything older than
 the latest commit on that branch must be re-checked (`/team-status`).
 

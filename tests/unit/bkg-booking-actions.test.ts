@@ -28,9 +28,9 @@ describe('T028 | bookingActions (FR-007 matrix)', () => {
     expect(bookingActions('Cancelled', before, START, 'provider')).toEqual(none)
   })
 
-  it('Agency → only Cancel, and only while On hold (UI v3 decision #5)', () => {
+  it('Agency → Cancel enabled while On hold or Booked; disabled on Completed/Cancelled', () => {
     for (const status of ['On hold', 'Booked', 'Completed', 'Cancelled']) {
-      const expected = status === 'On hold' ? { ...none, cancel: true } : none
+      const expected = status === 'On hold' || status === 'Booked' ? { ...none, cancel: true } : none
       expect(bookingActions(status, before, START, 'agency')).toEqual(expected)
       expect(bookingActions(status, after, START, 'agency')).toEqual(expected)
     }

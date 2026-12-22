@@ -51,7 +51,7 @@ The controls and decisions below define the current screen specification.
 | 3 | Edit | Select | Own record | EXP070 |
 | 4 | Delete/archive | Select | Apply active/history reference guard | EXP132 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 
@@ -59,7 +59,7 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | Only Create/Update/Delete/archive as F-PROFILE-06; no persisted Draft/Published/Listed state or toggle. | Function List and shared consistency contract |
+| SR-003 | Only Create/Update/Delete/archive as F-PROFILE-06; no persisted Draft/Published/Listed state. The switch on PRF128 only hides an Experience on the workshop page. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 

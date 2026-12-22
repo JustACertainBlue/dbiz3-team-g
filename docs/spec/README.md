@@ -1,6 +1,6 @@
 # Hanoi Artisan Bridge Specification Package
 
-Group G, DBIZ3 Session4. Current revision:28 September2026; pending human approval.
+Group G, DBIZ3 Session4. Current revision: 20 December 2026, aligned with `main`. The differences between the approved screens and the mockups are listed in [ui-v3-spec-deviations.md](../build/ui-v3-spec-deviations.md); the removed functions in [ADR 0004](../adr/0004-removed-functions.md).
 
 - [Shared actor, state and field contract](docs/consistency-contract.md)
 - [Use Case table required by the lecturer](docs/architecture/use-case-diagram.md)
@@ -11,7 +11,6 @@ Group G, DBIZ3 Session4. Current revision:28 September2026; pending human approv
 - [Usage Flow](docs/architecture/usage%20flow.md)
 - [Sequence Diagrams](docs/architecture/sequence-diagram.md)
 - [Traceability matrix](docs/traceability-matrix.md)
-- [Revision review and changed-file list](docs/revision-summary.md)
 - Module Specs: `specs/spec-AUT.md`, `spec-PRF.md`, `spec-AIT.md`, `spec-EXP.md`, `spec-BKG.md`, `spec-ADM.md`, `spec-IAC.md`.
 - Screen Specs: `screens/screen-spec-<ID>.md`; each spec references its existing PNG mockup in `screens/img/`.
 

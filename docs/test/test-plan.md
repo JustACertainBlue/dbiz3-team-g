@@ -34,7 +34,7 @@ Thresholds already used by the automated suite (examples, check the spec before 
 | Module | Threshold examples |
 |---|---|
 | AUT | OTP valid 10 min, 5 attempts, 3 resends in 15 min; reset link 15 min, single use (BR-005, BR-006); edit link 24 h, single use (BR-016); password 8–64 chars with upper/lower/digit/special, no space |
-| BKG | On hold expires after 72 h; arrival not before the start time; Cancel needs a reason; Booking inside Provider operating hours; list `page_size` 1–100 |
+| BKG | On hold expires after 72 h, never later than 24 h before the start; no hold within 24 h of the start; arrival not before the start time; Cancel needs a reason; Booking inside Provider operating hours; list `page_size` 1–100 |
 | IAC | Message 1–4000 characters; at most 5 files, 10 MB each, PDF/DOC/DOCX/XLS/XLSX/JPG/JPEG/PNG; close reason ≤ 500 characters |
 | AIT / EXP | Group size vs Experience capacity (e.g. 12 vs 13 for Bát Tràng); budget per person vs price; only Verified Providers are listed |
 
@@ -46,14 +46,15 @@ Wi-Fi), as Session 11 requires for the public link. Record the phone model and b
 1. Guest/Agency: Explore → Experience detail → Provider detail (EXP F-EXPLORE-01 to 03).
 2. Agency: log in → AI Tour Matching → results (AIT).
 3. Agency + Provider: open a Chat and exchange messages; each sees only its own history (IAC F-CHAT-01 to 03).
-4. Provider: create a Booking → confirm (Booked) → mark arrival (Completed) or cancel; Agency sees the
+4. Provider: create a Booking → confirm (Booked) → mark arrival (Completed) or cancel; Agency can also cancel, with the refund from the policy. Agency sees the
    Booking and the private schedule (BKG F-SCHED-01 to 10).
 5. Provider: edit the profile and an Experience; UBND of the same village verifies the profile (PRF).
-6. HDT: create an UBND account, manage accounts; UBND: create a Provider account (AUT US-7 to US-9).
-7. HDT/UBND: dashboard with scoped metrics and village filter (ADM).
-8. Agency registration with OTP and HDT approval, password recovery (AUT US-1, US-4, US-6). **On the
-   hosted version without email these flows show "Email chưa được cấu hình"** (ADR 0001 decision 2b, PR #76):
-   test that message there, and the full flow on a laptop with `HAB_EMAIL_MODE=dev-outbox`.
+6. HDT: create an UBND account, manage accounts; UBND: create a Provider account (AUT US-7 to US-9),
+   with the "Tạo tài khoản" popup. It sends a real email only when the Brevo variables are set.
+7. HDT/UBND: dashboard with scoped metrics and the time filter, at most 31 days (ADM).
+8. Agency registration with OTP and HDT approval, password recovery (AUT US-1, US-4, US-6). The live site
+   sends real emails through Brevo since 20 December 2026 (PR #412): use a mailbox you can open and check Spam. On a laptop without
+   the Brevo variables use `HAB_EMAIL_MODE=dev-outbox`; with neither, the pages show "Email chưa được cấu hình".
 
 ## 3. Test data rules
 
@@ -90,9 +91,11 @@ Severity guide: **High** = a Must flow is blocked, data is wrong or leaked, or a
 - No **High** defect is open. Medium and Low defects are either fixed or listed in
   `docs/build/mvp-alpha-checklist.md` §3 with a reason.
 - CI is green on `main` and the full suite passes.
-- Session 10: each interface in `docs/test/integration-contract.md` (to be written) has its contract tests.
+- Session 10: each interface in `docs/test/integration-contract.md` has its contract tests.
 
 ## 6. Open points before testing starts
+
+Written for Session 10 in November 2026 and kept as a record. Results and what is still open are in the [test report](test-report.md).
 
 - **Per-person test accounts**: the hosted login needs a way to give each tester a synthetic account with a
   password from environment variables (PR #75 is being reworked for Supabase). The data model limits some

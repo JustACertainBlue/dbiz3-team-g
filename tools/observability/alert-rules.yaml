@@ -59,3 +59,13 @@ groups:
         annotations:
           summary: "No hold-expiry success timestamp at all for 10 minutes (scanner never ran, or the app is not scraped)"
           runbook_url: "docs/build/van-hanh-giam-sat.md#holdexpirystalledabsent"
+      - alert: DbReadsHigh
+        # Egress round 4. Supabase Free = 5 GB egress per month, about 1,930 bytes/s on average. 1,500 bytes/s for an hour
+        # is on course for about 3.9 GB in 30 days (78% of the quota): time to find the table before the quota runs out.
+        # db_read_bytes_estimate_total is the app's own estimate (values + 4 bytes per cell), not Supabase's meter.
+        expr: sum(rate(db_read_bytes_estimate_total[1h])) > 1500
+        for: 30m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Database reads on course for more than ~3.9 GB in 30 days (Supabase Free egress is 5 GB)"
+          runbook_url: "docs/build/van-hanh-giam-sat.md#dbreadshigh"

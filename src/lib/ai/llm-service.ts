@@ -1,6 +1,8 @@
 import { CloudflareAiClient, type CloudflareChatMessage } from './cloudflare-client'
 import { OpenRouterClient } from './openrouter-client'
 import { GroqClient } from './groq-client'
+import { priorityChain, type ModelRole } from './openai-compat-client'
+import { brainV2Enabled } from '@/lib/ait/brain-flag'
 import { QuotaManager, type QuotaStatus } from './quota-manager'
 import {
   buildSystemPrompt,
@@ -10,6 +12,7 @@ import {
 import { queryKnowledgeBase, type KnowledgeItem } from './knowledge-base'
 import type { TourContext } from '@/lib/matching/types'
 import { loadExperiences } from '@/lib/db/seed-loader'
+import { parseBudget, reasonsBudget, type CallBudget } from './call-budget'
 import {
   ALL_CATALOG_CRAFT_ENUMS,
   CATALOG_CRAFTS,
@@ -74,6 +77,10 @@ export interface ConversationalAiResult {
   unknown_place?: string
   requirement_conflict?: string[]
   place_detail_topic?: string
+  /** The shown card the customer pointed at ("cái thứ hai"), resolved from referenced_card. */
+  referenced_experience_id?: string
+  /** The customer started a new, different request ("đoàn khác", "làm lại"): earlier criteria do not carry over. */
+  new_request?: boolean
 }
 
 export function sanitizeConversationalReply(text: string): string {
@@ -94,6 +101,15 @@ const VIETNAMESE_WORDS = /(?:^|\s)(?:khach|nguoi|ngay|khong|muon|doan|lang|trai|
 export function isVietnameseText(text: string): boolean {
   if (!text) return false
   return VIETNAMESE_CHARACTERS.test(text) || VIETNAMESE_WORDS.test(text)
+}
+
+export function languageForConversation(messages: Array<{ sender?: string; text: string }>): 'English' | 'Vietnamese' {
+  const userMessages = messages.filter(message => message.sender?.toLowerCase() !== 'assistant')
+  const latest = userMessages.at(-1)?.text ?? ''
+  if (/\p{L}/u.test(latest)) return isVietnameseText(latest) ? 'Vietnamese' : 'English'
+
+  const previousLanguageBearing = [...userMessages].reverse().find(message => /\p{L}/u.test(message.text))
+  return previousLanguageBearing && !isVietnameseText(previousLanguageBearing.text) ? 'English' : 'Vietnamese'
 }
 
 export interface WaiverFlags {
@@ -117,6 +133,10 @@ export function detectWaivers(text: string): WaiverFlags {
   return result
 }
 
+const RETRY_IF_FAILED_WITHIN_MS = 1500
+const RETRY_PAUSE_MS = 600
+const RETRY_MIN_LEFT_MS = 1200
+
 export class AiServiceUnavailableError extends Error {
   constructor(message = 'All AI providers are unavailable or exhausted.') {
     super(message)
@@ -124,18 +144,48 @@ export class AiServiceUnavailableError extends Error {
   }
 }
 
+/** "1. <experience> (<village>)" for the cards shown last, so the model can resolve "cái thứ hai". Names only, no prices. */
+function shownCardsSummary(ids: readonly string[] | undefined, experiences: ReadonlyArray<{ experience_id: string; name?: string; experience_name?: string; village_name?: string; provider_name?: string; price_per_person?: number; duration_minutes?: number; max_participants?: number; category?: string }>): string[] {
+  if (!ids?.length) return []
+  const byId = new Map(experiences.map(item => [item.experience_id, item]))
+  return ids.slice(0, 8).map((id, index) => {
+    const item = byId.get(id)
+    const name = (item?.experience_name || item?.name || id).replace(/\s+/g, ' ').slice(0, 80)
+    const facts = [
+      item?.village_name ? item.village_name.slice(0, 40) : '',
+      item?.provider_name ? item.provider_name.slice(0, 40) : '',
+      item?.category ? item.category : '',
+      Number(item?.price_per_person) > 0 ? `${Number(item!.price_per_person).toLocaleString('vi-VN')} ₫/người` : '',
+      Number(item?.duration_minutes) > 0 ? `${item!.duration_minutes} phút` : '',
+      Number(item?.max_participants) > 0 ? `tối đa ${item!.max_participants} khách` : '',
+    ].filter(Boolean)
+    return `${index + 1}. ${name}${facts.length ? ` (${facts.join('; ')})` : ''}`
+  })
+}
+
+function referencedCard(value: unknown, ids: readonly string[] | undefined): { referenced_experience_id?: string } {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || !ids?.length) return {}
+  const id = ids[value - 1]
+  return id ? { referenced_experience_id: id } : {}
+}
+
+/** OpenRouter was dropped from the chain (jade 16/12); AIT_OPENROUTER=1 brings it back as the last fallback. */
+const openRouterEnabled = () => process.env.AIT_OPENROUTER === '1'
+
 export class ConversationalAiService {
-  private static client: CloudflareAiClient = new CloudflareAiClient()
+  // Gemini, then Cloudflare (jade 16/12); Groq is the last fallback. OpenRouter is no longer called.
+  private static client: CloudflareAiClient = priorityChain(new CloudflareAiClient())
   private static openRouterClient: OpenRouterClient = new OpenRouterClient()
   private static groqClient: GroqClient = new GroqClient()
 
   static isConfigured(): boolean {
-    return this.client.isConfigured() || this.groqClient.isConfigured() || this.openRouterClient.isConfigured()
+    return this.client.isConfigured() || this.groqClient.isConfigured() || (openRouterEnabled() && this.openRouterClient.isConfigured())
   }
 
   /** Tests pass fakes. Unless a Groq client is passed too, Groq is switched off so a real key in the environment is never used. */
   static setClients(cloudflare?: CloudflareAiClient, openRouter?: OpenRouterClient, groq?: GroqClient) {
-    if (cloudflare) this.client = cloudflare
+    // A real Cloudflare client gets the free providers in front of it; a test fake is used as it is.
+    if (cloudflare) this.client = cloudflare instanceof CloudflareAiClient ? priorityChain(cloudflare) : cloudflare
     if (openRouter) this.openRouterClient = openRouter
     if (groq) this.groqClient = groq
     else if (cloudflare || openRouter) this.groqClient = { isConfigured: () => false } as unknown as GroqClient
@@ -148,31 +198,130 @@ export class ConversationalAiService {
   private static fallbackProviders(): Array<{ name: 'groq' | 'openrouter'; client: GroqClient | OpenRouterClient }> {
     return [
       { name: 'groq' as const, client: this.groqClient as GroqClient | OpenRouterClient },
-      { name: 'openrouter' as const, client: this.openRouterClient as GroqClient | OpenRouterClient },
+      ...(openRouterEnabled() ? [{ name: 'openrouter' as const, client: this.openRouterClient as GroqClient | OpenRouterClient }] : []),
     ].filter(provider => provider.client.isConfigured())
   }
 
   private static async runFallbackChain(
     messages: CloudflareChatMessage[],
-    options: { response_format: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } },
+    options: { response_format: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } } & CallBudget & { max_tokens?: number },
     skip: ReadonlyArray<string> = [],
     validate?: (text: string) => boolean,
-  ): Promise<{ success: boolean; text?: string; modelUsed?: string }> {
+  ): Promise<{ success: boolean; text?: string; modelUsed?: string; status?: number }> {
+    let status: number | undefined
     for (const provider of this.fallbackProviders()) {
       if (skip.includes(provider.name)) continue
+      const startedAt = performance.now()
       let response: Awaited<ReturnType<GroqClient['runChat']>>
       try {
         response = await provider.client.runChat(messages, options)
       } catch {
-        logger.warn('AIT fallback provider failed', { provider: provider.name })
+        logger.warn('AIT fallback provider failed', {
+          provider: provider.name,
+          duration_ms: Math.round(performance.now() - startedAt),
+        })
         continue
       }
+      status = response.status
+      logger.info('[AIT] fallback provider attempt completed', {
+        provider: provider.name,
+        model: response.modelUsed,
+        status: response.status,
+        duration_ms: Math.round(performance.now() - startedAt),
+        outcome: response.success && response.text ? 'response' : 'unusable',
+      })
       if (response.success && response.text && (!validate || validate(response.text))) {
         return { success: true, text: response.text, modelUsed: `${provider.name}:${response.modelUsed || 'default'}` }
       }
       logger.warn('AIT fallback provider returned unusable output', { provider: provider.name })
     }
-    return { success: false }
+    return { success: false, status }
+  }
+
+  /**
+   * AI matching v2: asks Gemini (the role's model) and Groq at the same time and returns the first usable answer.
+   * Cloudflare is skipped: in jade's real runs (17/12) its chain took 5-9 s, its small model invented quotes, and
+   * its larger models answered 400 or nothing.
+   */
+  // An answer counts only when it holds a JSON object: a broken one must not win the race.
+  private static raceRole(
+    messages: CloudflareChatMessage[],
+    options: { response_format: { type: 'json_object' } } & CallBudget & { max_tokens?: number },
+    role: ModelRole,
+  ): Promise<{ text: string; modelUsed: string } | null> {
+    type Answer = { text: string; modelUsed: string } | null
+    // busy: refused at once with 503 (overloaded) or 429 (per-minute limit), worth one more try.
+    const gemini = async (): Promise<{ answer: Answer; busy: boolean }> => {
+      if (!this.client.isConfigured()) return { answer: null, busy: false }
+      const response = await this.client.runChat(messages, { ...options, role, skipCloudflare: true } as typeof options)
+      const answer = response.success && response.text && isJsonObject(response.text) ? { text: response.text, modelUsed: response.modelUsed || 'default' } : null
+      return { answer, busy: isBusy(response.status) }
+    }
+    const groq = async (): Promise<{ answer: Answer; busy: boolean }> => {
+      const response = await this.runFallbackChain(messages, options, [], isJsonObject)
+      const answer = response.success && response.text ? { text: response.text, modelUsed: response.modelUsed ?? 'fallback' } : null
+      return { answer, busy: isBusy(response.status) }
+    }
+    const isBusy = (status?: number) => status === 503 || status === 429
+    const isJsonObject = (text: string) => {
+      try {
+        const value = this.cleanAndParseJson(text)
+        return !!value && typeof value === 'object' && !Array.isArray(value)
+      } catch {
+        return false
+      }
+    }
+    // A fast refusal (503 busy, 429 per-minute limit) is tried once more after a short pause when time is left
+    // (real writer run 17/12: 21 Groq 429 and 6 Gemini 503, most within 0.5 s, left 4 of 11 intros unwritten).
+    const withRetry = async (ask: () => Promise<{ answer: Answer; busy: boolean }>): Promise<Answer> => {
+      const startedAt = Date.now()
+      const first = await ask().catch(() => ({ answer: null, busy: false }))
+      if (first.answer || !first.busy) return first.answer
+      const left = (options.deadline_at ?? startedAt + (options.timeout_ms ?? 0)) - Date.now()
+      if (Date.now() - startedAt > RETRY_IF_FAILED_WITHIN_MS || left < RETRY_PAUSE_MS + RETRY_MIN_LEFT_MS) return null
+      await new Promise(resolve => setTimeout(resolve, RETRY_PAUSE_MS))
+      return (await ask().catch(() => ({ answer: null, busy: false }))).answer
+    }
+    const attempts = [withRetry(gemini), withRetry(groq)]
+    return new Promise(resolve => {
+      let pending = attempts.length
+      for (const attempt of attempts) {
+        void attempt.then(result => {
+          pending -= 1
+          if (result) resolve(result)
+          else if (pending === 0) resolve(null)
+        })
+      }
+    })
+  }
+
+  /**
+   * AI matching v2: one small JSON call through the free chain (Cloudflare, then Groq, then OpenRouter) inside the given
+   * budget. Returns null on any failure; the caller keeps its rule result. Message text is never logged.
+   */
+  static async runJsonCall(
+    system: string,
+    user: string,
+    budget: CallBudget & { max_tokens?: number },
+    role?: ModelRole,
+  ): Promise<{ text: string; modelUsed: string } | null> {
+    const messages: CloudflareChatMessage[] = [{ role: 'system', content: system }, { role: 'user', content: user }]
+    const options = { response_format: { type: 'json_object' as const }, ...budget }
+    // Reading and writing ask Groq and Gemini at the same time and take the first usable answer. Real runs 17/12:
+    // one after the other left 1/29 (Gemini first) or 14/29 (Groq first) turns without a model read; in parallel 0/29.
+    if (role) return this.raceRole(messages, options, role)
+    if (this.client.isConfigured()) {
+      try {
+        // No role: the old chain (Gemini default model, then Cloudflare).
+        const response = await this.client.runChat(messages, options)
+        if (response.success && response.text) return { text: response.text, modelUsed: response.modelUsed || 'default' }
+      } catch {
+        // falls through to the next provider
+      }
+    }
+    const fallback = await this.runFallbackChain(messages, options)
+    if (fallback.success && fallback.text) return { text: fallback.text, modelUsed: fallback.modelUsed ?? 'fallback' }
+    return null
   }
 
   static async generateRecommendationReasons(input: {
@@ -180,47 +329,73 @@ export class ConversationalAiService {
     criteria: CriterionEntry[]
     experiences: Array<{ experience_id: string; facts: Record<string, unknown> }>
   }): Promise<Record<string, RawGroundedReason>> {
-    if (!this.client.isConfigured() && this.fallbackProviders().length === 0) throw new AiServiceUnavailableError()
-
-    const { buildRecommendationReasonsPrompt } = await import('./prompt-templates')
-    const reasonMessages: CloudflareChatMessage[] = [
-      { role: 'system', content: buildRecommendationReasonsPrompt() },
-      { role: 'user', content: JSON.stringify(input) },
-    ]
-    const jsonMode = { response_format: { type: 'json_object' as const } }
-    let response: { success: boolean; text?: string } = { success: false }
-    if (this.client.isConfigured()) {
-      try {
-        response = await this.client.runChat(reasonMessages, jsonMode)
-      } catch {
-        response = { success: false }
-      }
-    }
-    if (!response.success || !response.text) response = await this.runFallbackChain(reasonMessages, jsonMode)
-    if (!response.success || !response.text) throw new AiServiceUnavailableError()
-
-    let parsed: unknown
+    const startedAt = performance.now()
+    let outcome = 'failed'
+    let provider = 'none'
     try {
-      parsed = this.cleanAndParseJson(response.text)
-    } catch {
-      throw new AiServiceUnavailableError()
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new AiServiceUnavailableError()
-    }
+      if (!this.client.isConfigured() && this.fallbackProviders().length === 0) throw new AiServiceUnavailableError()
 
-    const record = parsed as Record<string, unknown>
-    const source = record.reasons && typeof record.reasons === 'object' && !Array.isArray(record.reasons)
-      ? record.reasons as Record<string, unknown>
-      : record
+      const { buildRecommendationReasonsPrompt } = await import('./prompt-templates')
+      const reasonMessages: CloudflareChatMessage[] = [
+        { role: 'system', content: buildRecommendationReasonsPrompt() },
+        { role: 'user', content: JSON.stringify(input) },
+      ]
+      const jsonMode = { response_format: { type: 'json_object' as const }, ...reasonsBudget() }
+      let response: { success: boolean; text?: string } = { success: false }
+      if (brainV2Enabled()) {
+        // AI matching v2: "Vì sao hợp" is written by the writing model and Groq at the same time (see raceRole).
+        const raced = await this.raceRole(reasonMessages, jsonMode, 'write')
+        if (raced) {
+          response = { success: true, text: raced.text }
+          provider = raced.modelUsed.split(':')[0]
+        }
+      } else if (this.client.isConfigured()) {
+        try {
+          response = await this.client.runChat(reasonMessages, jsonMode)
+        } catch {
+          response = { success: false }
+        }
+        if (response.success && response.text) provider = 'cloudflare'
+      }
+      if (!brainV2Enabled() && (!response.success || !response.text)) {
+        const fallback = await this.runFallbackChain(reasonMessages, jsonMode)
+        response = fallback
+        if (fallback.success && fallback.modelUsed) provider = fallback.modelUsed.split(':')[0]
+      }
+      if (!response.success || !response.text) throw new AiServiceUnavailableError()
 
-    const reasons: Record<string, RawGroundedReason> = {}
-    for (const [id, reason] of Object.entries(source)) {
-      if (!input.experiences.some(item => item.experience_id === id)) continue
-      const parsedReason = parseRawGroundedReason(reason)
-      if (parsedReason) reasons[id] = parsedReason
+      let parsed: unknown
+      try {
+        parsed = this.cleanAndParseJson(response.text)
+      } catch {
+        throw new AiServiceUnavailableError()
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new AiServiceUnavailableError()
+      }
+
+      const record = parsed as Record<string, unknown>
+      const source = record.reasons && typeof record.reasons === 'object' && !Array.isArray(record.reasons)
+        ? record.reasons as Record<string, unknown>
+        : record
+
+      const reasons: Record<string, RawGroundedReason> = {}
+      for (const [id, reason] of Object.entries(source)) {
+        if (!input.experiences.some(item => item.experience_id === id)) continue
+        const parsedReason = parseRawGroundedReason(reason)
+        if (parsedReason) reasons[id] = parsedReason
+      }
+      outcome = 'success'
+      return reasons
+    } finally {
+      logger.info('[AIT] grounded recommendation reason generation completed', {
+        stage: 'grounded_reason_generation',
+        duration_ms: Math.round(performance.now() - startedAt),
+        experience_count: input.experiences.length,
+        provider,
+        outcome,
+      })
     }
-    return reasons
   }
 
   static async processConversation(
@@ -237,7 +412,7 @@ export class ConversationalAiService {
 
     // 1. Pre-filter HTML/script and pure prompt injection without discarding valid user requests (ROB-03)
     const security = sanitizePromptSecurity(rawLatestUserMsg)
-    const isVi = isVietnameseText(security.cleanText || rawLatestUserMsg)
+    const isVi = languageForConversation(messages) === 'Vietnamese'
     if (security.blocked) {
       return {
         intent: 'platform_guidance',
@@ -277,7 +452,22 @@ export class ConversationalAiService {
     }
 
     // 4. Load closed catalog craft enums dynamically from DB
-    const dbExperiences = await loadExperiences().catch(() => [])
+    const catalogStartedAt = performance.now()
+    let dbExperiences: Awaited<ReturnType<typeof loadExperiences>> = []
+    try {
+      dbExperiences = await loadExperiences()
+      logger.info('[AIT] conversation catalog loaded', {
+        stage: 'conversation_catalog_load',
+        duration_ms: Math.round(performance.now() - catalogStartedAt),
+        experience_count: dbExperiences.length,
+      })
+    } catch (error) {
+      logger.warn('[AIT] conversation catalog load failed', {
+        stage: 'conversation_catalog_load',
+        duration_ms: Math.round(performance.now() - catalogStartedAt),
+      }, error)
+      dbExperiences = []
+    }
     const dbCatalogCrafts = catalogCraftEnumsFromExperiences(dbExperiences)
     const catalogCrafts = dbCatalogCrafts.length > 0 ? dbCatalogCrafts : CATALOG_CRAFTS
     const allowedCraftEnums = catalogCrafts.map(c => c.preference)
@@ -300,6 +490,10 @@ export class ConversationalAiService {
       radius_km: currentState.radius_km ?? null,
       relaxed_fields: currentState.relaxed_fields ?? [],
       excluded_crafts: currentState.exclusions?.crafts ?? [],
+      audience: currentState.audience ?? null,
+      purpose: currentState.purpose ?? null,
+      experience_kinds: currentState.experience_types ?? [],
+      shown_cards: shownCardsSummary(currentState.last_shown_experience_ids, dbExperiences),
     }
 
     const recentDialogue = messages.slice(-10)
@@ -345,30 +539,47 @@ export class ConversationalAiService {
       error?: string
     } = { success: false }
 
-    if (canUseCloudflare) {
-      const previousAssistantReplies = messages
-        .filter(message => message.sender?.toLowerCase() === 'assistant')
-        .map(message => message.text)
-      aiResponse = await this.generateReply(cfMessages, knowledge, previousAssistantReplies, schemaMode, currentNow, catalogCrafts)
+    const inferenceStartedAt = performance.now()
+    const parseCall = { ...schemaMode, ...parseBudget() }
+    // AIT_GROQ_FIRST=1 tries Groq (the fastest free provider) before Cloudflare; Cloudflare and OpenRouter stay as fallbacks.
+    const groqFirst = process.env.AIT_GROQ_FIRST === '1' && this.groqClient.isConfigured()
+    try {
+      if (groqFirst) {
+        const groq = await this.runFallbackChain(cfMessages, parseCall, ['openrouter'])
+        if (groq.success) aiResponse = groq
+      }
+      if (canUseCloudflare && (!aiResponse.success || !aiResponse.text)) {
+        const previousAssistantReplies = messages
+          .filter(message => message.sender?.toLowerCase() === 'assistant')
+          .map(message => message.text)
+        aiResponse = await this.generateReply(cfMessages, knowledge, previousAssistantReplies, parseCall, currentNow, catalogCrafts)
 
-      if (!aiResponse.success || !aiResponse.text) {
-        if (aiResponse.isQuotaExhausted) {
-          logger.warn('Cloudflare daily free quota exhausted; 24-hour protective cooldown', { provider: 'cloudflare' })
-          quotaStatus = await QuotaManager.recordQuotaExhaustion(
-            aiResponse.error || 'Daily free 10,000 Neurons quota exhausted',
-            aiResponse.modelUsed,
-          )
+        if (!aiResponse.success || !aiResponse.text) {
+          if (aiResponse.isQuotaExhausted) {
+            logger.warn('Cloudflare daily free quota exhausted; 24-hour protective cooldown', { provider: 'cloudflare' })
+            quotaStatus = await QuotaManager.recordQuotaExhaustion(
+              aiResponse.error || 'Daily free 10,000 Neurons quota exhausted',
+              aiResponse.modelUsed,
+            )
+          }
         }
       }
-    }
 
-    if ((!aiResponse.success || !aiResponse.text) && canUseFallback) {
-      const fallback = await this.runFallbackChain(cfMessages, schemaMode)
-      if (fallback.success) aiResponse = fallback
-    }
+      if ((!aiResponse.success || !aiResponse.text) && canUseFallback) {
+        const fallback = await this.runFallbackChain(cfMessages, parseCall, groqFirst ? ['groq'] : [])
+        if (fallback.success) aiResponse = fallback
+      }
 
-    if (!aiResponse.success || !aiResponse.text) {
-      throw new AiServiceUnavailableError()
+      if (!aiResponse.success || !aiResponse.text) {
+        throw new AiServiceUnavailableError()
+      }
+    } finally {
+      logger.info('[AIT] state update provider chain completed', {
+        stage: 'state_update_provider_chain',
+        duration_ms: Math.round(performance.now() - inferenceStartedAt),
+        model: aiResponse.modelUsed,
+        outcome: aiResponse.success && aiResponse.text ? 'response' : 'unavailable',
+      })
     }
 
     let parsed: any
@@ -382,17 +593,23 @@ export class ConversationalAiService {
     }
 
     if (!parsedValid) {
+      logger.warn('[AIT] state update response did not match its schema; retrying once', {
+        provider: aiResponse.modelUsed?.split(':')[0] ?? 'cloudflare',
+      })
       const retryMessages: CloudflareChatMessage[] = [
         ...cfMessages,
         { role: 'system', content: 'Your previous output did not match the JSON schema. Return ONLY valid JSON matching the schema.' },
       ]
       let retried: typeof aiResponse = { success: false }
+      // The one schema retry gets its own short window (10 s) on top of the first chain.
+      // Short (6 s) so the first chain plus the retry stays inside the route's 22 s limit.
+      const retryCall = { ...parseCall, deadline_at: Date.now() + 6_000 }
       const usedProvider = aiResponse.modelUsed?.split(':')[0]
       const usedFallback = this.fallbackProviders().find(provider => provider.name === usedProvider)
       if (usedFallback) {
-        retried = await usedFallback.client.runChat(retryMessages, schemaMode)
+        retried = await usedFallback.client.runChat(retryMessages, retryCall)
       } else if (canUseCloudflare) {
-        retried = await this.client.runChat(retryMessages, schemaMode)
+        retried = await this.client.runChat(retryMessages, retryCall)
       }
       const isValid = (text: string): boolean => {
         try {
@@ -408,7 +625,7 @@ export class ConversationalAiService {
         aiResponse = { ...aiResponse, text: retried.text, modelUsed: retried.modelUsed || aiResponse.modelUsed }
       } else {
         // Same provider could not produce valid output twice: move on to the providers not tried yet.
-        const next = await this.runFallbackChain(retryMessages, schemaMode, usedFallback ? [usedFallback.name] : [], isValid)
+        const next = await this.runFallbackChain(retryMessages, retryCall, usedFallback ? [usedFallback.name] : [], isValid)
         if (!next.success || !next.text) throw new AiServiceUnavailableError()
         aiResponse = { ...aiResponse, text: next.text, modelUsed: next.modelUsed }
       }
@@ -459,6 +676,7 @@ export class ConversationalAiService {
         unknown_place: shortLabel(parsed.unknown_place),
         place_detail_topic: shortLabel(parsed.place_detail_topic),
         requirement_conflict: conflictCriteria(parsed.requirement_conflict),
+        ...referencedCard(parsed.referenced_card, currentState.last_shown_experience_ids),
       }
     }
 
@@ -480,6 +698,8 @@ export class ConversationalAiService {
       unknown_place: shortLabel(parsed.unknown_place),
       requirement_conflict: conflictCriteria(parsed.requirement_conflict),
       place_detail_topic: shortLabel(parsed.place_detail_topic),
+      ...referencedCard(parsed.referenced_card, currentState.last_shown_experience_ids),
+      ...(parsed.new_request === true ? { new_request: true } : {}),
     }
   }
 
@@ -487,7 +707,7 @@ export class ConversationalAiService {
     cfMessages: CloudflareChatMessage[],
     knowledge: KnowledgeItem[] | undefined,
     previousAssistantReplies: string[],
-    options?: { response_format: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } },
+    options?: { response_format: { type: 'json_object' } | { type: 'json_schema'; json_schema: Record<string, unknown> } } & CallBudget & { max_tokens?: number },
     now?: Date,
     catalogCrafts = CATALOG_CRAFTS,
   ): Promise<Awaited<ReturnType<CloudflareAiClient['runChat']>>> {

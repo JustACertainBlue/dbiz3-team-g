@@ -19,7 +19,11 @@ export interface ExploreSeed {
   provider_version_media?: CsvRow[];
   ranking_parameter_versions?: CsvRow[];
   explore_interactions?: CsvRow[];
+  /** Only with loadExploreRuntime({ history: true }): the quote requests of the agency that owns the Explore session. */
+  quote_requests?: CsvRow[];
   explore_sessions?: CsvRow[];
+  /** Egress round 4: popularity points per experience, summed in SQL ({ experience_id, points }); see explore/quality.ts. */
+  explore_quality?: CsvRow[];
 }
 
 export type Viewer = { kind: 'guest' } | { kind: 'agency'; agencyId: string };

@@ -11,6 +11,7 @@ import type { SessionContext } from '@/lib/auth/session'
 import { accountLinks, activeHref, headerVariant, homeHref, initials, navItems } from '../nav/nav-model'
 import { buttonClass } from '../ui/Button'
 import Modal from '../ui/Modal'
+import { AFTER_LOGOUT_HREF, rememberLoggedOutHistory } from './logout-history'
 
 export type HeaderAccount = { full_name?: string; title?: string; organization?: string }
 
@@ -38,6 +39,26 @@ export function nextNavScroll(
 
 export const nextAgencyNavScroll = nextNavScroll
 
+type PageExit = { location: { replace(href: string): void } }
+type LogoutBrowser = PageExit & {
+  fetch(url: string, init: { method: string }): Promise<{ ok: boolean }>
+  sessionStorage: { clear(): void }
+}
+
+/** Ends the session, then replaces this page with Guest Explore. The popup closes first: the browser can keep this page in memory. */
+export async function submitLogout(browser: LogoutBrowser, onLoggedOut: () => void) {
+  const response = await browser.fetch('/api/auth/logout', { method: 'POST' })
+  if (!response.ok) throw new Error('Logout failed')
+  browser.sessionStorage.clear()
+  onLoggedOut()
+  browser.location.replace(AFTER_LOGOUT_HREF)
+}
+
+/** Back can restore the signed-in page from the back/forward cache; after a logout on it, show Guest Explore instead. */
+export function leaveRestoredPage(restored: boolean, loggedOut: boolean, browser: PageExit) {
+  if (restored && loggedOut) browser.location.replace(AFTER_LOGOUT_HREF)
+}
+
 export default function AppHeader({ session, pathname, account = {}, unread = 0, accountMenuOpen = false }: {
   session: SessionContext | null; pathname: string; account?: HeaderAccount; unread?: number
   /** Initial state of the account menu (tests render it open). */
@@ -55,6 +76,7 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
   const lastScrollY = useRef(0)
   const navHiddenRef = useRef(false)
   const menuOpenRef = useRef(false)
+  const loggedOut = useRef(false)
 
   const variant = headerVariant(session)
   const isAgency = variant === 'agency'
@@ -97,6 +119,11 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
     document.addEventListener('keydown', escape)
     return () => { document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', escape) }
   }, [accountOpen])
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => leaveRestoredPage(event.persisted, loggedOut.current, window)
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [])
   const closeMenu = useCallback(() => { setMenuOpen(false); menuButton.current?.focus() }, [])
 
   const items = navItems(session)
@@ -111,10 +138,10 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
   async function logout() {
     setLoggingOut(true); setLogoutError('')
     try {
-      const response = await fetch('/api/auth/logout', { method: 'POST' })
-      if (!response.ok) throw new Error('Logout failed')
-      sessionStorage.clear()
-      window.location.assign('/login')
+      await submitLogout(window, () => {
+        loggedOut.current = true; setConfirmLogout(false); setLoggingOut(false)
+        rememberLoggedOutHistory(window)
+      })
     } catch { setLogoutError('Không thể đăng xuất. Vui lòng thử lại.'); setLoggingOut(false) }
   }
   const askLogout = () => { setMenuOpen(false); setAccountOpen(false); setConfirmLogout(true) }

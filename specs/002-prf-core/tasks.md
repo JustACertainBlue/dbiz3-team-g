@@ -13,10 +13,10 @@
 **Purpose**: Project scaffolding and shared configuration for the PRF slice.
 
 - [X] T001 Create directory structure: `src/app/api/prf/`, `src/lib/prf/`, `src/db/schema/`, `tests/prf/unit/`, `tests/prf/integration/`, `tests/prf/seed/`
-- [ ] T002 [P] Add Drizzle ORM dependency and configure dual adapter (pg + better-sqlite3) in `drizzle.config.ts` and `src/db/index.ts`
+- [x] T002 [P] Add Drizzle ORM dependency and configure dual adapter (pg + better-sqlite3) in `drizzle.config.ts` and `src/db/index.ts` **As built (2026-12-20):** not done, replaced: Drizzle was never added; all modules use `src/lib/db/application-store.ts`.
 - [X] T003 [P] Add `msw` dev dependency and create `tests/prf/helpers/msw-handlers.ts` with Cloudinary and OpenAI stub handlers
 - [X] T004 [P] Create `tests/prf/helpers/mockSession.ts` — factory for mocked sessions by role (Tour Agency Owner, Local Provider, UBND, HDT, Guest)
-- [ ] T005 Create `src/db/schema/prf.ts` — Drizzle table references for all PRF tables (no new columns; imports from canonical schema)
+- [x] T005 Create `src/db/schema/prf.ts` — Drizzle table references for all PRF tables (no new columns; imports from canonical schema) **As built (2026-12-20):** not done, replaced: the tables are defined in `supabase/migrations/` and `data/schema.sql`.
 
 **Checkpoint**: Directory structure exists; `npm test` runs (zero test files is OK at this point).
 

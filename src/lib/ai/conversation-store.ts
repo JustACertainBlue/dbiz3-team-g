@@ -9,7 +9,7 @@ import {
 // (an existing column), so no schema change is needed.
 
 export async function loadConversationState(sessionId: string): Promise<AitConversationState> {
-  const row = await demoRepository().find('matching_sessions', item => item.matching_session_id === sessionId)
+  const row = await demoRepository().findBy('matching_sessions', { matching_session_id: sessionId }, ['conversation_context'])
   if (!row?.conversation_context) return emptyConversationState()
   try {
     const raw = typeof row.conversation_context === 'string' ? JSON.parse(row.conversation_context) : row.conversation_context

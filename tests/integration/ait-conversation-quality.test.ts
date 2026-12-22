@@ -8,6 +8,9 @@ import { messageOutcome, noMatchText } from '@/app/ai-matching/matching-view'
 import { CANONICAL_HOW_IT_WORKS_VI, CANONICAL_OUT_OF_SCOPE_VI, CANONICAL_UNAVAILABLE_INFO_VI } from '@/lib/ai/postcheck'
 import { EMPTY_STATE_UPDATE, installFakeModel, restoreRealClients } from '../helpers/ait-fake-clients'
 import { addVillageCovers } from '../helpers/village-covers'
+import { useBrainV1 } from '../helpers/brain-v1'
+
+useBrainV1()
 
 type Handler = (request: never, context?: never) => Promise<Response>
 const POST_SESSIONS = (sessionsRoute as unknown as { POST: Handler }).POST
@@ -57,12 +60,15 @@ describe('AIT conversation quality and intent routing (mock LLM)', () => {
     expect(toHeMatch.json.top_matches).toEqual([])
     const renderedNoMatch = noMatchText(toHeMatch.json)
     expect(renderedNoMatch).toContain('Hiện chưa có trải nghiệm nghề tò he')
-    expect(renderedNoMatch).toContain('Hiện hệ thống đang có các nghề:')
-    expect(renderedNoMatch).toContain('làm gốm')
-    expect(renderedNoMatch).toContain('dệt lụa')
-    expect(renderedNoMatch).toContain('mây tre đan')
-    expect(renderedNoMatch).toContain('làm nón lá')
-    expect(renderedNoMatch).toContain('thêu tay')
+    // TC-UI-32 (jade 18/12): no full list of the platform's crafts; at most four crafts that fit, offered as tap options.
+    expect(renderedNoMatch).not.toContain('Hiện hệ thống đang có các nghề')
+    const options = toHeMatch.json.next_options as Array<{ label: string; message: string }>
+    expect(options.length).toBeGreaterThan(0)
+    expect(options.length).toBeLessThanOrEqual(4)
+    for (const option of options) {
+      expect(['làm gốm', 'dệt lụa', 'mây tre đan', 'làm nón lá', 'thêu tay', 'chạm khắc gỗ', 'múa rối nước']).toContain(option.label)
+      expect(option.message).toBe(`Đổi sang nghề ${option.label}`)
+    }
 
     const stateBeforeNonMatching = await loadConversationState(id)
     expect(stateBeforeNonMatching.craft).toBe('tò he')
@@ -204,9 +210,11 @@ describe('AIT conversation quality and intent routing (mock LLM)', () => {
     expect(turn2.json.extraction.tour_context.target_date_or_range?.start_date).toBe('2026-12-12')
     expect(turn2.json.extraction.follow_up_text).not.toMatch(/ngày đi/i)
 
-    // Zero-match for 20 guests -> /api/ait/matching returns available_crafts_text
+    // Zero-match for 20 guests -> /api/ait/matching offers other crafts that take the group as tap options (TC-UI-32)
     const matchRes = await match(id, turn2.json.tour_preference_profile)
     expect(matchRes.json.top_matches).toEqual([])
-    expect(matchRes.json.available_crafts_text).toContain('Hiện hệ thống đang có các nghề:')
+    expect(matchRes.json.available_crafts_text).not.toContain('Hiện hệ thống đang có các nghề')
+    expect((matchRes.json.next_options ?? []).length).toBeLessThanOrEqual(4)
+    expect((matchRes.json.next_options ?? []).map((option: { label: string }) => option.label)).not.toContain('làm nón lá')
   })
 })

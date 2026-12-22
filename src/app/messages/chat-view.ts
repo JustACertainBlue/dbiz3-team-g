@@ -3,6 +3,7 @@
 // messages, COM048 #8–#10 (Close Chat, Bookings, Schedule), COM065 #8–#10 (Create booking, Close Chat, Bookings).
 import { hanoiClock, hanoiDate } from '@/lib/time/hanoi-time'
 import { fold } from '@/lib/text/fold'
+import { POLL_INTERVAL_MS } from '@/lib/client/poller'
 
 /** Avatar text from the organization name: first letters of the last two words ("Xưởng gốm Minh Châu" → "MC"). */
 export function initials(name: string): string {
@@ -104,9 +105,79 @@ export function mergeLatestPage<M extends { message_id: string }, H extends { ch
   return { ...latest, message_history: [...older, ...latest.message_history], has_more_messages: current.has_more_messages }
 }
 
+// Egress round 5: a poll fetches only what changed (server cursors); these helpers rebuild exactly what the old full poll showed.
+/** Size of the page the old poll re-read (HISTORY_PAGE_SIZE of chat-service, BR-015). */
+export const LATEST_PAGE_SIZE = 50
+/** Safety net: every 20th poll (about 5 minutes at 15 s) reloads the list and the latest page in full, as the old poll did. */
+export const FULL_RELOAD_EVERY_POLLS = 20
+
+/** Full or delta poll: the first one, every FULL_RELOAD_EVERY_POLLS-th one, and one after a gap of more than 1.5 intervals
+ *  (the tab was hidden, so it just became visible again) reload in full. */
+export function pollKind(previous: { count: number; at: number } | null, now: number, intervalMs = POLL_INTERVAL_MS): { kind: 'full' | 'delta'; next: { count: number; at: number } } {
+  const full = !previous || now - previous.at > intervalMs * 1.5 || previous.count + 1 >= FULL_RELOAD_EVERY_POLLS
+  return { kind: full ? 'full' : 'delta', next: { count: full ? 0 : previous.count + 1, at: now } }
+}
+
+type PolledMessage = { message_id: string; sent_at: string; message_kind: string; booking_id?: string; booking_state?: unknown; request_booking_id?: string }
+const historyOrder = (a: PolledMessage, b: PolledMessage) => (Date.parse(a.sent_at) - Date.parse(b.sent_at)) || a.message_id.localeCompare(b.message_id)
+
+/**
+ * A thread poll answer merged into what the client shows. New messages (and those of the overlap window) replace any copy the
+ * client has (message_id), everything is sorted again (Q6), the cards of the latest page take the current booking state (the old
+ * poll re-read that page), status fields come from the answer. null = reload the latest page in full (50 or more new messages,
+ * as the old poll then replaced the page, or another Chat).
+ */
+export function mergeUpdates<M extends PolledMessage, H extends { chat_session_id: string; message_history: M[]; has_more_messages: boolean }>(
+  current: H | null,
+  updates: { chat_session_id: string; chat_status: string; closed_at?: string; closed_by_name?: string; message_history: M[]; card_states: Record<string, unknown>; request_bookings: Record<string, string>; poll_cursor: string },
+): (H & { poll_cursor: string }) | null {
+  if (!current || current.chat_session_id !== updates.chat_session_id || updates.message_history.length >= LATEST_PAGE_SIZE) return null
+  const fresh = new Set(updates.message_history.map(message => message.message_id))
+  const merged = [...current.message_history.filter(message => !fresh.has(message.message_id)), ...updates.message_history].sort(historyOrder)
+  const latestFrom = Math.max(0, merged.length - LATEST_PAGE_SIZE)
+  const patched = merged.map((message, index) => {
+    if (index < latestFrom) return message
+    if (message.message_kind === 'Booking Update') {
+      const { booking_state: _old, ...rest } = message
+      const state = message.booking_id ? updates.card_states[message.booking_id] : undefined
+      return (state ? { ...rest, booking_state: state } : rest) as M
+    }
+    if ('request_booking_id' in message) return { ...message, request_booking_id: updates.request_bookings[message.message_id] ?? '' }
+    return message
+  })
+  const { message_history: _messages, card_states: _states, request_bookings: _requests, poll_cursor, chat_session_id: _id, ...status } = updates
+  const { closed_at: _closedAt, closed_by_name: _closedBy, ...kept } = current as H & { closed_at?: string; closed_by_name?: string }
+  return { ...kept, ...status, message_history: patched, poll_cursor } as unknown as H & { poll_cursor: string }
+}
+
+/** A list poll answer (summary of every Chat + entries of the changed ones) as the full list; null = reload it in full. */
+export function mergeChatChanges<C extends { chat_session_id: string; chat_status: string; unread_count: number }>(
+  current: readonly C[],
+  changes: { chat_summary: Array<{ chat_session_id: string; chat_status: string; unread_count: number }>; changed_chats: C[] },
+): C[] | null {
+  const fresh = new Map(changes.changed_chats.map(chat => [chat.chat_session_id, chat])), known = new Map(current.map(chat => [chat.chat_session_id, chat]))
+  const result: C[] = []
+  for (const row of changes.chat_summary) {
+    const entry = fresh.get(row.chat_session_id) ?? known.get(row.chat_session_id)
+    if (!entry) return null
+    result.push({ ...entry, chat_status: row.chat_status, unread_count: row.unread_count })
+  }
+  return result
+}
+
 /** Screen 25 search box: keeps the chats whose organization, participant or experience contains the text (no case, no accents). */
 export function filterChats<T extends { organization: string; participant_name: string; experience_name: string }>(chats: readonly T[], query: string): T[] {
   const needle = fold(query)
   if (!needle) return [...chats]
   return chats.filter(chat => [chat.organization, chat.participant_name, chat.experience_name].some(field => fold(field).includes(needle)))
+}
+
+/**
+ * BK-01 (test chéo 20/12): a booking request from a company that never wrote to the workshop opens a NEW Chat. The poll lists it,
+ * but the screen stayed on the Chat already open, so the request card showed only after a reload. Returns the newest Chat of the
+ * polled list that the client did not know and that has unread messages ('' when none, and always '' on the first load).
+ */
+export function incomingNewChat(known: ReadonlySet<string>, list: readonly { chat_session_id: string; unread_count: number }[]): string {
+  if (!known.size) return ''
+  return list.find(chat => !known.has(chat.chat_session_id) && chat.unread_count > 0)?.chat_session_id ?? ''
 }

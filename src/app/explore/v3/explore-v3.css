@@ -61,10 +61,10 @@
 .v3-sv select { cursor: pointer; }
 .v3-seg:focus-within { box-shadow: inset 0 0 0 2px var(--c-primary); }
 .v3-seg--err, .v3-seg--err:focus-within { box-shadow: inset 0 0 0 2px var(--c-error); }
-/* Agency date segments need room for dd/mm/yyyy alongside the overlaid calendar button. */
-.v3-sbar--agency .v3-seg:has([data-date-display]) { flex: 1 1 270px; }
-.v3-sbar--agency .v3-seg:has([data-date-display]) .v3-sv { min-width: 0; }
-.v3-sbar--agency .v3-seg:has([data-date-display]) .hab-date-input__display { width: max-content; min-width: max-content; }
+/* Guest and Agency search bars give the complete date segment its own readable column. */
+.v3-sbar .v3-seg:has([data-date-display]) { flex: 1.2 1 270px; }
+.v3-sbar .v3-seg:has([data-date-display]) .v3-sv { min-width: 0; }
+.v3-sbar .v3-seg:has([data-date-display]) .hab-date-input { flex: 1; min-width: 0; }
 .v3-sbtn { flex: 0 0 auto; min-width: 150px; min-height: 68px; padding: 0 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: var(--c-primary); color: var(--c-white); font: 700 20px/1 var(--font-body); cursor: pointer; }
 .v3-sbtn:hover { background: var(--c-primary-dark); }
 .v3-sbtn:focus-visible { outline: 3px solid var(--c-primary-dark); outline-offset: 2px; }
@@ -122,6 +122,38 @@
 .v3-why { margin: 0; display: flex; gap: 6px; align-items: flex-start; font: 400 14px/20px var(--font-body); color: var(--c-muted); }
 .v3-why svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--c-primary); }
 .v3-xcard__foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--c-border-soft); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---- Personal feed (21): "Xem tiếp" strip and "Gợi ý bất ngờ" ---- */
+.v3-again { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.v3-again__item { display: flex; gap: 12px; align-items: center; min-height: 72px; padding: 8px; color: var(--c-text); text-decoration: none; }
+.v3-again__item:hover { border-color: var(--c-primary); }
+.v3-again__item:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 3px; }
+.v3-again__img { flex: none; width: 72px; height: 56px; border-radius: 6px; }
+.v3-again__text { min-width: 0; display: flex; flex-direction: column; font: 700 16px/22px var(--font-body); }
+/* One height for every suggestion, so "Gợi ý khác" moves nothing: the photo is cropped, long texts end with "…". */
+.v3-surprise { height: 360px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 100%; overflow: hidden; border-radius: 12px; background: var(--c-surface-green); }
+.v3-surprise__img { width: 100%; height: 100%; min-height: 0; }
+.v3-surprise__body { min-width: 0; display: flex; flex-direction: column; gap: 12px; justify-content: center; padding: 24px 32px; }
+.v3-surprise__eyebrow { margin: 0; display: flex; gap: 8px; align-items: center; font: 700 16px/24px var(--font-body); color: var(--c-accent); }
+.v3-surprise__eyebrow svg { width: 20px; height: 20px; }
+.v3-surprise__card { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.v3-surprise__name, .v3-surprise__why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.v3-surprise__card :is(.v3-xcard__place, .v3-xcard__meta) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-surprise__card .v3-xcard__place svg { margin-right: 6px; vertical-align: -3px; }
+.v3-surprise__name { margin: 0; -webkit-line-clamp: 2; font: 700 24px/32px var(--font-body); color: var(--c-primary-dark); }
+/* The clamp would cut the focus ring of the link: the title draws it. */
+.v3-surprise__name:has(a:focus-visible) { outline: 3px solid var(--c-primary); outline-offset: 3px; }
+.v3-surprise__name a:focus-visible { outline: none; }
+.v3-surprise__why { margin: 0; font: 400 16px/24px var(--font-body); color: var(--c-text-2); }
+.v3-surprise__price { margin: 0; }
+.v3-surprise__row { display: flex; gap: 12px; flex-wrap: wrap; }
+.v3-surprise__row svg { width: 18px; height: 18px; }
+@media (max-width: 767px) {
+  .v3-surprise { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .v3-surprise__img { height: 200px; min-height: 0; }
+  .v3-surprise__body { padding: 20px; }
+  .v3-surprise__card :is(.v3-xcard__place, .v3-xcard__meta) { white-space: normal; }
+}
 
 /* ---- Village grid ---- */
 .v3-vgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
@@ -388,7 +420,7 @@ body:has(.hab-nav--hidden):has(.v3d-tabs--agency) .v3d-sec { scroll-margin-top: 
 .v3p-together__t { font-size: 17px; }
 .v3p-together__link { align-self: flex-end; font-size: 15px; }
 .v3p-hl__h { font-size: 24px; }
-.v3p-lead { font-size: 18px; line-height: 29px; }
+.v3p-lead { max-width: 860px; font-size: 18px; line-height: 29px; }
 .v3p-exgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
 .v3p-ex { overflow: hidden; display: flex; flex-direction: column; }
 .v3p-ex__img { display: block; aspect-ratio: 16 / 9; }
@@ -437,6 +469,10 @@ body:has(.hab-nav--hidden):has(.v3d-tabs--agency) .v3d-sec { scroll-margin-top: 
 @media (max-width: 899px) { .v3p-kv dl { grid-template-columns: 1fr; } .v3p-kvr { grid-template-columns: 1fr; gap: 4px; } .v3p-mosaic { height: 260px; } .v3p-cal__side { max-width: none; } }
 /* Screen 24 per mockup 19/11: experiences as result cards, contact info as icon rows. */
 .v3p-exlist { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+.v3p-allex { margin-top: 12px; }
+.v3p-allex > summary { list-style: none; cursor: pointer; text-align: right; }
+.v3p-allex > summary::-webkit-details-marker { display: none; }
+.v3p-allex[open] > summary { display: none; }
 .v3p-kvg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
 .v3p-kvi { display: flex; gap: 14px; align-items: flex-start; padding: 20px 0; border-top: 1px solid var(--c-border-soft); }
 .v3p-kvi:nth-child(-n+2) { border-top: 0; }
@@ -505,3 +541,21 @@ body:has(.hab-nav--hidden):has(.v3d-tabs--agency) .v3d-sec { scroll-margin-top: 
 .v3hl__more:focus-visible { outline: 3px solid var(--color-border-focus, var(--c-primary)); outline-offset: 2px; }
 .v3hl__more svg { width: 20px; height: 20px; }
 .v3hl__full { margin: 0; font: 400 17px/26px var(--font-body); color: var(--c-text-3); }
+
+/* Phones (jade, 22/12): readable highlights in one column; pin on the address line; price left, share right, full-width booking button. */
+@media (max-width: 767px) {
+  .v3d-titlebar .v3d-h1 { font-size: 28px; line-height: 34px; }
+  .v3d-provider { flex-wrap: nowrap; align-items: flex-start; }
+  .v3d-provider svg { flex: none; margin-top: 2px; }
+  .v3d-titleside { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; align-items: center; }
+  .v3d-titleside > .v3d-from { grid-area: 1 / 1; margin: 0; text-align: left; }
+  .v3d-titleside > :first-child { grid-area: 1 / 2; margin-right: -10px; }
+  .v3d-titleside > :last-child { grid-column: 1 / -1; }
+  .v3d-titleside .hab-btn { width: 100%; }
+  .v3hl { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 8px; }
+  .v3hl__cell { gap: 12px; min-height: 60px; padding: 12px; }
+  .v3hl__i { width: 36px; height: 36px; }
+  .v3hl__i svg { width: 20px; height: 20px; }
+  .v3hl__t, .v3hl__s { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+  .v3hl__t { font-size: 16px; line-height: 22px; }
+}

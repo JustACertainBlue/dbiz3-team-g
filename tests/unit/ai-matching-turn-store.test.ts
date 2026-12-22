@@ -12,7 +12,6 @@ class FakeStorage implements StorageLike {
   removeItem(k: string) { this.data.delete(k) }
 }
 const turns = (n: number) => ({
-  chips: ['20 khách'],
   messages: Array.from({ length: n }, (_, i) => [
     { id: `a${i}`, sender: 'Agency' as const, text: `${20 + i * 5} khách`, sent_at: '09:00' },
     { id: `s${i}`, sender: 'Assistant' as const, text: 'Gợi ý', sent_at: '09:01', recommendations: [{ experience_id: `e${i}`, card: { name: 'Gốm', price: { kind: 'group', guests: 20 + i * 5, total: 1 } } }] },
@@ -24,13 +23,37 @@ describe('turn store', () => {
     expect(turnKey('AG', 'S1')).toContain('AG')
     expect(turnKey('AG', 'S1')).toContain('S1')
   })
+  it('preserves each turn booking context and ignores v1 cards without that context', () => {
+    const storage = new FakeStorage()
+    storage.setItem('hab.ai-matching.v1:AG:S1', JSON.stringify(turns(1)))
+    expect(loadTurns(storage, 'AG', 'S1')).toBeNull()
+    const data = turns(2)
+    const contexts = [{ date: '2099-12-14', guests: 20 }, { date: '2099-12-15', guests: 25 }]
+    for (const [i, message] of data.messages.filter(m => m.sender === 'Assistant').entries()) {
+      Object.assign((message as any).recommendations[0], { bookingContext: contexts[i] })
+    }
+    saveTurns(storage, 'AG', 'S1', data)
+    const back = loadTurns(storage, 'AG', 'S1')!
+    expect(back.messages.filter(m => m.sender === 'Assistant').map(m => (m as any).recommendations[0].bookingContext)).toEqual(contexts)
+  })
   it('round-trips every turn with its cards (20 khách, then 25 khách)', () => {
     const storage = new FakeStorage()
     saveTurns(storage, 'AG', 'S1', turns(2), new Date('2026-11-21T09:00:00Z'))
     const back = loadTurns(storage, 'AG', 'S1')
     expect(back?.messages.map(m => m.text).filter(t => t.includes('khách'))).toEqual(['20 khách', '25 khách'])
     expect((back?.messages[3] as any).recommendations[0].card.price.guests).toBe(25)
-    expect(back?.chips).toEqual(['20 khách'])
+    expect(back).not.toHaveProperty('chips')
+  })
+  it('ignores interpreted-criteria chips in previously saved turns', () => {
+    const storage = new FakeStorage()
+    storage.setItem(turnKey('AG', 'S1'), JSON.stringify({
+      messages: [{ id: 'm1', sender: 'Agency', text: '15 khách', sent_at: '09:00' }],
+      chips: ['15 khách', 'Gốm sứ'],
+    }))
+
+    expect(loadTurns(storage, 'AG', 'S1')).toEqual({
+      messages: [{ id: 'm1', sender: 'Agency', text: '15 khách', sent_at: '09:00' }],
+    })
   })
   it('another agency or another session reads nothing', () => {
     const storage = new FakeStorage()

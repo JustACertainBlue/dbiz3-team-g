@@ -7,6 +7,7 @@ import { hanoiDate, isQueryDate, systemClock, type Clock } from './clock'
 import { invalid } from './create-booking'
 import { expireDueHolds } from './expire-holds'
 import { BOOKING_STATUSES } from './list-bookings'
+import { catalogRows } from '../explore/seed-repository'
 
 // F-SCHED-02 Agency Private Schedule (spec-BKG US-1; screens BKG137, SCH141). Derived from
 // `bookings` (#36). Contract: specs/013-bkg-schedule/contracts/schedule-api.md
@@ -42,6 +43,11 @@ function validate(query: AgencyQuery) {
 }
 
 export async function listAgencyBookings(session: SessionLike, query: AgencyQuery, options: { now?: Clock } = {}): Promise<{ bookings: AgencyBooking[] }> {
+  return { bookings: (await listAgencyBookingsWithRows(session, query, options)).bookings }
+}
+
+/** listAgencyBookings plus the stored rows behind it (keyed by booking_id), so a page does not read bookings a second time. */
+export async function listAgencyBookingsWithRows(session: SessionLike, query: AgencyQuery, options: { now?: Clock } = {}): Promise<{ bookings: AgencyBooking[]; rows: Map<string, DemoRow> }> {
   // #80: authorize, validate, expire, read — a denied or invalid request writes nothing.
   const agencyId = (await authorizeAgencyList(session))
   const valid = validate(query)
@@ -49,14 +55,12 @@ export async function listAgencyBookings(session: SessionLike, query: AgencyQuer
   await expireDueHolds(now)
 
   const repository = demoRepository()
-  // H24: each Provider is read once per call (keyed), not once per Booking.
-  const providers = new Map<string, Promise<DemoRow | undefined>>()
-  const providerOf = (providerId: string) => {
-    if (!providers.has(providerId)) providers.set(providerId, repository.where('provider_profiles', { provider_id: providerId }).then(rows => rows[0]))
-    return providers.get(providerId)!
-  }
-  const rows = (await filterAsync((await repository.all('bookings'))
-    .filter(row => row.agency_id === agencyId)
+  // Egress round 4: the agency's bookings by key (was the whole table, twice per AutoRefresh with the page); providers,
+  // villages, versions and experiences from the catalog cache (read-cache.ts).
+  const providers = catalogRows('provider_profiles').then(rows => new Map(rows.map(row => [row.provider_id, row as DemoRow])))
+  const providerOf = async (providerId: string) => (await providers).get(providerId)
+  const own = await repository.where('bookings', { agency_id: agencyId })
+  const rows = (await filterAsync(own
     .filter(row => !valid.status || row.status === valid.status),async row => !valid.village_id || (await providerOf(row.provider_id))?.village_id === valid.village_id))
     .filter(row => {
       const day = hanoiDate(Date.parse(row.start_at))
@@ -67,7 +71,7 @@ export async function listAgencyBookings(session: SessionLike, query: AgencyQuer
   // H24: villages, versions and experiences were read in full once PER Booking (find() scans the table), one after the
   // other. Now once per call, in parallel with the Provider reads, and not at all when there is no Booking.
   const lookups = rows.length
-    ? Promise.all([repository.all('villages'), repository.all('provider_profile_versions'), repository.all('experiences')])
+    ? Promise.all([catalogRows('villages'), catalogRows('provider_profile_versions'), catalogRows('experiences')]) as Promise<DemoRow[][]>
     : Promise.resolve([[], [], []] as DemoRow[][])
   const bookings = (await Promise.all(rows.map(async row => {
     const [provider, [villages, versions, experiences]] = await Promise.all([providerOf(row.provider_id), lookups])
@@ -92,5 +96,5 @@ export async function listAgencyBookings(session: SessionLike, query: AgencyQuer
       last_updated_at: row.updated_at,
     }
   })))
-  return { bookings }
+  return { bookings, rows: new Map(own.map(row => [row.booking_id, row])) }
 }

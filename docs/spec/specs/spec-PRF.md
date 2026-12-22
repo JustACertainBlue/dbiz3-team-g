@@ -9,13 +9,13 @@
 | Date | 28/09/2026 |
 | Status | Revised — pending human approval |
 | Approved by (Client role) | Pending human approval |
-| DBIZ2 source              | Function List rows **F-PROFILE-01 .. F-PROFILE-07**; Use Case **UC-PRO-01 .. UC-PRO-06**; Screens **PRF019, PRF021, PRF127, PRF128, DSC122, DSC123, EXP067, EXP068, EXP069, EXP070, EXP132, VER146, VER119** |
+| DBIZ2 source              | Function List rows **F-PROFILE-01 .. F-PROFILE-06**; Use Case **UC-PRO-01 .. UC-PRO-06**; Screens **PRF019, PRF021, PRF127, PRF128, DSC122, DSC123, EXP067, EXP068, EXP069, EXP070, EXP132, VER146, VER119** |
 
 Shared actor/state/field definitions: [Consistency Contract](../docs/consistency-contract.md). Exact current Function contracts are in §5/5.1. Technical choices and unresolved field-design questions are explicitly separated there.
 
 **1. Purpose and scope (mandatory)**
 
-> The Profile Management module allows Tour Agencies and Local Providers to maintain their own business information while controlling what profile information other actors are allowed to view. It also manages Local Provider Experiences, Provider profile verification by UBND, and optional AI-assisted description refinement.
+> The Profile Management module allows Tour Agencies and Local Providers to maintain their own business information while controlling what profile information other actors are allowed to view. It also manages Local Provider Experiences and Provider profile verification by UBND.
 
 **In scope**
 
@@ -32,8 +32,6 @@ Shared actor/state/field definitions: [Consistency Contract](../docs/consistency
 - Local Provider creates, updates and deletes Experiences.
 
 - Manage Experience pricing, capacity, images and booking conditions.
-
-- Generate AI-refined Provider or Experience descriptions for Local Provider review.
 
 - Feed saved Experience/Profile information to Explore and AI Tour Matching where applicable.
 
@@ -53,8 +51,6 @@ Shared actor/state/field definitions: [Consistency Contract](../docs/consistency
 
 - AI Tour Matching recommendation logic.
 
-- Automatic publication of AI-generated descriptions without Provider approval.
-
 **Depends on**
 
 | **Dependency**                                     | **Purpose**                                                                                       |
@@ -62,18 +58,16 @@ Shared actor/state/field definitions: [Consistency Contract](../docs/consistency
 | **AUT – Authentication, Access & User Management** | Role, ownership and data-scope checks before viewing/editing protected profile information.       |
 | **Schedule/Booking**                               | Source of operational availability where profile/detail screens display availability information. |
 | **Cloudinary**                                     | Provider and Experience image upload/optimization.                                                |
-| **OpenAI API / AI Engine**                         | AI Description Refinement for F-PROFILE-07.                                                       |
 
 **2. Actors (mandatory)**
 
 | **Actor**          | **Role in this module**                                                                  | **Where it comes from**                                |
 |--------------------|------------------------------------------------------------------------------------------|--------------------------------------------------------|
 | **Tour Agency**    | Primary actor for managing own Agency profile and viewing Provider profiles              | F-PROFILE-01, F-PROFILE-02, F-PROFILE-03               |
-| **Local Provider** | Primary actor for managing own Provider profile, Experiences and AI-refined descriptions | F-PROFILE-03, F-PROFILE-04, F-PROFILE-06, F-PROFILE-07 |
+| **Local Provider** | Primary actor for managing own Provider profile and Experiences | F-PROFILE-03, F-PROFILE-04, F-PROFILE-06 |
 | **UBND Admin**     | Reviews Provider information and verifies Provider profiles within assigned village      | F-PROFILE-03, F-PROFILE-05                             |
 | **HDT Admin**      | Has full-detail read access to profiles but does not edit business/profile content       | F-PROFILE-01, F-PROFILE-03                             |
 | **Guest**          | Views only information permitted for public access                                       | F-PROFILE-01, F-PROFILE-03                             |
-| **System**         | Generates AI-refined description drafts and enforces visibility/update rules             | F-PROFILE-07 + F-AUTH-16                               |
 
 **3. User scenarios and acceptance criteria (mandatory)**
 
@@ -135,17 +129,13 @@ Guest accesses Provider information through the dedicated DSC123 Public Provider
 
 3.  Given an uploaded image violates the supported file/size/resolution rules, when Save is attempted, then the invalid image is rejected.
 
-4.  Given the Provider chooses AI Refinement, when a description is submitted, then an AI-refined draft is returned without automatically replacing the original text.
+4.  Given all required Provider profile fields are complete, when Save Changes succeeds for the first completed profile, then the profile is automatically submitted to UBND and profile_verification_status becomes Pending Verification.
 
-5.  Given the Provider accepts or edits the AI draft, only then may it become the saved description.
+5.  Given a previously Verified Provider changes Business Name, Craft Type or Business Registration, when Save Changes succeeds, then the edited revision enters Pending Verification while the last Verified profile version remains publicly visible and continues to be used by Explore and AI Tour Matching.
 
-6.  Given all required Provider profile fields are complete, when Save Changes succeeds for the first completed profile, then the profile is automatically submitted to UBND and profile_verification_status becomes Pending Verification.
+6.  Given the Provider updates operating_hours, when the profile is saved, then the recurring weekly operating hours become the baseline operating window consumed by F-SCHED-09 for availability calculation.
 
-7.  Given a previously Verified Provider changes Business Name, Craft Type or Business Registration, when Save Changes succeeds, then the edited revision enters Pending Verification while the last Verified profile version remains publicly visible and continues to be used by Explore and AI Tour Matching.
-
-8.  Given the Provider updates operating_hours, when the profile is saved, then the recurring weekly operating hours become the baseline operating window consumed by F-SCHED-09 for availability calculation.
-
-The current Sequence Diagram includes Provider profile update and optional AI refinement.
+The current Sequence Diagram includes Provider profile update.
 
 ## **US-5 (P1): Manage Experiences — UC-PRO-05**
 
@@ -166,13 +156,11 @@ The current Sequence Diagram includes Provider profile update and optional AI re
     - if it is referenced only by Completed or Cancelled historical Bookings, the Experience is archived;
     - if it has no Booking references, it may be permanently deleted.
 
-6.  Given an Experience has an On hold or Booked Booking, price_per_person, group_discounts, special_rates, max_participants, duration and experience_location_address are read-only during edit. Description, images, notice_period and cancellation_policy remain editable.
+6.  Given an Experience has an On hold or Booked Booking, every field remains editable and the existing Booking keeps the terms it was created with.
 
 7.  Given the Provider attempts to delete the last image in Activity/Experience, Space/Location or Product/Result category, the deletion is blocked until a replacement image exists in the same category.
 
 8.  Changes to an Experience belonging to a Verified Provider go live immediately and do not trigger full Provider-profile re-verification.
-
-9.  AI Refinement may be used for an Experience description, but the generated draft cannot replace the original automatically.
 
 F-PROFILE-06 defines Experience creation/edit/delete together with pricing, capacity, image and booking-condition management.
 
@@ -204,15 +192,13 @@ UC-PRO-06 maps directly to F-PROFILE-05.
 
 - Provider submits fewer than three required Experience images.
 
-- AI refinement service is unavailable.
-
 - Image upload succeeds but profile save fails, or vice versa.
 
 - A Verified Provider makes a major change after verification.
 
 - An Experience is referenced by active or historical bookings when deletion is requested.
 
-- An Experience with active bookings is edited: price/capacity/date-sensitive fields are locked per BR-014; other fields (description, images, policies) remain editable.
+- An Experience with active bookings is edited: the change is saved and existing Bookings keep their own terms (BR-014).
 
 - Provider tries to delete the last image in a required category before uploading a replacement: blocked per BR-015 until a replacement in the same category is uploaded.
 
@@ -224,7 +210,7 @@ UC-PRO-06 maps directly to F-PROFILE-05.
 |---|---|---|
 | AC-PRF-DRAFT | Provider saves incomplete initial profile | Draft remains; complete required data submits Pending Verification. |
 | AC-PRF-REVISION | Verified Provider submits a major revision | Previous Verified version remains public until UBND approves. |
-| AC-PRF-LOCK | Experience has On hold booking; Provider changes location | Reject locked-field change; description change remains permitted. |
+| AC-PRF-TERMS | Experience has On hold booking; Provider changes price or location | Change is saved for new Bookings; the existing Booking keeps its price and location. |
 | AC-PRF-DELETE | Delete Experience with historical bookings only | Archive and preserve history; active references block deletion. |
 
 **4. Flows (mandatory)**
@@ -242,7 +228,7 @@ graph TD
   R --> P
   P --> X["EXP067 Create/Update/Delete via EXP069/070/132"]
   X --> Q{"Active/history references?"}
-  Q -->|Active locks| B["Block invalid change/deletion"]
+  Q -->|Active Booking| B["Block deletion; edits allowed"]
   Q -->|History only and Delete| AR["Archive"]
   Q -->|None and Delete| HD["Hard delete"]
 ```
@@ -257,7 +243,6 @@ sequenceDiagram
     participant UI as Frontend
     participant API as Backend
     participant DB as Database
-    participant AI as AI Service
     Note over Agency,UI: UC-PRO-01 PRF019→PRF021
     Agency->>UI: Edit own Agency profile
     UI->>API: updateAgencyProfile (F-PROFILE-02)
@@ -302,7 +287,7 @@ sequenceDiagram
     Provider->>UI: Create/Update/Delete Experience
     UI->>API: manageExperience (F-PROFILE-06)
     API->>DB: Check ownership and active/history references
-    alt Invalid fields, locked field or active booking deletion
+    alt Invalid fields or active booking deletion
         API-->>UI: Validation error#59; no mutation
     else Historical references and Delete
         API->>DB: Archive, preserve booking history
@@ -312,14 +297,6 @@ sequenceDiagram
         API->>DB: Persist Experience#59; refresh Explore/matching source
     end
     API-->>UI: Permitted result
-    opt AI description refinement on PRF128/EXP069/070
-        Provider->>UI: AI Refine
-        UI->>API: generateDescription (F-PROFILE-07)
-        API->>AI: Request factual rewrite
-        AI-->>UI: Draft or service failure
-        Provider->>UI: Accept/Edit/Regenerate/Discard
-        Note over UI,DB: Only accepted/edited text may be saved through the owning profile action
-    end
 ```
 
 **5. Functional requirements (mandatory)**
@@ -329,10 +306,9 @@ sequenceDiagram
 | FR-001 | F-PROFILE-01 | Displays Agency profile information according to actor-specific visibility rules. Guest and another Agency can view public information only: Agency name, company type, location and team size. The owning Agency can view its full profile. Local Provider and UBND may additionally view Agency contact information for collaboration. HDT has full-detail read access. tour_types are not public information. Agency profile does not use a separate verification_status; Agency approval is managed through account status. | Member / Guest | Must |
 | FR-002 | F-PROFILE-02 | Allows only the highest-level authorized Agency user (Agency Owner) to edit its own Agency profile. Company Name and Tax ID are major changes requiring HDT re-review. The Agency remains Approved and keeps normal platform access during review. Proposed major changes are stored separately and do not replace the currently approved legal information until HDT approves them. Non-major changes are applied immediately. | Tour Agency | Must |
 | FR-003 | F-PROFILE-03 | Displays Local Provider profile information according to actor-specific visibility. Guest accesses the dedicated Public Provider Profile and sees public/basic information only. Tour Agency sees permitted collaboration details. Local Provider sees its own profile in full and public information of other Providers. UBND may view full Provider information within its assigned village for review. HDT has full-detail monitoring access. A Village may contain multiple Local Providers; each Provider belongs to one Village. | Member / Guest | Must |
-| FR-004 | F-PROFILE-04 | Allows Local Provider to edit its own profile. Initial verification status is Draft. Save Changes stores incomplete information as Draft; once all required fields are complete, the first successful Save Changes automatically submits the profile and changes status to Pending Verification. Business Name, Craft Type and Business Registration are major fields. If a Verified Provider changes one of these, a new revision enters review while the last Verified version remains publicly visible and continues to be used by Explore and AI Matching until the revision is approved. Provider operating hours are maintained as recurring weekly profile information. They define the Provider's baseline operational window used by Schedule/Booking availability calculations. | Local Provider | Must |
+| FR-004 | F-PROFILE-04 | Allows Local Provider to edit its own profile. Initial verification status is Draft. Save Changes stores incomplete information as Draft; once all required fields are complete, the first successful Save Changes automatically submits the profile and changes status to Pending Verification. Business Name, Craft Type and Business Registration are major fields. If a Verified Provider changes one of these, a new revision enters review while the last Verified version remains publicly visible and continues to be used by Explore and AI Matching until the revision is approved. Provider operating hours are maintained as recurring weekly profile information. They define the Provider's baseline operational window used by Schedule/Booking availability calculations.<br><br>Founded year, parking note, highlights, additional information, FAQ and the list of Experiences shown on the workshop page are published immediately and are not reviewed by UBND. The cancellation policy belongs to each Experience, not to the profile form. | Local Provider | Must |
 | FR-005 | F-PROFILE-05 | Allows UBND Admin to review a submitted Local Provider profile within its assigned village. Profile information is read-only for UBND. Approve changes the submitted revision to Verified. Request Revision changes it to Revision Required and requires revision comments. Every review decision records reviewer and timestamp. When a revision of an already Verified Provider is approved, it replaces the previously published Verified version. | Admin UBND | Must |
-| FR-006 | F-PROFILE-06 | Allows Local Provider to create, update and delete its own Experiences and manage information, location, pricing, capacity, images and booking conditions. Every Experience must maintain at least one image in each required category: Activity/Experience, Space/Location and Product/Result. When an Experience has an active Booking in On hold or Booked status, price, capacity and schedule-sensitive fields are locked; description, images and booking-condition/policy content remain editable. The final image in a required category cannot be deleted until a replacement exists. Experience edits go live immediately. Delete is blocked when an active Booking exists; Experiences referenced only by historical Completed/Cancelled Bookings are archived; Experiences with no Booking references may be permanently deleted.<br><br>For an Experience referenced by at least one On hold or Booked Booking, the following fields are locked:<br>price_per_person, group_discounts, special_rates, max_participants, duration and experience_location_address<br><br>Description, images, notice_period and cancellation_policy remain editable. | Local Provider | Must |
-| FR-007 | F-PROFILE-07 | Generates an AI-refined version of a Local Provider or Experience description while preserving factual meaning. The original description is retained. The generated draft is never published automatically. Provider may Accept, Edit, Regenerate or Discard it; only an explicitly accepted or edited draft may become the saved description. | Local Provider / System | Should |
+| FR-006 | F-PROFILE-06 | Allows Local Provider to create, update and delete its own Experiences and manage information, location, pricing, capacity, images and booking conditions. The Local Provider also manages the daily time slots of the Experience: it enters the start time; the end follows from the duration and the days from the operating hours. A new Experience needs at least one slot. Every Experience must maintain at least one image in each required category: Activity/Experience, Space/Location and Product/Result. All fields stay editable while the Experience has an On hold or Booked Booking; each Booking keeps the terms it was created with. The final image in a required category cannot be deleted until a replacement exists. Experience edits go live immediately. Delete is blocked when an active Booking exists; Experiences referenced only by historical Completed/Cancelled Bookings are archived; Experiences with no Booking references may be permanently deleted.<br><br>A change applies to new Bookings only. An existing Booking keeps its price per guest, group discounts, duration, location and cancellation policy. A Booking above a lowered max_participants stays valid. | Local Provider | Must |
 
 **5.1 Input / Output contract**
 
@@ -341,10 +317,9 @@ sequenceDiagram
 | FR-001 | agency_id (ID; Optional — omitted when viewing own profile) | As specified per field | Public fields:<br>agency_name (String; Required)<br>company_type (Enum[Travel Agency, Tour Operator, TMC]; Required)<br>location (Object{street, ward, district, city_province}; Required)<br>team_size (see F-AUTH-02; Required)<br>Authenticated collaboration field:<br>contact (Object; Optional — visible to Local Provider, UBND and HDT)<br>Full-detail fields — own Agency / HDT:<br>tax_id (String; Required)<br>contact (Object; Required)<br>tour_types (Array<Enum>; Required)<br>description (Text, max 1000; Optional)<br>images (Array<Image>; Optional)<br>account_status (Enum[Pending Approval, Approved, Rejected, Disabled]; Optional — own Agency / HDT only) | Same contract as F-PROFILE-01; optional fields are not required. |
 | FR-002 | agency_id (ID; Required — own organization)<br>company_name (String, max 255; Optional)<br>tax_id (String, 10 or 13 numeric digits; Optional)<br>location (Object{street, ward, district, city_province}; Optional)<br>description (Text, max 1000; Optional)<br>contact_info (Object{contact_person_name, phone_number, business_email}; Optional)<br>team_size (Integer > 0; Optional)<br>tour_types (Array<Enum>; Optional)<br>images (Array<Image: JPG/JPEG/PNG/WEBP, max 10MB, min 1280×720>; Optional) | As specified per field | updated_profile (Object; Required)<br>success_message (String; Required)<br>updated_at (DateTime; Required)<br>change_log_entry (Object{editor_id, changed_fields, edited_at, ip_address}; Required)<br>requires_hdt_rereview (Boolean; Required)<br>major_change_review_status (Enum[Not Required, Pending Review, Approved, Rejected]; Required)<br>account_status (Enum[Approved]; Required while major-change review is pending) | Same contract as F-PROFILE-02; optional fields are not required. |
 | FR-003 | provider_id (ID; Optional — omitted when viewing own profile) | As specified per field | Public: provider_name (String; Required)<br>craft_type (Enum[Ceramics, Silk/Textile, Woodcarving, Food/Culinary, Metalwork, Paper/Painting, Other]; Required)<br>general_description (Text; Required)<br>public_images (Array<Image>; Required)<br>participant_capacity (Object{min_pax,max_pax}; Optional — public Experience summary)<br>availability_summary (Object; Optional — anonymous public summary only)<br>Full: experiences (Array<Object>; Required)<br>pricing (Decimal, VND; Required)<br>capacity (Integer; Required)<br>contact (Object; Required)<br>availability (Object; Required)<br>booking_conditions (Object; Required)<br>verification_status (Enum[Draft, Pending Verification, Verified, Revision Required]; Optional — own Provider / UBND / HDT)<br>HDT only: quality_metrics (Object{total_bookings, average_booking_value, cancellation_rate, profile_completeness_score}; Optional) | Same contract as F-PROFILE-03; optional fields are not required. |
-| FR-004 | provider_id (ID; Required)<br>business_name (String, max 255; Required for submission)<br>craft_type (Enum[Ceramics, Silk/Textile, Woodcarving, Food/Culinary, Metalwork, Paper/Painting, Other]; Required for submission)<br>artisan_names (Array<String>; Optional)<br>business_registration_number (String; Required for submission)<br>business_registration_certificate (File[PDF/JPG/JPEG/PNG], max 10MB; Required for submission)<br>location_address (String; Required for submission)<br>description (Text, max 1000; Optional)<br>operating_hours (<br>  Object{<br>    Monday: Array<TimeRange> Optional,<br>    Tuesday: Array<TimeRange> Optional,<br>    Wednesday: Array<TimeRange> Optional,<br>    Thursday: Array<TimeRange> Optional,<br>    Friday: Array<TimeRange> Optional,<br>    Saturday: Array<TimeRange> Optional,<br>    Sunday: Array<TimeRange> Optional<br>  };<br>  Optional — recurring weekly Provider operating hours used as the baseline availability source for F-SCHED-09<br>)<br>booking_conditions (Object; Optional)<br>profile_images (Array<Image: JPG/JPEG/PNG/WEBP, max 10MB, min 1280×720>; Optional) | As specified per field | updated_profile (Object; Required)<br>success_message (String; Required)<br>updated_at (DateTime; Required)<br>change_log_entry (Object; Required)<br>profile_verification_status (Enum[Draft, Pending Verification, Verified, Revision Required]; Required — current editable/review version)<br>published_profile_version_status (Enum[None, Verified]; Required)<br>rereview_required (Boolean; Required) | Same contract as F-PROFILE-04; optional fields are not required. |
+| FR-004 | provider_id (ID; Required)<br>business_name (String, max 255; Required for submission)<br>craft_type (Enum[Ceramics, Silk/Textile, Woodcarving, Food/Culinary, Metalwork, Paper/Painting, Other]; Required for submission)<br>artisan_names (Array<String>; Optional)<br>business_registration_number (String; Required for submission)<br>business_registration_certificate (File[PDF/JPG/JPEG/PNG], max 10MB; Required for submission)<br>location_address (String; Required for submission)<br>description (Text, max 1000; Optional)<br>operating_hours (<br>  Object{<br>    Monday: Array<TimeRange> Optional,<br>    Tuesday: Array<TimeRange> Optional,<br>    Wednesday: Array<TimeRange> Optional,<br>    Thursday: Array<TimeRange> Optional,<br>    Friday: Array<TimeRange> Optional,<br>    Saturday: Array<TimeRange> Optional,<br>    Sunday: Array<TimeRange> Optional<br>  };<br>  Optional — recurring weekly Provider operating hours used as the baseline availability source for F-SCHED-09<br>)<br>booking_conditions (Object; Optional)<br>profile_images (Array<Image: JPG/JPEG/PNG/WEBP, max 10MB, min 1280×720>; Optional)<br>contact phone_number and business_email (String; Required for submission)<br>craft_name (String, max 60; Optional — craft name when craft_type = Other)<br>founded_year (Integer; Optional)<br>highlights (Array<Object{title max 80, description max 160}>, max 4; Optional)<br>extra_info (Array<Object{name max 40, content max 300}>, max 10; Optional)<br>faq (Array<Object{question max 120, answer max 600}>, max 10; Optional — never saved = generated questions are shown, empty = the block is hidden) | As specified per field | updated_profile (Object; Required)<br>success_message (String; Required)<br>updated_at (DateTime; Required)<br>change_log_entry (Object; Required)<br>profile_verification_status (Enum[Draft, Pending Verification, Verified, Revision Required]; Required — current editable/review version)<br>published_profile_version_status (Enum[None, Verified]; Required)<br>rereview_required (Boolean; Required) | Same contract as F-PROFILE-04; optional fields are not required. |
 | FR-005 | provider_id (ID; Required)<br>decision (Enum[Approve, Request Revision]; Required)<br>revision_comments (Text; Required when decision = Request Revision, otherwise Optional) | As specified per field | submitted_profile_view (UI View, read-only; Required)<br>verification_status (Enum[Verified, Revision Required]; Required)<br>reviewer_id (ID; Required)<br>reviewed_at (DateTime; Required for every decision)<br>revision_comments (Text; Optional)<br>published_version_updated (Boolean; Required — true when an approved revision replaces a previous Verified version) | Same contract as F-PROFILE-05; optional fields are not required. |
-| FR-006 | provider_id (ID; Required)<br><br>operation (Enum[Create, Update, Delete]; Required)<br><br>experience_id (<br>  ID;<br>  Required for Update/Delete;<br>  omitted for Create<br>)<br><br>name (<br>  String;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>description (<br>  Text;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>category (<br>  Enum[Workshop/Hands-on, Sightseeing, Culinary/Tasting, Cultural Show, Combo];<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>duration (<br>  Integer > 0, minutes;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>images (<br>  Array<Image: JPG/JPEG/PNG/WEBP, max 10MB, min 1280×720>;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>price_per_person (<br>  Decimal > 0, VND;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>max_participants (<br>  Integer > 0;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>notice_period (<br>  Integer >= 0, hours;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>cancellation_policy (<br>  Object{rules: Array<Object{threshold_hours, fee_percentage}>, notes: Text Optional};<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br>experience_location_address (String; Required for Create; Optional for Update; omitted for Delete)<br>group_discounts (Array<Object{pax_threshold: Integer > 0, discount_percentage: Decimal 0–100}>; Optional — existing PRF Q23 rule schema)<br>special_rates (Array<Object{pax_threshold: Integer > 0, discount_percentage: Decimal 0–100}>; Optional — existing PRF Q23 rule schema) | As specified per field | experience (Object; Optional — Create/Update)<br>success_message (String; Required)<br>explore_listing_updated (Boolean; Required)<br>matching_data_refreshed (Boolean; Required)<br>deletion_result (Enum[Hard Deleted, Archived, Blocked by Active Booking]; Optional — Delete only)<br>archived_at (DateTime; Optional — historical Booking references)<br>validation_errors (Array<Enum[Active Booking Field Locked, Active Booking Prevents Deletion, Required Image Category Missing, Last Required Category Image Cannot Be Deleted, Invalid Price, Invalid Capacity, Invalid Notice Period]>; Optional) | Same contract as F-PROFILE-06; optional fields are not required. |
-| FR-007 | original_description (Text; Required)<br>source_type (Enum[Provider, Experience]; Required)<br>experience_type (Enum; Optional — Experience only)<br>profile_context (Object{business_name, craft_type, location, target_audience, raw_description}; Optional) | As specified per field | refined_description_draft (Text; Required)<br>original_description (Text; Required — retained) | Same contract as F-PROFILE-07; optional fields are not required. |
+| FR-006 | provider_id (ID; Required)<br><br>operation (Enum[Create, Update, Delete]; Required)<br><br>experience_id (<br>  ID;<br>  Required for Update/Delete;<br>  omitted for Create<br>)<br><br>name (<br>  String;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>description (<br>  Text;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>category (<br>  Enum[Workshop/Hands-on, Sightseeing, Culinary/Tasting, Cultural Show, Combo];<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>duration (<br>  Integer > 0, minutes;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>images (<br>  Array<Image: JPG/JPEG/PNG/WEBP, max 10MB, min 1280×720>;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>price_per_person (<br>  Decimal > 0, VND;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>max_participants (<br>  Integer > 0;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>notice_period (<br>  Integer >= 0, hours;<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br><br>cancellation_policy (<br>  Object{rules: Array<Object{threshold_hours, fee_percentage}>, notes: Text Optional};<br>  Required for Create;<br>  Optional for Update;<br>  omitted for Delete<br>)<br>experience_location_address (String; Required for Create; Optional for Update; omitted for Delete)<br>group_discounts (Array<Object{pax_threshold: Integer > 0, discount_percentage: Decimal 0–100}>; Optional — existing PRF Q23 rule schema)<br>special_rates (Array<Object{pax_threshold: Integer > 0, discount_percentage: Decimal 0–100}>; Optional — existing PRF Q23 rule schema)<br>categories (Array<category values>, at least 1; `category` is the first one) and category_other (String, max 60; Optional)<br>slots (Array<start time HH:mm>; at least 1 for Create)<br>show_on_profile (Boolean; Optional — default true)<br>highlights, extra_info, faq (same limits as F-PROFILE-04; Optional) | As specified per field | experience (Object; Optional — Create/Update)<br>success_message (String; Required)<br>explore_listing_updated (Boolean; Required)<br>matching_data_refreshed (Boolean; Required)<br>deletion_result (Enum[Hard Deleted, Archived, Blocked by Active Booking]; Optional — Delete only)<br>archived_at (DateTime; Optional — historical Booking references)<br>validation_errors (Array<Enum[Active Booking Prevents Deletion, Required Image Category Missing, Last Required Category Image Cannot Be Deleted, Invalid Price, Invalid Capacity, Invalid Notice Period]>; Optional) | Same contract as F-PROFILE-06; optional fields are not required. |
 
 **5.2 Business rules**
 
@@ -360,10 +335,7 @@ sequenceDiagram
 | **BR-008**  | Provider/profile images must use JPG/JPEG/PNG/WEBP, maximum 10MB and minimum 1280×720.                                                    | Ensures usable media quality.                                       |
 | **BR-009**  | Each Experience requires at least three image types: Activity/Experience, Space/Location and Product/Result.                              | Provides sufficient visual representation.                          |
 | **BR-010**  | Experience price must be greater than 0, capacity greater than 0, and notice period at least 0.                                           | Prevents invalid Experience configuration.                          |
-| **BR-011**  | AI refinement must preserve the factual meaning of the original description.                                                              | Prevents invented Provider information.                             |
-| **BR-012**  | The original description must be retained and the AI draft cannot be saved as the final description without explicit Provider acceptance. | Keeps the Provider in control of published content.                 |
-| **BR-013**  | AI refinement may be Accepted, Edited, Regenerated or Discarded.                                                                          | Supports human review of generated content.                         |
-| **BR-014**  | When an Experience has at least one On hold or Booked Booking, price_per_person, group_discounts, special_rates, max_participants, duration and experience_location_address are locked during edit. Description, images, notice_period and cancellation_policy remain editable. | Prevents changes that would invalidate pax, price, capacity or schedule/location details already committed to an active Booking. |
+| **BR-014** | A Provider may edit every field of an Experience at any time. Each On hold or Booked Booking keeps the price per guest, group discounts, duration, location and cancellation policy it was created with. | Protects what the Agency and Provider already agreed without blocking the Provider. |
 | **BR-015**  | The last remaining image in a required category (Activity/Experience, Space/Location, Product/Result) cannot be deleted until a replacement image in that same category has been uploaded. | Keeps the Experience compliant with BR-009 at every point in time, not only at save. |
 | **BR-016**  | Tapping a gallery image on the Experience Detail – Owner View opens a lightbox showing that image full-size, with navigation to browse the other images in the same gallery. | Lets the Provider inspect image quality/detail without leaving the screen or entering edit mode. |
 | **BR-017**  | Company Name and Tax ID are major Agency-profile fields. Changing either creates an HDT review request while the existing Agency account remains Approved and the currently approved legal information remains effective until approval. | Prevents unapproved legal-information changes from replacing the approved Agency record. |
@@ -371,6 +343,9 @@ sequenceDiagram
 | **BR-019**  | Experience deletion is blocked while On hold or Booked Bookings exist. An Experience referenced only by Completed/Cancelled historical Bookings is archived; an Experience with no Booking references may be permanently deleted. | Preserves Booking history and prevents deletion of actively referenced Experiences. |
 | **BR-020**  | Experience edits for a Verified Provider go live immediately and do not require full Provider-profile re-verification. | Avoids unnecessary administrative re-verification for ordinary Experience changes. |
 | **BR-021**  | Provider operating_hours are recurring weekly profile information maintained through F-PROFILE-04 and are the canonical baseline for F-SCHED-09 availability calculation. Experience-level operating_hours and manually configured blackout/ad-hoc unavailable periods are outside MVP scope. | Maintains one canonical source for baseline operating availability. |
+| **BR-022** | A slot that a future On hold or Booked Booking uses cannot be deleted or moved. A changed duration gives every slot a new end time; existing Bookings keep theirs. | Protects agreed times without locking the form. |
+| **BR-023** | `show_on_profile` hides an Experience only from the list on the workshop page. Explore, AI Matching and Booking are not affected; it is not a publish state. | Lets the workshop arrange its own page. |
+| **BR-024** | At least one of the five activity types is required; the free text "Khác" alone is not enough. | Search and matching use the five types. |
 
 **6. Key entities (mandatory)**
 
@@ -382,7 +357,6 @@ sequenceDiagram
 | **Experience**                   | experience_id, provider_id, name, description, category, duration, experience_location_address, price_per_person, group_discounts, special_rates, max_participants, notice_period, cancellation_policy | belongs to one Local Provider                                               |
 | **Experience Image**             | image, image category/type, media metadata                                                                                                                            | belongs to one Experience                                                   |
 | **Profile Image**                | image/media metadata                                                                                                                                                  | belongs to Agency or Provider Profile                                       |
-| **AI Refined Description Draft** | original_description, source_type, refined_description_draft, profile_context                                                                                         | generated for one Provider or Experience description                        |
 | **Village**                      | village_id                                                                                                                                                            | has one or more Local Providers; Provider verification is scoped by Village |
 
 **7. Screens involved**
@@ -392,13 +366,13 @@ sequenceDiagram
 | DSH018 | Local Provider Dashboard | F-PROFILE-03 |
 | EXP067 | Experience Management | F-PROFILE-03, F-PROFILE-06 |
 | EXP068 | Experience Detail – Owner View | F-PROFILE-06 |
-| EXP069 | Add Experience | F-PROFILE-06, F-PROFILE-07 |
-| EXP070 | Edit Experience | F-PROFILE-06, F-PROFILE-07 |
+| EXP069 | Add Experience | F-PROFILE-06 |
+| EXP070 | Edit Experience | F-PROFILE-06 |
 | EXP132 | Delete Experience Confirmation | F-PROFILE-06 |
 | PRF019 | Agency Profile | F-PROFILE-01 |
 | PRF021 | Edit Agency Profile | F-PROFILE-02 |
 | PRF127 | Provider Profile | F-PROFILE-03 |
-| PRF128 | Edit Provider Profile | F-PROFILE-04, F-PROFILE-07 |
+| PRF128 | Edit Provider Profile | F-PROFILE-04 |
 | VER119 | Account Information | F-PROFILE-05 |
 | VER146 | View Submitted Profile | F-PROFILE-05 |
 | VIL030 | Village Profile | F-PROFILE-03 |
@@ -413,7 +387,6 @@ sequenceDiagram
 | **SC-004** | UBND can verify only Provider profiles belonging to its assigned village.                                      | Test own-village and cross-village verification attempts.             |
 | **SC-005** | A Provider profile approved by UBND reaches Verified status, while Request Revision reaches Revision Required. | Execute both review decisions and inspect resulting state.            |
 | **SC-006** | An Experience cannot be saved as valid without the required image set, positive price and positive capacity.   | Submit invalid boundary-value Experience data.                        |
-| **SC-007** | AI refinement never replaces the Provider's original description without explicit Provider acceptance.         | Generate a draft and exit/discard without accepting.                  |
 | **SC-008** | Admin profile review does not allow HDT/UBND to directly modify Provider business content.                     | Review Admin screen actions and attempt profile-content modification. |
 
 **9. Assumptions**
@@ -423,8 +396,6 @@ sequenceDiagram
 - Provider profile verification status is separate from account status.
 
 - Local Provider account creation occurs before profile completion; therefore a Provider can log in while its business profile is not yet Verified.
-
-- F-PROFILE-07 AI Description Refinement is an inline supporting function rather than a standalone Profile screen.
 
 - Provider operating_hours are maintained in Profile Management through F-PROFILE-04. Schedule/Booking consumes these recurring operating hours together with active Booking blocks to calculate operational availability through F-SCHED-09.
 
@@ -471,14 +442,16 @@ sequenceDiagram
 | 24 | Is notice_period stored in hours or days? | No | BA | Closed | Hours. |
 | 25 | Is cancellation_policy free text or structured rules? | No | BA | Closed | **Structured rules** (e.g., Free before X hours, Y% fee if \< X hours) + an optional Free Text field for notes. |
 | 26 | After a Verified Provider edits an Experience, does the change go live immediately or require re-verification? | No | Client | Closed | **Goes live immediately.** Experience edits do not trigger a full profile re-verification to reduce admin bottleneck. |
-| 27 | Which Provider/Profile fields may be sent to the AI as profile_context? | No | Tech / Client | Closed | Business Name, Craft Type, Location, Target Audience, and existing raw Description. |
-| 28 | EXP131 Repin Location exists in Screen List but no explicit Experience location input exists in F-PROFILE-06. Should Experience location be added to the Function List? | No | BA | Closed | experience_location_address is in F-PROFILE-06 input; defaults may be prefilled from the Provider, and active On hold/Booked references lock it. |
+| 28 | EXP131 Repin Location exists in Screen List but no explicit Experience location input exists in F-PROFILE-06. Should Experience location be added to the Function List? | No | BA | Closed | experience_location_address is in F-PROFILE-06 input; defaults may be prefilled from the Provider. |
 | 29 | What exact UI/action submits a completed Provider profile for UBND verification? | No | UI/UX / BA | Closed | **"Save Changes" button.** Incomplete saves remain Draft. The first successful Save Changes after all required fields are complete automatically submits the Provider profile for UBND verification and changes the editable revision to Pending Verification. |
 | 30 | UC-PRO-06 Provider Verification is absent from the current Sequence Diagram. Should Module 2 Sequence be updated to include the UBND verification flow? | No | BA | Closed | **Yes.** Update the Sequence Diagram to show UBND retrieving profiles (Status: Pending) and executing Approve/Request Revision. |
 | 31 | PRF128 (mockup) shows fields that FR-004 does not define (generation/guild title, establishment year, private group capacity, facilities, logistics, amenities). Are they part of the Provider profile? | Yes (US-4) | BA / UI/UX | Closed | PRF128 shows only the FR-004 inputs (business_name, craft_type, artisan_names, business_registration_number, location_address, description, operating_hours, booking_conditions, profile images) plus the contact fields of the current profile version, all read from the Provider's data. Fields that FR-004 does not define (generation/guild title, establishment year, private group capacity, facilities, logistics, amenities) are not shown and not stored. Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-04. |
 | 32 | When a Verified Provider has a major revision pending or requiring revision, what is provider_profiles.verification_status, given that BR-007 keeps the last Verified version public and in Explore / AI Matching? | Yes (US-4, US-6) | BA / Data | Closed | provider_profiles.verification_status stays Verified while a published version exists. The review state of a later revision is provider_profile_versions.version_status (Pending Verification / Revision Required) of current_version_no. Explore, AI Tour Matching and Booking keep using published_version_no; Approve publishes the revision and marks the previous published version Superseded. A Save whose major-field values equal the current version is not a major change. Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-04. |
 | 33 | Can UBND choose Request Revision on a Provider that has no submitted version under review (for example a Verified Provider without a pending revision)? | Yes (US-6) | BA | Closed | Request Revision applies only to a profile version in Pending Verification. If the Provider has no version in Pending Verification (for example a Verified Provider without a pending revision), the request is refused with 409 and nothing changes; the Provider stays Verified and public (BR-007). Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-04. |
 | 34 | FR-003 lists `pricing` (Decimal) and `capacity` (Integer) for a Provider, but a Provider can offer several Experiences with different prices and capacities. Which values are shown? | Yes (US-3) | BA | Closed | FR-003 `pricing` is the lowest `price_per_person` among the Provider's non-archived Experiences, shown as "từ X ₫/khách"; `capacity` is the largest `max_participants` among them. A Provider without a non-archived Experience has no pricing and no capacity (both left empty). Decided by Vũ Khánh Linh (linhkhanh-vu), 2026-11-04. |
+| 35 | Who edits the time slots of an Experience, and by which rules? | No | BA | Closed | The Local Provider, in EXP069/EXP070; BR-022. Decision of Vũ Khánh Linh, 2026-12-03 and 2026-12-09. Written into the spec by Ng Thu, 2026-12-20. |
+| 36 | Can an Experience have several activity types? | No | BA | Closed | Yes; BR-024. Decision of Vũ Khánh Linh, 2026-12-07. Supersedes the single value of #19. Written into the spec by Ng Thu, 2026-12-20. |
+| 37 | Which workshop fields are published without UBND review? | No | BA | Closed | Founded year, parking note, highlights, additional information, FAQ and show_on_profile. Decision of Vũ Khánh Linh, 2026-12-03 and 2026-12-09. Written into the spec by Ng Thu, 2026-12-20. |
 
 **11. Traceability to DBIZ2**
 
@@ -487,5 +460,5 @@ sequenceDiagram
 | **1. Purpose**                 | Schematic design 1.1 / 1.2 | **sheet Schematic1, sections 1.1 System Objectives and 1.2 System Main Functions – Profile Management**                                                       |
 | **4.1 Usage flow**             | Usage Flow figure          | **sheet Schematic2, Local Provider flow: “Upload Media & Edit Info” → “Update Tour & Experience Profile”; Admin flow: “View all Profiles (Read-only Mode)”** |
 | **4.2 Sequence**               | Sequence Diagram figure    | **sheet Schematic2, Module 2: Profile Management – Tour Agency profile sequence and Local Provider profile/Experience sequence**                             |
-| **5. Functional requirements** | Function List              | **sheet FL&Cost1, F-PROFILE-01 .. F-PROFILE-07**                                                                                                             |
+| **5. Functional requirements** | Function List              | **sheet FL&Cost1, F-PROFILE-01 .. F-PROFILE-06**                                                                                                             |
 | **7. Screens**                 | Screen List                | **sheet ST, PRF019, PRF021, PRF127, PRF128, DSC122, DSC123, EXP067, EXP068, EXP069, EXP070, EXP132, VER146, VER119**                                 |

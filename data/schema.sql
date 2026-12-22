@@ -658,7 +658,8 @@ CREATE TABLE bookings (
     CONSTRAINT booking_group_chk CHECK (group_size > 0),
     CONSTRAINT booking_price_chk CHECK (agreed_price_total > 0),
     CONSTRAINT booking_status_chk CHECK (status IN ('On hold', 'Booked', 'Completed', 'Cancelled')),
-    CONSTRAINT booking_hold_expiry_chk CHECK (hold_expires_at = created_at + interval '72 hours'),
+    -- H27 (migration 20261220100000_hab_booking_hold_before_start): at most 72 h after creation; the app caps it at start_at - 24 h.
+    CONSTRAINT booking_hold_expiry_chk CHECK (hold_expires_at > created_at AND hold_expires_at <= created_at + interval '72 hours'),
     CONSTRAINT booking_updated_chk CHECK (updated_at >= created_at),
     CONSTRAINT booking_end_chk CHECK (end_at > start_at),
     CONSTRAINT booking_duration_end_chk CHECK (EXTRACT(EPOCH FROM (end_at - start_at)) = duration_minutes * 60),
@@ -1154,5 +1155,23 @@ ALTER TABLE bookings
     ADD COLUMN source_request_message_id uuid REFERENCES chat_messages(message_id) ON DELETE RESTRICT;
 CREATE UNIQUE INDEX bookings_source_request_uq
     ON bookings (source_request_message_id) WHERE source_request_message_id IS NOT NULL;
+
+-- 20261216100000_hab_booking_refund_and_policy_agreement: booking cancellation refund lifecycle and policy agreement metadata.
+ALTER TABLE bookings
+    ADD COLUMN refund_status varchar(16),
+    ADD COLUMN refund_percentage numeric(5,2),
+    ADD COLUMN refund_amount numeric(18,2),
+    ADD COLUMN refund_sent_at timestamptz,
+    ADD COLUMN refund_sent_by uuid REFERENCES user_accounts(user_id) ON DELETE RESTRICT,
+    ADD COLUMN refund_received_at timestamptz,
+    ADD COLUMN refund_received_by uuid REFERENCES user_accounts(user_id) ON DELETE RESTRICT,
+    ADD COLUMN policy_agreed_at timestamptz,
+    ADD COLUMN policy_agreed_by uuid REFERENCES user_accounts(user_id) ON DELETE RESTRICT;
+
+ALTER TABLE bookings
+    ADD CONSTRAINT booking_refund_status_chk
+        CHECK (refund_status IS NULL OR refund_status IN ('none', 'pending', 'sent', 'received')),
+    ADD CONSTRAINT booking_refund_amount_chk
+        CHECK (refund_amount IS NULL OR refund_amount >= 0);
 
 COMMIT;

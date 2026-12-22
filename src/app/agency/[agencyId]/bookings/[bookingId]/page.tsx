@@ -10,6 +10,8 @@ import { bookingView } from '@/lib/booking/booking-view'
 import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
 import { isPastTourDate } from '@/lib/booking/list-tabs'
+import AgencyCancel from './AgencyCancel'
+import AgencyRefundConfirm from './AgencyRefundConfirm'
 import BookerForm from './BookerForm'
 import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import ExperienceCard from './ExperienceCard'
@@ -27,20 +29,21 @@ const STEPS = ['Gửi yêu cầu', 'Xưởng giữ chỗ', 'Thanh toán', 'Hoàn
 // The Agency never creates a Booking; it can save booker info and cancel while On hold (UI v3 decisions #1, #5).
 export default async function AgencyBookingDetailPage({ params }: { params: { agencyId: string; bookingId: string } }) {
   const session = await currentServerSession()
-  const found = await demoRepository().find('bookings', row => row.booking_id === params.bookingId)
+  // Egress round 4: every read below is keyed (find() read each whole table, bookings twice).
+  const found = (await demoRepository().where('bookings', { booking_id: params.bookingId }))[0]
   if (!found || !(await canViewAgencyBooking(session, params.agencyId, found))) {
     return <main className="v3a"><h1 className="v3a-name">Chi tiết đặt chỗ</h1><p className="v3a-sm">Chỉ công ty lữ hành của đặt chỗ này mới xem được trang này.</p><Link href="/login">Đăng nhập</Link></main>
   }
   await getBookingDetail(session, params.bookingId) // runs hold expiry first (#50)
   const repository = demoRepository()
-  const booking = (await repository.find('bookings', row => row.booking_id === params.bookingId))!
-  const experience = await repository.find('experiences', row => row.experience_id === booking.experience_id)
-  const provider = await repository.find('provider_profiles', row => row.provider_id === booking.provider_id)
-  const version = provider && await repository.find('provider_profile_versions', row => row.provider_id === provider.provider_id && row.version_no === provider.published_version_no)
+  const booking = (await repository.where('bookings', { booking_id: params.bookingId }))[0]! // again: expiry may have cancelled it
+  const experience = (await repository.where('experiences', { experience_id: booking.experience_id }))[0]
+  const provider = (await repository.where('provider_profiles', { provider_id: booking.provider_id }))[0]
+  const version = provider?.published_version_no ? (await repository.where('provider_profile_versions', { provider_id: provider.provider_id, version_no: provider.published_version_no }))[0] : undefined
   const providerUser = provider && (await repository.where('user_accounts', { user_id: provider.user_id }))[0] // keyed read: one row, not the whole table
   const ownerName = providerUser?.full_name || version?.contact_person_name || ''
-  const agency = await repository.find('agency_profiles', row => row.agency_id === booking.agency_id)
-  const user = agency && await repository.find('user_accounts', row => row.user_id === agency.user_id)
+  const agency = (await repository.where('agency_profiles', { agency_id: booking.agency_id }))[0]
+  const user = agency ? (await repository.where('user_accounts', { user_id: agency.user_id }))[0] : undefined
   const agencyPhone = (() => {
     try {
       const parsed = agency?.contact_info ? JSON.parse(agency.contact_info) as { phone_number?: unknown } : null
@@ -50,14 +53,17 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
     }
   })()
   // Same view model as screen 04 (image, workshop line, tags); null when the experience is no longer listed.
-  const seed = await loadExploreRuntime()
+  const seed = await loadExploreRuntime({ bookings: false }) // egress round 5: the card needs no availability; no blocking bookings each AutoRefresh
   const card = detailView(seed, booking.experience_id, resolveViewer(seed, params.agencyId, true), { date: '', guests: null }, [], false)
-  const rules = rulesOf(await repository.all('experience_discount_rules'), booking.experience_id)
+  const rules = rulesOf(await repository.where('experience_discount_rules', { experience_id: booking.experience_id }), booking.experience_id)
   const now = new Date()
   const view = bookingView({ booking, experience, rules, providerName: version?.business_name ?? '', agencyName: agency?.company_name ?? '', now })
   const pastBooked = view.status === 'Booked' && isPastTourDate(booking.start_at, now)
-  const history = (await repository.all('booking_status_history')).filter(row => row.booking_id === booking.booking_id).sort((a, b) => Date.parse(b.changed_at) - Date.parse(a.changed_at))
+  const history = (await repository.where('booking_status_history', { booking_id: booking.booking_id })).sort((a, b) => Date.parse(b.changed_at) - Date.parse(a.changed_at))
   const cancelled = history.find(row => row.to_status === 'Cancelled')
+  const refundStatus = booking.refund_status || ''
+  const refundAmount = Number(booking.refund_amount ?? 0)
+  const refundPercent = Number(booking.refund_percentage ?? 0)
 
   return <main className="v3a">
     <AutoRefresh />
@@ -72,7 +78,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
     {view.status === 'Cancelled' && <div className="v3a-banner v3a-banner--x" role="status" style={{ margin: '20px 0' }}><b>Đặt chỗ đã huỷ</b><p className="v3a-sm">Lý do: {cancelled?.reason || '—'}</p></div>}
     <div className="v3a-grid">
       <aside className="v3a-left">
-        <ExperienceCard name={view.experienceName} image={card?.images[0] ?? null} providerLine={card?.providerLine ?? view.providerName}
+        <ExperienceCard experienceId={booking.experience_id} name={view.experienceName} image={card?.images[0] ?? null} providerLine={card?.providerLine ?? view.providerName}
           address={view.address} tags={card?.highlights.map(item => item.title).slice(0, 4) ?? []} />
         <div className="v3a-card">
           <p className="v3a-ct">Chi tiết đặt chỗ của bạn</p>
@@ -81,7 +87,8 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
           {view.holdUntil && <p className="v3a-sm" style={{ marginTop: 12 }}>Giữ chỗ còn <b className="v3a-warn">{view.holdLeft}</b>, đến {view.holdUntil}</p>}
           <p className="v3a-lbl">Bạn đã chọn</p><p className="v3a-sm">1 ca, {view.price.guests} khách</p><p className="v3a-sm">{view.experienceName} · {view.period}</p>
           <p className="v3a-cap">Mã đặt chỗ: {view.code}</p>
-          <ChatOpenButton className="v3a-sm v3a-chat-link" bookingId={booking.booking_id} label="Nhắn xưởng để đổi ngày hoặc số khách" />
+          {/* H28: only an On hold Booking can be changed (F-SCHED-04); other states keep "Cần hỏi gì thêm?" for messages. */}
+          {view.status === 'On hold' && <ChatOpenButton className="v3a-btn v3a-btn--s v3a-btn--block" bookingId={booking.booking_id} label="Nhắn xưởng để đổi ngày hoặc số khách"><MessageCircle size={18} aria-hidden="true" /><span className="v3a-btn__txt">Đổi ngày hoặc số khách</span></ChatOpenButton>}
         </div>
         <div className="v3a-card">
           <p className="v3a-ct">Tóm tắt giá</p>
@@ -92,7 +99,7 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
         </div>
       </aside>
       {view.status === 'On hold'
-        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || agencyPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} conditions={booking.agreed_conditions ?? ''} />
+        ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || agencyPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} conditions={booking.agreed_conditions ?? ''} amount={view.price.total} code={view.code} />
         : <div className="v3a-right">
           {view.status === 'Booked' && <div className="v3a-banner"><b>Đặt chỗ của đoàn đã được xác nhận!</b>
             <p className="v3a-sm">{pastBooked ? <><b className="v3a-warn">Chờ xưởng xác nhận</b> — Ngày tour ({view.dateLong}) đã qua; đang chờ {view.providerName} xác nhận đoàn đã đến.</> : <>{view.providerName} đã nhận {vnd(view.price.total)} và đang chờ đón đoàn {view.price.guests} khách lúc {view.range.slice(0, 5)}, {view.dateLong}.</>}</p></div>}
@@ -110,6 +117,19 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
             {view.note && <p className="v3a-cap">Yêu cầu riêng: {view.note}</p>}
             {booking.agreed_conditions && <p className="v3a-cap" style={{ whiteSpace: 'pre-line' }}>Điều kiện đã thống nhất: {booking.agreed_conditions}</p>}</div>
           {view.cancelLine && <div className="v3a-card"><p className="v3a-ct">{view.experienceName} · {view.period}</p><p className="v3a-row">{view.cancelLine}</p></div>}
+          {view.status === 'Cancelled' && refundStatus && refundStatus !== 'none' && refundAmount > 0 && (
+            <div className="v3a-card" aria-label="Thông tin hoàn tiền">
+              <p className="v3a-ct">Thông tin hoàn tiền</p>
+              <div className="v3a-sp"><span>Tỷ lệ hoàn tiền</span><span>{refundPercent}%</span></div>
+              <div className="v3a-sp"><span>Số tiền được hoàn lại</span><b className="v3a-money">{vnd(refundAmount)}</b></div>
+              <p className="v3a-sm" style={{ marginTop: 8 }}>
+                {refundStatus === 'pending' && 'Đang chờ xưởng xác nhận hoàn tiền.'}
+                {refundStatus === 'sent' && 'Xưởng đã xác nhận hoàn tiền. Vui lòng kiểm tra tài khoản và xác nhận khi đã nhận được.'}
+                {refundStatus === 'received' && 'Bạn đã xác nhận nhận được tiền hoàn lại. Quy trình hoàn tiền đã hoàn tất.'}
+              </p>
+              {refundStatus === 'sent' && <div className="v3a-actions" style={{ marginTop: 10 }}><AgencyRefundConfirm bookingId={booking.booking_id} /></div>}
+            </div>
+          )}
           {view.status === 'Booked' && <div className="v3a-card v3a-ask">
             <div>
               <p className="v3a-ct" style={{ marginBottom: 4 }}>Cần hỏi gì thêm?</p>
@@ -119,7 +139,11 @@ export default async function AgencyBookingDetailPage({ params }: { params: { ag
               <MessageCircle size={20} aria-hidden="true" />
             </ChatOpenButton>
           </div>}
-          <div className="v3a-actions"><Link className="v3a-btn v3a-btn--p" href="/explore">Tìm trải nghiệm cho đoàn khác</Link><Link className="v3a-btn v3a-btn--s" href={`/agency/${params.agencyId}/bookings`}>Về lịch sử đặt chỗ</Link></div>
+          <div className="v3a-actions">
+            {view.status === 'Booked' && <AgencyCancel bookingId={booking.booking_id} status={booking.status} experienceName={view.experienceName} dateLabel={`${view.dateLong} · ${view.range}`} />}
+            <Link className="v3a-btn v3a-btn--p" href="/explore">Tìm trải nghiệm cho đoàn khác</Link>
+            <Link className="v3a-btn v3a-btn--s" href={`/agency/${params.agencyId}/bookings`}>Về lịch sử đặt chỗ</Link>
+          </div>
         </div>}
     </div>
   </main>

@@ -2,7 +2,8 @@
 // /explore/providers/[id], and screen 30 "Hồ sơ xưởng của tôi" (PRF127) for the owner's preview on /provider/[providerId].
 // One component, as ExperienceDetailBody is for the experience detail, so a change reaches both sides at once.
 // What depends on `mode` (kept exactly as the two pages drew it before the merge):
-// - right of the name: round chat button (agency; guest goes to /login) or preview chip + pencil (preview);
+// - right of the name: round chat button (agency; a signed-out guest goes to /login?next=<this page>, H29; a signed-in actor
+//   that is not a Tour Agency gets none) or preview chip + pencil (preview);
 // - "Bạn và xưởng này": agency only; phone and email: never for a guest (the guest view-model has none either);
 // - breadcrumb home, experience cards and "Xem tất cả" point to the owner's routes in preview;
 // - "Trải nghiệm tương tự ở làng khác" is not drawn in preview (screen 30 never had it; H18b decision Q1).
@@ -19,6 +20,7 @@ import HighlightGrid from './HighlightGrid'
 import PageTabs from './PageTabs'
 import { CARD_SIZES } from './image-sizes'
 import ChatButton from './ChatButton'
+import { CHAT_LOGIN_LABEL, chatLoginHref } from '@/app/messages/chat-open'
 import ResultCard from './ResultCard'
 
 export type ProviderProfileMode = 'agency' | 'guest' | 'preview'
@@ -29,8 +31,12 @@ const INFO_ICONS: Record<string, LucideIcon> = {
 }
 const CONTACT_ROWS = new Set(['Điện thoại', 'Email'])
 
-export default function ProviderProfileBody({ view, mode, searchParams = {}, pending = false, tracker }: {
+export default function ProviderProfileBody({ view, mode, searchParams = {}, pending = false, tracker, signedIn = false, loginNext = '/' }: {
   view: ProviderView; mode: ProviderProfileMode
+  /** guest mode: signed in as a workshop / UBND / Sở (no chat entry at all, H29) */
+  signedIn?: boolean
+  /** guest mode: this page with its query, the `next` of the login link (H29) */
+  loginNext?: string
   /** agency / guest: the search query, kept on the experience cards */
   searchParams?: Record<string, string | string[] | undefined>
   /** preview: a later version waits for UBND (H18 B2) */
@@ -61,7 +67,7 @@ export default function ProviderProfileBody({ view, mode, searchParams = {}, pen
           </div>
           : mode === 'agency'
             ? view.firstExperienceId && <ChatButton experienceId={view.firstExperienceId} className="v3p-chat" label="Nhắn tin cho xưởng"><MessageSquareText aria-hidden="true" /></ChatButton>
-            : <Link href="/login" className="v3p-chat" aria-label="Nhắn tin cho xưởng" title="Nhắn tin cho xưởng"><MessageSquareText aria-hidden="true" /></Link>}
+            : !signedIn && <Link href={chatLoginHref(loginNext)} className="v3p-chat" aria-label={CHAT_LOGIN_LABEL} title={CHAT_LOGIN_LABEL}><MessageSquareText aria-hidden="true" /></Link>}
       </div>
       <div className={`v3d-hero${view.images.length ? '' : ' v3d-hero--nogal'}`}>
         {view.images.length > 0 && <Gallery images={view.images} alt={view.name} maxWidth={804} keepOrder />}
@@ -87,8 +93,8 @@ export default function ProviderProfileBody({ view, mode, searchParams = {}, pen
       <div className="v3d-about">
         <div className="v3d-about__main">
           {view.about.length > 0 && <div className="v3d-stack"><h2 className="v3-h2">Giới thiệu xưởng</h2>{view.about.map((item, index) => <p key={index} className="v3d-lead v3p-lead">{item.lead && <b>{item.lead}</b>}{item.text}</p>)}</div>}
+          {view.suitableFor.length > 0 && <div><h2 className="v3-h3 v3d-mb">Xưởng hợp với</h2><div className="v3d-gchips">{view.suitableFor.map(term => <span key={term} className="v3d-gchip"><Check aria-hidden="true" />{term}</span>)}</div></div>}
         </div>
-        {view.suitableFor.length > 0 && <aside className="v3d-about__side"><h2 className="v3-h3 v3d-mb">Xưởng hợp với</h2><div className="v3d-gchips">{view.suitableFor.map(term => <span key={term} className="v3d-gchip"><Check aria-hidden="true" />{term}</span>)}</div></aside>}
       </div>
     </section>
 
@@ -97,7 +103,10 @@ export default function ProviderProfileBody({ view, mode, searchParams = {}, pen
       <div className="v3p-exlist">{view.experiences.slice(0, 3).map(item => preview
         ? <OwnerExperienceCard key={item.id} item={item} href={`/provider/${id}/experiences/${item.id}`} />
         : <ResultCard key={item.id} item={item} query={searchParams} variant="provider" />)}</div>
-      {showAllExperiences(view.experiences.length) && <div className="v3-more-row">{preview ? <Link href={`/provider/${id}/experiences`} className="v3-more">Xem tất cả trải nghiệm ›</Link> : <Link href="/explore/search" className="v3-more">Xem tất cả trải nghiệm ›</Link>}</div>}
+      {/* EX-01 (test chéo 20/12): "Xem tất cả" opens the rest of this workshop's experiences here, not the search of every workshop. */}
+      {showAllExperiences(view.experiences.length) && (preview ? <div className="v3-more-row"><Link href={`/provider/${id}/experiences`} className="v3-more">Xem tất cả trải nghiệm ›</Link></div>
+        : <details className="v3p-allex"><summary className="v3-more">Xem tất cả trải nghiệm ({view.experiences.length}) ›</summary>
+          <div className="v3p-exlist">{view.experiences.slice(3).map(item => <ResultCard key={item.id} item={item} query={searchParams} variant="provider" />)}</div></details>)}
     </section>
 
     {info.length > 0 && <section id="thong-tin" className="hab-band v3d-sec">

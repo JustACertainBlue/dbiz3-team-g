@@ -4,7 +4,7 @@
 |---|---|
 | Screen ID | `PRF019` |
 | Screen name | Agency Profile |
-| Actor | Tour Agency |
+| Actor | Tour Agency (own profile, full view); other Members and Guest see only the fields allowed by PRF FR-001 |
 | Priority | Must |
 | Belongs to module | `spec-PRF.md` |
 | Mockup image | `img/PRF019.png` |
@@ -48,7 +48,7 @@ The controls and decisions below define the current screen specification.
 | 1 | Edit own profile | Select | Agency Owner only | PRF021 |
 | 2 | My account | Select | Personal fields are separate | ACC129 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 

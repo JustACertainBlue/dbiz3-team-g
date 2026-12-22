@@ -12,7 +12,9 @@ import { filterProviderFields, type ProviderProfileInput } from './visibility'
 import { ProviderProfilePatchSchema } from './validators'
 import { recordAuditLog } from './audit-logger'
 import { demoRepository } from '../db/application-store'
-import { parseStringList } from '../explore/vocabulary'
+import { parseSlots, parseStringList } from '../explore/vocabulary'
+import { operatingWeekdays } from './experience-slots'
+import type { DemoRow } from '../demo/types'
 import { computeWorkshopHighlights, workshopHours } from './workshop-highlights'
 import { providerKey } from '../db/lock-keys'
 import { randomUUID } from 'node:crypto'
@@ -101,7 +103,7 @@ export async function getProviderProfile(
   if (!isOwner && !isUBND && !isHDT) {
     const repo=demoRepository()
     const published=(await repo.find('provider_profile_versions',row=>row.provider_id===providerId && row.version_no===String(provider.published_version_no) && row.version_status==='Verified'))
-    const activeAccount=(await repo.find('user_accounts',row=>row.user_id===provider.user_id && row.account_status==='Active'))
+    const activeAccount=(await repo.findBy('user_accounts',{user_id:provider.user_id,account_status:'Active'},['user_id']))
     const activeVillage=(await repo.find('villages',row=>row.village_id===provider.village_id && row.is_active==='true'))
     if (provider.verification_status!=='Verified' || !published || !activeAccount || !activeVillage) return null
   }
@@ -168,6 +170,19 @@ export async function getProviderProfile(
   const ownExperienceRows = (await demoRepository().where('experiences', { provider_id: providerId })).filter(row => !row.archived_at)
     .sort((a, b) => a.name.localeCompare(b.name, 'vi') || a.experience_id.localeCompare(b.experience_id))
 
+  // PQ-08 (test chéo 20/12): the UBND comment of the version under review, for the owner (shown on the edit page), UBND and HDT,
+  // while that version needs changes. A new save opens a new review round, so the comment goes away with the status.
+  const shownStatus = reviewStatus(provider, version)
+  const revisionComment = (isOwner || isUBND || isHDT) && shownStatus === 'Revision Required'
+    ? (await demoRepository().where('provider_verification_reviews', { provider_id: providerId }))
+      .filter(row => String(row.version_no) === String(targetVersionNo) && row.decision === 'Request Revision' && row.revision_comments)
+      .sort((a, b) => String(b.reviewed_at).localeCompare(String(a.reviewed_at)))[0]?.revision_comments
+    : undefined
+
+  // Grafana 21/12: the files of this version by id, one keyed read; it was the whole stored_files table once per image.
+  const versionMedia = (await demoRepository().all('provider_version_media')).filter(row => row.provider_id === providerId && row.version_no === String(targetVersionNo))
+  const mediaFiles = new Map((versionMedia.length ? await demoRepository().where('stored_files', { file_id: [...new Set(versionMedia.map(row => row.file_id))] }) : []).map(file => [file.file_id, file]))
+
   const fullProfile: ProviderProfileInput = {
     provider_id: provider.provider_id,
     provider_name: version?.business_name || 'Local Provider',
@@ -183,10 +198,11 @@ export async function getProviderProfile(
     business_registration_number: version?.business_registration_number || '',
     // #32: the owner, UBND and HDT see the status of the revision under review; others see the
     // status of the published profile.
-    verification_status: (isOwner || isUBND || isHDT) ? reviewStatus(provider, version) : provider.verification_status,
-    public_images: (await Promise.all((await demoRepository().all('provider_version_media')).filter(row=>row.provider_id===providerId && row.version_no===String(targetVersionNo)).map(async row=>{const file=(await demoRepository().find('stored_files',item=>item.file_id===row.file_id));return file?[mediaUrl(file.storage_key,file.file_size_bytes)]:[]}))).flat(),
-    profile_images: (await demoRepository().all('provider_version_media')).filter(row=>row.provider_id===providerId && row.version_no===String(targetVersionNo)).map(row=>({file_id:row.file_id,category:row.category})),
-    business_registration_certificate: (await (async ()=>{const doc=(await demoRepository().find('provider_version_documents',row=>row.provider_id===providerId && row.version_no===String(targetVersionNo) && row.document_type==='Business Registration Certificate'));const file=doc && (await demoRepository().find('stored_files',row=>row.file_id===doc.file_id));return file?{file_id:file.file_id,file_name:file.file_name,url:mediaUrl(file.storage_key),available:file.storage_key===`prf-media/${file.file_id}` && (await objectExists(file.storage_key))}:null})()),
+    verification_status: (isOwner || isUBND || isHDT) ? shownStatus : provider.verification_status,
+    ...(revisionComment ? { revision_comments: String(revisionComment) } : {}),
+    public_images: versionMedia.flatMap(row=>{const file=mediaFiles.get(row.file_id);return file?[mediaUrl(file.storage_key,file.file_size_bytes)]:[]}),
+    profile_images: versionMedia.map(row=>({file_id:row.file_id,category:row.category})),
+    business_registration_certificate: (await (async ()=>{const doc=(await demoRepository().find('provider_version_documents',row=>row.provider_id===providerId && row.version_no===String(targetVersionNo) && row.document_type==='Business Registration Certificate'));const file=doc && (await demoRepository().where('stored_files',{file_id:doc.file_id}))[0];return file?{file_id:file.file_id,file_name:file.file_name,url:mediaUrl(file.storage_key),available:file.storage_key===`prf-media/${file.file_id}` && (await objectExists(file.storage_key))}:null})()),
     pricing,
     capacity,
     contact,
@@ -226,7 +242,8 @@ export async function getProviderProfile(
     // The four items the public page computes while `highlights` is empty: the edit page shows them and fills them in on the first edit.
     computed_highlights: computeWorkshopHighlights({ founded: Number(provider.founded_year ?? 0), maxParticipants: capacity ?? 0, languages: fromExperiencesLanguages, hours: workshopOpen, year: new Date().getUTCFullYear() }),
     quality_metrics: {
-      total_bookings: (await demoRepository().all('bookings')).filter(row => experiences.some(exp => exp.experience_id === row.experience_id)).length,
+      // Egress round 4: counted in SQL (was the whole bookings table).
+      total_bookings: experiences.length ? Object.values(await demoRepository().countBy('bookings', 'experience_id', { experience_id: experiences.map(exp => exp.experience_id) })).reduce((sum, n) => sum + n, 0) : 0,
       average_booking_value: 0,
       cancellation_rate: 0,
       profile_completeness_score: version ? 1 : 0,
@@ -241,6 +258,30 @@ export async function getProviderProfile(
  * Handles Draft/Pending state transitions (BR-006), major field versioning (BR-007, BR-018),
  * and operating hours updates (BR-021).
  */
+/**
+ * EX-07 (test 20/12): the days a fixed slot runs were computed only when the experience was saved, so a day the workshop
+ * closed and opened again kept no slot ("tắt Chủ nhật rồi bật lại thì không còn ca"). After new opening hours, every slot
+ * of the workshop runs again on each day whose window holds it.
+ */
+async function resyncSlotWeekdays(providerId: string, hours: DemoRow[]) {
+  const repository = demoRepository()
+  const experiences = await repository.where('experiences', { provider_id: providerId })
+  for (const experience of experiences) {
+    let rows: DemoRow[] = []
+    try { rows = await repository.where('experience_slots', { experience_id: experience.experience_id }) } catch { continue }
+    for (const row of rows) {
+      const start = String(row.start_time ?? '').slice(0, 5), end = String(row.end_time ?? '').slice(0, 5)
+      if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) continue
+      const weekdays = operatingWeekdays(hours, start, end)
+      // A slot outside every window keeps its days (the column needs at least one); the opening hours already hide it.
+      if (!weekdays.length) continue
+      const before = parseSlots([{ ...row, label: row.label || start }])[0]?.weekdays ?? []
+      if (before.join(',') === weekdays.join(',')) continue
+      await repository.updateWhere('experience_slots', { slot_id: row.slot_id }, { weekdays: weekdays as unknown as string })
+    }
+  }
+}
+
 export async function updateProviderProfile(
   providerId: string,
   actorSession: SessionLike,
@@ -424,10 +465,12 @@ export async function updateProviderProfile(
   }
   if (data.operating_hours) {
     ;(await repository.removeWhere('provider_operating_hours', { provider_id: providerId }))
-    ;(await Promise.all(data.operating_hours.filter(period => !period.is_closed).map(async period => (await repository.insert('provider_operating_hours', {
+    const openPeriods = data.operating_hours.filter(period => !period.is_closed)
+    ;(await Promise.all(openPeriods.map(async period => (await repository.insert('provider_operating_hours', {
       operating_hour_id: randomUUID(), provider_id: providerId, weekday: String(period.weekday),
       local_start: period.local_start, local_end: period.local_end,
     })))))
+    await resyncSlotWeekdays(providerId, openPeriods.map(period => ({ weekday: String(period.weekday), local_start: period.local_start, local_end: period.local_end })))
   }
 
   return {

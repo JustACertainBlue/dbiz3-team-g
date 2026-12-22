@@ -4,20 +4,9 @@ The ten `*-aut-*` feature folders retain Truc Linh's original plan, tasks, resea
 
 ## Current quickstart
 
-From the repository root:
+Follow [README.md](../README.md#run-from-a-clean-clone) (database, storage, `npm run dev`), then open `http://localhost:3000/login`. Four seed identities accept any password in development only; the README lists them. Other accounts authenticate against their actual bcrypt password hash. Production rejects fixture-password login.
 
-```powershell
-npm.cmd ci
-python data/scripts/validate_seed.py
-npm.cmd test
-npm.cmd run lint
-npm.cmd run demo:seed
-npm.cmd run dev
-```
-
-Open `http://localhost:3000/login`. The four displayed demo identities continue working in development only. Other accounts authenticate against their actual bcrypt password hash. Production rejects fixture-password login.
-
-Real email remains unconfigured. Registration, recovery, credential issuance and admin password reset return an explicit unavailable response instead of reporting successful delivery. To exercise local delivery on your laptop only, set `$env:HAB_EMAIL_MODE='dev-outbox'` before starting the development server. OTP messages go into ignored `.demo-data/otp-outbox/`; recovery, revision and temporary-credential messages go into ignored `.demo-data/auth-outbox/`. Read the local JSON file for your synthetic recipient; use its code or its `path` appended to the localhost origin. These messages are never returned in APIs or logged. Do not use real personal data or deploy this adapter as an email service.
+Update 2026-12-20: the live data store is PostgreSQL, not the JSON repository described below, and the live site sends real email through Brevo ([Email service](../docs/env/email.md)). Without an email setting, registration, recovery, credential issuance and admin password reset return an explicit unavailable response instead of reporting successful delivery. To exercise local delivery on your laptop only, set `$env:HAB_EMAIL_MODE='dev-outbox'` before starting the development server. OTP messages go into ignored `.demo-data/otp-outbox/`; recovery, revision and temporary-credential messages go into ignored `.demo-data/auth-outbox/`. Read the local JSON file for your synthetic recipient; use its code or its `path` appended to the localhost origin. These messages are never returned in APIs or logged. Do not use real personal data or deploy this adapter as an email service.
 
 ## Adoption map
 
@@ -29,7 +18,7 @@ Real email remains unconfigured. Registration, recovery, credential issuance and
 | US-4 recovery | `/forgot-password`, `/forgot-password/sent`, `/reset-password`, `/reset-password/success`; matching auth APIs | `auth/lifecycle.ts`: 15-minute hashed, single-use token and session revocation |
 | US-5 change password | `/account/change-password`; `/api/auth/change-password` | current-password verification, complexity/confirmation, first-login gate, revoke sessions |
 | US-6 verify Agency | `/admin/agencies`; `/api/auth/agency-reviews`, private document download | `auth/agency-review.ts`; initial registration and major legal changes remain separate |
-| US-7 create UBND | `/admin/create-account`; `/api/auth/users/create` | HDT only, active unassigned village, temporary password and fixed village |
+| US-7 create UBND | popup on `/admin/users` (`/admin/create-account` redirects there); `/api/auth/users/create` | HDT only, active unassigned village, temporary password and fixed village |
 | US-8 create Provider | same screen/API resolves UBND context | assigned UBND only; Active account and separate Draft profile, nothing published |
 | US-9 manage accounts | `/admin/users`; `/api/auth/users` | `auth/admin-accounts.ts`, lifecycle reset; village restriction, status history, immediate revocation |
 | US-10 revise/resubmit | `/register/revise?token=...`; `/api/register/resubmit` | 24-hour hashed edit token, immutable email, new submission/document version, review history preserved |
@@ -40,7 +29,7 @@ Real email remains unconfigured. Registration, recovery, credential issuance and
 - Existing Agency Explore/Matching/Quote/Chat/Booking and Provider profile/experience/booking/schedule routes remain in use. Placeholder dashboards from the old AUT branch are superseded by these actual role workspaces.
 - `must_change_password` gates business APIs until password change. Change/reset revokes sessions and sends the user through login again.
 - Personal account editing remains under `/account`; Admins do not gain permission to edit business profile content.
-- Real email, PostgreSQL production deployment and independent human review are not claimed complete by this integration.
+- Real email and the PostgreSQL production deployment came later (see the update above); independent human review is not claimed by this integration.
 
 ## Validation and traceability
 

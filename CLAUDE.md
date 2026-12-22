@@ -26,7 +26,7 @@ Full digest: `docs/build/claude-context/01-project-overview.md`.
 ## 2. Source-of-truth order (highest first)
 
 1. `docs/prd.md` — MVP scope (MoSCoW).
-2. `docs/spec/docs/function-list.md` (91 functions) + `docs/spec/docs/consistency-contract.md`
+2. `docs/spec/docs/function-list.md` (86 functions) + `docs/spec/docs/consistency-contract.md`
    (shared roles, states, field names).
 3. Module specs `docs/spec/specs/spec-{AUT,PRF,AIT,EXP,BKG,ADM,IAC}.md` — §5 FR, §5.1 I/O
    contract, §5.2 BR, §10 open questions.
@@ -43,10 +43,11 @@ Spec files are **nested** in `docs/spec/specs/`, so `start_feature.py` needs `--
 2. Test-first is non-negotiable: write the BR/acceptance-scenario test, run it, show it
    **failing for the right reason**, and only then write code. Never edit a test to make it
    pass; if a test looks wrong, stop and say which and why.
-3. Agent may push feature branches and open PRs; never pushes to main, never force-pushes,
-   never merges a PR (human merges). It may run `git merge origin/main` as a single command on a
-   feature branch to resolve conflicts, then push normally (2026-11-08, build log §4 row 78). Enforced by the `PreToolUse` hook `.claude/hooks/block-git-push.mjs` (Node, same on macOS and Windows)
-   (deviation from constitution V, build log §4 row 46). Never `git reset --hard`, `git clean`,
+3. Agent never pushes (no branch, no tag), never opens, approves or merges a PR and never writes through `gh api`:
+   the human does. Give the human the commands instead. It may run `git merge origin/main` as a single command on a
+   feature branch to resolve conflicts (2026-11-08, build log §4 row 78). Enforced by the `PreToolUse` hook
+   `.claude/hooks/block-git-push.mjs` (Node, same on macOS and Windows; rule since 2026-12-13, build log Entry 176;
+   it agrees with constitution V). Never `git reset --hard`, `git clean`,
    or delete files without asking. Never press "Merge pull request". Never commit on a teammate's feature branch unless the
    human says that branch is now theirs.
 4. No new dependency that `plan.md` does not list without asking.
@@ -82,10 +83,13 @@ Details, arguments to paste, and the MVP Alpha gates G1–G8: `docs/build/claude
 - Deadline: tag `mvp-alpha` on `main` with `docs/build/mvp-alpha-checklist.md` filled in. The tag
   `mvp-alpha` already exists (created by Ng Thu on `1004f50`): keep it, do not move it; a new tag
   (e.g. `alpha-r2`) only if the human asks.
-State checked on 7 Nov 2026 at `main` = `54f3cb1` (PR #49; details: `03-module-status.md`).
-After `npm ci` (PR #11 added `bcryptjs` and `image-size`; without it 116 test files fail on missing
-modules): 167 files, 1030 tests pass; lint passes; hook tests pass; CI run #32 (windows-latest +
-macos-latest) green.
+State checked on 20 Dec 2026 at `main` = `f9392bdd` (PR #419). CI green on Windows and macOS: 565 test files passed,
+34 skipped; 4,590 tests passed, 225 skipped. Current results: `docs/test/test-report.md`; what each function maps to in code
+and tests: `docs/spec/docs/traceability-matrix.md`; who owns what: `docs/team-allocation.md`. The dated bullets below are
+history from November: where they disagree with those files or with the code, those files and the code win.
+- **Now**: the site runs on Render (https://hanoi-artisan-bridge.onrender.com) with Supabase PostgreSQL and private Storage.
+  Five functions were removed (ADR 0004), AI Matching v2 is rule-first (ADR 0003), either side can cancel a Booking with a
+  refund, and a slot that starts in 24 hours or less can be neither requested nor held.
 - **MVP Alpha checklist** on `main`: G1, G2, G4, G5, G7, G8 ticked; **G3 open** (EXP BR-014 by
   decision; PRF BR-013 UI-only; partial BRs; P1 acceptance scenarios not re-audited) and **G6 open by
   decision** (no merged PR had a non-author review). Full BR→test table: `docs/build/g3-br-audit.md`.
@@ -122,10 +126,10 @@ macos-latest) green.
   ignored (Guest). So the curl steps in older quickstarts (`-H "Cookie: hab_demo_account=…"`) no longer
   work against the dev server: log in first and send `hab_session`. Never add client-supplied identity
   headers (PR #35, checklist §3 #30).
-- **Runtime**: all modules share one JSON runtime (`src/lib/demo/json-repository.ts`): the CSV seed is
-  copied once to `.demo-data/runtime.json` (git-ignored) and every write rewrites that file; tests use
-  a volatile in-memory copy. PostgreSQL is the target schema but `src/lib/db/client.ts` is still a stub.
-  Email is not configured (`HAB_EMAIL_MODE=dev-outbox` writes to `.demo-data/*-outbox/`).
+- **Runtime**: live APIs and pages read and write PostgreSQL through `src/lib/db/application-store.ts` and files through
+  `src/lib/storage/object-store.ts`; there is no JSON fallback. The JSON runtime (`src/lib/demo/json-repository.ts`) now
+  serves ordinary tests only. Email: `src/lib/email/`, Brevo on the live site, `HAB_EMAIL_MODE=dev-outbox` on a laptop
+  (`docs/env/email.md`).
 - **Known drift**: `specs/002-prf-core/plan.md` lists Next.js 15, Drizzle, Cloudinary and msw,
   while `package.json` has Next.js 14 and none of those (checklist §3 #36). Point this out to the PRF
   owner; do not silently ignore either file.

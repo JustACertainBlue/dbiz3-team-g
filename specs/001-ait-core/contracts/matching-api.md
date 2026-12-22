@@ -20,6 +20,7 @@ first, then validates the body, then reads or writes; a denied or invalid reques
 | `POST` | `/api/ait/sessions/:id/messages` | Store an Agency message and analyze the conversation; or re-analyze (`retry`) | FR-002..FR-004, FR-009, BR-004, BR-008, BR-017, #27, #29, #33, #34 |
 | `GET` | `/api/ait/sessions/:id/messages` | Conversation history | FR-002 |
 | `POST` | `/api/ait/matching` | Retrieve, filter, rank and explain candidates for a Tour Preference Profile; no-match relaxation | FR-005..FR-008, FR-012, BR-003, BR-005..BR-007, BR-011, BR-020, #23..#26, #30, #32 |
+| `POST` | `/api/ait/matching/reasons/stream` | Stream the written reply and each card's reason, each checked before it is sent (NDJSON) | BR-005, BR-017, AC-AIT-FAIL |
 | `POST` | `/api/ait/sessions/:id/quote` | Request Quote handoff | FR-011, BR-009, BR-010, BR-018, #31 |
 | `POST` | `/api/ait/sessions/:id/chat` | Direct Chat handoff | FR-011, BR-019, #31 |
 | `GET` | `/api/ait/preferences/:agencyId` | Agency preference profile and personalized ranking | FR-010, FR-016, BR-022 |
@@ -83,8 +84,8 @@ There is no `/api/ait/decay` endpoint; time decay (FR-015, BR-021) is a library 
   only as a destination is not an origin (#35).
   `message` is `null` on retry. While any OQ #4 field (group size, date, origin, Experience preference
   #34) is missing: `is_complete: false`, one follow-up question per missing field, and
-  `tour_preference_profile: null`. No field is defaulted (#29).
-- **Response `503 Service Unavailable`** (AI processing failed, #27): the Agency message stays stored.
+  `tour_preference_profile: null`. No field is defaulted (#29; with the v2 brain, matching may already run on the stated criteria, #39).
+- **Response `503 Service Unavailable`** (the request could not be processed: server or network error, #27, #38; a slow or unavailable language model alone does not cause it): the Agency message stays stored.
   ```json
   {
     "error_code": "AI_SERVICE_UNAVAILABLE",
@@ -121,6 +122,10 @@ There is no `/api/ait/decay` endpoint; time decay (FR-015, BR-021) is a library 
   }
   ```
   The explanation names only evaluated profile factors (#25); the wording above is illustrative.
+  Since 2026-12-22 (#40) both `200` responses also carry `search_trace`, the counts of the search that ran: `understood`,
+  `considered`, `skipped_shown`, `date` (`wanted`, `blocked`; only with a wanted date), `criteria`, `budget_widened_pct`
+  (only when the budget was widened), `fitting`, `top`, `more`. It is absent with `suggestions_only` or
+  `selected_experience_id`. Type: `src/lib/ait/search-trace.ts`.
 - **Response `200 OK` (no match, FR-012)**:
   ```json
   {
@@ -138,7 +143,31 @@ There is no `/api/ait/decay` endpoint; time decay (FR-015, BR-021) is a library 
   `criterion` ∈ {Budget, Distance, Dates}. The Budget value is the lowest price among candidates that
   pass every non-budget constraint and score ≥ 60 (#23, #30); it is omitted when there is none. When
   capacity is the reason, `conversation_prompt` names it with the largest accepted group (#24).
+  Since 2026-12-18 (manual test sheet, TC-UI-09/11/20/32) only suggestions that can bring a match back are
+  returned (#23): Distance only when a pickup origin is set, Dates only when matching workshops are full on the
+  wanted day, neither when the group size or a village condition blocks; the list may then be empty and
+  `conversation_prompt` carries the continuation (FR-012 "or prompt to continue"). The prompt names the blocking
+  condition, even one kept from an earlier turn: a left-out village that holds every fitting workshop, a chosen
+  village with no fitting workshop, or "every fitting workshop is already shown above".
+  Optional `next_options` (Array<{label, message}>, at most 4): crafts that still fit the group's other
+  conditions, and "Vẫn đi <làng>" for a left-out village; the page shows them as buttons and sends `message` as
+  if typed. It replaces the sentence listing every craft on the platform (`available_crafts` stays as data).
 - **Errors**: `400` missing `tour_preference_profile`; `401`; `403`.
+
+---
+
+### 3b. `POST /api/ait/matching/reasons/stream`
+
+Added 2026-12-18 (jade: "stream thật, kiểm từng câu"). Body `{ session_id, job_id, intro?, follow_up? }`, the
+`job_id` being the `reason_job_id` returned by `/api/ait/matching` with `defer_reasons`. Same authorization and the
+same stale-job check as `/api/ait/matching/reasons` (`409` when the job is no longer current; `400`; `401`; `403`).
+The answer is `application/x-ndjson`, one event per line, each sent as soon as it is ready:
+`{type:"intro",text}` (one sentence of the written reply, checked on its own: no invented amount, number or place,
+no superlative, no question, at most three sentences), `{type:"intro_done",written}`, `{type:"note",text}` (the
+line after the cards), `{type:"reason",experience_id,text}` (one card's "Vì sao hợp", checked as before) and
+`{type:"reasons_done"}`. A sentence or reason that fails a check is not sent; when no free provider streams, the
+whole-answer writers run and their checked results are sent as events. The page shows its own short reply when
+the first sentence takes longer than 4.5 s. Only outcomes, counts and durations are logged.
 
 ---
 

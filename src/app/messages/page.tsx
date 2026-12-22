@@ -4,17 +4,18 @@ import Link from 'next/link'
 import { Fragment, FormEvent, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import type { SessionContext } from '@/lib/auth/session'
-import { readSessionContext } from '@/lib/auth/client-session'
+import { lastReadSession, readSessionContext } from '@/lib/auth/client-session'
+import { canUseChat } from '@/lib/auth/session-view'
 import { renderChatMarkdown } from '@/lib/iac/markdown-utils'
 import { composerState } from './composer-state'
 import { closedNotice } from './close-chat'
-import { ACCEPT_ATTRIBUTE, ATTACH_ERROR_TEXT, attachState } from './attach-state'
+import { ACCEPT_ATTRIBUTE, ATTACH_ERROR_TEXT, addFiles, attachState, removeFileAt } from './attach-state'
 import AttachmentCard from './AttachmentCard'
 import { avatarIds, isTextBubble, senderLabelIds } from './message-view'
 import { CalendarDays, Check, ChevronLeft, Clock, CreditCard, MessageSquare, Pencil, Plus, Search, Star, Timer, X } from 'lucide-react'
 import IconButton from '@/app/ui-v3/IconButton'
 import { hanoiClock } from '@/lib/time/hanoi-time'
-import { chatActions, filterChats, groupByDay, initials, listPreview, listTime, mergeLatestPage } from './chat-view'
+import { chatActions, filterChats, groupByDay, incomingNewChat, initials, listPreview, listTime, mergeChatChanges, mergeLatestPage, mergeUpdates, pollKind } from './chat-view'
 import { parseBookingRequest } from '@/lib/booking/request-card'
 import { eventCardActions, eventCardView, parseBookingEvent, requestCardActions, requestCardView, type BookingState, type CardAction, type CardTone } from '@/lib/booking/booking-event-card'
 import { usePolling } from '@/lib/client/use-polling'
@@ -70,11 +71,25 @@ function MessagesContent() {
   // Phones show the list or one thread (Figma 360); desktop shows both.
   const [threadOpen, setThreadOpen] = useState(Boolean(requestedId))
   const logRef = useRef<HTMLDivElement>(null)
+  // Egress round 5: cursors the server returned (never the browser clock) and the poll counter of the safety net.
+  const listCursor = useRef('')
+  const threadCursor = useRef<{ chatId: string; cursor: string } | null>(null)
+  const pollState = useRef<{ count: number; at: number } | null>(null)
+  const chatsNow = useRef(chats); chatsNow.current = chats
+  const historyNow = useRef(history); historyNow.current = history
+  const messageTextNow = useRef(messageText); messageTextNow.current = messageText
+  const attachOpenNow = useRef(attachOpen); attachOpenNow.current = attachOpen
   const lastMessageId = history?.message_history[history.message_history.length - 1]?.message_id
   // Open a thread at its newest message; loading older messages does not move the view.
   useEffect(() => { const log = logRef.current; if (log) log.scrollTop = log.scrollHeight }, [history?.chat_session_id, lastMessageId])
 
   const loadList = useCallback(async () => {
+    // The page already knows a session without Chat (Guest, Admin): read it again first and ask for the list only if that changed (Grafana 21/12: 403s).
+    const known = lastReadSession()
+    if (known && !canUseChat(known)) {
+      const current = await readSessionContext()
+      if (!canUseChat(current)) { setSession(current); return }
+    }
     const [sessionContext, listResponse] = await Promise.all([
       readSessionContext(),
       fetch('/api/iac/chats', { cache: 'no-store' }),
@@ -86,7 +101,9 @@ function MessagesContent() {
       return
     }
     setChats(body.data.chat_list)
+    listCursor.current = body.data.poll_cursor ?? ''
     setSelectedId(current => current || requestedId || body.data.chat_list[0]?.chat_session_id || '')
+    return body.data.chat_list as ChatEntry[]
   }, [requestedId])
 
   // First page: latest 50 and the unread reset (BR-015, BR-017, spec-IAC #23).
@@ -99,6 +116,7 @@ function MessagesContent() {
       return setError(body.error?.message || 'Không thể tải lịch sử hội thoại')
     }
     setHistory(body.data)
+    threadCursor.current = body.data.poll_cursor ? { chatId, cursor: body.data.poll_cursor } : null
     setChats(list => list.map(chat => chat.chat_session_id === chatId ? { ...chat, unread_count: 0 } : chat))
   }, [])
 
@@ -114,15 +132,59 @@ function MessagesContent() {
 
   // #158 (spec-IAC FR-002): every 15 s while the tab is visible, refresh the list (previews, unread)
   // and append new messages of the open Chat; older messages the user loaded stay.
-  usePolling(async () => {
-    await loadList()
-    if (!selectedId) return
-    const response = await fetch(`/api/iac/chats/${encodeURIComponent(selectedId)}/messages`, { cache: 'no-store' })
+  // Egress round 5: a poll asks only for what changed since the server's cursors; the first poll, every 20th one and the
+  // one after the tab comes back reload in full as before (pollKind), and so does any answer the client cannot merge.
+  const fullLatestPage = useCallback(async (chatId: string) => {
+    const response = await fetch(`/api/iac/chats/${encodeURIComponent(chatId)}/messages`, { cache: 'no-store' })
     if (!response.ok) return
-    const latest: History = (await response.json()).data
+    const latest: History & { poll_cursor?: string } = (await response.json()).data
+    threadCursor.current = latest.poll_cursor ? { chatId, cursor: latest.poll_cursor } : null
     setHistory(current => current?.chat_session_id === latest.chat_session_id ? mergeLatestPage(current, latest) : current)
     setChats(list => list.map(chat => chat.chat_session_id === latest.chat_session_id ? { ...chat, unread_count: 0 } : chat))
-  })
+  }, [])
+  // BK-01: a new Chat with unread messages (a first booking request) is opened as a reload would, unless the user is writing.
+  const openIncoming = (known: ReadonlySet<string>, list: readonly ChatEntry[] | undefined) => {
+    const incoming = list ? incomingNewChat(known, list) : ''
+    if (!incoming || messageTextNow.current.trim() || attachOpenNow.current) return false
+    setSelectedId(incoming)
+    return true
+  }
+  usePolling(async () => {
+    const plan = pollKind(pollState.current, Date.now())
+    pollState.current = plan.next
+    const knownChats = new Set(chatsNow.current.map(chat => chat.chat_session_id))
+    if (plan.kind === 'full' || !listCursor.current) {
+      if (openIncoming(knownChats, await loadList())) return
+      if (selectedId) await fullLatestPage(selectedId)
+      return
+    }
+    // BK-01 (test chéo 20/12): a failed session read no longer drops the whole poll (the new request card then waited for the
+    // 5-minute full reload); and when the list says the open Chat changed, its latest page is read in full.
+    const [sessionResult, listResponse] = await Promise.all([
+      readSessionContext().then(value => ({ ok: true as const, value }), () => ({ ok: false as const })),
+      fetch(`/api/iac/chats?since=${encodeURIComponent(listCursor.current)}`, { cache: 'no-store' }),
+    ])
+    if (sessionResult.ok) setSession(sessionResult.value)
+    let openChanged = false
+    if (listResponse.ok) {
+      const changes = (await listResponse.json()).data
+      openChanged = Boolean(selectedId && changes?.changed_chats?.some((chat: { chat_session_id: string }) => chat.chat_session_id === selectedId))
+      if (mergeChatChanges(chatsNow.current, changes)) {
+        setChats(list => mergeChatChanges(list, changes) ?? list)
+        listCursor.current = changes.poll_cursor
+      } else if (openIncoming(knownChats, await loadList())) return
+    } else if (openIncoming(knownChats, await loadList())) return
+    if (!selectedId) return
+    const known = threadCursor.current
+    if (!known || known.chatId !== selectedId || openChanged) return fullLatestPage(selectedId)
+    const response = await fetch(`/api/iac/chats/${encodeURIComponent(selectedId)}/messages?after_cursor=${encodeURIComponent(known.cursor)}`, { cache: 'no-store' })
+    if (!response.ok) return
+    const updates = (await response.json()).data
+    if (!mergeUpdates(historyNow.current, updates)) return fullLatestPage(selectedId)
+    setHistory(current => mergeUpdates(current, updates) ?? current)
+    threadCursor.current = { chatId: selectedId, cursor: updates.poll_cursor }
+    setChats(list => list.map(chat => chat.chat_session_id === selectedId ? { ...chat, unread_count: 0 } : chat))
+  }, session === null || canUseChat(session))
 
   async function loadOlder() {
     if (!history?.message_history.length) return
@@ -243,10 +305,10 @@ function MessagesContent() {
             <p className="ch9-day__label">{group.label}</p>
             {group.items.map(message => {
               const time = hanoiClock(message.sent_at)
-              // H19 B: automatic booking card, wording of this reader's role; buttons follow the booking's CURRENT state.
+              // H19 B: automatic booking card, wording of this reader's role; buttons (and, H27, the hold line while On hold) follow the booking's CURRENT state.
               const event = message.message_kind === 'Booking Update' ? parseBookingEvent(message.text) : null
               if (event) {
-                const view = eventCardView(event, viewer)
+                const view = eventCardView(event, viewer, message.booking_state)
                 const Icon = TONE_ICON[view.tone]
                 return <div key={message.message_id} className={`ch9-cardrow ch9-cardrow--${view.side}`}>
                   <span className="ch9-card__tag"><Clock size={12} aria-hidden="true" />{view.label}</span>
@@ -304,9 +366,16 @@ function MessagesContent() {
         </div>
         {attachOpen && history.chat_status === 'Active' && <div className="ch9-dialog" role="dialog" aria-label="Đính kèm tài liệu">
           <p><strong>Đính kèm tài liệu</strong> 1–5 tệp PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG, PNG; tối đa 10 MB mỗi tệp.</p>
-          <input type="file" multiple accept={ACCEPT_ATTRIBUTE} aria-label="Chọn tệp" onChange={event => setAttachFiles(Array.from(event.target.files ?? []))} />
+          <label className="ch9-pick">{attachFiles.length ? 'Thêm tệp' : 'Chọn tệp'}
+            <input type="file" multiple accept={ACCEPT_ATTRIBUTE} disabled={attaching} onChange={event => {
+              // Copy before the reset: clearing the input empties its FileList, and lets the same file be picked again.
+              const picked = Array.from(event.target.files ?? [])
+              event.target.value = ''
+              setAttachFiles(current => addFiles(current, picked))
+            }} /></label>
           {attach.rows.length > 0 && <ul>{attach.rows.map((row, index) => <li key={`${row.name}-${index}`} className={row.error ? 'is-invalid' : ''}>
-            <strong>{row.name}</strong><span>{row.typeLabel} · {row.sizeLabel}</span>{row.error && <em>{row.error}</em>}
+            <strong>{row.name}</strong><span>{row.typeLabel} · {row.sizeLabel}</span>
+            <button type="button" className="ch9-file-x" aria-label={`Xóa ${row.name}`} title="Xóa" disabled={attaching} onClick={() => setAttachFiles(current => removeFileAt(current, index))}><X size={16} aria-hidden="true" /></button>{row.error && <em>{row.error}</em>}
           </li>)}</ul>}
           {attach.message && <p className="ch9-attach-message">{attach.message}</p>}
           <div><button type="button" className="ch9-btn" onClick={resetAttach}>Hủy</button>

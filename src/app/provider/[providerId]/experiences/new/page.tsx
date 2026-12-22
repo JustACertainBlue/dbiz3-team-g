@@ -1,7 +1,7 @@
 'use client'
 
 import { useHydrated } from '@/app/provider/v3/useHydrated'
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
@@ -20,6 +20,8 @@ import useLeaveGuard from '@/app/ui-v3/useLeaveGuard'
 import { extraInfoError } from '@/lib/prf/extra-info'
 import { faqError } from '@/lib/prf/faq'
 import useExperienceChanges from '../useExperienceChanges'
+import { userMessage } from '@/lib/prf/user-message'
+import { descriptionProblem } from '@/lib/prf/experience-errors'
 
 export default function AddExperiencePage({
   params,
@@ -28,6 +30,7 @@ export default function AddExperiencePage({
 }) {
   const [content, setContent] = useState(emptyContentForm())
   const [showExtraErrors, setShowExtraErrors] = useState(false)
+  const [showDescriptionError, setShowDescriptionError] = useState(false)
   const hydrated = useHydrated()
   const [craftLine, setCraftLine] = useState('')
   useEffect(() => { fetch(`/api/prf/provider/${params.providerId}/craft-line`).then(r => r.ok ? r.json() : null).then(d => setCraftLine(d?.craft_line ?? '')).catch(() => {}) }, [params.providerId])
@@ -73,11 +76,25 @@ export default function AddExperiencePage({
   }, [])
 
   // One failure path: the toast of design 07/12 says "Chưa lưu được thay đổi" + the reason (the server's own text when it refused) + "Thử lại".
-  const fail = (reason: string, retry = false) => { toast.error('Chưa lưu được thay đổi', { detail: reason, onRetry: retry ? () => { void save() } : undefined }); setSaving(false) }
+  // "Thử lại" runs the save of the last render, so it sends what is in the form now; a new failure replaces the old toast.
+  const saveAgain = useRef(() => {})
+  const failureToast = useRef(0)
+  const fail = (reason: string, retry = false) => {
+    toast.dismiss(failureToast.current)
+    failureToast.current = toast.error('Chưa lưu được thay đổi', { detail: reason, onRetry: retry ? () => saveAgain.current() : undefined })
+    setSaving(false)
+  }
 
   const save = async () => {
+    // "Mô tả": the server's rule, checked here so the message shows at the field.
+    if (descriptionProblem(formData.description)) {
+      setShowDescriptionError(true)
+      document.getElementById('experience-description')?.focus()
+      return
+    }
     // "Thông tin thêm": a row with a name but no content (or the reverse), or a repeated name, stops the save and is marked on its row.
     if (extraInfoError(content.extra_info) || faqError(content.faq)) { setShowExtraErrors(true); return }
+    toast.dismiss(failureToast.current)
     setSaving(true)
     if (!authorized) return fail('Chỉ tài khoản xưởng này mới được thêm trải nghiệm.')
     const missing = missingCategories(images)
@@ -111,9 +128,10 @@ export default function AddExperiencePage({
       toast.success('Đã lưu thay đổi', 'Công ty lữ hành thấy ngay.')
       leaveAfterSave(`/provider/${params.providerId}/experiences`)
     } catch (err: unknown) {
-      fail(err instanceof Error ? err.message : 'Đã có lỗi xảy ra', true)
+      fail(userMessage(err instanceof Error ? err.message : '', 'Đã có lỗi xảy ra'), true)
     }
   }
+  saveAgain.current = () => { void save() }
   const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); if (!saving) void save() }
 
   if (!sessionReady) return <div className="prf-container" style={{ padding: '3rem' }}>Đang tải…</div>
@@ -128,7 +146,7 @@ export default function AddExperiencePage({
         </div>
         {!isLocalProvider && <div className="v3h3-note" role="status">Cần đăng nhập tài khoản của xưởng này để thêm. <Link href={`/login?next=/provider/${params.providerId}/experiences/new`}>Đăng nhập</Link></div>}
         <div className="v3h3-form">
-          <ExperienceFormBody showExtraErrors={showExtraErrors} craftLine={craftLine} formData={formData} setFormData={setFormData} images={images} setImages={setImages} setUploading={setUploading}
+          <ExperienceFormBody showExtraErrors={showExtraErrors} descriptionError={showDescriptionError ? descriptionProblem(formData.description) : ''} craftLine={craftLine} formData={formData} setFormData={setFormData} images={images} setImages={setImages} setUploading={setUploading}
             content={content} setContent={setContent} slots={slots} setSlots={setSlots} slotMode="create" policy={policy} group={group} special={special} onPolicy={setPolicy} onGroup={setGroup} onSpecial={setSpecial} />
         </div>
       </div>

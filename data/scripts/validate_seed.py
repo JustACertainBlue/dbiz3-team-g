@@ -56,7 +56,8 @@ for booking in bookings:
     assert isinstance(snapshot.get("cancellation_policy"), dict) and snapshot["cancellation_policy"], booking_id
     assert at(booking["end_at"]) > at(booking["start_at"]), booking_id
     assert (at(booking["end_at"]) - at(booking["start_at"])).total_seconds() == int(booking["duration_minutes"]) * 60, booking_id
-    assert at(booking["hold_expires_at"]) == at(booking["created_at"]) + timedelta(hours=72), booking_id
+    # H27 (migration 20261220100000): the hold is at most 72 h after creation (min(created + 72 h, start - 24 h) in the app).
+    assert at(booking["created_at"]) < at(booking["hold_expires_at"]) <= at(booking["created_at"]) + timedelta(hours=72), booking_id
     events = sorted(history[booking_id], key=lambda row: at(row["changed_at"]))
     assert events and events[0]["from_status"] == "" and events[0]["to_status"] == "On hold", booking_id
     assert at(events[0]["changed_at"]) == at(booking["created_at"]), booking_id

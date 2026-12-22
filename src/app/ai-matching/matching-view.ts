@@ -1,9 +1,8 @@
 // Pure helpers for screen AIT121: turn API responses into what the conversation shows.
 // No fabricated results on failure (FR-003, BR-017, #27); Quote/Chat open COM048 on success (#31).
 import type { ResultView } from '@/lib/explore/v3-search'
-import { craftLabel as craftTypeLabel } from '@/lib/explore/vocabulary'
-import { craftTypeForPreference } from '@/lib/matching/craft-taxonomy'
 import { TourPreferenceProfileSchema, type TourPreferenceProfile } from '@/lib/matching/types'
+import { SOON_DAY_NOTE } from '@/lib/matching/soon-day'
 
 export { allocateCraftQuotas } from '@/lib/matching/craft-quota'
 
@@ -101,9 +100,14 @@ export function handoffOutcome(result: ApiResult): HandoffOutcome {
 }
 
 export interface RecommendationView {
+  bookingContext?: { date?: string; guests?: number }
   experience_id: string; provider_id: string; experience_name: string; provider_name: string; village_name: string
   rank: number; match_score: number; price_per_person: number; max_participants: number; explanation: string
   craft_label?: string; craft_preference?: string; group_size?: number
+  /** Why it fits, from the customer's criteria; shown until the model reason arrives. */
+  fit_reason?: string
+  /** H29: the wanted day only has slots within 24 h (SOON_DAY_NOTE) */
+  date_note?: string
   card?: ResultView | null // screen 22: card data of screen 02 added by /api/ait/matching
 }
 
@@ -114,6 +118,8 @@ const recommendationView = (m: any): RecommendationView => ({
   ...(typeof m.craft_label === 'string' ? { craft_label: m.craft_label } : {}),
   ...(typeof m.craft_preference === 'string' ? { craft_preference: m.craft_preference } : {}),
   ...(typeof m.group_size === 'number' ? { group_size: m.group_size } : {}),
+  ...(typeof m.fit_reason === 'string' && m.fit_reason ? { fit_reason: m.fit_reason } : {}),
+  ...(typeof m.date_note === 'string' && m.date_note ? { date_note: m.date_note } : {}),
   ...(m.card ? { card: m.card as ResultView } : {}),
 })
 
@@ -139,6 +145,109 @@ const CRITERION_LABELS: Record<string, string> = { Budget: 'Ngân sách', Dates:
 const VALUE_TEXT: Record<string, string> = {
   'Expand radius by 15km to include outer craft villages': 'Mở rộng bán kính thêm 15 km để gồm các làng nghề vùng ven',
   'Consider flexible dates (+/- 2 days)': 'Có thể linh hoạt ngày đi (± 2 ngày)',
+}
+
+const labelList = (labels: unknown): string[] =>
+  Array.isArray(labels) ? labels.filter((label): label is string => typeof label === 'string' && label.trim() !== '').map(label => label.trim()) : []
+
+const joinVi = (items: string[]): string =>
+  items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} và ${items[items.length - 1]}`
+
+/**
+ * Short, natural sentences about the matching result that the assistant adds after its intro.
+ * They describe the result for the Agency in plain words; internal terms (quota, thẻ, lấp) never appear.
+ * When the Agency asked about one selected experience, count-related notes are left out: they did not ask for a list.
+ */
+export function matchingNotices(
+  body: any,
+  topMatches: Array<Pick<RecommendationView, 'craft_label'>> = [],
+  options: { selectedExperience?: boolean } = {},
+): string[] {
+  const notices: string[] = []
+  const missing = labelList(body?.missing_crafts)
+  if (missing.length > 0) {
+    notices.push(`Hiện chưa có xưởng nào cho nghề ${joinVi(missing)} phù hợp với yêu cầu của đoàn.`)
+  }
+  if (!options.selectedExperience) {
+    const shortfalls = labelList(body?.craft_shortfalls).filter(label => !missing.includes(label))
+    if (shortfalls.length === 1) {
+      const count = topMatches.filter(item => item.craft_label?.trim() === shortfalls[0]).length
+      notices.push(count > 0
+        ? `Với nghề ${shortfalls[0]}, hiện có ${count} lựa chọn phù hợp và mình đã đưa hết lên đây.`
+        : `Với nghề ${shortfalls[0]}, hiện chưa có nhiều lựa chọn phù hợp.`)
+    } else if (shortfalls.length > 1) {
+      notices.push(`Các nghề ${joinVi(shortfalls)} hiện có ít lựa chọn phù hợp, mình đã đưa hết những gì có lên đây.`)
+    }
+  }
+  if (body?.expanded_by_nearest) {
+    notices.push('Vì bạn ưu tiên gần nhất, mình gợi ý thêm vài xưởng nghề khác ở gần; khoảng cách có ghi trong từng gợi ý.')
+  }
+  if (body?.same_day_combination === 'conflict') {
+    notices.push('Lịch của ngày bạn chọn không cho phép ghép các nghề này trong cùng một ngày.')
+  } else if (body?.same_day_combination === 'soon') {
+    notices.push(SOON_DAY_NOTE)
+  } else if (body?.same_day_combination === 'unconfirmed') {
+    notices.push('Mình chưa xác nhận được lịch để ghép các nghề này trong cùng một ngày, bạn nên hỏi lại xưởng trước khi chốt.')
+  }
+  notices.push(...dateNotices(body))
+  const over = Array.isArray(body?.over_budget) ? body.over_budget : []
+  for (const item of over) {
+    const name = [item?.experience_name, item?.provider_name].filter(Boolean).join(' – ')
+    const amount = Number(item?.over_by)
+    if (name && Number.isFinite(amount) && amount > 0) {
+      notices.push(`${name} vượt ngân sách khoảng ${amount.toLocaleString('vi-VN')} ₫/người, mình vẫn đưa vào để bạn cân nhắc.`)
+    }
+  }
+  return notices
+}
+
+const viDay = (iso: unknown): string => {
+  if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return ''
+  const [, month, day] = iso.split('-')
+  return `${Number(day)}/${Number(month)}`
+}
+
+const placeNames = (items: unknown): string[] => (Array.isArray(items) ? items : [])
+  .map((item: any) => String(item?.village_name || item?.experience_name || '').trim())
+  .filter((name, index, all) => name && all.indexOf(name) === index)
+
+/** Sentences about the wanted date: workshops hidden because the day is full (with the nearest free day), shown ones
+ * another group is holding, and shown ones with no opening hours that weekday. */
+export function dateNotices(body: any): string[] {
+  const date = viDay(body?.wanted_date)
+  if (!date) return []
+  const notices: string[] = []
+  const full = Array.isArray(body?.date_unavailable) ? body.date_unavailable : []
+  if (full.length > 0) {
+    const names = placeNames(full)
+    const next = full.map((item: any) => viDay(item?.next_open)).filter(Boolean).sort((a: string, b: string) => {
+      const [da, ma] = a.split('/').map(Number), [db, mb] = b.split('/').map(Number)
+      return ma - mb || da - db
+    })[0]
+    const count = Number(body?.date_unavailable_count) || full.length
+    const who = names.length ? ` (${joinVi(names)}${count > names.length ? '…' : ''})` : ''
+    notices.push(`${count} xưởng phù hợp${who} đã kín lịch ngày ${date} nên mình chưa đưa vào${next ? `; ngày trống gần nhất là ${next}` : ''}.`)
+  }
+  const held = placeNames(body?.date_held)
+  if (held.length > 0) {
+    notices.push(`Ngày ${date} ở ${joinVi(held)} đang có đoàn khác giữ chỗ; nếu họ không xác nhận thì chỗ sẽ trống lại, bạn nên hỏi xưởng trước khi chốt.`)
+  }
+  const closed = placeNames(body?.date_closed)
+  if (closed.length > 0) {
+    notices.push(`${joinVi(closed)} chưa đăng giờ mở cửa cho ngày ${date}, bạn nên hỏi xưởng trước khi chốt.`)
+  }
+  return notices
+}
+
+/** Options the Agency can tap under a no-match reply (another craft, or a village it left out); at most four, each sent
+ * as if typed (TC-UI-32). Anything malformed is dropped. */
+export type NextOptionView = { label: string; message: string }
+export function nextOptionsView(body: any): NextOptionView[] {
+  const items = Array.isArray(body?.next_options) ? body.next_options : []
+  return items
+    .filter((item: any) => typeof item?.label === 'string' && item.label.trim() && typeof item?.message === 'string' && item.message.trim())
+    .slice(0, 4)
+    .map((item: any) => ({ label: item.label.trim(), message: item.message.trim() }))
 }
 
 export function noMatchView(body: any): { prompt: string; lines: string[] } {
@@ -167,25 +276,62 @@ function isoParts(date: unknown): { weekday: string; d: string; m: string; y: nu
 }
 
 export function understoodDateLine(body: any): string | null {
+  // Only when this turn set or changed the date; repeating it every turn reads like boilerplate.
+  const changed = body?.extraction?.changed_slots
+  if (Array.isArray(changed) && !changed.includes('date')) return null
   const parts = isoParts(body?.extraction?.tour_context?.target_date_or_range?.start_date)
   if (!parts) return null
   return `AI hiểu ngày đi là ${parts.weekday} ${parts.d}/${parts.m}/${parts.y}. Nếu chưa đúng, bạn có thể gửi lại ngày mong muốn.`
 }
 
-/** Vietnamese craft label as on the card ("Gốm sứ"); an unknown preference is shown as written. */
-const craftChip = (preference: string) => { const type = craftTypeForPreference(preference.toLowerCase()); return type ? craftTypeLabel(type) : preference }
+/** The reason_job_id of a matching response whose reasons come in a second request, if any. */
+export function pendingReasonJob(body: any): string | undefined {
+  return body?.reasons_pending === true && typeof body.reason_job_id === 'string' ? body.reason_job_id : undefined
+}
 
-/** Mockup 22 "AI đã hiểu": chips from the criteria the AI extracted (only what is present). */
-export function understoodChips(body: any): string[] {
-  const ctx = body?.extraction?.tour_context
-  if (!ctx) return []
-  const date = isoParts(ctx.target_date_or_range?.start_date)
-  const budget = ctx.budget?.max_per_person
-  return [
-    typeof ctx.group_size === 'number' ? `${ctx.group_size} khách` : '',
-    typeof ctx.visitor_profile === 'string' ? ctx.visitor_profile : '',
-    date ? `${date.weekday} ${date.d}/${date.m}` : '',
-    typeof budget === 'number' ? `≤ ${budget.toLocaleString('vi-VN')} ₫/khách` : '',
-    typeof ctx.craft_preference === 'string' ? craftChip(ctx.craft_preference) : '',
-  ].filter(Boolean)
+/**
+ * Puts the reasons that arrived after the cards onto those cards. A card already carrying the "closest" distance note
+ * keeps it after the reason, unless the reason already gives a distance. Cards without a reason stay as they are.
+ */
+export function withArrivedReasons<T extends { experience_id: string; explanation?: string }>(items: readonly T[] | undefined, reasons: Record<string, unknown>): T[] | undefined {
+  if (!items) return items
+  return items.map(item => {
+    const reason = reasons[item.experience_id]
+    if (typeof reason !== 'string' || !reason.trim()) return item
+    // The model reason replaces the instant requirement reason; only the distance note (asked "gần nhất") is kept.
+    const distanceNote = item.explanation?.match(/Được ưu tiên theo khoảng cách gần[^.]*\./)?.[0] ?? ''
+    const explanation = !distanceNote || /\bkm\b/i.test(reason) ? reason.trim() : `${reason.trim()} ${distanceNote}`
+    return { ...item, explanation }
+  })
+}
+
+/** One event of the streamed reply and reasons (/api/ait/matching/reasons/stream). */
+export type WriterStreamEvent =
+  | { type: 'intro'; text: string }
+  | { type: 'intro_done'; written: boolean }
+  | { type: 'note'; text: string }
+  | { type: 'reason'; experience_id: string; text: string }
+  | { type: 'reasons_done' }
+
+/** Reads one NDJSON line of the stream; anything malformed or unknown is ignored (null). */
+export function writerStreamEvent(line: string): WriterStreamEvent | null {
+  const trimmed = line.trim()
+  if (!trimmed) return null
+  let value: any
+  try { value = JSON.parse(trimmed) } catch { return null }
+  if (!value || typeof value !== 'object') return null
+  const text = typeof value.text === 'string' ? value.text.trim() : ''
+  switch (value.type) {
+    case 'intro':
+    case 'note':
+      return text ? { type: value.type, text } : null
+    case 'intro_done':
+      return { type: 'intro_done', written: value.written === true }
+    case 'reason':
+      return text && typeof value.experience_id === 'string' && value.experience_id ? { type: 'reason', experience_id: value.experience_id, text } : null
+    case 'reasons_done':
+      return { type: 'reasons_done' }
+    default:
+      return null
+  }
 }

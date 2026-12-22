@@ -25,27 +25,22 @@ The controls and decisions below define the current screen specification.
 | # | Element | Type | Content / data source | Required | Validation |
 |---|---|---|---|---|---|
 | 1 | Admin Dashboard | Heading | Admin Dashboard | No | Static screen title |
-| 2 | Period preset | Select | `period_preset` — F-ADMIN-04 | Yes | period_preset (Enum[Last 7 days, Last 30 days, Last 90 days, Last year, Custom]; Required — default Last 30 days) |
+| 2 | Period preset | Select | `period_preset` — F-ADMIN-04 | Yes | period_preset (Enum[Last 7 days, Last 30 days, Custom]; Required — default Last 30 days); a range over 31 days is not applied (spec-ADM FR-004) |
 | 3 | Start date | Input | `start_date` — F-ADMIN-04 | No | start_date (Date; Optional — Custom only) |
 | 4 | End date | Input | `end_date` — F-ADMIN-04 | No | end_date (Date; Optional — Custom only) |
-| 5 | Village id | Input | `village_id` — F-ADMIN-05 | No | village_id (ID; Optional — null means All Villages for HDT; fixed to the assigned village for UBND) |
-| 6 | Time filter | Structured input | `time_filter` — F-ADMIN-05 | Yes | time_filter (Object; Required) |
-| 7 | Agency id | Input | `agency_id` — F-ADMIN-06 | No | agency_id (ID; Optional) |
-| 8 | Provider id | Input | `provider_id` — F-ADMIN-06 | No | provider_id (ID; Optional) |
-| 9 | Search query | Input | `search_query` — F-ADMIN-06 | No | search_query (String; Optional — autocomplete) |
-| 10 | Total Agencies | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-05, F-ADMIN-06, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 11 | Total Providers | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-05, F-ADMIN-06, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 12 | Total Bookings | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-05, F-ADMIN-06, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 13 | Active Collaborations — distinct pairs | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-05, F-ADMIN-06, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 14 | Agency account status and activity | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-05, F-ADMIN-06, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 15 | Provider account/profile status and activity | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-05, F-ADMIN-06, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 16 | Booking status breakdown | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-05, F-ADMIN-06, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
-| 17 | Apply filters | Button / navigation | Refresh permitted metric cards, charts and lists | No | Enabled only when the linked permission/validation guard succeeds |
-| 18 | Manage accounts | Button / navigation | Separate operational account management | No | Enabled only when the linked permission/validation guard succeeds |
-| 19 | Booking trend | Chart / table | F-ADMIN-09 time_series | No | Read-only; reflects current filter scope |
-| 20 | Booking table | Chart / table | F-ADMIN-09 booking_records: Date, Agency, Provider, Experience, Status, Price | No | Read-only; reflects current filter scope |
-| 21 | Top 10 collaboration pairs | Chart / table | F-ADMIN-10 top_pairs, sort Frequency/Recency | No | Read-only; reflects current filter scope |
-| 22 | Metric cards | Chart / table | F-ADMIN-03: four distinct cards | No | Read-only; reflects current filter scope |
+| 5 | Total Agencies | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only; sub-label: Agencies waiting for approval | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 6 | Total Providers | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only; sub-label: active Providers and those waiting for approval | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 7 | Total Bookings | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 8 | Active Collaborations — distinct pairs | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 9 | Agency account status and activity | Not on the screen | API only (`GET /api/adm/dashboard`); earlier team decision, documented on 2026-12-21, spec-ADM §10 #24 | No | – |
+| 10 | Provider account/profile status and activity | Not on the screen | API only (`GET /api/adm/dashboard`); earlier team decision, documented on 2026-12-21, spec-ADM §10 #24 | No | – |
+| 11 | Booking status breakdown | Read-only panel | F-ADMIN-01, F-ADMIN-02, F-ADMIN-03, F-ADMIN-04, F-ADMIN-07, F-ADMIN-08, F-ADMIN-09, F-ADMIN-10 — permitted output fields only | No | Actor-specific field visibility; optional missing values omitted. Never expose tokens, password hashes, session values or internal delivery diagnostics. |
+| 12 | Apply filters | Button / navigation | Refresh permitted metric cards, charts and lists | No | Enabled only when the linked permission/validation guard succeeds |
+| 13 | Manage accounts | Button / navigation | Separate operational account management | No | Enabled only when the linked permission/validation guard succeeds |
+| 14 | Booking trend | Chart / table | F-ADMIN-09 time_series | No | Read-only; reflects current filter scope |
+| 15 | Booking table | Chart / table | F-ADMIN-09 booking_records: Date, Agency, Provider, Experience, Status, Price | No | Read-only; reflects current filter scope |
+| 16 | Top 10 collaboration pairs | Chart / table | F-ADMIN-10 top_pairs, sort Frequency/Recency | No | Read-only; reflects current filter scope |
+| 17 | Metric cards | Chart / table | F-ADMIN-03: four distinct cards | No | Read-only; reflects current filter scope |
 
 ## 4. States
 
@@ -64,7 +59,7 @@ The controls and decisions below define the current screen specification.
 | 1 | Apply filters | Select | Refresh permitted metric cards, charts and lists | stay |
 | 2 | Manage accounts | Select | Separate operational account management | ADM095 |
 
-Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/SCH139/COM065; Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003, with no AI navigation.
+Shared avatar navigation for authenticated actors: My Account → ACC129; My Business → PRF019 (Agency) / PRF127 (Provider), omitted for Admin without a business; Logout → AUT026. Agency main navigation uses EXP017/AIT121/BKG137/SCH141/COM048; Provider uses DSH018/EXP067/BKG133/COM065 (the schedule is on DSH018); Admin uses ADM079/ADM095. Guest has EXP120 and AUT009/REG003; its AI link leads to AUT009.
 
 ## 6. Screen-level rules
 
@@ -72,9 +67,9 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 |---|---|---|
 | SR-001 | Check action permission and resource scope on every protected request; hiding a button alone is insufficient. Read-only screens have no mutation controls. | AUT FR-016 |
 | SR-002 | Validate the inputs and render outputs exactly as the linked module contracts; server/context fields are not freely editable form controls. | Linked FR table |
-| SR-003 | HDT platform-wide; UBND fixed assigned village. Time/village filters refresh permitted metrics; Agency/Provider filters combine with AND in result lists. | Function List and shared consistency contract |
+| SR-003 | HDT platform-wide; UBND fixed assigned village. The time filter refreshes the permitted metrics. | Function List and shared consistency contract |
 | SR-004 | Four cards: Total Agencies, Total Providers, Total Bookings, Active Collaborations. Active collaborations are distinct pairs with On hold/Booked; frequency top10 counts Booked/Completed only. | Function List and shared consistency contract |
-| SR-005 | Include booking status chart, trend chart, booking table and top10 partner pairs. Account status, profile verification and activity are separate metrics. Metric rows are read-only, no unsupported drill-down. | Function List and shared consistency contract |
+| SR-005 | Include booking status chart, trend chart, booking table and top10 partner pairs. The breakdown of account status, profile verification and activity is not on the screen (API only, spec-ADM §10 #24). Metric rows are read-only, no unsupported drill-down. | Function List and shared consistency contract |
 
 ## 7. Linked requirements
 
@@ -84,10 +79,8 @@ Shared avatar navigation for authenticated actors: My Account → ACC129; My Bus
 | ADM | FR-002 | F-ADMIN-02 | Load Dashboard Metrics |
 | ADM | FR-003 | F-ADMIN-03 | Display Metric Cards Summary |
 | ADM | FR-004 | F-ADMIN-04 | Filter by Time Period |
-| ADM | FR-005 | F-ADMIN-05 | Filter by Village |
-| ADM | FR-006 | F-ADMIN-06 | Filter by Agency/Provider in Lists |
-| ADM | FR-007 | F-ADMIN-07 | View Agency Metrics |
-| ADM | FR-008 | F-ADMIN-08 | View Provider Metrics |
+| ADM | FR-007 | F-ADMIN-07 | Agency total and those waiting for approval (Total Agencies card) |
+| ADM | FR-008 | F-ADMIN-08 | Provider total, active and waiting for approval (Total Providers card) |
 | ADM | FR-009 | F-ADMIN-09 | View Booking Metrics |
 | ADM | FR-010 | F-ADMIN-10 | View Collaboration Metrics |
 

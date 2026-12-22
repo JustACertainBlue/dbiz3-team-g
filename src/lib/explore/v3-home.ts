@@ -3,6 +3,9 @@
 import type { CsvRow, ExploreSeed } from './catalog'
 import { eligibleRows } from './catalog'
 import { imageRef, type ImageRef } from '../prf/media-urls'
+import { readCategories } from '../prf/experience-categories'
+import { CATALOG_CRAFTS, classifyCandidateCraft } from '../matching/craft-taxonomy'
+import { personalScore, type RankableExperience } from './learning'
 import { PREFERENCE_TO_SUITABLE_FOR, craftLabel, parseHighlights, parseStringList, rowCraft } from './vocabulary'
 
 type Row = ReturnType<typeof eligibleRows>[number]
@@ -121,6 +124,48 @@ export function preferenceKeys(seed: ExploreSeed, agencyId: string | null): stri
   try { const data = JSON.parse(row.preference_weights); return data && typeof data === 'object' ? Object.keys(data) : [] } catch { return [] }
 }
 
+/** The agency's explore weights (preference_weights), {} for a Guest or an unknown agency. */
+export function agencyWeights(seed: ExploreSeed, agencyId: string | null): Record<string, number> {
+  if (!agencyId) return {}
+  const row = seed.agency_preference_profiles.find(item => item.agency_id === agencyId)
+  try { const data = JSON.parse(row?.preference_weights || '{}'); return data && typeof data === 'object' && !Array.isArray(data) ? data : {} } catch { return {} }
+}
+
+/** What ranking reads about one listed row (runtime.ts builds its catalog with it too). */
+export function rankableRow({ experience, provider, version }: Row): RankableExperience {
+  return {
+    id: experience.experience_id, provider_id: provider.provider_id, type: readCategories(experience)[0] ?? experience.category, types: readCategories(experience),
+    price: Number(experience.price_per_person), name: experience.name,
+    craft: classifyCandidateCraft({ business_name: version.business_name, name: experience.name, craft_type: version.craft_type }),
+  }
+}
+
+/**
+ * Learning loop, "khám phá mới" (jade 17/12): one card the agency's preferences would never bring up, so Explore is not
+ * only what it already searched. Candidates: rows outside `shown` that no preference favours, a craft not already shown
+ * first; the pick changes every day (agency + Hanoi date), so coming back shows something else. null when the agency
+ * has no preference yet (its list is not personal, nothing to balance) or nothing qualifies.
+ */
+export function discoveryRow(rows: Row[], shown: Row[], weights: Record<string, number>, agencyId: string, today: string): Row | null {
+  if (!Object.values(weights).some(value => value > 0)) return null
+  const shownIds = new Set(shown.map(row => row.experience.experience_id))
+  const shownCrafts = new Set(shown.map(row => rankableRow(row).craft).filter(Boolean))
+  const fresh = rows.filter(row => !shownIds.has(row.experience.experience_id) && personalScore(rankableRow(row), weights) === 0)
+  const newCraft = fresh.filter(row => { const craft = rankableRow(row).craft; return craft && !shownCrafts.has(craft) })
+  const pool = newCraft.length ? newCraft : fresh
+  if (!pool.length) return null
+  let hash = 0
+  for (const char of `${agencyId}|${today}`) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return pool[hash % pool.length]
+}
+
+/** The "why" line of the discovery card. */
+export function discoveryWhy(row: Row): string {
+  const craft = rankableRow(row).craft
+  const label = CATALOG_CRAFTS.find(entry => entry.preference === craft)?.labelVi
+  return label ? `Khám phá mới: nghề ${label}, bạn chưa tìm tới` : 'Khám phá mới: trải nghiệm bạn chưa tìm tới'
+}
+
 /** Most common craft_type among the village's live workshops (ties: first seen). */
 export function mainCraft(rows: Row[]): string {
   const crafts = [...new Map(rows.map(row => [row.provider.provider_id, row.version.craft_type])).values()].filter(Boolean)
@@ -146,8 +191,10 @@ export function villageImage(seed: ExploreSeed, villageId: string): ImageRef | n
   return null
 }
 
-/** Village grid of 01/21: villages with an image (villageImage), most workshops first. */
-export function villageTiles(seed: ExploreSeed): VillageTile[] {
+/** Village grid of 01/21: villages with an image (villageImage), most workshops first. For an agency (learning loop),
+ *  the villages its preferences favour come first: a village scores its best experience's personalScore. */
+export function villageTiles(seed: ExploreSeed, weights: Record<string, number> = {}): VillageTile[] {
+  const score = new Map<string, number>()
   const byVillage = new Map<string, Row[]>()
   for (const row of eligibleRows(seed)) byVillage.set(row.village.village_id, [...(byVillage.get(row.village.village_id) ?? []), row])
   const tiles: VillageTile[] = []
@@ -156,10 +203,11 @@ export function villageTiles(seed: ExploreSeed): VillageTile[] {
     const providers = new Map(rows.map(row => [row.provider.provider_id, row]))
     const image = villageImage(seed, villageId)
     if (!image) continue
+    score.set(villageId, Math.max(0, ...rows.map(row => personalScore(rankableRow(row), weights))))
     tiles.push({ village_id: villageId, name: village.name, craft: village.editorial_craft || craftLabel(mainCraft(rows)),
       area: [village.district, village.city_province].filter(Boolean).join(', '), providers: providers.size, image })
   }
-  return tiles.sort((a, b) => b.providers - a.providers || a.name.localeCompare(b.name, 'vi'))
+  return tiles.sort((a, b) => (score.get(b.village_id) ?? 0) - (score.get(a.village_id) ?? 0) || b.providers - a.providers || a.name.localeCompare(b.name, 'vi'))
 }
 
 const HANOI = 'Asia/Ho_Chi_Minh'

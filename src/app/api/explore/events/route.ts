@@ -18,9 +18,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unsupported Explore interaction' }, { status: 400 });
   }
   try {
-    const engine = (await demoRuntime());
+    // Independent reads, started together: the answer waits for the slower one, not for the sum (Grafana 21/12).
+    const [engine, actor] = await Promise.all([demoRuntime({ exploreSession: sessionId }), sessionContextFromRequest(request)]);
     const tracked=await engine.sessionFor(sessionId);
-    const actor=await sessionContextFromRequest(request);
     if(tracked?.agency_id && (actor.role!=='Tour_Agency'||actor.agencyId!==tracked.agency_id))return NextResponse.json({error:'Explore session access denied'},{status:403});
     const result = (await engine.recordEvent(sessionId, { ...input, event_id: input.event_id, action_type: input.action_type }));
     return NextResponse.json({ ...result, results: result.results_refreshed_indicator ? (await engine.resultsFor(sessionId)) : undefined });

@@ -12,8 +12,10 @@ import { villageView } from '@/lib/explore/v3-village'
 import { currentServerSession } from '@/lib/auth/server-session'
 import { GuestsField } from '@/app/explore/v3/GuestsInput'
 import LocalizedDateInput from '@/app/components/ui/LocalizedDateInput'
+import ExploreTracker from '@/app/explore/ExploreTracker'
 import AiBox from '@/app/explore/v3/AiBox'
 import ChatButton from '@/app/explore/v3/ChatButton'
+import { CHAT_LOGIN_LABEL, chatLoginHref, pathWithQuery } from '@/app/messages/chat-open'
 import Gallery from '@/app/explore/v3/Gallery'
 import PageTabs from '@/app/explore/v3/PageTabs'
 import ResultCard from '@/app/explore/v3/ResultCard'
@@ -46,6 +48,7 @@ export default async function VillagePage({ params, searchParams }: { params: { 
   const hasNotes = view.notes.length > 0
 
   return <div className="v3v">
+    {isAgency && <ExploreTracker demoAgencyId={viewer.agencyId} quiet />}
     <section className="hab-band v3d-sec v3d-sec--top">
       <nav aria-label="Đường dẫn" className="v3-crumbs v3v-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href="/villages">Làng nghề</Link><span aria-hidden="true">›</span><span aria-current="page">{view.name}</span></nav>
       <div className="v3v-head">
@@ -118,9 +121,10 @@ export default async function VillagePage({ params, searchParams }: { params: { 
           {provider.owner && <p className="v3v-pcard__owner">Chủ xưởng: {provider.owner}</p>}
           <p className="v3v-pcard__line">{provider.line}</p>
           <div className="v3v-pcard__acts">
+            {/* H29: a signed-out Guest goes to login and back here; a signed-in workshop / UBND / Sở gets no chat entry. */}
             {isAgency
               ? <ChatButton experienceId={provider.firstExperienceId} className="v3p-chat v3v-chat" label="Nhắn tin cho xưởng"><MessageSquareText aria-hidden="true" /></ChatButton>
-              : <Link href="/login" className="v3p-chat v3v-chat" aria-label="Nhắn tin cho xưởng" title="Nhắn tin cho xưởng"><MessageSquareText aria-hidden="true" /></Link>}
+              : !session.authenticated && <Link href={chatLoginHref(pathWithQuery(`/village/${params.villageId}`, searchParams))} className="v3p-chat v3v-chat" aria-label={CHAT_LOGIN_LABEL} title={CHAT_LOGIN_LABEL}><MessageSquareText aria-hidden="true" /></Link>}
             <Link href={`/explore/providers/${provider.id}`} className="v3-link">Xem hồ sơ xưởng</Link>
           </div>
         </div>

@@ -41,14 +41,18 @@ describe('screen 24 per mockup 19/11', () => {
     const html = await render()
     const section = html.match(/<section id="trai-nghiem"[\s\S]*?<\/section>/)?.[0] ?? ''
     expect(text(section)).toMatch(/^Trải nghiệm của xưởng \(4\)/)
-    const cards = section.match(/<article class="v3-card v3r v3r--provider">[\s\S]*?<\/article>/g) ?? []
+    // EX-01 (test chéo 20/12): 3 cards shown, the rest of this workshop's experiences inside "Xem tất cả" on the same page.
+    const shown = section.split('<details')[0]
+    const cards = shown.match(/<article class="v3-card v3r v3r--provider">[\s\S]*?<\/article>/g) ?? []
     expect(cards).toHaveLength(3)
+    expect(section.match(/<article class="v3-card v3r v3r--provider">/g)).toHaveLength(4)
     for (const card of cards) {
       expect(card).not.toContain('v3r__where')
       expect(card).not.toContain('v3r__prepay')
       expect(card).toMatch(/<a class="hab-btn hab-btn--primary v3r__cta" href="\/explore\/experiences\/e\d">Xem chi tiết<\/a>/)
     }
-    expect(section).toMatch(/<a class="v3-more" href="\/explore\/search">Xem tất cả trải nghiệm ›<\/a>/)
+    expect(section).toMatch(/<details class="v3p-allex"><summary class="v3-more">Xem tất cả trải nghiệm \(4\) ›<\/summary>/)
+    expect(section).not.toContain('href="/explore/search">Xem tất cả trải nghiệm')
   })
   it('lists "Thông tin & liên hệ" as icon rows with the label above the value', async () => {
     const section = (await render()).match(/<section id="thong-tin"[\s\S]*?<\/section>/)?.[0] ?? ''

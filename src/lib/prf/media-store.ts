@@ -73,12 +73,16 @@ async function storeVariants(id: string, bytes: Buffer) {
   }
 }
 
-/** Facts + decision for one file (one keyed query on PostgreSQL); throws MediaError 404/403 as before. */
-export async function authorizeProfileMedia(session: SessionContext, id: string): Promise<{ file: MediaFacts['file'], public: boolean, version: string }> {
+const GUEST: SessionContext = { authenticated: false, userId: null, role: null, adminType: null, agencyId: null, providerId: null, assignedVillageId: null, permissions: [], dataScope: null }
+
+/** Facts + decision for one file (one keyed query on PostgreSQL); throws MediaError 404/403 as before.
+ * `session` may be a reader: a public file is allowed for everyone, so the session is then not read at all. */
+export async function authorizeProfileMedia(session: SessionContext | (() => Promise<SessionContext>), id: string): Promise<{ file: MediaFacts['file'], public: boolean, version: string }> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new MediaError('Không tìm thấy file.', 404)
   const facts = await loadMediaFacts(id)
   if (!facts) throw new MediaError('File gốc chưa được tải lên.', 404)
-  const decision = decideMediaAccess(session, facts)
+  const open = decideMediaAccess(GUEST, facts)
+  const decision = open.allowed && open.public ? open : decideMediaAccess(typeof session === 'function' ? await session() : session, facts)
   if (!decision.allowed) throw new MediaError('Không có quyền xem tài liệu.', 403)
   return { file: facts.file, public: decision.public, version: mediaVersion(facts.file) }
 }

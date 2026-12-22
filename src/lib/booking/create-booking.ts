@@ -11,13 +11,11 @@ import { assertSlotAndCapacity } from './slot-rules'
 import { parseBookingRequest } from './request-card'
 import { bookingEventOperations } from './booking-events'
 import { expireDueHoldsLocked } from './expire-holds'
-import { HOLD_HOURS } from '../provider/hold-hours'
+import { TOO_CLOSE_TO_HOLD, holdEndsAt } from '../provider/hold-hours'
 import { fitsOperatingHours } from './operating-hours'
 import { withBookingLocks } from './write-lock'
 
 // F-SCHED-03 Create Booking (spec-BKG US-4). Contract: specs/004-bkg-core/contracts/create-booking-api.md
-
-const HOUR = 3_600_000
 
 export type BookingErrorCode =
   | 'VALIDATION_ERROR'
@@ -215,6 +213,9 @@ export async function createBooking(
   const now = (options.now ?? systemClock)().getTime()
   // Xưởng B #4: a start that already passed is never bookable (the screen shows the same note under "Ngày").
   if (request.start <= now) throw new BookingError('SLOT_UNAVAILABLE', 'Slot Unavailable: the start time is in the past')
+  // H27: hold = min(now + HOLD_HOURS, start − 24 h), lib/provider/hold-hours.ts; no hold for a slot starting within 24 h (the form locks those slots too).
+  const holdEnd = holdEndsAt(now, request.start)
+  if (holdEnd === null) throw new BookingError('SLOT_UNAVAILABLE', TOO_CLOSE_TO_HOLD)
   const startAt = hanoiTimestamp(request.start)
   const endAt = hanoiTimestamp(request.start + request.duration * 60_000) // BR-020
 
@@ -242,7 +243,7 @@ export async function createBooking(
 
     const bookingId = randomUUID()
     const createdAt = hanoiTimestamp(now)
-    const holdExpiresAt = hanoiTimestamp(now + HOLD_HOURS * HOUR) // BR-004
+    const holdExpiresAt = hanoiTimestamp(holdEnd) // spec-BKG BR-004 / AC-BKG-HOLD-SHORT: capped at start − 24 h (H27)
     const booking: DemoRow = {
       booking_id: bookingId,
       agency_id: request.agency_id,
@@ -265,6 +266,8 @@ export async function createBooking(
       hold_expires_at: holdExpiresAt,
       end_at: endAt,
       arrival_at: '',
+      policy_agreed_at: createdAt,
+      policy_agreed_by: userId,
       ...(requestNote ? { note: requestNote } : {}),
       ...(request.agreed_conditions ? { agreed_conditions: request.agreed_conditions } : {}),
       ...(request.request_message_id ? { source_request_message_id: request.request_message_id } : {}), // H19 C

@@ -19,8 +19,8 @@ Thay thế file `PCCV - GROUP G.docx` (file cũ vẫn còn trong lịch sử Git
 | Thành viên | Vai trò | Phần chính (module, tài liệu, test) | Commit | PR tác giả | PR đã duyệt |
 |---|---|---|---|---|---|
 | Khánh Linh | Tích hợp, backend, hạ tầng | Booking và lịch (BKG), chat (IAC), cơ sở dữ liệu và lưu trữ, deploy và giám sát, tích hợp các module; `AGENTS.md`, tài liệu vận hành; hầu hết PR sửa lỗi sau test chéo | 461 | 238 | 1 |
-| Ng Thư | Module Hồ sơ và AI, tài liệu chung | Hồ sơ (PRF), AI Tour Matching (AIT), README, user guide, PRD, test report, AI process; bố cục trang admin; test tay AI | 84 (gồm 3 commit tên Git x trong PR #398) | 30 | 5 |
-| Vũ Thư | Module Admin, Explore | Admin dashboard (ADM), tìm kiếm và ô ngày, làm spec. Theo phiếu ngày 22/12, Vũ Thư ghi việc chính là "Explore cho Guest, Explore cho Agency, phần Agency" và phụ trách "Explore cho Agency, UBND" | 42 | 21 | 8 |
+| Ng Thư | Module Hồ sơ, AI và Admin, tài liệu chung | Hồ sơ (PRF), AI Tour Matching (AIT), Admin dashboard (ADM), README, user guide, PRD, test report, AI process; test tay AI | 84 (gồm 3 commit tên Git x trong PR #398) | 30 | 5 |
+| Vũ Thư | Module Explore | Tìm kiếm và ô ngày, làm spec. Theo phiếu ngày 22/12, Vũ Thư ghi việc chính là "Explore cho Guest, Explore cho Agency, phần Agency" và phụ trách "Explore cho Agency, UBND" | 42 | 21 | 8 |
 | Trúc Linh | Module Tài khoản | Tài khoản (AUT: đăng ký, đăng nhập, quản lý tài khoản), lịch, hủy và hoàn tiền | 41 | 8 | 10 |
 | Việt Hoàng | Module Explore và dữ liệu | Explore (EXP), email tài khoản, tích hợp AUT, gói dữ liệu mẫu (`data/`) | 50 | 18 | 5 |
 | Tiến Quang | Spec chat | Spec chat và bản chat đầu tiên (PR #16, đã đóng vì được thay bằng #44) | 1 | 0 | 2 |

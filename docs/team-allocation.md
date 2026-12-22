@@ -12,10 +12,10 @@ Each member checked their own row in a form on 22 December 2026. Their answers, 
 | Member | GitHub account | Main responsibility | Merged pull requests | Confirmed by the member |
 |---|---|---|---|---|
 | Khánh Linh | `linhkhanh-vu` | Booking and schedule, chat, database and storage, deployment and monitoring, integration of other modules | 238 | Confirmed, 2026-12-22. Also: UI v3 design, moving the database to the new production Supabase project (29 Nov), cutting Supabase egress, documents and build log, tests, cross-test of 20 Dec |
-| Ng Thư (jade) | `nguyenthu-0505` | Profiles, AI Tour Matching, shared documents, admin page layout, manual AI tests | 30 | Confirmed, 2026-12-22. Also: manual AI tests, cross-test of 20 Dec (Explore, search, permissions) |
+| Ng Thư (jade) | `nguyenthu-0505` | Profiles, AI Tour Matching, Admin dashboard, shared documents, manual AI tests | 30 | Confirmed, 2026-12-22. Also: manual AI tests, cross-test of 20 Dec (Explore, search, permissions) |
 | Viet Hoang | `JustACertainBlue` | Explore, account emails, integration of the account module, sample data | 18 | Confirmed, 2026-12-22. Also: moving the modules to Supabase PostgreSQL and Storage (#72 to #74), AI matching fixes (#333, #416), data package, screen review of 27 Nov |
 | Truc Linh | `linh-daotruc` | Accounts (registration, login, account management), calendars, cancellation and refund | 8 | Confirmed, 2026-12-22. Also: QA and acceptance testing, cross-test of 20 Dec, reviews of 8 pull requests (9 Nov), System Configuration and User Flow documents, checking the ERD and database |
-| Vũ Thư | `thuvutp-prog` | Admin dashboard, search and date fields, specification work | 21 | Corrected by the member, 2026-12-22: main work "Explore cho Guest, Explore cho Agency, phần Agency", lead of "Explore cho Agency, UBND". Also: cross-test of 20 Dec, reviews (#419, #423, #424) |
+| Vũ Thư | `thuvutp-prog` | Explore search and date fields, specification work | 21 | Corrected by the member, 2026-12-22: main work "Explore cho Guest, Explore cho Agency, phần Agency", lead of "Explore cho Agency, UBND". Also: cross-test of 20 Dec, reviews (#419, #423, #424) |
 | Tiến Quang | `mizaki311` | Chat specification and first chat version (PR #16, replaced by #44) | 0 | Confirmed, 2026-12-22. Also: checked the screen list |
 
 Pull requests merged up to 22 December 2026 (PR #436), counted with `gh pr list --state merged`. Their sizes differ a lot, so the numbers are not a measure of effort.
@@ -32,7 +32,7 @@ Work before the code (product requirements, specification, data model) was share
 | AI Tour Matching (AIT) | Ng Thư | Khánh Linh, Viet Hoang | `src/lib/ait/`, `src/lib/matching/`, `src/app/ai-matching` | `specs/001-ait-core` |
 | Explore (EXP) | Viet Hoang | Khánh Linh, Vũ Thư | `src/lib/explore/`, `src/app/explore` | `specs/001-exp-core` |
 | Booking and schedule (BKG) | Khánh Linh | Truc Linh (refund, calendars), Viet Hoang, Ng Thư | `src/lib/booking/` | `specs/004-bkg-core`, `011` to `013` |
-| Admin dashboard (ADM) | Vũ Thư | Khánh Linh (port), Viet Hoang, Ng Thư (overview) | `src/lib/adm/`, `src/app/admin` | `specs/003-adm-core` |
+| Admin dashboard (ADM) | Ng Thư (jade, 2026-12-22) | Khánh Linh (port), Viet Hoang, Vũ Thư | `src/lib/adm/`, `src/app/admin` | `specs/003-adm-core` |
 | Chat (IAC) | Khánh Linh | Tiến Quang (specification), Viet Hoang | `src/lib/iac/`, `src/app/messages` | `specs/014-iac-core` to `016-iac-attach` |
 | Email | Viet Hoang | Ng Thư | `src/lib/email/` | – |
 | Database and storage | Khánh Linh | Viet Hoang, Ng Thư, Truc Linh, Vũ Thư | `src/lib/db/`, `src/lib/storage/`, `supabase/migrations/` | – |

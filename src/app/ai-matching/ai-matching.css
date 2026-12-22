@@ -85,6 +85,9 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__hello svg { width: 38px; height: 38px; color: var(--c-accent); flex: none; }
 .aim__shead { display: flex; align-items: center; gap: 6px; margin: 18px 14px 6px; font-size: 14px; font-weight: 700; color: #4B5851; }
 .aim__shead svg { width: 14px; height: 14px; }
+/* Phone only (last blocks of this file): the row with the two round buttons, the drawer head and the dimmed page. */
+.aim__bar, .aim__drawer-head, .aim__scrim { display: none; }
+.aim__hist-t { font: inherit; }
 .aim__hist { flex: 1; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
 .aim__hist a { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 14px; border-radius: 8px; font: 500 15px/21px var(--font-body); color: #1F2A25; text-decoration: none; min-height: 44px; box-sizing: border-box; }
 .aim__hist a span { font-size: 13px; line-height: 18px; color: #5F6B64; font-weight: 400; }
@@ -175,4 +178,64 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 
 @media (max-width: 767px) {
   .aim__col.aim__dock { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+
+/* Phone layout (jade 22/12): a calm screen with two round buttons, a centred greeting and one pill to write in; "Gần đây" is a drawer. */
+@media (max-width: 899px) {
+  .aim__bar { display: flex; flex: none; justify-content: space-between; padding: 8px 12px; background: var(--c-white); }
+  .aim__round { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: #F1EFE8; color: var(--c-primary-dark); cursor: pointer; }
+  .aim__round svg { width: 22px; height: 22px; }
+  .aim__round:focus-visible { outline: 3px solid var(--c-primary-dark); outline-offset: 2px; }
+  .aim__scrim { display: block; position: fixed; inset: 0; z-index: 1190; background: rgba(15,30,22,.45); }
+  .aim__side { position: fixed; top: 0; bottom: 0; left: 0; z-index: 1200; width: min(87vw, 360px); height: auto; padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); border: 0; border-radius: 0 24px 24px 0; background: var(--c-white); visibility: hidden; transform: translateX(-100%); transition: transform 200ms ease, visibility 0s 200ms; }
+  .aim__side--open { visibility: visible; transform: none; transition: transform 200ms ease; }
+  .aim__drawer-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 0 0 0 12px; color: var(--c-primary-dark); font: 700 22px/30px var(--font-body); }
+  .aim__shead { flex: none; margin: 20px 12px 8px; font-size: 14px; }
+  .aim__shead svg { display: none; }
+  .aim__hist { gap: 0; overscroll-behavior: contain; }
+  .aim__hist li { flex: none; }
+  .aim__hist a { flex-direction: row; align-items: center; gap: 12px; min-height: 52px; padding: 0 12px; border-radius: 12px; font: 600 16px/24px var(--font-body); }
+  .aim__hist-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aim__hist a span { flex: none; }
+  .aim__hist .aim__cur { background: #E4EFE7; box-shadow: none; }
+  .aim__new { order: 1; flex: none; justify-content: center; margin-top: auto; min-height: 48px; padding: 12px; border-radius: 999px; background: var(--c-primary); color: var(--c-white); font-size: 16px; }
+  .aim__new svg { color: inherit; }
+  .aim__new:hover { background: var(--c-primary-dark); }
+  /* The heading stays for screen readers. */
+  .aim__top { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+  .aim__dock { border-top: 0; }
+}
+@media (max-width: 899px) and (prefers-reduced-motion: reduce) { .aim__side, .aim__side--open { transition: none; } }
+@media (max-width: 767px) {
+  .aim__stream { gap: 20px; padding-top: 8px; padding-bottom: 16px; scrollbar-gutter: auto; }
+  /* Greeting in the middle of the free space, the suggestions in one swipeable row just above the composer. */
+  .aim__empty { gap: 16px; justify-content: flex-start; padding: 0 0 12px; }
+  .aim__hello { flex-direction: column; gap: 14px; max-width: 320px; margin: auto; padding: 0 16px; font-size: 26px; line-height: 34px; }
+  .aim__hello svg { width: 40px; height: 40px; }
+  .aim__sugg { flex: none; flex-wrap: nowrap; justify-content: flex-start; gap: 8px; margin: 0; padding: 3px 16px; overflow-x: auto; scrollbar-width: none; }
+  .aim__sugg::-webkit-scrollbar { display: none; }
+  .aim__sg { flex: none; padding: 0 16px; border-radius: 999px; font-size: 14px; line-height: 20px; }
+  .aim__sg svg { display: none; }
+  .aim__me { max-width: 85%; padding: 10px 16px; border-radius: 20px; }
+  /* The reply is plain text at full width: no icon beside it. */
+  .aim__av { display: none; }
+  .aim__ai { width: 100%; }
+  .aim__b { padding-top: 0; }
+  .aim__think summary, .aim__card-details summary { min-height: 44px; }
+  .aim__card { padding: 12px; border-radius: 16px; }
+  .aim__card-title { font-size: 16px; line-height: 22px; }
+  .aim__card-location, .aim__card-meta, .aim__price-label, .aim__price-perguest, .aim__included { font-size: 13px; line-height: 18px; }
+  .aim__card-action { min-height: 44px; height: 44px; font-size: 15px; line-height: 20px; }
+  .aim__card-action svg { width: 18px; height: 18px; }
+  .aim__card-details summary { padding: 12px 0; font-size: 14px; line-height: 20px; box-sizing: border-box; }
+  .aim__card-details { margin-bottom: -8px; }
+  .aim__details-content { padding: 0 0 8px; }
+  .aim__details-why, .aim__card-highlights li { font-size: 14px; line-height: 20px; }
+  .aim__status .handoff-retry-btn { min-height: 44px; padding: 0 12px; }
+  /* At the right edge: in the middle it sat on the main button of a card. */
+  .aim__to-end { left: auto; right: 0; width: 44px; height: 44px; transform: none; }
+  .aim__dock .aim__comp { padding: 6px 6px 6px 20px; border-radius: 28px; }
+  .aim__dock .aim__send { right: 6px; bottom: 6px; border-radius: 999px; }
+  .aim__comp textarea::placeholder { overflow: hidden; white-space: nowrap; }
+  .aim__note { font-size: 12px; line-height: 16px; }
 }

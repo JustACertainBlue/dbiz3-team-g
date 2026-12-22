@@ -122,7 +122,7 @@ TypeScript, Next.js 14 (App Router), React 18, PostgreSQL and private file stora
 
 - **Payment:** there is no payment gateway; money goes from the agency to the workshop outside the site. The site records it with a manual confirmation flow: the agency presses "Hoàn tất thanh toán", the workshop checks its account and presses "Đã nhận tiền", and the booking becomes Booked. Refunds work the same way ("Xác nhận đã hoàn tiền", then "Xác nhận đã nhận tiền hoàn lại"). The QR code on the payment screen is a fixed sample image, not the workshop's real account.
 - **Chat and bookings refresh about every 15 seconds**, not instantly.
-- **AI Tour Matching** reads requests with rules first; a message the rules cannot place goes to a language model. Unusual wording may still be misunderstood.
+- **AI Tour Matching** works in three steps ([ADR 0003](docs/adr/0003-ai-matching-v2-brain.md)): rules read the message, and a language model is asked only when the rules are unsure; the search then filters the verified experiences with fixed rules (calendar, group size, price with a small margin) and ranks them; a language model writes the reply and the reasons last. A question the rules cannot place goes to the model with the facts of the workshops. Unusual wording may still be misunderstood.
 - **Explore:** there is no "nearby" search, because villages have no coordinates. The weekly automatic ranking update is written and tested but not scheduled.
 - **Hosting:** the free plan sleeps when idle, so the first page is slow. Only one server instance is supported.
 - **Email:** without a domain of our own, messages may arrive in Spam.

@@ -59,12 +59,14 @@ export function leaveRestoredPage(restored: boolean, loggedOut: boolean, browser
   if (restored && loggedOut) browser.location.replace(AFTER_LOGOUT_HREF)
 }
 
-export default function AppHeader({ session, pathname, account = {}, unread = 0, accountMenuOpen = false }: {
+export default function AppHeader({ session, pathname, account = {}, unread = 0, accountMenuOpen = false, mobileMenuOpen = false }: {
   session: SessionContext | null; pathname: string; account?: HeaderAccount; unread?: number
   /** Initial state of the account menu (tests render it open). */
   accountMenuOpen?: boolean
+    /** Initial state of the phone menu (tests render it open). */
+    mobileMenuOpen?: boolean
 }) {
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(mobileMenuOpen)
   const [accountOpen, setAccountOpen] = useState(accountMenuOpen)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
@@ -213,7 +215,7 @@ export default function AppHeader({ session, pathname, account = {}, unread = 0,
       <nav aria-label="Điều hướng chính (thu gọn)">{navLinks(() => setMenuOpen(false))}</nav>
       <div className="hab-menu__account">
         {!signedIn && <><Link href="/login" onClick={() => setMenuOpen(false)}>Đăng nhập</Link><Link href="/register" onClick={() => setMenuOpen(false)}>Đăng ký tài khoản</Link></>}
-        {signedIn && variant !== 'admin' && <Link href="/messages" onClick={() => setMenuOpen(false)}>{unreadLabel}</Link>}
+        {/* No "Tin nhắn" here: the message icon stays in the bar at every width (jade, 22/12). */}
         {links.map(link => <Link key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>{link.label}</Link>)}
         {signedIn && <button type="button" className="hab-menu__logout" onClick={askLogout}>Đăng xuất</button>}
       </div>

@@ -82,7 +82,13 @@
   .v3a-left,.v3a-right{flex:1 1 100%;min-width:0}
   .v3a-card{padding:16px}
   .v3a-step{white-space:normal;font-size:15px}
+  /* Payment card: both buttons on one row, the primary one wider (jade, 22/12). They wrap only when the labels cannot fit. */
+  .v3a-actions--pay{gap:8px}
+  .v3a-actions--pay>.v3a-btn{flex:1 1 auto;padding:0 8px;white-space:nowrap}
+  .v3a-actions--pay>.v3a-btn--p{flex-grow:2}
   .v3a-qr{justify-content:center}
   .v3a-qr dl{width:100%}
   .v3a-qr dd{overflow-wrap:anywhere;min-width:0}
 }
+/* Cancel left, primary right when both fit on one row (jade, 22/12); narrower phones stack them with the primary on top. */
+@media (min-width:355px) and (max-width:767px){.v3a-actions--pay>.v3a-btn--d{order:-1}}

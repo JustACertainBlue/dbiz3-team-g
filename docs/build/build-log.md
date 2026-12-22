@@ -3191,6 +3191,17 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `test-cheo-2012-r4` (unit 4, integration 4), each failed on `main`. No existing test changed. Full suite 0 failures; `tsc` and `next build` pass |
 | Not checked | Not tried on the deployed site. PQ-28 not changed (needs the before/after order) |
 
+### Entry 194: 22/12 Claude Code + human — personal Explore feed and "Gợi ý bất ngờ" (`feat/explore-personalize`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: personalise `/explore` from what the agency does on Explore and other pages, re-rank and change the layout so it is less monotonous, and add a surprise |
+| Change | New `src/lib/explore/personal-feed.ts`: learns a pattern per craft from the agency's own bookings (4 points, not Cancelled), quote requests (3), clicks and views of its current Explore session (2 / 1) and the `craft:` weights learned in AI matching, halved every 30 days; then re-ranks the cards (engine order + interest, at most one craft and one workshop twice in a row), adds the shelves "Xem tiếp", "Vì …" and "Gợi ý bất ngờ" (`SurpriseSpot.tsx`, several picks, "Gợi ý khác" without a request; it changes by day and after each newly opened experience). Shelf order follows the pattern: an agency that keeps to one craft sees the surprise before "more of the same". Clicks on search, village and workshop pages and the craft filter of the search page are now Explore events (`ExploreTracker` `quiet`, `experience-href.ts`, `craft:` explicit signal in `analyzeSession`) |
+| Reads | `loadExploreRuntime({ history: true })`: the agency's bookings join the existing bookings query (OR scope) and its quote requests are read by key, both for the agency that owns the Explore session row, so nothing waits for the login (H24 rounds unchanged). Guest: unchanged page (BR-017) |
+| Not stored | The feed order is computed on the page; the ranking snapshot of FR-010 is still the engine's order, so KPI attribution (FR-014/16) uses the engine's positions, not the shown ones |
+| Tests | New `tests/unit/explore-personal-feed.test.ts` (19) and `tests/integration/explore-personal-page.test.ts` (4), seen failing first. No existing test changed. Full suite in 3 shards: 2 failures, `egress-round4` /explore agency and `egress-round5` booking detail, both 5 s timeouts that fail the same way on `origin/main` on this laptop and pass with `--testTimeout=30000`. `npm run lint` clean |
+| Browser | `next dev` against a throw-away local PostgreSQL 19 (migrations + synthetic seed + 2 copies of each experience): as `thanhvien13`, "Vì công ty bạn từng đặt “Đan mây tre”", the surprise card and "Gợi ý khác", a craft filter stored as `craft:silk` 0.1, a click shown in "Xem tiếp"; phone width checked. No images (no Storage locally) |
+| Not checked | The deployed site; a real catalog with many experiences per craft |
 ### Entry 197: 22/12 Claude Code + human — MSG-08, several files in the chat dialog (`fix/chat-attach-add-files`, from `origin/main` `cddb8837`)
 
 | Field | Content |

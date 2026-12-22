@@ -4,8 +4,9 @@ import React from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import type { Facet } from '@/lib/explore/v3-search'
 
-export default function FilterPanel({ crafts, durations, villages, fit, cap15, free, guests, dateLabel }: {
-  crafts: Facet[]; durations: Facet[]; villages: Facet[]; fit: number; cap15: number; free: number; guests: number | null; dateLabel: string
+// craftKeys (Tour Agency): craft label → the craft preference Explore learns when the filter is ticked (ExploreTracker).
+export default function FilterPanel({ craftKeys, crafts, durations, villages, fit, cap15, free, guests, dateLabel }: {
+  craftKeys?: Record<string, string>; crafts: Facet[]; durations: Facet[]; villages: Facet[]; fit: number; cap15: number; free: number; guests: number | null; dateLabel: string
 }) {
   const router = useRouter(), pathname = usePathname(), params = useSearchParams()
   const go = (change: (next: URLSearchParams) => void) => {
@@ -20,14 +21,14 @@ export default function FilterPanel({ crafts, durations, villages, fit, cap15, f
   const budget = (key: string, value: string) => go(next => { const digits = value.replace(/[^\d]/g, ''); if (digits) next.set(key, digits); else next.delete(key) })
   const money = (key: string) => { const v = params.get(key); return v ? Number(v).toLocaleString('vi-VN') : '' }
   // Human review 2026-11-19: an option with 0 results is hidden unless it is selected; an empty group is hidden.
-  const option = (label: string, n: number, checked: boolean, onChange: (checked: boolean) => void) => n === 0 && !checked ? null :
-    <label className="v3-opt" key={label}><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} />{label}<span className="v3-opt__n">{n}</span></label>
+  const option = (label: string, n: number, checked: boolean, onChange: (checked: boolean) => void, craft?: string) => n === 0 && !checked ? null :
+    <label className="v3-opt" key={label}><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} {...(craft ? { 'data-exp-action': 'apply_filter', 'data-craft': craft } : {})} />{label}<span className="v3-opt__n">{n}</span></label>
 
   const group = (title: string, options: React.ReactNode[]) => options.some(Boolean) ? <div className="v3-fgroup"><h3>{title}</h3>{options}</div> : null
 
   return <div className="v3-card v3-filters">
     <p className="v3-filters__title">Lọc theo</p>
-    {group('Nghề thủ công', crafts.map(item => option(item.label, item.n, params.getAll('nghe').includes(item.value), () => toggle('nghe', item.value))))}
+    {group('Nghề thủ công', crafts.map(item => option(item.label, item.n, params.getAll('nghe').includes(item.value), () => toggle('nghe', item.value), craftKeys?.[item.value])))}
     <div className="v3-fgroup"><h3>Ngân sách mỗi khách</h3>
       <div className="v3-budget">
         <label><span className="v3-cap">Từ</span><span className="v3-money"><input inputMode="numeric" defaultValue={money('tu')} aria-label="Ngân sách tối thiểu mỗi khách" onBlur={event => budget('tu', event.target.value)} onKeyDown={event => { if (event.key === 'Enter') budget('tu', event.currentTarget.value) }} /><span className="v3-cap">₫</span></span></label>

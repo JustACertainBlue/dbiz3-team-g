@@ -5,7 +5,8 @@ import { eligibleRows, resolveViewer } from '../../lib/explore/catalog';
 import { demoRuntime } from '../../lib/explore/demo-runtime';
 import { loadExploreRuntime } from '../../lib/explore/seed-repository';
 import { personalScore } from '../../lib/explore/learning';
-import { agencyWeights, applyQuickFilter, rankableRow, cardView, discoveryRow, discoveryWhy, holdBanner, listableRows, preferenceKeys, QUICK_FILTERS, villageTiles } from '../../lib/explore/v3-home';
+import { becauseTitle, buildFeed, feedWhy, learnPattern, surpriseWhy } from '../../lib/explore/personal-feed';
+import { agencyWeights, applyQuickFilter, rankableRow, cardView, holdBanner, listableRows, preferenceKeys, QUICK_FILTERS, villageTiles } from '../../lib/explore/v3-home';
 import { hanoiDate } from '../../lib/time/hanoi-time';
 import ExploreTracker from './ExploreTracker';
 import { currentServerSession } from '../../lib/auth/server-session';
@@ -14,6 +15,7 @@ import { footerVisible } from '../components/nav/nav-model';
 import SearchBar from './v3/SearchBar';
 import AiBox from './v3/AiBox';
 import ExperienceCard from './v3/ExperienceCard';
+import SurpriseSpot from './v3/SurpriseSpot';
 import VillageGrid from './v3/VillageGrid';
 import CoverImage from './v3/CoverImage';
 import { BANNER_SIZES } from './v3/image-sizes';
@@ -30,7 +32,7 @@ type Params = { loc?: string };
 // quick filters by duration and capacity, villages with an image, the hold banner for an Agency On hold booking.
 export default async function ExplorePage({ searchParams }: { searchParams: Params }) {
   // H24: catalog and session are independent; read them in parallel (one round trip less to wait for).
-  const [seed, session] = await Promise.all([loadExploreRuntime({ exploreSession: cookies().get('explore_session')?.value, ranking: true }), currentServerSession()]);
+  const [seed, session] = await Promise.all([loadExploreRuntime({ exploreSession: cookies().get('explore_session')?.value, ranking: true, history: true }), currentServerSession()]);
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true);
   const isAgency = viewer.kind === 'agency';
   const agencyId = viewer.kind === 'agency' ? viewer.agencyId : null;
@@ -39,7 +41,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
   const rankOrder = tracked && tracked.agency_id === agencyId ? (await engine.currentResultsFor(tracked.session_id)).map(row => row.experience_id) : undefined;
 
   const quick = QUICK_FILTERS.some(item => item.key === searchParams.loc) ? searchParams.loc : undefined;
-  let rows = applyQuickFilter(listableRows(seed), quick);
+  const listed = listableRows(seed);
+  let rows = applyQuickFilter(listed, quick);
   if (rankOrder) {
     const positions = new Map(rankOrder.map((id, index) => [id, index]));
     rows = [...rows].sort((a, b) => (positions.get(a.experience.experience_id) ?? Number.MAX_SAFE_INTEGER) - (positions.get(b.experience.experience_id) ?? Number.MAX_SAFE_INTEGER));
@@ -48,15 +51,18 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
   // No tracked Explore session yet: the agency's own weights still order the list (learning loop).
   if (!rankOrder && agencyId) rows = [...rows].sort((a, b) => personalScore(rankableRow(b), weights) - personalScore(rankableRow(a), weights));
   const keys = preferenceKeys(seed, agencyId);
-  // Learning loop: 3 cards the agency's preferences rank first, then one "khám phá mới" card (discoveryRow), if any.
-  const discovery = agencyId ? discoveryRow(rows, rows.slice(0, 3), weights, agencyId, hanoiDate(new Date())) : null;
-  const cards = discovery
-    ? [...rows.slice(0, 3).map(row => cardView(seed, row, keys)), { ...cardView(seed, discovery, keys), why: discoveryWhy(discovery) }]
-    : rows.slice(0, 4).map(row => cardView(seed, row, keys));
+  // Personal feed (jade 22/12): the pattern of what this agency did re-ranks the cards and orders the shelves. The surprise
+  // changes every day and after each newly opened experience, not on a plain refresh. A Guest keeps the plain list (BR-017).
+  const now = new Date();
+  const ownSession = Boolean(agencyId && tracked?.agency_id === agencyId);
+  const pattern = agencyId ? learnPattern(listed, { weights, interactions: ownSession ? seed.explore_interactions ?? [] : [],
+    bookings: (seed.bookings ?? []).filter(row => row.agency_id === agencyId), quotes: (seed.quote_requests ?? []).filter(row => row.agency_id === agencyId) }, now) : null;
+  const feed = pattern && agencyId ? buildFeed(rows, pattern, weights, agencyId, `${hanoiDate(now)}|${pattern.recent.length}`) : null;
+  const cards = (feed?.main ?? rows.slice(0, 4)).map(row => { const card = cardView(seed, row, keys); return { ...card, why: (pattern && feedWhy(row, pattern)) ?? card.why }; });
   const tiles = villageTiles(seed, weights);
   const agency = agencyId ? seed.agency_profiles.find(row => row.agency_id === agencyId) : undefined;
   const person = session.userId ? seed.user_accounts.find(row => row.user_id === session.userId)?.full_name : '';
-  const banner = agencyId ? holdBanner(seed, agencyId, new Date()) : null;
+  const banner = agencyId ? holdBanner(seed, agencyId, now) : null;
   const listId = 'goi-y';
 
   const filters = <nav className="v3-tabs" aria-label="Lọc nhanh">
@@ -67,6 +73,27 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
   const allVillages = <Link href="/villages" className="v3-more">Xem tất cả làng nghề ›</Link>;
 
   // H24: the hero is the LCP image of /explore: eager + fetchpriority high (@types/react 18 lacks the prop; Next's React reads it, as in CoverImage).
+  const mainShelf = <section key="main" id={listId} className="hab-band v3x-sec" aria-labelledby="v3x-list">
+    <div className="v3-head">
+      <div><h2 id="v3x-list" className="v3-h2">{isAgency ? `Gợi ý cho ${agency?.company_name ?? 'công ty của bạn'}` : 'Tìm hoạt động cho đoàn khách của bạn?'}</h2>
+        {isAgency && <p className="v3-sub">Dựa trên loại tour công ty thường tổ chức, yêu cầu đã gửi và những gì bạn vừa xem.</p>}</div>
+      {isAgency && allExperiences}
+    </div>
+    {filters}
+    {cards.length
+      ? <div className="v3-xgrid">{cards.map(card => <ExperienceCard key={card.id} card={card} showDetailLink={isAgency} track={isAgency} />)}</div>
+      : <p className="v3-empty">Không có trải nghiệm khớp bộ lọc này.</p>}
+    {!isAgency && <div className="v3-more-row">{allExperiences}</div>}
+  </section>;
+  const shelves = {
+    main: mainShelf,
+    because: pattern && feed && feed.because.length > 0 && <section key="because" className="hab-band v3x-sec" aria-labelledby="v3x-because">
+      <div className="v3-head"><h2 id="v3x-because" className="v3-h2">{becauseTitle(pattern)}</h2></div>
+      <div className="v3-xgrid">{feed.because.map(row => <ExperienceCard key={row.experience.experience_id} card={cardView(seed, row, keys)} showDetailLink track />)}</div>
+    </section>,
+    surprise: pattern && feed && feed.surprises.length > 0 && <SurpriseSpot key={`surprise-${feed.surprises[0].experience.experience_id}`} cards={feed.surprises.map(row => ({ ...cardView(seed, row, keys), why: surpriseWhy(row, pattern) }))} />,
+  };
+
   return <div className="v3x">
     <section className="v3x-hero" aria-label="Giới thiệu">
       <picture>
@@ -104,6 +131,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
       </div>
     </section>}
 
+    {feed && feed.again.length > 0 && <section className="hab-band v3x-sec v3x-sec--remind" aria-labelledby="v3x-again">
+      <div className="v3-head"><h2 id="v3x-again" className="v3-h3">Xem tiếp</h2></div>
+      <div className="v3-again">{feed.again.map(row => { const card = cardView(seed, row, []); return <Link key={card.id} href={`/explore/experiences/${card.id}`} className="v3-card v3-again__item">
+        <CoverImage image={card.image} fallback={card.fallbackImage} hideEmpty alt="" sizes={BANNER_SIZES} className="v3-again__img" />
+        <span className="v3-again__text">{card.name}<span className="v3-cap">{card.location}</span></span></Link>; })}</div>
+    </section>}
+
     <section className="hab-band v3x-sec v3x-sec--ai" aria-labelledby="v3x-ai">
       <div className="v3-head"><div><h2 id="v3x-ai" className="v3-h2">Chưa biết chọn trải nghiệm nào cho đoàn?</h2><p className="v3-sub">Kể cho AI nghe đoàn của bạn cần gì, AI sẽ gợi ý trải nghiệm làng nghề phù hợp.</p></div></div>
       <AiBox agency={isAgency} title="Kể yêu cầu của đoàn bằng lời thường, AI tìm trải nghiệm làng nghề phù hợp cho bạn."
@@ -111,18 +145,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
         chips={isAgency ? ['Đoàn khách Hàn Quốc 15 người', 'Team building 30 người', 'Khách quốc tế, có sản phẩm mang về'] : ['Trải nghiệm cho 20 học sinh', 'Khách quốc tế, có sản phẩm mang về']} />
     </section>
 
-    <section id={listId} className="hab-band v3x-sec" aria-labelledby="v3x-list">
-      <div className="v3-head">
-        <div><h2 id="v3x-list" className="v3-h2">{isAgency ? `Gợi ý cho ${agency?.company_name ?? 'công ty của bạn'}` : 'Tìm hoạt động cho đoàn khách của bạn?'}</h2>
-          {isAgency && <p className="v3-sub">Dựa trên loại tour công ty thường tổ chức và những gì bạn vừa xem.</p>}</div>
-        {isAgency && allExperiences}
-      </div>
-      {filters}
-      {cards.length
-        ? <div className="v3-xgrid">{cards.map(card => <ExperienceCard key={card.id} card={card} showDetailLink={isAgency} track={isAgency} />)}</div>
-        : <p className="v3-empty">Không có trải nghiệm khớp bộ lọc này.</p>}
-      {!isAgency && <div className="v3-more-row">{allExperiences}</div>}
-    </section>
+    {feed ? feed.order.map(shelf => shelves[shelf]) : mainShelf}
 
     {tiles.length > 0 && <section id="lang-nghe" className="hab-band v3x-sec" aria-labelledby="v3x-villages">
       <div className="v3-head"><div><h2 id="v3x-villages" className="v3-h2">{isAgency ? 'Làng nghề đang nhận đoàn' : 'Làng nghề quanh Hà Nội'}</h2></div>{isAgency && allVillages}</div>

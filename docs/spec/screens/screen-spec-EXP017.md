@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Main discovery screen after Agency login. Displays verified Village/Experience cards through browsing sections. The search bar opens AI Tour Matching directly. User behavior within the session is recorded to update preferences and re-rank recommendations.
+Main discovery screen after Agency login. Displays verified Village/Experience cards through browsing sections. The search bar (keyword, date, group size) opens the search results page `/explore/search` with filters, sort and pages (spec-EXP clarification #34); the AI block opens AI Tour Matching. "Xem tất cả làng nghề" opens the list of all villages (`/villages`), whose cards lead to VIL030. User behavior within the session is recorded to update preferences and re-rank recommendations.
 
 The controls and decisions below define the current screen specification.
 

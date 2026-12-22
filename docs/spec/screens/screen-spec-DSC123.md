@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Guest views only basic public information about a Local Provider. Experiences show the starting price per guest; the group price and contact details remain hidden; public capacity and availability summary remain visible.
+Guest views only basic public information about a Local Provider. Experiences show the starting price per guest; the group price and contact details remain hidden; public capacity remains visible; availability is shown on the Experience page, not on the workshop page.
 
 The controls and decisions below define the current screen specification.
 

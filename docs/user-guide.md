@@ -25,11 +25,11 @@ Giá cho cả đoàn, thông tin liên hệ của xưởng, nhắn tin, gửi y�
 ## 2. Tài khoản
 
 - **Đăng nhập:** mọi vai dùng chung một màn hình, nhập email và mật khẩu. Web tự mở đúng trang của vai.
-- **Tài khoản do Sở hoặc UBND tạo:** web yêu cầu đổi mật khẩu ở lần đăng nhập đầu tiên.
+- **Tài khoản do Sở hoặc UBND tạo:** ở lần đăng nhập đầu tiên, thanh trên cùng chỉ có **Đổi mật khẩu tạm**; đổi xong mới dùng được các trang khác.
 - **Đổi thông tin cá nhân hoặc mật khẩu:** bấm ảnh đại diện, chọn **Tài khoản của tôi**.
 - **Đăng xuất:** bấm ảnh đại diện, chọn **Đăng xuất**.
 
-Công ty lữ hành đăng ký tại **Đăng ký tài khoản công ty lữ hành**: điền tài khoản, thông tin công ty, người liên hệ, tải giấy tờ lên, xác minh email bằng mã OTP rồi chờ Sở Du lịch duyệt. Xưởng nghề không tự đăng ký; UBND xã tạo tài khoản cho xưởng.
+Công ty lữ hành bấm **Đăng ký Agency** ở thanh trên cùng để mở **Đăng ký tài khoản công ty lữ hành**: điền tài khoản, thông tin công ty, người liên hệ, tải giấy tờ lên, xác minh email bằng mã OTP rồi chờ Sở Du lịch duyệt. Xưởng nghề không tự đăng ký; UBND xã tạo tài khoản cho xưởng.
 
 > Mã OTP có hiệu lực 10 phút. Nếu quên mật khẩu, bấm **Quên mật khẩu** ở màn hình đăng nhập để nhận đường dẫn đặt lại qua email; đường dẫn có hiệu lực 15 phút và chỉ dùng được một lần. Không thấy thư thì xem mục Thư rác.
 
@@ -40,7 +40,7 @@ Thanh trên cùng gồm **Khám phá**, **Lịch sử đặt chỗ**, **Lịch**
 ### Tìm trải nghiệm
 
 - **Tự tìm:** dùng **Khám phá** như ở phần 1. Sau khi đăng nhập, bạn thấy thêm giá đoàn và thông tin liên hệ. Trang Khám phá còn xếp theo những gì công ty đã xem, hỏi giá và đặt: **Xem tiếp** (trải nghiệm vừa xem), **Vì …** (thêm trải nghiệm cùng nghề bạn hay quan tâm) và **Gợi ý bất ngờ** (một nghề khác vẫn hợp giá và số khách quen của bạn; bấm **Gợi ý khác** để đổi).
-- **Nhờ AI:** mở **Ghép tour AI**, mô tả đoàn bằng câu thường, ví dụ "25 học sinh, muốn tự làm sản phẩm, dưới 200.000 ₫/khách". AI hỏi thêm nếu thiếu thông tin, trả lời câu hỏi về hoạt động và làng nghề, và giải thích vì sao từng trải nghiệm phù hợp. Trong lúc tìm, một dòng chữ cho biết AI đang ở bước nào; tìm xong, dòng "Đã xét N trải nghiệm, chọn M" ở trên câu trả lời, bấm vào để xem các bước. Kiểm tra lại giá và lịch ở trang trải nghiệm trước khi gửi yêu cầu.
+- **Nhờ AI:** mở **Ghép tour AI**, mô tả đoàn bằng câu thường, ví dụ "25 học sinh, muốn tự làm sản phẩm, dưới 200.000 ₫/khách". AI hỏi thêm nếu thiếu thông tin, trả lời câu hỏi về hoạt động và làng nghề, và giải thích vì sao từng trải nghiệm phù hợp. Trong lúc tìm, một dòng chữ cho biết AI đang ở bước nào; tìm xong, dòng "Đã chọn … trải nghiệm hợp với đoàn" ở trên câu trả lời, bấm vào để xem các bước. Kiểm tra lại giá và lịch ở trang trải nghiệm trước khi gửi yêu cầu.
 
 ### Đặt chỗ và thanh toán
 

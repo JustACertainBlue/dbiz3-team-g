@@ -46,6 +46,8 @@ You need Node.js 22, Python 3 and your own empty Supabase project (PostgreSQL 17
    | `HAB_EMAIL_MODE` | Optional: `dev-outbox` writes emails to `.demo-data/` instead of sending them; `brevo` also needs `BREVO_API_KEY`, `HAB_EMAIL_FROM` and `NEXT_PUBLIC_APP_URL` |
    | `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_*` | Optional: language models for AI Tour Matching, which is rule-based first |
 
+   Delete the empty `DATABASE_APP_URL=` line copied from `.env.example`. If it is there, the next step skips it and `db:check:app` fails.
+
 3. Create the database. `db:provision-app` writes `DATABASE_APP_URL` to `.env.local` for you.
 
    ```powershell
@@ -73,7 +75,7 @@ More detail: [database](docs/env/supabase-quickstart.md), [storage](docs/env/sup
 
 ### Local accounts
 
-These synthetic seed accounts accept any non-empty password in development only. Production rejects them.
+These synthetic seed accounts accept any non-empty password in development only. Production rejects them. The UBND account must change its temporary password at its first login (**Đổi mật khẩu tạm**).
 
 | Role | Email |
 | --- | --- |

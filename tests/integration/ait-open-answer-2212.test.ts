@@ -84,3 +84,13 @@ describe('with the writing model', () => {
     expect(answerProblem('Giá chỉ 99.000 ₫ thôi.', { xuong: [] })).toBeDefined()
   })
 })
+
+describe('jade 22/12: "t muốn hoạt động dưới 200k 1 người"', () => {
+  it('"1 người" after an amount means per person, not a group of one', async () => {
+    const { parseTurn } = await import('@/lib/ait/v2/parse')
+    const parsed = parseTurn('t muốn hoạt động dưới 200k 1 người', new Date())
+    expect(parsed.groupSize).toBeUndefined()
+    expect(parsed.budget).toEqual({ amount: 200000, scope: 'per_person' })
+    expect(parseTurn('đoàn 1 người', new Date()).groupSize).toBe(1)
+  })
+})

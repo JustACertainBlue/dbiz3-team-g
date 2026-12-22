@@ -163,6 +163,8 @@ function readGroup(n: string): { size?: number; guessed?: boolean } {
   if (range) return { size: Math.max(Number(range[1]), Number(range[2])) }
   const withWord = [...n.matchAll(new RegExp(`(?<![\\d/.,-])\\b(\\d{1,3})\\s*(?:${PERSON})\\b`, 'g'))]
     .filter(m => !/\b(?:them|cong them|bot)\s*$/.test(n.slice(Math.max(0, (m.index ?? 0) - 10), m.index)))
+    // "dưới 200k 1 người" (jade 22/12): "1 người" right after an amount says the amount is per person, not the group.
+    .filter(m => !(m[1] === '1' && /(?:\d\s*(?:k|nghin|ngan|tr|trieu|d|dong|vnd)|\d{3})\s*(?:\/|cho|moi|mot)?\s*$/.test(n.slice(Math.max(0, (m.index ?? 0) - 16), m.index))))
   if (withWord.length) return { size: Number(withWord.at(-1)![1]) }
   const doan = n.match(/\b(?:doan|nhom|lop|team)\s*(?:khoang|tam|co)?\s*(\d{1,3})\b(?!\s*(?:k|nghin|ngan|tr|trieu|\/|-|thang))/)
   if (doan) return { size: Number(doan[1]) }
@@ -191,7 +193,7 @@ function readBudget(n: string): ParsedTurn['budget'] | undefined {
   if (!amounts.length) return undefined
   const best = amounts.reduce((a, b) => (b.amount > a.amount ? b : a))
   const around = n.slice(Math.max(0, best.index - 20), best.end + 18)
-  const scope = hasPhrase(around, L.MONEY_TOTAL) ? 'total' : (/\/\s*(?:nguoi|khach|pax)/.test(around) || hasPhrase(around, L.MONEY_PER_PERSON) ? 'per_person' : 'unspecified')
+  const scope = hasPhrase(around, L.MONEY_TOTAL) ? 'total' : (/\/\s*(?:nguoi|khach|pax)|\b(?:k|nghin|ngan|d|dong|vnd|\d{3})\s*(?:cho |moi )?1\s*(?:nguoi|khach|pax)\b/.test(around) || hasPhrase(around, L.MONEY_PER_PERSON) ? 'per_person' : 'unspecified')
   return { amount: Math.round(best.amount), scope }
 }
 

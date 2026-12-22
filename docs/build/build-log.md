@@ -18,6 +18,16 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 207: 22/12 Claude Code + human — upload progress on the workshop profile page (`fix/hide-rule-codes-in-errors`, on top of Entry 206)
+
+| Field | Content |
+|---|---|
+| Request | jade asked whether several uploads show a progress bar: the experience form did, the workshop profile page did not |
+| Changed | The counter and bar of the experience form are now `src/app/provider/v3/UploadProgress.tsx` (same text, look and accessibility attributes), used by both forms. It is cleared when a batch ends, also when photos fail. The profile page ignores a drop during an upload, as the experience form does. No limit changed |
+| Tests | New `tests/unit/upload-progress.test.ts`, seen failing first. Related tests: 53 files, 680 passed; `tsc` passes; `lint:tokens` exits 0 (warnings only). Full suite not run again for this commit |
+| Checked in a browser | The real page with `next dev` and made-up API answers: "1/5" to "5/5" with two refused photos, a batch where all fail, and 375 px width without sideways scroll |
+| Not checked | The deployed site, real Storage, the experience form in a browser |
+
 ### Entry 206: 22/12 Claude Code + human — error messages without rule codes, one refused photo no longer stops the batch (`fix/hide-rule-codes-in-errors`, from `origin/main` `581018a1`)
 
 | Field | Content |

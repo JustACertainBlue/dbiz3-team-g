@@ -13,6 +13,7 @@ import React, { useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import AddButton from '@/app/ui-v3/AddButton'
 import RemoveButton from '@/app/ui-v3/RemoveButton'
+import UploadProgress from '@/app/provider/v3/UploadProgress'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
 import Select from '@/app/ui-v3/Select'
 import { EXPERIENCE_IMAGE_CATEGORIES, imageMetadataError, missingCategories } from '@/lib/prf/experience-images'
@@ -129,10 +130,7 @@ export default function ExperienceImagesField({ images, onChange, onBusyChange }
       <span className="v3h3-hint">(Mỗi nhóm cần ít nhất 1 ảnh)</span>
     </div>
     {error && <div role="alert" className="v3h3-photo-error">{error}</div>}
-    {progress && <div role="status" className="v3h3-photo-progress">
-      <span>Đang tải ảnh {Math.min(progress.done + 1, progress.total)}/{progress.total}…</span>
-      <progress max={progress.total} value={progress.done} aria-label="Tiến trình tải ảnh" />
-    </div>}
+    <UploadProgress progress={progress} />
     <input ref={fileInput} type="file" className="v3h3-photo-file" aria-label="Chọn ảnh" tabIndex={-1} multiple accept="image/jpeg,image/png,image/webp"
       onChange={event => { void addFiles(Array.from(event.target.files ?? [])); event.target.value = '' }} />
     <div className={`v3h3-grid-photos${dropFiles ? ' v3h3-grid-photos--drop' : ''}`}

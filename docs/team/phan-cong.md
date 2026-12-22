@@ -12,14 +12,14 @@ Thay thế file `PCCV - GROUP G.docx` (file cũ vẫn còn trong lịch sử Git
   nằm trong PR #416 do `JustACertainBlue` tạo; Vũ Khánh Linh = `linhkhanh-vu`; Đào Trúc Linh = `linh-daotruc`; Đỗ Tiến Quang = `mizaki311`.
 - **PR tác giả:** số PR đã merge do tài khoản GitHub của người đó mở.
 - **PR đã duyệt:** số PR đã merge của người khác mà người đó đã kiểm theo một trong ba cách: review trên GitHub (duyệt, yêu cầu sửa), bình luận trong PR, hoặc tự bấm merge. Mỗi PR tính một lần. Lúc đầu nhóm không dùng nút duyệt file thay đổi, mà bình luận rồi merge, nên lượt bấm merge được tính. Trong ngoặc là số PR của người khác mà người đó bấm merge.
-- Không tính cho ai: 48 commit mang tên `Claude` hoặc `Claude Code`. Xem phần cuối.
+- Commit mang tên `Claude` hoặc `Claude Code` (48) được tính cho người mở PR chứa commit đó (quyết định của nhóm ngày 22/12/2026). Xem phần cuối.
 
 ## Bảng 1. Giai đoạn build (Git, đến 22/12/2026)
 
 | Thành viên | Vai trò | Phần chính (module, tài liệu, test) | Commit | PR tác giả | PR đã duyệt |
 |---|---|---|---|---|---|
 | Vũ Khánh Linh | Tích hợp, backend, hạ tầng | Booking và lịch (BKG), chat (IAC), cơ sở dữ liệu và lưu trữ, deploy và giám sát, tích hợp các module; `AGENTS.md`, tài liệu vận hành; hầu hết PR sửa lỗi sau test chéo | 461 | 238 | 19 (merge 18) |
-| Nguyễn Thị Minh Thư | Module Hồ sơ, AI và Admin, tài liệu chung | Hồ sơ (PRF), AI Tour Matching (AIT), Admin dashboard (ADM), README, user guide, PRD, test report, AI process; test tay AI | 84 (gồm 3 commit tên Git x trong PR #398) | 30 | 17 (merge 14) |
+| Nguyễn Thị Minh Thư | Module Hồ sơ, AI và Admin, tài liệu chung | Hồ sơ (PRF), AI Tour Matching (AIT), Admin dashboard (ADM), README, user guide, PRD, test report, AI process; test tay AI | 132 (gồm 3 commit tên Git x và 48 commit Claude trong PR của mình) | 30 | 17 (merge 14) |
 | Vũ Minh Thư | Module Explore | Tìm kiếm và ô ngày, làm spec. Theo phiếu ngày 22/12, Vũ Minh Thư ghi việc chính là "Explore cho Guest, Explore cho Agency, phần Agency" và phụ trách "Explore cho Agency, UBND" | 42 | 21 | 12 (merge 12) |
 | Đào Trúc Linh | Module Tài khoản | Tài khoản (AUT: đăng ký, đăng nhập, quản lý tài khoản), lịch, hủy và hoàn tiền | 41 | 8 | 10 (merge 2) |
 | Vũ Việt Hoàng | Module Explore và dữ liệu | Explore (EXP), email tài khoản, tích hợp AUT, gói dữ liệu mẫu (`data/`) | 50 | 18 | 9 (merge 6) |
@@ -56,7 +56,7 @@ Theo phiếu của từng thành viên ngày 22/12/2026. Ô trống là chưa ai
 ## Lưu ý khi đọc các con số
 
 Số commit chưa phản ánh hết công sức: thiết kế, test tay, phỏng vấn, thảo luận và thuyết trình để lại rất ít dấu vết trong Git, và kích thước các PR chênh nhau nhiều.
-Nhiều commit do agent (Claude) tạo thay người: 48 commit mang tên `Claude` hoặc `Claude Code` không được tính cho ai ở Bảng 1, và nhiều commit khác có dòng `Co-Authored-By: Claude`.
+Nhiều commit do agent (Claude) tạo thay người: 48 commit mang tên `Claude` hoặc `Claude Code` được tính cho người mở PR chứa chúng, và nhiều commit khác có dòng `Co-Authored-By: Claude`.
 Người chịu trách nhiệm cho commit của agent là người đã khởi động agent và mở PR, được ghi trong [ai-use-log](../ai-use-log.md).
 
-48 commit `Claude` / `Claude Code` chưa gán cho ai (chờ nhóm quyết). 3 commit tên Git `x` (`26922da2`, `81656cd3`, `1c527316`, ngày 12–14/12) cùng thuộc PR #398 của `nguyenthu-0505`, nên được tính cho Nguyễn Thị Minh Thư.
+48 commit `Claude` / `Claude Code` đều nằm trong PR của `nguyenthu-0505` (#398: 39, #426: 4, #419: 2, #436: 2, #362: 1; tra bằng `gh pr list --search <commit>`), nên được tính cho Nguyễn Thị Minh Thư. 3 commit tên Git `x` (`26922da2`, `81656cd3`, `1c527316`, ngày 12–14/12) cùng thuộc PR #398 của `nguyenthu-0505`, nên được tính cho Nguyễn Thị Minh Thư.

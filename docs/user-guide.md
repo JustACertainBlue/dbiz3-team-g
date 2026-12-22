@@ -29,7 +29,7 @@ Giá cho cả đoàn, thông tin liên hệ của xưởng, nhắn tin, gửi y�
 - **Đổi thông tin cá nhân hoặc mật khẩu:** bấm ảnh đại diện, chọn **Tài khoản của tôi**.
 - **Đăng xuất:** bấm ảnh đại diện, chọn **Đăng xuất**.
 
-Công ty lữ hành bấm **Đăng ký Agency** ở thanh trên cùng để mở **Đăng ký tài khoản công ty lữ hành**: điền tài khoản, thông tin công ty, người liên hệ, tải giấy tờ lên, xác minh email bằng mã OTP rồi chờ Sở Du lịch duyệt. Xưởng nghề không tự đăng ký; UBND xã tạo tài khoản cho xưởng.
+Công ty lữ hành bấm **Đăng ký Agency** ở thanh trên cùng để mở **Đăng ký tài khoản công ty lữ hành**: điền tài khoản, thông tin công ty, người liên hệ, tải giấy tờ lên, xác minh email bằng mã OTP rồi chờ Sở Du lịch duyệt. Chọn loại tour **Khác** thì phải ghi rõ ở ô **Loại tour khác** (tối đa 100 ký tự). Nếu email hoặc mã số thuế không dùng được, lời nhắn hiện ngay dưới ô đó kèm cách sửa. Xưởng nghề không tự đăng ký; UBND xã tạo tài khoản cho xưởng.
 
 > Mã OTP có hiệu lực 10 phút. Nếu quên mật khẩu, bấm **Quên mật khẩu** ở màn hình đăng nhập để nhận đường dẫn đặt lại qua email; đường dẫn có hiệu lực 15 phút và chỉ dùng được một lần. Không thấy thư thì xem mục Thư rác.
 

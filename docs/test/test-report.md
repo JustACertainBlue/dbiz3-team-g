@@ -350,9 +350,6 @@ problems as cases BK-01 and PQ-07, which also passed; the sheet still says not f
 On 10 November 2026 a student from another team (H) completed an 8-step check on an iPhone 11 over 4G. Details:
 [deliverables checklist](../build/deliverables-checklist.md). No feedback from a real tour agency or craft workshop is recorded yet.
 
-**TODO (team):** if such feedback is collected, add it here with the date, the role of the person (no name or contact), what they did, what they said and
-what the team changed. Leave this section as it is if there is none.
-
 ## 9. What is left to do
 
 1. Mark rows 50 and 57 as fixed in the bug-log sheet, and decide on rows 22, 23, 40, 42 and 56.

@@ -76,11 +76,20 @@
 .v3a-ask{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .v3a-chat-icon{width:42px;height:42px;border-radius:999px;border:1px solid #C9C4B5;display:inline-flex;align-items:center;justify-content:center;color:#1F2A25!important;flex:none;background:#fff}
 .v3a-chat-icon:hover{background:#F0F8F2;border-color:#165235}
+/* Cancel popup and "refund request sent" popup (jade, 22/12); overlay as the leave dialog (leave-dialog.css). */
+.v3a-modal{position:fixed;inset:0;z-index:1200;background:rgba(15,61,42,.38);display:flex;padding:24px;overflow-y:auto}
+.v3a-modal__box{margin:auto;width:560px;max-width:100%;box-sizing:border-box;background:#fff;border:1px solid #E2DED2;border-radius:12px;padding:28px;box-shadow:0 12px 32px rgba(15,61,42,.22);display:flex;flex-direction:column;gap:18px}
+.v3a-modal__box .v3a-h2{margin:0}
+.v3a-refund{display:grid;gap:8px}
+.v3a-note{margin:4px 0;padding:14px 16px;border:1px solid #F1DCA8;border-radius:8px;background:#FFF8E8;color:#5C4300;font-size:16px;line-height:23px}
+.v3a-note--stop{border-color:#F1C2BD;background:#FDF1EF;color:#7A1F14}
+.v3a-amount{font-size:34px;line-height:42px;color:#0F3D2A;font-variant-numeric:tabular-nums}
 /* BK-16: phones. The 300px left column and the 168px QR plus details overflowed on 360px screens. */
 @media (max-width:767px){
   .v3a{padding:16px 16px 48px;max-width:100vw;overflow-x:hidden}
   .v3a-left,.v3a-right{flex:1 1 100%;min-width:0}
   .v3a-card{padding:16px}
+  .v3a-modal{padding:16px}.v3a-modal__box{padding:20px}
   .v3a-step{white-space:normal;font-size:15px}
   /* Payment card: both buttons on one row, the primary one wider (jade, 22/12). They wrap only when the labels cannot fit. */
   .v3a-actions--pay{gap:8px}

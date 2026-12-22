@@ -20,6 +20,10 @@ export type CancellationRefundEvaluation =
       refundStatus: RefundStatus
       beforeDeadline: boolean
       deadlineAt: string | null
+      /** Percentage promised by the rule that `deadlineAt` belongs to (also after it was missed). */
+      deadlinePercent?: number
+      /** The Agency reported this payment but the workshop never confirmed it (On hold): the refund is a request. */
+      paymentUnconfirmed: boolean
     }
   | {
       ok: false
@@ -83,17 +87,29 @@ export function actualPaidBookingAmount(booking: { status?: string; agreed_price
   return Number.isFinite(total) && total > 0 ? Math.round(total) : 0
 }
 
+/** The payment the Tour Agency reported ("Hoàn tất thanh toán") on a Booking the workshop has not confirmed yet; 0 when none. */
+export function reportedPaymentAmount(booking: { status?: string; agreed_price_total?: string; paid_reported_at?: string }): number {
+  if (booking.status !== 'On hold' || !booking.paid_reported_at) return 0
+  return actualPaidBookingAmount({ status: 'Booked', agreed_price_total: booking.agreed_price_total })
+}
+
+/** True when the workshop confirmed the money at some point: On hold → Booked is in the status history. */
+export const paymentWasConfirmed = (history: readonly { to_status?: string }[]) => history.some(row => row.to_status === 'Booked')
+
 /**
  * Evaluates cancellation refund eligibility and amount on the server from the booking's confirmed payment
  * and immutable conditions_snapshot. Never defaults to 80% or 24 hours.
  */
 export function evaluateCancellationRefund(input: {
-  booking: { status?: string; agreed_price_total?: string; conditions_snapshot?: string; start_at?: string }
+  booking: { status?: string; agreed_price_total?: string; conditions_snapshot?: string; start_at?: string; paid_reported_at?: string }
   actor: 'provider' | 'agency'
   now: Date
 }): CancellationRefundEvaluation {
   const { booking, actor, now } = input
-  const paidAmount = actualPaidBookingAmount(booking)
+  // jade, 22/12: a payment the Agency reported counts when the Agency itself cancels before the workshop confirmed it.
+  const reported = actor === 'agency' ? reportedPaymentAmount(booking) : 0
+  const paymentUnconfirmed = reported > 0
+  const paidAmount = reported || actualPaidBookingAmount(booking)
 
   if (paidAmount <= 0) {
     return {
@@ -105,6 +121,7 @@ export function evaluateCancellationRefund(input: {
       refundStatus: 'none',
       beforeDeadline: true,
       deadlineAt: null,
+      paymentUnconfirmed: false,
     }
   }
 
@@ -118,6 +135,7 @@ export function evaluateCancellationRefund(input: {
       refundStatus: 'pending',
       beforeDeadline: true,
       deadlineAt: null,
+      paymentUnconfirmed: false,
     }
   }
 
@@ -134,6 +152,7 @@ export function evaluateCancellationRefund(input: {
   const nowMs = now.getTime()
   const matched = policy.rules.find(rule => nowMs < startMs - rule.beforeHours * HOUR_MS)
   const primaryDeadlineMs = startMs - policy.rules[policy.rules.length - 1].beforeHours * HOUR_MS
+  const deadlinePercent = (matched ?? policy.rules[policy.rules.length - 1]).refundPercent
   const deadlineAt = new Date(matched ? startMs - matched.beforeHours * HOUR_MS : primaryDeadlineMs).toISOString()
 
   if (!matched) {
@@ -146,6 +165,8 @@ export function evaluateCancellationRefund(input: {
       refundStatus: 'none',
       beforeDeadline: false,
       deadlineAt,
+      deadlinePercent,
+      paymentUnconfirmed,
     }
   }
 
@@ -160,6 +181,8 @@ export function evaluateCancellationRefund(input: {
     refundStatus: refundAmount > 0 ? 'pending' : 'none',
     beforeDeadline: true,
     deadlineAt,
+    deadlinePercent,
+    paymentUnconfirmed,
   }
 }
 

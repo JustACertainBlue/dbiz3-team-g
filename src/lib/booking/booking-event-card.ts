@@ -5,7 +5,7 @@
 import { hanoiClock, hanoiDate } from '../time/hanoi-time'
 import type { BookingRequestCard } from './request-card'
 
-export const BOOKING_EVENTS = ['created', 'updated', 'paid', 'booked', 'completed', 'cancelled_provider', 'cancelled_agency', 'expired', 'hold_reminder', 'refund_sent', 'refund_received'] as const
+export const BOOKING_EVENTS = ['created', 'updated', 'paid', 'booked', 'completed', 'cancelled_provider', 'cancelled_agency', 'expired', 'hold_reminder', 'refund_sent', 'refund_received', 'refund_not_received'] as const
 export type BookingEventKind = typeof BOOKING_EVENTS[number]
 
 /** H23: events written for the Tour Agency only (the hold reminder). The workshop never sees them and gets no unread for them. */
@@ -40,6 +40,8 @@ export interface BookingEventPayload {
   refund_percent?: number
   refund_amount?: number
   before_deadline?: boolean
+  /** The Agency reported the payment but the workshop never confirmed it: the refund is a request (jade, 22/12). */
+  payment_unconfirmed?: boolean
 }
 
 export type Viewer = 'provider' | 'agency'
@@ -85,6 +87,7 @@ export function parseBookingEvent(text: string | null | undefined): BookingEvent
       ...(typeof value.refund_percent === 'number' && Number.isFinite(value.refund_percent) ? { refund_percent: value.refund_percent } : {}),
       ...(typeof value.refund_amount === 'number' && Number.isFinite(value.refund_amount) ? { refund_amount: value.refund_amount } : {}),
       ...(typeof value.before_deadline === 'boolean' ? { before_deadline: value.before_deadline } : {}),
+      ...(value.payment_unconfirmed === true ? { payment_unconfirmed: true } : {}),
     }
   } catch { return null }
 }
@@ -128,12 +131,12 @@ export interface EventCardView {
 const ACTOR: Record<BookingEventKind, Viewer | 'system'> = {
   created: 'provider', updated: 'provider', paid: 'agency', booked: 'provider', completed: 'provider',
   cancelled_provider: 'provider', cancelled_agency: 'agency', expired: 'system', hold_reminder: 'system',
-  refund_sent: 'provider', refund_received: 'agency',
+  refund_sent: 'provider', refund_received: 'agency', refund_not_received: 'provider',
 }
 const TONE: Record<BookingEventKind, CardTone> = {
   created: 'hold', updated: 'edit', paid: 'pay', booked: 'done', completed: 'star',
   cancelled_provider: 'cancel', cancelled_agency: 'cancel', expired: 'system', hold_reminder: 'hold',
-  refund_sent: 'pay', refund_received: 'done',
+  refund_sent: 'pay', refund_received: 'done', refund_not_received: 'cancel',
 }
 
 function changeLines(p: BookingEventPayload): CardChange[] {
@@ -221,6 +224,19 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer, state?: Bo
       break
     }
     case 'cancelled_agency': {
+      if (p.payment_unconfirmed && (p.refund_amount ?? 0) > 0) {
+        card.title = workshop ? 'Công ty đã huỷ và yêu cầu hoàn tiền' : 'Bạn đã huỷ và gửi yêu cầu hoàn tiền'
+        card.lead = workshop
+          ? `${p.agency_name} đã báo thanh toán nhưng xưởng chưa xác nhận nhận tiền. Hãy kiểm tra tài khoản trước khi hoàn.`
+          : `${p.provider_name} sẽ kiểm tra tài khoản rồi hoàn tiền theo chính sách huỷ đã thống nhất. Bạn sẽ nhận được tin khi xưởng xác nhận.`
+        card.rows = [
+          { label: 'Số tiền hoàn', value: `${money(p.refund_amount!)} (${p.refund_percent}% của ${money(p.paid_amount ?? p.total)})` },
+          { label: 'Trải nghiệm', value: p.experience_name },
+          { label: 'Thời gian', value: when },
+          ...(p.reason ? [{ label: 'Lý do', value: p.reason }] : []),
+        ]
+        break
+      }
       card.title = 'Công ty du lịch đã hủy đặt chỗ'
       if (p.before_deadline === false) {
         card.lead = `${p.agency_name} đã hủy đặt chỗ "${p.experience_name}". Do đã quá thời hạn được hoàn tiền theo thỏa thuận, khoản thanh toán này không được hoàn lại.`
@@ -244,6 +260,13 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer, state?: Bo
       card.lead = `${p.agency_name} đã xác nhận nhận được ${money(amount)} tiền hoàn lại. Quy trình hoàn tiền cho đặt chỗ này đã hoàn tất.`
       break
     }
+    case 'refund_not_received':
+      card.title = workshop ? 'Bạn đã báo chưa nhận được tiền' : 'Xưởng báo chưa nhận được tiền'
+      card.lead = workshop
+        ? `${p.agency_name} đã được báo. Đặt chỗ này không còn khoản nào chờ hoàn.`
+        : `${p.provider_name} đã kiểm tra và chưa thấy khoản thanh toán của đặt chỗ này nên chưa có tiền để hoàn. Nếu bạn đã chuyển, hãy gửi biên lai cho xưởng tại đây.`
+      card.rows = [{ label: 'Số tiền đã báo', value: money(p.paid_amount ?? p.total) }, { label: 'Trải nghiệm', value: p.experience_name }]
+      break
     case 'expired':
       card.title = 'Đặt chỗ đã tự huỷ vì hết thời gian giữ chỗ'
       card.lead = workshop
@@ -262,7 +285,7 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer, state?: Bo
 export const eventPreview = (p: BookingEventPayload, viewer: Viewer) => eventCardView(p, viewer).title
 
 // ---- buttons: they follow the CURRENT state of the booking, never the state at the time of the message ----
-export interface BookingState { status: string; paid_reported: boolean; hold_expires_at: string }
+export interface BookingState { status: string; paid_reported: boolean; hold_expires_at: string; refund_status?: string }
 export interface CardAction { kind: 'view' | 'primary'; label: string; href: string }
 export interface ViewerIds { providerId: string; agencyId: string }
 
@@ -278,6 +301,10 @@ const detailHref = (bookingId: string, viewer: Viewer, ids: ViewerIds) =>
 export function eventCardActions(p: BookingEventPayload, viewer: Viewer, state: BookingState | undefined, ids: ViewerIds, now: Date): CardAction[] {
   const href = detailHref(p.booking_id, viewer, ids)
   const actions: CardAction[] = [{ kind: 'view', label: 'Xem đặt chỗ', href }]
+  // The refund request (cancel before the workshop confirmed the money): straight to the refund step while it is pending.
+  if (p.event === 'cancelled_agency' && p.payment_unconfirmed && viewer === 'provider' && state?.refund_status === 'pending') {
+    actions.push({ kind: 'primary', label: 'Xử lý hoàn tiền', href: `${href}#xac-nhan-hoan-tien` })
+  }
   if (!state || state.status !== 'On hold') return actions
   if ((p.event === 'created' || p.event === 'hold_reminder') && viewer === 'agency' && !state.paid_reported && now.getTime() < Date.parse(state.hold_expires_at)) {
     actions.push({ kind: 'primary', label: 'Hoàn tất thanh toán', href: `${href}#hoan-tat-thanh-toan` })

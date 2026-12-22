@@ -202,7 +202,7 @@ export const LIST_LATEST_MESSAGES = 5
  *  last poll still arrives; the client drops the ones it already has (message_id) and sorts again (Q6). */
 export const POLL_OVERLAP_MS = 60_000
 const LIST_CHAT_COLUMNS = ['chat_session_id', 'agency_id', 'provider_id', 'status', 'started_at', 'last_message_at', 'closed_at', 'experience_id'] as const
-const CARD_BOOKING_COLUMNS = ['booking_id', 'status', 'paid_reported_at', 'hold_expires_at', 'source_request_message_id'] as const
+const CARD_BOOKING_COLUMNS = ['booking_id', 'status', 'paid_reported_at', 'hold_expires_at', 'source_request_message_id', 'refund_status'] as const
 
 /** Cursor a poll sends back: the server time the response was read at and the newest message id the client was given. */
 export function serverCursor(at: Date, messageId = ''): string {
@@ -319,7 +319,7 @@ async function visibleMessages(chatSessionId: string, viewer: Viewer): Promise<D
 }
 
 type CardContext = { states: Map<string, BookingState>; madeFrom: Map<string, string> }
-const stateOf = (row: DemoRow): BookingState => ({ status: row.status, paid_reported: !!row.paid_reported_at, hold_expires_at: row.hold_expires_at })
+const stateOf = (row: DemoRow): BookingState => ({ status: row.status, paid_reported: !!row.paid_reported_at, hold_expires_at: row.hold_expires_at, ...(row.refund_status ? { refund_status: row.refund_status } : {}) })
 
 /**
  * H19: what the cards of one page need to know NOW (buttons follow the current state, not the state when the message was sent):

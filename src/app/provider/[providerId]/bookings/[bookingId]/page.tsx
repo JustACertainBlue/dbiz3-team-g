@@ -5,6 +5,7 @@ import AutoRefresh from '@/app/components/AutoRefresh'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
 import { demoRepository } from '@/lib/db/application-store'
 import { bookingView } from '@/lib/booking/booking-view'
+import { paymentWasConfirmed } from '@/lib/booking/refund-policy'
 import { rulesOf } from '@/lib/booking/group-price'
 import { banner, historyItems, moneyLines, policyLine, statusText, statusTone, steps } from '@/lib/booking/provider-detail-view'
 import BookingActionsBar from './BookingActionsBar'
@@ -47,6 +48,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
   const refundStatus = booking.refund_status || ''
   const refundAmount = Number(booking.refund_amount ?? 0)
   const refundPercent = Number(booking.refund_percentage ?? 0)
+  const unconfirmed = booking.status === 'Cancelled' && !!booking.paid_reported_at && !paymentWasConfirmed(historyRows)
   const paidAmount = booking.status === 'Booked' ? view.price.total : 0
   const refundLabel = refundStatus === 'pending'
     ? 'Chờ xưởng xác nhận hoàn tiền'
@@ -72,7 +74,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
         actions={detail.actions}
         status={detail.status}
         cancelSummary={{ experienceName: view.experienceName, agencyName: view.agencyName, dateLabel: `${view.dateLong} · ${view.range}`, paidAmount }}
-        refund={{ status: refundStatus, amount: refundAmount, percent: refundPercent }}
+        refund={{ status: refundStatus, amount: refundAmount, percent: refundPercent, paid: view.price.total, unconfirmed }}
       />
     </div>
 
@@ -107,7 +109,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
           <div className="h9-kv"><span>Chính sách huỷ</span><span>{policy || '—'}</span></div>
           {view.status === 'Cancelled' && refundStatus && refundStatus !== 'none' && refundAmount > 0 && <>
             <div className="h9-kv"><span>Tỷ lệ hoàn tiền</span><span>{refundPercent}%</span></div>
-            <div className="h9-kv"><span>Số tiền được hoàn lại</span><b>{`${Math.round(refundAmount).toLocaleString('vi-VN')} ₫`}</b></div>
+            <div className="h9-kv h9-kv--total"><span>Số tiền cần hoàn lại</span><span className="h9-total">{`${Math.round(refundAmount).toLocaleString('vi-VN')} ₫`}</span></div>
             {refundLabel && <div className="h9-kv"><span>Trạng thái hoàn tiền</span><span>{refundLabel}</span></div>}
           </>}
         </section>

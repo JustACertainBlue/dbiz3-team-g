@@ -62,7 +62,9 @@ Ca còn dưới 24 giờ bị khoá: bạn không gửi được yêu cầu và 
 
 | Trường hợp | Số tiền hoàn |
 | --- | --- |
-| Đang **Chờ thanh toán** | Không có khoản nào để hoàn |
+| **Chờ thanh toán**, công ty chưa bấm **Hoàn tất thanh toán** | Không có khoản nào để hoàn |
+| **Chờ thanh toán**, công ty đã bấm **Hoàn tất thanh toán** rồi tự huỷ | Theo chính sách huỷ đã thống nhất; web tự gửi yêu cầu hoàn tiền cho xưởng. Xưởng báo chưa nhận được tiền thì chưa có khoản để hoàn |
+| **Chờ thanh toán**, xưởng huỷ hoặc hết hạn giữ chỗ | Web không tạo yêu cầu hoàn tiền; nếu đã chuyển tiền, hãy nhắn xưởng |
 | **Đã thanh toán**, công ty huỷ | Theo chính sách huỷ đã thống nhất; 0% nếu đã qua hạn cuối |
 | **Đã thanh toán**, xưởng huỷ | 100% |
 
@@ -96,6 +98,7 @@ Chỉ sửa được đặt chỗ đang **Chờ thanh toán**. Đổi sang ngày
 
 - Bấm **Huỷ đặt chỗ** và nhập lý do. Nếu công ty đã thanh toán, xưởng phải hoàn 100%.
 - Nếu công ty huỷ, web tính số tiền theo chính sách đã thống nhất.
+- Nếu công ty báo đã thanh toán rồi huỷ trước khi xưởng xác nhận, xưởng nhận thẻ **Công ty đã huỷ và yêu cầu hoàn tiền**. Bấm **Xử lý hoàn tiền**, kiểm tra tài khoản, rồi chọn **Xác nhận đã hoàn tiền** hoặc **Chưa nhận được tiền**. Đã báo chưa nhận được tiền thì không đổi lại được trên web.
 - Sau khi chuyển khoản lại, bấm **Xác nhận đã hoàn tiền**. Công ty sẽ xác nhận khi nhận được.
 
 ## 5. UBND xã

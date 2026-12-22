@@ -47,6 +47,8 @@ export interface BookingEventInput {
   refundPercent?: number
   refundAmount?: number
   beforeDeadline?: boolean
+  /** The Agency reported the payment but the workshop never confirmed it. */
+  paymentUnconfirmed?: boolean
 }
 
 async function providerName(providerId: string): Promise<string> {
@@ -94,6 +96,7 @@ export async function bookingEventOperations(input: BookingEventInput): Promise<
     ...(input.refundPercent !== undefined ? { refund_percent: input.refundPercent } : {}),
     ...(input.refundAmount !== undefined ? { refund_amount: input.refundAmount } : {}),
     ...(input.beforeDeadline !== undefined ? { before_deadline: input.beforeDeadline } : {}),
+    ...(input.paymentUnconfirmed ? { payment_unconfirmed: true } : {}),
   })
 
   const system = !input.actorUserId

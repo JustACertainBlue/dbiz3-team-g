@@ -35,6 +35,8 @@ interface Props {
   craftLine?: string
   /** After a save attempt that was stopped by "Thông tin thêm": show the error of every row. */
   showExtraErrors?: boolean
+  /** After a save attempt that was stopped by "Mô tả": the message under the box. */
+  descriptionError?: string
 }
 
 // The five stored values of the data model (decision 21/11), with the names of the design.
@@ -80,7 +82,9 @@ export default function ExperienceFormBody(p: Props) {
     <section className="v3h3-card" aria-labelledby="intro-title">
       <SectionHeading id="intro-title">Giới thiệu</SectionHeading>
       <label className="v3h3-field"><span className="v3h3-lb">Mô tả <Req /><span className="v3h3-lb__aside">{formData.description.length}/{DESCRIPTION_COUNTER}</span></span>
-        <textarea id="experience-description" className="v3h3-ta" rows={4} required placeholder="Đoàn sẽ làm gì, theo thứ tự nào, mang về gì" value={formData.description} onChange={e => set('description', e.target.value)} />
+        <textarea id="experience-description" className="v3h3-ta" rows={4} required placeholder="Đoàn sẽ làm gì, theo thứ tự nào, mang về gì" value={formData.description} onChange={e => set('description', e.target.value)}
+          aria-invalid={p.descriptionError ? true : undefined} aria-describedby={p.descriptionError ? 'experience-description-error' : undefined} />
+        {p.descriptionError && <span id="experience-description-error" className="v3h3-err" role="alert">{p.descriptionError}</span>}
       </label>
       <SuitableCard value={p.content} onChange={p.setContent} />
     </section>

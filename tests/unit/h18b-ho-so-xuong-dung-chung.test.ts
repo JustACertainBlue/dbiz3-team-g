@@ -121,12 +121,12 @@ describe('H18b | both page.tsx render through ProviderProfileBody', () => {
   it('the explore page keeps its data loading; the preview page keeps its owner check and the legacy fallback', () => {
     const explore = read(EXPLORE_PAGE)
     // H24 (#383): catalog and session are read in parallel; H18b keeps that.
-    expect(explore).toContain('const [seed, session] = await Promise.all([loadExploreRuntime({ providerBookings: params.id }), currentServerSession()])')
+    expect(explore).toContain('const [seed, session] = await Promise.all([loadExploreRuntime({ providerBookings: params.id, ranking: true }), currentServerSession()])')
     expect(explore).toContain('providerView(seed, params.id, viewer, now, paymentsEnabled(), { date: query.date, guests: query.guests })')
     expect(explore).toContain('if (!view) notFound()')
     const preview = read(PREVIEW_PAGE)
     expect(preview).toContain("session.authenticated && session.role === 'Local_Provider' && session.providerId === params.providerId")
-    expect(preview).toContain('const seed = owner ? await loadExploreRuntime() : null')
+    expect(preview).toContain('const seed = owner ? await loadExploreRuntime({ ranking: true }) : null')
     expect(preview).toContain('if (!view) return <LegacyProviderProfile params={params} />')
     expect(preview).toContain('pendingRevision(seed!, id)')
   })

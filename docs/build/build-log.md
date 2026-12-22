@@ -18,6 +18,41 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 203: 22/12 Claude Code + human — fixed height for the "Gợi ý bất ngờ" card (`fix/surprise-card-height`, from `origin/main` `5bfe9edd`)
+
+| Field | Content |
+|---|---|
+| Request | jade: give the surprise card on `/explore` a fixed height and crop the image if needed, instead of showing it full size |
+| Cause | `height: 100%` of the image had no fixed row to refer to, so the photo's own size set the height of the card |
+| Changed | `explore-v3.css` only: 360 px from 768 px up, the same for every suggestion; the photo is cropped (`object-fit: cover`). Title 28 → 24 px, at most 2 lines, reason at most 2 lines, place and duration one line with "…". Phone: photo 200 px, text at its natural height |
+| Tests | New `tests/unit/surprise-card-height.test.ts` (4), seen failing first. No existing test changed. 26 files that read this CSS or this page: 264 passed, 2 exceeded their 30 s limit while loading `/explore` in the parallel run (`explore-personal-page`, `h24-speed`) and both files pass alone. `tsc` and `lint:tokens` pass |
+| Checked in a browser | Static render of the real component and CSS with a portrait, a square and a landscape photo, very long texts and no photo: 978, 550 and 338 px before, 360 px for all after at 1280 and 768 px; 390 px without sideways scroll; focus ring visible |
+| Not checked | The running app with real photos, the deployed site |
+
+### Entry 202: 22/12 Claude Code + human — "Xưởng hợp với" under the intro, at most 6 tags (`feat/workshop-tags-form-errors-surprise-card`)
+
+| Field | Content |
+|---|---|
+| Request | jade: lay out "Xưởng hợp với" on the workshop profile better and limit the tags, most repeated first, then most looked up |
+| Changed | `ProviderProfileBody.tsx` and `explore-v3.css`: the tags sit in rows under "Giới thiệu xưởng", no side column. `topSuitableFor` in `v3-provider.ts`: at most 6 tags, ordered by repeats across the workshop's experiences, then Explore interest points (`explore_quality`), then vocabulary order. Both profile pages load `ranking: true`, so the owner preview shows the same tags |
+| Limit | Searches per tag are not recorded, so "most looked up" uses the interaction points of the experiences that carry the tag |
+| Reads | One more query per page, cached 5 minutes on the live store; H24 rounds unchanged (4) |
+| Tests | New: 2 tests for the order and the limit, 1 for the place of the block (seen failing with the old markup). Existing tests changed: `h18b` source checks and 6 `*.reads.json` (+1 query, +5 rows each; no HTML fixture changed); `round-meter.ts` now passes `exploreQuality` through as the one query it is; `h24-speed` query ceiling of this page 18 → 19, chosen by jade on 22/12. `h24-speed`, `v3-provider-profile`, `h18b` and `tsc` pass |
+| Known failure | `egress-round4` (/explore, Tour Agency) exceeds the 5 s limit on this laptop, as in Entry 194; it passes with `--testTimeout 30000` |
+| Not checked | Full suite; the running app or the deployed site (only a static render with 9 tags at 1280 and 500 px) |
+
+### Entry 201: 22/12 Claude Code + human — experience form errors in Vietnamese, not raw zod JSON (`fix/experience-form-errors`, from `origin/main` `5bfe9edd`)
+
+| Field | Content |
+|---|---|
+| Request | jade: a description of 8 characters showed `[ { "code": "too_small", ...` in the toast; errors must be told properly, not as code |
+| Cause | `createExperience` put `ZodError.message` (JSON) in its 400 answer, and the form showed it as it came |
+| Changed | New `src/lib/prf/experience-errors.ts`: one Vietnamese sentence per refused field and the description limits (10 to 3000, unchanged), used by the schema, the service and the form. `user-message.ts` never shows JSON. Add page: the description is checked before sending, the message shows under the box and the box gets the focus. Add and edit pages: "Thử lại" sends the form as it is now, and a new failure replaces the old toast |
+| Not changed | Status codes and answer shape. The edit path has no minimum length on the server, so none was added to the form. FR-006 of spec-PRF does not name a minimum; 10 comes from the code |
+| Tests | New `tests/unit/experience-form-errors.test.ts` (21); its server part fails on `main` with the JSON. No existing test changed. 49 related files (60 s limit per test): 683 passed. `tsc` passes |
+| Checked in a browser | `next dev` with stubbed APIs and no database: short description on the add page; two refused saves then "Thử lại" on the edit page |
+| Not checked | Full suite, a real database, the deployed site. The workshop profile save answers "Validation Error" (English, not JSON) for a refused field: not changed |
+
 ### Entry 199: 22/12 Claude Code + human — team assignment table, `PCCV - GROUP G.docx` removed (`docs/team-assignment`, from `origin/main` `54858c6e`)
 
 | Field | Content |

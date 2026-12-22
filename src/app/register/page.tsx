@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarCheck, MessageSquare, Sparkles, Tag } from "lucide-react";
 import { COMPANY_TYPES, TOUR_TYPES, registrationSchema } from "@/lib/auth/registration-validation";
@@ -8,6 +8,7 @@ import { COMPANY_LABELS, TOUR_LABELS } from "../auth-v3/labels";
 import { useHydrated } from "../auth-v3/useHydrated";
 import { accountMessage } from "../auth-v3/messages";
 import { useRegistrationAvailability } from "./RegistrationAvailability";
+import { registrationFailure } from "./failure";
 import Link from "next/link";
 import "../auth-v3/auth-v3.css";
 
@@ -62,6 +63,16 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
+
+  // The reason is shown under the submit button; only make sure that it is not below the edge of the screen.
+  useEffect(() => { if (globalError) alertRef.current?.scrollIntoView({ block: "nearest" }); }, [globalError, errors]);
+  const goToField = (name: string) => {
+    const field = formRef.current?.querySelector<HTMLElement>(`[name="${name}"]`) ?? document.getElementById(name);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  };
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -195,16 +206,9 @@ export default function RegisterPage() {
       const data = await res.json();
 
       if (!res.ok || !data.is_valid) {
-        if (data.validation_errors && Array.isArray(data.validation_errors)) {
-          const serverErrors: Record<string, string> = {};
-          data.validation_errors.forEach((err: { field: string; message: string }) => {
-            serverErrors[err.field] = accountMessage(err.message);
-          });
-          setErrors(serverErrors);
-          setGlobalError("Chưa gửi được hồ sơ. Vui lòng kiểm tra các ô được đánh dấu.");
-        } else {
-          setGlobalError(accountMessage(data.error_message || data.message, "Chưa gửi được hồ sơ đăng ký. Vui lòng thử lại."));
-        }
+        const failure = registrationFailure(data);
+        setErrors(failure.errors);
+        setGlobalError(failure.message);
         setIsSubmitting(false);
         return;
       }
@@ -237,11 +241,9 @@ export default function RegisterPage() {
         <p className="av3-lead">Dành cho công ty lữ hành muốn đặt trải nghiệm làng nghề cho đoàn khách. Sở Du lịch Hà Nội sẽ kiểm tra thông tin trước khi kích hoạt tài khoản.</p>
       </header>
 
-      {globalError && <div className="av3-alert av3-alert--danger" role="alert"><strong>{globalError}</strong></div>}
-
       <div className="av3-reg__grid">
         <FieldContext.Provider value={{ errors, onChange: handleInputChange }}>
-        <form method="post" onSubmit={handleSubmit} className="av3-reg__form">
+        <form ref={formRef} method="post" onSubmit={handleSubmit} className="av3-reg__form">
           <section className="av3-section">
             <h2><span className="av3-num">1</span>Tài khoản đăng nhập</h2>
             <div className="av3-cols">
@@ -255,7 +257,7 @@ export default function RegisterPage() {
             <h2><span className="av3-num">2</span>Thông tin công ty</h2>
             <div className="av3-cols">
               <Field id="company_name" label="Tên công ty" name="company_name" value={formData.company_name} hint="Đúng như trên giấy phép kinh doanh." />
-              <Field id="tax_id" label="Mã số thuế" name="tax_id" value={formData.tax_id} hint="10 hoặc 13 chữ số." />
+              <Field id="tax_id" label="Mã số thuế" name="tax_id" value={formData.tax_id} hint="Nhập đúng 10 số hoặc đúng 13 số, không nhập dấu gạch." />
               <div className="av3-field">
                 <label htmlFor="company_type">Loại hình <span className="av3-req" aria-hidden="true">*</span></label>
                 <select id="company_type" name="company_type" value={formData.company_type} onChange={handleInputChange}>
@@ -269,7 +271,7 @@ export default function RegisterPage() {
               <Field id="location_city" label="Tỉnh/Thành phố" name="location.city_province" value={formData.location.city_province} />
             </div>
             <fieldset className="av3-tours">
-              <legend>Loại tour công ty thường tổ chức <span className="av3-req" aria-hidden="true">*</span></legend>
+              <legend id="tour_types" tabIndex={-1}>Loại tour công ty thường tổ chức <span className="av3-req" aria-hidden="true">*</span></legend>
               <div>
                 {TOUR_TYPES.map((type) => (
                   <label key={type} className={`av3-chipcheck${formData.tour_types.includes(type) ? " av3-chipcheck--on" : ""}`}>
@@ -321,6 +323,12 @@ export default function RegisterPage() {
           <div className="av3-reg__submit">
             <button type="submit" className="av3-btn av3-btn--primary" disabled={!hydrated || !registrationAvailable || isSubmitting || !agreed}>{!registrationAvailable ? "Đăng ký tạm thời chưa khả dụng" : isSubmitting ? "Đang gửi…" : delivery === "real" ? "Xác minh email ›" : "Tạo mã xác minh thử nghiệm ›"}</button>
           </div>
+          {globalError && <div ref={alertRef} className="av3-alert av3-alert--danger" role="alert">
+            <strong>{globalError}</strong>
+            {Object.keys(errors).length > 0 && <ul className="av3-alert__list">
+              {Object.entries(errors).map(([name, text]) => <li key={name}>{text !== globalError && <>{text} </>}<button type="button" className="av3-link av3-link-button" onClick={() => goToField(name)}>Sửa ô này</button></li>)}
+            </ul>}
+          </div>}
         </form>
         </FieldContext.Provider>
 

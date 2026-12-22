@@ -15,6 +15,12 @@ export class RegistrationError extends Error {
 function fail(message: string, status = 422): never { throw new RegistrationError(message, status) }
 const table = (tables: Record<string, DemoRow[]>, name: string) => tables[name] ??= []
 
+/** FR-023: one code and three resends per email in 15 minutes, over all the applications of that email. */
+const recentCodes = (rows: DemoRow[], email: string) =>
+  rows.filter(row => row.email.toLowerCase() === email && Date.now() - Date.parse(row.issued_at) < 900000).length
+
+// An application still waiting for its OTP holds neither its email nor its Tax ID: the applicant may leave the OTP screen and
+// register again (jade, 22/12). Several can be open; verifyRegistration checks both again and lets only the first one in.
 export async function submitRegistration(input: unknown, files: DemoRow[], deliver: OtpDelivery) {
   const parsed = registrationSchema.safeParse(input)
   if (!parsed.success) fail(parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; '))
@@ -28,20 +34,20 @@ export async function submitRegistration(input: unknown, files: DemoRow[], deliv
     locks: [emailKey(emailLower), taxKey(data.tax_id)],
     tables: {
       user_accounts: { where: { 'lower(email)': emailLower }, columns: ['user_id', 'email'] },
-      agency_registration_requests: { where: { 'lower(email)': emailLower }, columns: ['registration_request_id', 'email'] },
+      agency_registration_requests: { where: { 'lower(email)': emailLower }, columns: ['registration_request_id', 'email', 'current_status'] },
       agency_profiles: { where: { tax_id: data.tax_id }, columns: ['agency_id', 'tax_id'] },
-      registration_submission_versions: { where: { tax_id: data.tax_id }, columns: ['registration_request_id', 'version_no', 'tax_id'] },
+      registration_submission_versions: { where: INSERT_ONLY },
       stored_files: { where: INSERT_ONLY },
       registration_documents: { where: INSERT_ONLY },
-      registration_otp_challenges: { where: INSERT_ONLY },
+      registration_otp_challenges: { where: { 'lower(email)': emailLower }, columns: ['challenge_id', 'email', 'issued_at'], lock: 'none' },
       audit_logs: { where: INSERT_ONLY },
     },
   }, tables => {
     const email = data.email.trim().toLowerCase()
     if (table(tables, 'user_accounts').some(row => row.email.toLowerCase() === email)
-      || table(tables, 'agency_registration_requests').some(row => row.email.toLowerCase() === email)) fail('Email already exists')
-    if (table(tables, 'agency_profiles').some(row => row.tax_id === data.tax_id)
-      || table(tables, 'registration_submission_versions').some(row => row.tax_id === data.tax_id)) fail('Tax ID already registered')
+      || table(tables, 'agency_registration_requests').some(row => row.email.toLowerCase() === email && row.current_status !== 'Awaiting OTP')) fail('Email already exists')
+    if (table(tables, 'agency_profiles').some(row => row.tax_id === data.tax_id)) fail('Tax ID already registered')
+    if (recentCodes(table(tables, 'registration_otp_challenges'), email) >= 4) fail('Too many codes requested', 429)
     if (!files.length) fail('Registration document required')
     hand({ to: email, registration_request_id: id, otp, expires_at: expires })
     table(tables, 'agency_registration_requests').push({ registration_request_id: id, email, pending_password_hash: passwordHash, current_status: 'Awaiting OTP', agency_user_id: '', current_version_no: '1', created_at: now, updated_at: now })
@@ -111,12 +117,14 @@ export async function verifyRegistration(id: string, code: string) {
 
 export async function resendRegistrationOtp(id: string, deliver: OtpDelivery) {
   const otp = String(randomInt(100000, 1000000)), hash = await hashPassword(otp)
-  if (!(await demoRepository().where('agency_registration_requests', { registration_request_id: id }))[0]) fail('Verification Failed')
+  const known = (await demoRepository().where('agency_registration_requests', { registration_request_id: id }))[0]
+  if (!known) fail('Verification Failed')
+  const emailLower = known.email.toLowerCase()
   return withDelivery(deliver, hand => demoRepository().transaction({
-    locks: [registrationKey(id)],
+    locks: [registrationKey(id), emailKey(emailLower)],
     tables: {
       agency_registration_requests: { where: { registration_request_id: id }, lock: 'none' },
-      registration_otp_challenges: { where: { registration_request_id: id } },
+      registration_otp_challenges: { where: [{ registration_request_id: id }, { 'lower(email)': emailLower }] },
     },
   }, tables => {
     const request = table(tables, 'agency_registration_requests').find(row => row.registration_request_id === id && row.current_status === 'Awaiting OTP')
@@ -124,7 +132,7 @@ export async function resendRegistrationOtp(id: string, deliver: OtpDelivery) {
     const challenges = table(tables, 'registration_otp_challenges').filter(row => row.registration_request_id === id)
     const first = challenges.find(row => row.resend_sequence === '0')
     const sequence = Math.max(-1, ...challenges.map(row => Number(row.resend_sequence))) + 1
-    if (!first || Date.now() - Date.parse(first.issued_at) >= 900000 || sequence > 3) fail('Resend Limit Exceeded', 429)
+    if (!first || Date.now() - Date.parse(first.issued_at) >= 900000 || sequence > 3 || recentCodes(table(tables, 'registration_otp_challenges'), emailLower) >= 4) fail('Resend Limit Exceeded', 429)
     const now = new Date().toISOString(), expires = new Date(Date.now() + 600000).toISOString()
     hand({ to: request.email, registration_request_id: id, otp, expires_at: expires })
     for (const row of challenges) if (!row.used_at && !row.invalidated_at) row.invalidated_at = now

@@ -1,5 +1,9 @@
 // Vietnamese text for the messages of the account APIs and the registration form. The API messages are contract values
 // (spec-AUT §5.1) and stay in English; only the pages translate them.
+import { CHECK_IDENTITY } from '@/lib/auth/registration-refusal'
+
+/** Never says that an email or a Tax ID is already registered. */
+const CHECK_IDENTITY_VI = 'Chưa gửi được hồ sơ với thông tin này. Vui lòng kiểm tra lại email đăng nhập và mã số thuế.'
 const MESSAGES: Record<string, string> = {
   'Full name is required': 'Vui lòng nhập họ và tên.',
   'Full name must be at most 100 characters': 'Họ và tên tối đa 100 ký tự.',
@@ -15,7 +19,7 @@ const MESSAGES: Record<string, string> = {
   'Company name is required': 'Vui lòng nhập tên công ty.',
   'Company name must be at most 255 characters': 'Tên công ty tối đa 255 ký tự.',
   'Invalid company type': 'Vui lòng chọn loại hình công ty.',
-  'Tax ID must be exactly 10 or 13 numeric digits': 'Mã số thuế gồm 10 hoặc 13 chữ số.',
+  'Tax ID must be exactly 10 or 13 numeric digits': 'Mã số thuế phải có đúng 10 số hoặc đúng 13 số (11 hay 12 số là chưa đúng).',
   'Street is required': 'Vui lòng nhập địa chỉ.',
   'Ward is required': 'Vui lòng nhập phường.',
   'District is required': 'Vui lòng nhập quận/huyện.',
@@ -30,13 +34,15 @@ const MESSAGES: Record<string, string> = {
   'Registration document required': 'Vui lòng tải lên ít nhất một giấy tờ.',
   'Upload 1–5 documents, up to 10 MB each.': 'Tải lên từ 1 đến 5 tệp, mỗi tệp tối đa 10 MB.',
   'Documents must be PDF, JPEG or PNG.': 'Giấy tờ phải là tệp PDF, JPG hoặc PNG.',
-  'Email already exists': 'Email này đã được dùng để đăng ký. Hãy đăng nhập hoặc dùng email khác.',
-  'Tax ID already registered': 'Mã số thuế này đã được đăng ký.',
+  [CHECK_IDENTITY]: CHECK_IDENTITY_VI,
+  'Email already exists': CHECK_IDENTITY_VI,
+  'Tax ID already registered': CHECK_IDENTITY_VI,
   'Registration could not be completed.': 'Chưa gửi được hồ sơ đăng ký. Vui lòng thử lại.',
   'Invalid OTP': 'Mã OTP chưa đúng.',
   'Invalid OTP request': 'Mã OTP chưa đúng.',
   'Expired OTP': 'Mã OTP đã hết hạn. Chọn "Gửi lại mã" để nhận mã mới.',
   'Maximum Attempts Exceeded': 'Bạn đã nhập sai 5 lần. Chọn "Gửi lại mã" để nhận mã mới.',
+  'Too many codes requested': 'Email này đã nhận quá nhiều mã. Vui lòng thử lại sau 15 phút.',
   'Resend Limit Exceeded': 'Không gửi lại mã được nữa. Mỗi hồ sơ chỉ gửi lại tối đa 3 lần trong 15 phút đầu.',
   'Verification Failed': 'Không xác minh được hồ sơ này. Mã có thể đã được thay bằng mã mới.',
   'Invalid registration request': 'Không tìm thấy hồ sơ đăng ký.',

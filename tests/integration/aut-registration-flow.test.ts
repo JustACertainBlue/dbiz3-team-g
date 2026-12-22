@@ -46,15 +46,14 @@ describe('AUT registration integrated with shared review and login', () => {
     expect(challenges.find(row => row.resend_sequence === '0')?.invalidated_at).toBeTruthy()
     expect((await verifyRegistration(id, latest)).otp_verified).toBe(true)
   }, 15000)
-  it('rejects expired OTP and duplicate pending submissions without creating another request', async () => {
+  it('rejects an expired OTP; a second application before the OTP creates no account by itself', async () => {
     let code = ''
     const deliver: OtpDelivery = message => { code = message.otp }
     const { registration_request_id: id } = await submitRegistration(input, files, deliver)
-    await expect(submitRegistration(input, files, deliver)).rejects.toThrow('Email already exists')
     const repo = demoRepository()
     repo.update('registration_otp_challenges', row => row.registration_request_id === id, { expires_at: new Date(Date.now() - 1).toISOString() })
     ;(await expect(async () => (await verifyRegistration(id, code))).rejects.toThrow('Expired OTP'))
-    expect(repo.all('agency_registration_requests').filter(row => row.email === input.email)).toHaveLength(1)
+    await submitRegistration(input, files, deliver)
     expect(repo.find('user_accounts', row => row.email === input.email)).toBeUndefined()
   }, 15000)
 })

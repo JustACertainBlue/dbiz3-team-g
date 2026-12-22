@@ -2,9 +2,11 @@ import { NextResponse } from 'next/server'
 import { saveRegistrationFiles,discardRegistrationFiles } from '@/lib/auth/registration-files'
 import { registrationDelivery } from '@/lib/auth/registration-delivery'
 import { RegistrationError, submitRegistration } from '@/lib/auth/registration-service'
+import { publicRefusal } from '@/lib/auth/registration-refusal'
 import { registrationSchema } from '@/lib/auth/registration-validation'
 import { passwordBusyResponse } from '@/lib/auth/password-busy-response'
 import { internalErrorBody } from '@/lib/log/route-error'
+import { logger } from '@/lib/log'
 
 export const dynamic = 'force-dynamic'
 export async function POST(request: Request) {
@@ -23,6 +25,8 @@ export async function POST(request: Request) {
   } catch (error) {
     const busy = passwordBusyResponse(error, message => ({ is_valid: false, message }))
     if (busy) return busy
-    return NextResponse.json(internalErrorBody(error, { route: '/api/register', op: 'register' }, { is_valid: false, message: error instanceof RegistrationError ? error.message : 'Registration could not be completed.' }), { status: error instanceof RegistrationError ? error.status : 500 })
+    // Fixed contract messages only: the log never holds what the applicant typed.
+    if (error instanceof RegistrationError) logger.warn('registration refused', { route: '/api/register', status: error.status, reason: error.message })
+    return NextResponse.json(internalErrorBody(error, { route: '/api/register', op: 'register' }, { is_valid: false, message: error instanceof RegistrationError ? publicRefusal(error.message) : 'Registration could not be completed.' }), { status: error instanceof RegistrationError ? error.status : 500 })
   }
 }

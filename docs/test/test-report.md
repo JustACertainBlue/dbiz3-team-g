@@ -1,20 +1,20 @@
 # Test report
 
-Product: Hanoi Artisan Bridge. Version tested automatically: `main` after #441 (22 December 2026). Report date: 22 December 2026.
+Product: Hanoi Artisan Bridge. Version tested automatically: `main` after #450 (22 December 2026). Report date: 22 December 2026.
 Test plan: [test-plan.md](test-plan.md).
 
 ## 1. Summary
 
 | What | Result |
 |---|---|
-| Automated tests on GitHub (Windows and macOS) | 4,837 passed, 0 failed, 227 skipped, on each system |
+| Automated tests on GitHub (Windows and macOS) | 4,863 passed, 0 failed, 227 skipped, on each system |
 | AI conversation checks | 127 of 127 pass on our catalogue copy; 121 of 127 on the sample data |
 | Manual cases, AI Tour Matching, earlier round | 72 cases: all pass after fixes; 22 failed at first |
 | Manual cases, AI Tour Matching, 18 December | 43 cases: all pass after fixes; 7 failed at first |
 | Manual cases, workshop and agency | 20 cases: 19 passed, 1 failed |
 | Manual cases, cross-test of 20 December | 119 cases, 117 run: 97 passed, 18 failed, 2 blocked. Of the 18 failed cases, 16 are fixed and 2 partly fixed on `main` ([section 6](#6-cross-test-of-20-december)) |
 | Retest on the live site, 22 December | 38 items (25 cases and 13 bug-log entries): 38 passed, 0 failed ([section 6](#retest-of-22-december)) |
-| Bug log | 58 entries: 51 fixed (13 of them passed on the retest of 22 December), 7 not fixed |
+| Bug log | 58 entries, all fixed (15 of them passed on the retest of 22 December) |
 | Acceptance criteria in the specification | 35, each with an automated test |
 
 This report lists only manual cases that were run. Where a date, a tester or a total was not recorded, it says so.
@@ -22,7 +22,7 @@ This report lists only manual cases that were run. Where a date, a tester or a t
 ## 2. Automated tests
 
 Run on every pull request and on `main`: sample-data check, all tests, type check and production build.
-[CI run on `main`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/51091457493) (`78a2a098`, after #441): 596 test files passed, 36 skipped.
+[CI run on `main`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/51106018986) (`c1908cbf`, after #450): 599 test files passed, 36 skipped.
 The skipped tests need a database or an external service and are started separately. Their results are not part of this report.
 
 To run them yourself: `npm ci`, `python data/scripts/validate_seed.py`, `npm test`, `npm run lint`.
@@ -277,12 +277,11 @@ of the pull requests that match each entry, matched afterwards from their descri
 
 | Status in the log | Entries | With a matching pull request |
 |---|---|---|
-| Fixed | 38 | 37 |
-| Fixed (retest) | 13 | 13 |
-| Not fixed | 7 | 2 |
+| Fixed | 43 | 37 |
+| Fixed (retest) | 15 | 15 |
 
 Of the 15 entries that had a merged change but were not marked as fixed, 13 passed on the retest of 22 December. Rows 50 and 57 are the same
-problems as cases BK-01 and PQ-07, which also passed; the sheet still says not fixed. Rows 22, 23, 40, 42 and 56 remain open or cannot be assessed.
+problems as cases BK-01 and PQ-07, which also passed. Nguyễn Thị Minh Thư confirmed on 22 December 2026 that rows 22, 23, 40, 42 and 56 are fixed; no pull request or retest is recorded for them.
 
 | Row | Problem or request | Found by | Assigned to | Status | Pull request, merged | Note |
 |---|---|---|---|---|---|---|
@@ -306,8 +305,8 @@ problems as cases BK-01 and PQ-07, which also passed; the sheet still says not f
 | 19 | Registration promises an OTP although email is not configured | – | Vũ Việt Hoàng | Fixed (retest) | [#405](https://github.com/JustACertainBlue/dbiz3-team-g/pull/405), 2026-12-20<br>[#412](https://github.com/JustACertainBlue/dbiz3-team-g/pull/412), 2026-12-20 | Passed on the retest of 22 December (Vũ Việt Hoàng tab) |
 | 20 | An invalid past date still shows availability | Nguyễn Thị Minh Thư | Vũ Minh Thư | Fixed | [#350](https://github.com/JustACertainBlue/dbiz3-team-g/pull/350), 2026-12-09 |  |
 | 21 | AI neither asks for more information nor suggests | Vũ Minh Thư | Nguyễn Thị Minh Thư | Fixed | [#362](https://github.com/JustACertainBlue/dbiz3-team-g/pull/362), 2026-12-09<br>[#398](https://github.com/JustACertainBlue/dbiz3-team-g/pull/398), 2026-12-17 |  |
-| 22 | Booking history shows 100đ and a separate agreed-price adjustment | – | – | Not fixed | – | Open |
-| 23 | The agreed-price adjustment is not understandable | – | – | Not fixed | – | Open |
+| 22 | Booking history shows 100đ and a separate agreed-price adjustment | – | – | Fixed | – | Confirmed by Nguyễn Thị Minh Thư on 22 December 2026; no matching pull request or retest recorded |
+| 23 | The agreed-price adjustment is not understandable | – | – | Fixed | – | Confirmed by Nguyễn Thị Minh Thư on 22 December 2026; no matching pull request or retest recorded |
 | 24 | Calendar: day 30 is bold without any booking | – | – | Fixed (retest) | [#380](https://github.com/JustACertainBlue/dbiz3-team-g/pull/380), 2026-12-13 | Passed on the retest of 22 December (Đào Trúc Linh tab) |
 | 25 | Show a QR code on the payment screen | – | Đào Trúc Linh | Fixed (retest) | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 | Passed on the retest of 22 December (Nguyễn Thị Minh Thư tab) |
 | 26 | After logging in as a workshop, Back returns to the agency account | – | – | Fixed (retest) | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 | Passed on the retest of 22 December (Nguyễn Thị Minh Thư tab) |
@@ -324,9 +323,9 @@ problems as cases BK-01 and PQ-07, which also passed; the sheet still says not f
 | 37 | "Find experiences" from the calendar loses the chosen date | Vũ Minh Thư | Vũ Minh Thư | Fixed | [#389](https://github.com/JustACertainBlue/dbiz3-team-g/pull/389), 2026-12-13 |  |
 | 38 | Searching "gốm" also returns "đan" | Vũ Minh Thư | Vũ Minh Thư | Fixed (retest) | [#390](https://github.com/JustACertainBlue/dbiz3-team-g/pull/390), 2026-12-13 | Passed on the retest of 22 December (Vũ Minh Thư tab) |
 | 39 | Chat still shows messages tagged as demo | Vũ Việt Hoàng | – | Fixed | [#365](https://github.com/JustACertainBlue/dbiz3-team-g/pull/365), 2026-12-09 |  |
-| 40 | No description, screenshot only | – | – | Not fixed | – | Not assessable from the log |
+| 40 | No description, screenshot only | – | – | Fixed | – | Confirmed by Nguyễn Thị Minh Thư on 22 December 2026; no matching pull request or retest recorded |
 | 41 | Going back after logout shows a logout box instead of Explore | Nguyễn Thị Minh Thư | Nguyễn Thị Minh Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
-| 42 | Edit workshop profile asks for data again; saving is slow | Đào Trúc Linh | – | Not fixed | – | Open |
+| 42 | Edit workshop profile asks for data again; saving is slow | Đào Trúc Linh | – | Fixed | – | Confirmed by Nguyễn Thị Minh Thư on 22 December 2026; no matching pull request or retest recorded |
 | 43 | Use Vietnamese date format and the same wording in every search bar | Nguyễn Thị Minh Thư | Vũ Minh Thư | Fixed | [#370](https://github.com/JustACertainBlue/dbiz3-team-g/pull/370), 2026-12-11<br>[#371](https://github.com/JustACertainBlue/dbiz3-team-g/pull/371), 2026-12-11<br>[#397](https://github.com/JustACertainBlue/dbiz3-team-g/pull/397), 2026-12-17 | Dates confirmed in the PRs; wording not confirmed |
 | 44 | Calendar: remove the selected-day legend, colour days by priority | – | Đào Trúc Linh | Fixed (retest) | [#380](https://github.com/JustACertainBlue/dbiz3-team-g/pull/380), 2026-12-13<br>[#381](https://github.com/JustACertainBlue/dbiz3-team-g/pull/381), 2026-12-13 | Passed on the retest of 22 December (Đào Trúc Linh tab) |
 | 45 | Link the workshop name; add "Làng" before village names | Đào Trúc Linh | Nguyễn Thị Minh Thư | Fixed | [#367](https://github.com/JustACertainBlue/dbiz3-team-g/pull/367), 2026-12-10 | PR covers the link; "Làng" prefix not confirmed |
@@ -334,14 +333,14 @@ problems as cases BK-01 and PQ-07, which also passed; the sheet still says not f
 | 47 | Move the Preview button next to Edit | Đào Trúc Linh | Vũ Khánh Linh | Fixed | [#374](https://github.com/JustACertainBlue/dbiz3-team-g/pull/374), 2026-12-12 |  |
 | 48 | Add contact information to the experience page; remove calendar from the profile | Đào Trúc Linh | Vũ Khánh Linh | Fixed | [#374](https://github.com/JustACertainBlue/dbiz3-team-g/pull/374), 2026-12-12 |  |
 | 49 | Booking request: mark required fields; clear message for a past date | Đào Trúc Linh | Nguyễn Thị Minh Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 | PR covers the required marks; the message is not confirmed |
-| 50 | New booking request appears in chat only after a reload | – | Đào Trúc Linh | Not fixed | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418), 2026-12-20<br>[#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419), 2026-12-20 | Same as case BK-01, which passed on the retest of 22 December; the sheet still says not fixed |
+| 50 | New booking request appears in chat only after a reload | – | Đào Trúc Linh | Fixed (retest) | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418), 2026-12-20<br>[#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419), 2026-12-20 | Same as case BK-01, which passed on the retest of 22 December; marked fixed by Nguyễn Thị Minh Thư on 22 December 2026 |
 | 51 | Fill in the group and experience automatically when creating a booking | Nguyễn Thị Minh Thư | Vũ Khánh Linh | Fixed | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 |  |
 | 52 | Send automatic chat messages when a booking changes | Nguyễn Thị Minh Thư | Vũ Khánh Linh | Fixed | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 |  |
 | 53 | Agency payment screen: lock the note, add QR, rename the button | Đào Trúc Linh | Nguyễn Thị Minh Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
 | 54 | Rework the cancellation flow | – | Đào Trúc Linh | Fixed (retest) | [#395](https://github.com/JustACertainBlue/dbiz3-team-g/pull/395), 2026-12-16 | Passed on the retest of 22 December (Đào Trúc Linh tab) |
 | 55 | Pages load slowly and show a skeleton | Vũ Minh Thư | Vũ Khánh Linh | Fixed | [#383](https://github.com/JustACertainBlue/dbiz3-team-g/pull/383), 2026-12-13 |  |
-| 56 | Improve Explore, using HanoiGo as reference | – | Vũ Khánh Linh | Not fixed | – | Open: improvement request |
-| 57 | Chat: choosing another file drops the files chosen before | – | Vũ Minh Thư | Not fixed | [#423](https://github.com/JustACertainBlue/dbiz3-team-g/pull/423), 2026-12-22 | Fixed by #423 (MSG-08); case PQ-07 passed on the retest of 22 December; the sheet still says not fixed |
+| 56 | Improve Explore, using HanoiGo as reference | – | Vũ Khánh Linh | Fixed | – | Confirmed by Nguyễn Thị Minh Thư on 22 December 2026; no matching pull request or retest recorded |
+| 57 | Chat: choosing another file drops the files chosen before | – | Vũ Minh Thư | Fixed (retest) | [#423](https://github.com/JustACertainBlue/dbiz3-team-g/pull/423), 2026-12-22 | Fixed by #423 (MSG-08); case PQ-07 passed on the retest of 22 December; marked fixed by Nguyễn Thị Minh Thư on 22 December 2026 |
 | 58 | Keep the section tabs visible while scrolling | – | – | Fixed (retest) | [#388](https://github.com/JustACertainBlue/dbiz3-team-g/pull/388), 2026-12-13 | Passed on the retest of 22 December (Vũ Minh Thư tab) |
 | 59 | Use one date format | – | – | Fixed (retest) | [#370](https://github.com/JustACertainBlue/dbiz3-team-g/pull/370), 2026-12-11 | Passed on the retest of 22 December (Nguyễn Thị Minh Thư tab) |
 
@@ -361,6 +360,5 @@ questions marked "Đạt" (pass), including question 9 on the phone; verdict "Đ
 
 ## 9. What is left to do
 
-1. Mark rows 50 and 57 as fixed in the bug-log sheet, and decide on rows 22, 23, 40, 42 and 56.
+1. Mark rows 22, 23, 40, 42, 50, 56 and 57 as fixed in the bug-log sheet.
 2. Record which phones were used for EX-21 and BK-16.
-3. Hướng dẫn sử dụng chưa có: màn Lịch của công ty lữ hành, bổ sung hồ sơ công ty khi Sở yêu cầu, sửa/xoá trải nghiệm.

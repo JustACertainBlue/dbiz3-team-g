@@ -45,6 +45,8 @@ Mã OTP có hiệu lực trong 10 phút. Nếu quên mật khẩu, tại trang *
 
 Xưởng nghề không tự đăng ký tài khoản. UBND xã sẽ tạo tài khoản và cấp thông tin đăng nhập cho xưởng.
 
+Nếu Sở Du lịch chọn **Yêu cầu bổ sung**, lần đăng nhập sau bạn sẽ thấy cửa sổ **Hồ sơ cần bổ sung giấy tờ** kèm nội dung Sở cần. Bấm **Bổ sung giấy tờ**, sửa thông tin hoặc tải lại giấy tờ, rồi bấm **Gửi lại hồ sơ** để Sở xét lại.
+
 ## 3. Công ty lữ hành
 
 Sau khi đăng nhập, thanh điều hướng có các mục **Khám phá**, **Lịch sử đặt chỗ**, **Lịch**, **Ghép tour AI** và biểu tượng **Tin nhắn**.
@@ -98,6 +100,10 @@ Số tiền được hoàn phụ thuộc vào tình trạng thanh toán và chí
 | Đặt chỗ **Đã thanh toán**, công ty lữ hành hủy | Theo chính sách hủy đã thống nhất. Nếu đã quá thời hạn được hoàn tiền, số tiền hoàn lại là 0%. |
 | Đặt chỗ **Đã thanh toán**, xưởng nghề hủy | Xưởng hoàn lại 100% số tiền đã nhận. |
 
+### Xem lịch của công ty
+
+Chọn **Lịch** trên thanh điều hướng để mở **Lịch Công ty**: các chuyến của công ty hiện theo tháng, kèm trạng thái như **Chờ thanh toán** hay **Hoàn thành tour**. Chọn một ngày để xem các chuyến trong ngày đó.
+
 ### Tin nhắn và hồ sơ công ty
 
 - Trong **Tin nhắn**, bạn có thể gửi nội dung trao đổi và đính kèm tối đa 5 tệp mỗi lần. Hệ thống hỗ trợ PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG và PNG; mỗi tệp tối đa 10 MB.
@@ -137,6 +143,8 @@ Nếu có đặt chỗ đang chờ thanh toán, trang Tổng quan sẽ hiển th
 5. Bấm **Tạo trải nghiệm** để lưu và đăng trải nghiệm.
 
 Việc thay đổi tên xưởng, nhóm nghề hoặc giấy đăng ký kinh doanh cần UBND xã xét duyệt lại. Trong thời gian chờ duyệt, hồ sơ đã được duyệt trước đó vẫn hiển thị. Các thay đổi về trải nghiệm được áp dụng ngay; những đặt chỗ đã tạo vẫn giữ nguyên giá và điều kiện đã thống nhất.
+
+Để sửa hoặc xoá một trải nghiệm, mở mục **Trải nghiệm** và chọn thao tác ở dòng của trải nghiệm đó. Trải nghiệm chưa có đặt chỗ được **Xoá** hẳn và không hoàn tác được; trải nghiệm đã có lịch sử đặt chỗ được **Lưu trữ**, ẩn khỏi danh sách nhưng giữ lịch sử. Khi còn đặt chỗ đang giữ chỗ hoặc đã chốt, bạn cần xử lý các đặt chỗ đó trước.
 
 ### Tiếp nhận yêu cầu và tạo đặt chỗ
 

@@ -12,7 +12,7 @@ import * as L from './lexicon'
 import { INTENT_NEEDS } from '../intent-profile'
 
 export type TurnKind = 'blocked' | 'question' | 'new_request' | 'answer' | 'modify' | 'more' | 'unclear'
-export type QuestionKind = 'why' | 'what_understood' | 'knowledge' | 'card' | 'platform' | 'other'
+export type QuestionKind = 'why' | 'what_understood' | 'knowledge' | 'card' | 'platform' | 'hours' | 'safety' | 'other'
 export type AskField = 'craft' | 'group_size' | 'date' | 'budget' | 'origin'
 
 export interface MergeResult {
@@ -146,6 +146,14 @@ export function mergeTurn(currentIn: AitConversationState, p: ParsedTurn, now: D
   // 1. Out of scope / injection: keep state, no search.
   if (p.cues.injection) return { state: current, kind: 'blocked', blocked: 'injection', search: false, changed: [] }
   if (p.cues.outOfScope && !p.crafts.length && !p.villages.length && p.groupSize === undefined && !p.budget) return { state: current, kind: 'blocked', blocked: 'out_of_scope', search: false, changed: [] }
+
+  // jade 22/12: "trẻ em khâu nón có nguy hiểm không" and "đi buổi tối được không" are questions to answer, even when they
+  // name a craft or an audience; nothing is searched and nothing is saved from them.
+  const askedOnly = (p.cues.question || p.cues.priceWhy) && p.groupSize === undefined && (!p.budget || p.cues.priceWhy) && !p.date && !p.origin
+    && !p.cues.moreOptions && !p.cues.change && !p.cues.add && !p.cues.remove && !p.cues.newRequest
+  if (askedOnly && p.cues.priceWhy) return { state: current, kind: 'question', question: 'knowledge', search: false, changed: [] }
+  if (askedOnly && p.cues.safety) return { state: current, kind: 'question', question: 'safety', search: false, changed: [] }
+  if (askedOnly && p.cues.timeOfDay && !p.crafts.length && !p.villages.length) return { state: current, kind: 'question', question: 'hours', search: false, changed: [] }
 
   // 2. A question with no new criterion value: answer from state, no search ("chỗ khác"/"gần hơn" are not questions).
   if ((p.cues.question || p.cues.why || p.cues.whatUnderstood || p.cues.platform || p.cues.knowledge || p.cues.cardQuestion)

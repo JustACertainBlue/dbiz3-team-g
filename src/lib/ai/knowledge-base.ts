@@ -11,6 +11,14 @@ export interface KnowledgeItem {
   titleEn: string
   contentVi: string
   contentEn: string
+  /** What the Agency reads when this item answers a question; contentVi when absent. contentVi may be written as
+   * guidance for the model (jade 22/12: the scope item was once shown word for word). */
+  answerVi?: string
+}
+
+/** The text shown to the Agency for a knowledge item. */
+export function knowledgeAnswerVi(item: KnowledgeItem): string {
+  return item.answerVi ?? item.contentVi
 }
 
 export const PLATFORM_KNOWLEDGE_BASE: KnowledgeItem[] = [
@@ -59,6 +67,8 @@ export const PLATFORM_KNOWLEDGE_BASE: KnowledgeItem[] = [
     topics: ['phạm vi', 'tham quan', 'chỉ tham quan', 'không trải nghiệm', 'hoạt động ngoài trời', 'ngoài trời', 'thể thao', 'trồng cây', 'nông nghiệp', 'trekking', 'cắm trại', 'sóc sơn', 'ba vì', 'scope', 'outdoor'],
     titleVi: 'Phạm vi dịch vụ & Ranh giới nền tảng Hanoi Artisan Bridge',
     titleEn: 'Service Scope & Platform Boundaries of Hanoi Artisan Bridge',
+    answerVi:
+      'Hanoi Artisan Bridge gợi ý các hoạt động văn hoá ở làng nghề Hà Nội có trên nền tảng: tự tay làm nghề (gốm, lụa, nón lá, mây tre, thêu…), tham quan xưởng và làng nghề, xem nghệ nhân biểu diễn, ẩm thực truyền thống. Nền tảng chưa có thể thao ngoài trời, nông trại, cắm trại hay leo núi. Bạn cho mình biết đoàn muốn tự tay làm hay chỉ tham quan, mình gợi ý xưởng phù hợp nhé.',
     contentVi:
       'Hanoi Artisan Bridge kết nối các hoạt động du lịch văn hóa với các xưởng và làng nghề truyền thống tương ứng tại Hà Nội nhằm hỗ trợ người dùng và công ty lữ hành xây dựng, thiết kế tour.\n- NỀN TẢNG HỖ TRỢ & ĐỀ XUẤT MỌI HOẠT ĐỘNG DU LỊCH TRONG DỮ LIỆU: Bất kỳ hoạt động du lịch nào bao gồm tham quan không gian di sản, ngắm cảnh làng cổ, bảo tàng làng nghề, trải nghiệm thực hành nghề (workshop nặn gốm, dệt lụa, làm tranh vải, đan mây...), biểu diễn nghệ thuật dân gian (múa rối nước, ca trù), ẩm thực truyền thống... miễn có trong cơ sở dữ liệu đều được chào đón và suggest 100%.\n- TUYỆT ĐỐI KHÔNG XIN LỖI KHI KHÁCH MUỐN THAM QUAN: Khi khách chỉ muốn tham quan và không muốn trải nghiệm thủ công, nhiệt tình gợi ý các điểm đến và tuyến tham quan đặc sắc (Bảo tàng Gốm Bát Tràng & Lò Bầu cổ, Tuyến phố lụa Vạn Phúc, Di tích đình làng Chàng Sơn...), KHÔNG ép khách làm workshop thủ công.\n- NGUYÊN TẮC ƯU TIÊN PHÙ HỢP Ý ĐỊNH NGƯỜI DÙNG (RANKING): Việc suggest phải bám sát chính xác yêu cầu của người dùng. Khi khách đang muốn hoạt động thủ công / tự tay làm đồ thủ công / workshop tay nghề, hệ thống PHẢI ưu tiên suggest các workshop/hoạt động thực hành làm nghề lên đầu, TUYỆT ĐỐI KHÔNG được ưu tiên suggest tham quan trước.\n- NỀN TẢNG KHÔNG CUNG CẤP: Các hoạt động thể thao ngoài trời (đá bóng, bóng chuyền), nông trại nông nghiệp (trồng rau, trồng cây, hái quả), cắm trại dã ngoại ngoài làng nghề hoặc leo núi trekking.\n- Khi khách hỏi về kết nối tour ngoại thành hoặc khu vực lân cận Sóc Sơn: Giới thiệu các làng nghề có vị trí thuận tiện hoặc không gian mở: 1) Làng múa rối nước Đào Thục (Đông Anh, gần khu vực Sóc Sơn) với trải nghiệm thủy đình và biểu diễn rối; 2) Làng gốm Bát Tràng (Gia Lâm) với sân lò rộng rãi; 3) Làng mộc Chàng Sơn (Thạch Thất).',
     contentEn:
@@ -125,7 +135,7 @@ export const PLATFORM_KNOWLEDGE_BASE: KnowledgeItem[] = [
 /**
  * Searches the platform knowledge base for matching items based on user query
  */
-export function queryKnowledgeBase(queryText: string): KnowledgeItem[] {
+export function queryKnowledgeBase(queryText: string, options: { topicOnly?: boolean } = {}): KnowledgeItem[] {
   const normalized = queryText.toLowerCase()
   const words = normalized.split(/\s+/).filter(w => w.length > 2)
 
@@ -143,6 +153,7 @@ export function queryKnowledgeBase(queryText: string): KnowledgeItem[] {
         score += 5
       }
     }
+    if (options.topicOnly && score === 0) return { item, score: 0 }
     for (const word of words) {
       if (item.id !== 'fit_score_calculation' && (item.contentVi.toLowerCase().includes(word) || item.contentEn.toLowerCase().includes(word))) {
         score += 1

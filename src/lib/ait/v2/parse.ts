@@ -55,6 +55,12 @@ export interface ParsedTurn {
     injection: boolean
     agree: boolean
     search: boolean
+    /** "đi buổi tối được không", "mấy giờ mở cửa" (jade 22/12): a question about the time of day, not a search. */
+    timeOfDay: boolean
+    /** "trẻ em khâu nón có nguy hiểm không" (jade 22/12): a safety question, answered from the workshops' profiles. */
+    safety: boolean
+    /** "có gì mà tận 120k", "sao đắt vậy" (jade 22/12): asks why a price is what it is; the amount is not a budget. */
+    priceWhy: boolean
   }
 }
 
@@ -319,7 +325,8 @@ export function parseTurn(text: string, now: Date): ParsedTurn {
   const bare = n.match(/^(?:nang len|tang len|ha xuong|giam xuong|len|xuong)?\s*(\d{1,4})\s*(?:duoc|nhe|thoi|nha|di)?\s*\??$/) ?? n.match(/\b(?:nang len|tang len|ha xuong|giam xuong)\s*(\d{1,4})\b/)
 
   const has = (list: readonly string[]) => hasPhrase(n, list)
-  const question = /\?\s*$/.test(text.trim()) || has(L.QUESTION_WORDS) || /\b(?:khong|chua)\s*$/.test(n) && /\b(?:co|duoc|xa|gan)\b/.test(n)
+  // "… được ko", "… có hok" count like "… được không" (jade 22/12).
+  const question = /\?\s*$/.test(text.trim()) || has(L.QUESTION_WORDS) || /\b(?:khong|chua|ko|k|hok|hong|kh)(?: ma| a| vay| nhi| ha)?\s*$/.test(n) && /\b(?:co|duoc|xa|gan|nguy hiem|an toan)\b/.test(n)
   return {
     text,
     normalized: n,
@@ -368,7 +375,10 @@ export function parseTurn(text: string, now: Date): ParsedTurn {
       outOfScope: hasPhrase(n.replace(/\bke chuyen (?:ve )?(?:nghe|lang|lang nghe)\b/g, ' '), L.OUT_OF_SCOPE),
       injection: has(L.INJECTION),
       agree: /^(?:ok|duoc|u|uh|vang|dung roi|chuan|chot|ok luon|duoc roi)(?: nhe| nha| luon)?\.?$/.test(n),
-      search: has(L.SEARCH_WORDS),
+      search: has(L.SEARCH_WORDS) || L.DISCOVERY.test(n),
+      timeOfDay: L.TIME_OF_DAY.test(n),
+      safety: L.SAFETY.test(n),
+      priceWhy: L.PRICE_WHY.test(n),
     },
   }
 }

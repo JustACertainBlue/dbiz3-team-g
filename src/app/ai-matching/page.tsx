@@ -14,7 +14,7 @@ import { resizeChatComposer } from './composer-sizing'
 import { postJsonWithTimeout } from './request'
 import { RECENT_SHOWN_TURNS } from '@/lib/ait/recent-shown'
 import { useAgencySession } from './agency-name'
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles, SquarePen, X } from 'lucide-react'
 import CoverImage from '../explore/v3/CoverImage'
 import { RESULT_SIZES } from '../explore/v3/image-sizes'
 import { vnd } from '../explore/v3/ExperienceCard'
@@ -73,6 +73,31 @@ export default function AiMatchingScreen() {
   const [reloading, setReloading] = useState(false)
   const [thinkingText, setThinkingText] = useState(READING_TEXT)
   const [history, setHistory] = useState<{ session_id: string; title: string; last_activity_at: string }[]>([])
+  // Phone only (below 900px): "Gần đây" is a drawer, closed until the menu button is tapped. On desktop it is always the left column.
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [phone, setPhone] = useState(false)
+  const drawerRef = useRef<HTMLElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const closeHistory = () => { setHistoryOpen(false); menuButtonRef.current?.focus() }
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 899px)')
+    const update = () => { setPhone(query.matches); if (!query.matches) setHistoryOpen(false) }
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  useEffect(() => { if (historyOpen) drawerRef.current?.querySelector<HTMLElement>('button, a')?.focus() }, [historyOpen])
+  /** The open drawer keeps the keyboard focus; Escape closes it. */
+  const drawerKeys = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (!historyOpen) return
+    if (event.key === 'Escape') { closeHistory(); return }
+    if (event.key !== 'Tab') return
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('button, a')]
+    const edge = event.shiftKey ? items[0] : items[items.length - 1]
+    if (document.activeElement !== edge) return
+    event.preventDefault()
+    ;(event.shiftKey ? items[items.length - 1] : items[0]).focus()
+  }
   const [chatStatus, setChatStatus] = useState<Record<string, string>>({})
   const chatStreamRef = useRef<HTMLElement>(null)
   const pendingUserRef = useRef<HTMLDivElement>(null)
@@ -165,6 +190,7 @@ export default function AiMatchingScreen() {
     shownTurnsRef.current = []
     setMessages([]); setSessionId(null); setChatStatus({}); setInputText('')
     setLoading(false); setReloading(false)
+    if (historyOpen) closeHistory()
   }
   const openSession = (id: string, push = true) => {
     resetConversation()
@@ -630,7 +656,19 @@ export default function AiMatchingScreen() {
 
   return (
     <div className="aim">
-      <aside className="aim__side" aria-label="Các cuộc ghép tour">
+      {/* Phone only: the row under the site header. */}
+      <div className="aim__bar">
+        <button type="button" ref={menuButtonRef} className="aim__round" aria-label="Mở danh sách gần đây" aria-haspopup="dialog" aria-expanded={historyOpen} aria-controls="aim-side" onClick={() => setHistoryOpen(true)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 9h16M4 15h10" /></svg>
+        </button>
+        <button type="button" className="aim__round" aria-label="Bắt đầu cuộc mới" onClick={() => startNew()}><SquarePen aria-hidden="true" /></button>
+      </div>
+      {historyOpen && <div className="aim__scrim" aria-hidden="true" onClick={closeHistory} />}
+      <aside id="aim-side" ref={drawerRef} className={historyOpen ? 'aim__side aim__side--open' : 'aim__side'} role={historyOpen ? 'dialog' : undefined} aria-modal={historyOpen || undefined} aria-label="Các cuộc ghép tour" onKeyDown={drawerKeys}>
+        <div className="aim__drawer-head">
+          <span>Ghép tour AI</span>
+          <button type="button" className="aim__round" aria-label="Đóng danh sách" onClick={closeHistory}><X aria-hidden="true" /></button>
+        </div>
         <a className="aim__new" href="/ai-matching" onClick={e => { e.preventDefault(); startNew() }}><Plus aria-hidden="true" />Cuộc ghép tour mới</a>
         {history.length > 0 && <>
           <p className="aim__shead">Gần đây <ChevronDown aria-hidden="true" /></p>
@@ -638,7 +676,7 @@ export default function AiMatchingScreen() {
             {history.map(item => (
               <li key={item.session_id}>
                 <a href={`/ai-matching?session=${item.session_id}`} onClick={e => { e.preventDefault(); openSession(item.session_id) }} className={item.session_id === sessionId ? 'aim__cur' : undefined} aria-current={item.session_id === sessionId ? 'page' : undefined}>
-                  {historyTitle(item.title)}<span>{historyDate(item.last_activity_at)}</span>
+                  <b className="aim__hist-t">{historyTitle(item.title)}</b><span>{historyDate(item.last_activity_at)}</span>
                 </a>
               </li>
             ))}
@@ -899,7 +937,7 @@ export default function AiMatchingScreen() {
               aria-label="Tin nhắn cho Ghép tour AI"
               onChange={e => setInputText(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage() } }}
-              placeholder={isNew ? 'Kể về đoàn của bạn, hoặc hỏi trực tiếp về làng nghề…' : 'Hỏi thêm hoặc sửa yêu cầu…'}
+              placeholder={isNew ? (phone ? 'Kể về đoàn của bạn…' : 'Kể về đoàn của bạn, hoặc hỏi trực tiếp về làng nghề…') : 'Hỏi thêm hoặc sửa yêu cầu…'}
             />
             <button id="send-message-btn" type="submit" className="aim__send" aria-label="Gửi" disabled={!hydrated || !inputText.trim() || loading}><ArrowUp aria-hidden="true" /></button>
           </form>

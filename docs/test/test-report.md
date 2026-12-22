@@ -197,7 +197,8 @@ KLinh (agency) with TrLinh (workshop). Test data carried the label "[TEST 20/12]
 | **Total** | | | **119** | **117** | **97** | **18** | **2** | **2** |
 
 "Run" includes the blocked cases. Cases with steps and results: [cross-test-2026-12-20-cases.csv](manual/cross-test-2026-12-20-cases.csv). Screenshots are not
-included. The Vũ Thư and TrLinh tabs have no test dates. The dates in the KLinh tab were an automatic series (20 December to 4 January), so the CSV leaves
+included. The cases of the Hoàng tab were run on the live site by Claude, with Hoàng's agency account; Hoàng reviewed the results
+(Hoàng's form, 22 December 2026). The Vũ Thư and TrLinh tabs have no test dates. The dates in the KLinh tab were an automatic series (20 December to 4 January), so the CSV leaves
 them out. According to the workbook, 71 of the 86 functions had a manual case; the other 15 are covered by automated tests only.
 
 ### Failed cases

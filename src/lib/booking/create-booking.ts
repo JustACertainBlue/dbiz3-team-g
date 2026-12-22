@@ -191,6 +191,7 @@ export async function createBooking(
   // sent (the form shows them read-only, the server does not trust that), and it must not have a booking yet (checked again
   // under the provider lock below; bookings_source_request_uq is the last guard).
   let requestNote = ''
+  let requestChat: DemoRow | undefined
   if (request.request_message_id) {
     const message = (await repository.where('chat_messages', { message_id: request.request_message_id, message_kind: 'Quote Request' }))[0]
     const card = message ? parseBookingRequest(message.text) : null
@@ -200,7 +201,13 @@ export async function createBooking(
     if (chat.agency_id !== request.agency_id) invalid('agency_id is not the company of the request')
     if (card.experience_id !== request.experience_id) invalid('experience_id is not the experience of the request')
     requestNote = card.note
+    requestChat = chat
   }
+  // FR-003 source_chat_session_id: the chat the booking was opened from (the admin funnel counts it). The chat of the request card wins
+  // over the one sent; a Closed chat or a chat of another pair is not linked (#13, #56), the booking itself is still created.
+  const sourceChatId = requestChat?.chat_session_id ?? request.source_chat_session_id
+  const sourceChat = requestChat ?? (sourceChatId ? (await repository.where('chat_sessions', { chat_session_id: sourceChatId }))[0] : undefined)
+  const linkable = !sourceChat || (sourceChat.status === 'Active' && sourceChat.agency_id === request.agency_id && sourceChat.provider_id === providerId)
   // List price with the Group Discount when no price is given.
   const ruleRows = await repository.where('experience_discount_rules', { experience_id: request.experience_id })
   const rules = rulesOf(ruleRows, request.experience_id)
@@ -249,7 +256,7 @@ export async function createBooking(
       agency_id: request.agency_id,
       provider_id: providerId,
       experience_id: request.experience_id,
-      source_chat_session_id: request.source_chat_session_id,
+      source_chat_session_id: linkable ? sourceChatId : '',
       start_at: startAt,
       duration_minutes: String(request.duration),
       group_size: String(request.group_size),

@@ -3387,3 +3387,16 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/register-other-tour-type.test.ts`, seen failing first; `register-refusal-visible` and `registration-restart` updated to the new request. Full suite: 4837 passed, 227 skipped; `registration-restart` also on a local PostgreSQL 16 |
 | Browser | `next dev`, 1280 px and 390 px, stubbed API answers |
 | Not checked | The deployed site |
+
+### Entry: 22/12 Claude Code + human — a booking created from a chat keeps that chat (`fix/booking-source-chat`, from `origin/main` `78a2a09`)
+
+| Field | Content |
+|---|---|
+| Request | ethan: "Tạo đặt chỗ" on the web does not save the link to the chat, so the admin chat funnel never counts those bookings |
+| Cause | `createBooking` stored `source_chat_session_id` when it was sent, but the form (screen 35) never sent it. The funnel counts by that column only |
+| Changed | `page.tsx` passes the chat the form was opened from (`?chat=` or `?request=`), `CreateBookingForm.tsx` sends it. `create-booking.ts` takes the chat of the request card itself, and links only an Active chat of the same company and workshop (#13, #56); otherwise the booking is created without a link. No migration |
+| Unchanged | A booking made directly ("Lịch sử đặt chỗ", dashboard) has no chat, so the funnel does not count it. Older bookings are not back-filled. The funnel still counts only chats started in the chosen range |
+| Contract | `specs/004-bkg-core/contracts/create-booking-api.md`: the `source_chat_session_id` row. `docs/spec/` is not edited |
+| Tests | New `tests/unit/bkg-source-chat.test.ts` (9), five seen failing first. No existing test changed. Full suite: 4845 passed, 227 skipped, 1 failed: a date in the new test on a day the workshop is closed; corrected, that file then passed 9 of 9. `tsc` clean |
+| Browser | `next dev` on a throw-away local PostgreSQL 16 with the synthetic seed: from the chat header and from a request card the row has the chat id; made directly it is empty |
+| Not checked | The deployed site |

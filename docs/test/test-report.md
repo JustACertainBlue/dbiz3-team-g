@@ -282,7 +282,7 @@ The other 6 remain open or cannot be assessed: rows 22, 23, 40, 42, 56 and 57.
 | 15 | Edit workshop profile: several layout problems | KLinh | KLinh | Fixed | [#341](https://github.com/JustACertainBlue/dbiz3-team-g/pull/341), 2026-12-08 |  |
 | 16 | Workshop experience page: several layout problems | KLinh | KLinh | Fixed | [#322](https://github.com/JustACertainBlue/dbiz3-team-g/pull/322), 2026-11-30 |  |
 | 17 | Edit experience: redesign requested | KLinh | KLinh | Fixed | [#342](https://github.com/JustACertainBlue/dbiz3-team-g/pull/342), 2026-12-08 |  |
-| 18 | Message button on a booking opens the wrong workshop chat | KLinh | Hoàng | Fixed | [#332](https://github.com/JustACertainBlue/dbiz3-team-g/pull/332), 2026-12-09 |  |
+| 18 | Message button on a booking opens the wrong workshop chat | Ng Thư | Hoàng | Fixed | [#332](https://github.com/JustACertainBlue/dbiz3-team-g/pull/332), 2026-12-09 |  |
 | 19 | Registration promises an OTP although email is not configured | – | Hoàng | In progress | [#405](https://github.com/JustACertainBlue/dbiz3-team-g/pull/405), 2026-12-20<br>[#412](https://github.com/JustACertainBlue/dbiz3-team-g/pull/412), 2026-12-20 | Real email works; checked with a real mailbox on 20 December (build log, Entry 191). Update the sheet |
 | 20 | An invalid past date still shows availability | Ng Thư | Vũ Thư | Fixed | [#350](https://github.com/JustACertainBlue/dbiz3-team-g/pull/350), 2026-12-09 |  |
 | 21 | AI neither asks for more information nor suggests | Vũ Thư | Ng Thư | Fixed | [#362](https://github.com/JustACertainBlue/dbiz3-team-g/pull/362), 2026-12-09<br>[#398](https://github.com/JustACertainBlue/dbiz3-team-g/pull/398), 2026-12-17 |  |

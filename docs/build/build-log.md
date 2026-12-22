@@ -18,6 +18,18 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 201: 22/12 Claude Code + human — experience form errors in Vietnamese, not raw zod JSON (`fix/experience-form-errors`, from `origin/main` `5bfe9edd`)
+
+| Field | Content |
+|---|---|
+| Request | jade: a description of 8 characters showed `[ { "code": "too_small", ...` in the toast; errors must be told properly, not as code |
+| Cause | `createExperience` put `ZodError.message` (JSON) in its 400 answer, and the form showed it as it came |
+| Changed | New `src/lib/prf/experience-errors.ts`: one Vietnamese sentence per refused field and the description limits (10 to 3000, unchanged), used by the schema, the service and the form. `user-message.ts` never shows JSON. Add page: the description is checked before sending, the message shows under the box and the box gets the focus. Add and edit pages: "Thử lại" sends the form as it is now, and a new failure replaces the old toast |
+| Not changed | Status codes and answer shape. The edit path has no minimum length on the server, so none was added to the form. FR-006 of spec-PRF does not name a minimum; 10 comes from the code |
+| Tests | New `tests/unit/experience-form-errors.test.ts` (21); its server part fails on `main` with the JSON. No existing test changed. 49 related files (60 s limit per test): 683 passed. `tsc` passes |
+| Checked in a browser | `next dev` with stubbed APIs and no database: short description on the add page; two refused saves then "Thử lại" on the edit page |
+| Not checked | Full suite, a real database, the deployed site. The workshop profile save answers "Validation Error" (English, not JSON) for a refused field: not changed |
+
 ### Entry 200: 22/12 Claude Code + human — performance fixes from the Grafana metrics (`perf/grafana-findings`, from `origin/main` `cddb8837`)
 
 | Field | Content |

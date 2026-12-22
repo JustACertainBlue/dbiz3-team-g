@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { imageMetadataError } from './experience-images'
+import { DESCRIPTION_MAX, DESCRIPTION_MIN } from './experience-errors'
 
 /** T009 – Zod validation schemas for PRF module */
 
@@ -88,7 +89,7 @@ export { EXPERIENCE_CATEGORIES, INVALID_CATEGORY_MESSAGE }
 
 export const ExperienceCreateSchema = z.object({
   name: z.string().min(1).max(255),
-  description: z.string().min(10).max(3000),
+  description: z.string().min(DESCRIPTION_MIN).max(DESCRIPTION_MAX),
   category: z.enum(EXPERIENCE_CATEGORIES, { errorMap: () => ({ message: INVALID_CATEGORY_MESSAGE }) }).optional(),
   categories: z.array(z.string()).optional(),
   category_other: z.string().nullable().optional(),

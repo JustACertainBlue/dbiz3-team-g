@@ -78,6 +78,7 @@
 .v3h3-slot__name span { color: #5F6B65; margin-left: 4px; }
 .v3h3-slot .v3x-remove { margin-left: auto; width: 32px; height: 32px; }
 .v3h3-slot .v3x-remove[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.v3h3-err { font-size: 14px; color: var(--c-danger); }
 .v3h3-slots__err { margin: 0; font-size: 14px; color: #B42318; }
 .v3h3-slots__empty { margin: 0; font-size: 14px; color: #5F6B65; }
 

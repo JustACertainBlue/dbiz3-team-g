@@ -1,13 +1,13 @@
 # Test report
 
-Product: Hanoi Artisan Bridge. Version tested automatically: `main` after #441 (22 December 2026). Report date: 22 December 2026.
+Product: Hanoi Artisan Bridge. Version tested automatically: `main` after #450 (22 December 2026). Report date: 22 December 2026.
 Test plan: [test-plan.md](test-plan.md).
 
 ## 1. Summary
 
 | What | Result |
 |---|---|
-| Automated tests on GitHub (Windows and macOS) | 4,837 passed, 0 failed, 227 skipped, on each system |
+| Automated tests on GitHub (Windows and macOS) | 4,863 passed, 0 failed, 227 skipped, on each system |
 | AI conversation checks | 127 of 127 pass on our catalogue copy; 121 of 127 on the sample data |
 | Manual cases, AI Tour Matching, earlier round | 72 cases: all pass after fixes; 22 failed at first |
 | Manual cases, AI Tour Matching, 18 December | 43 cases: all pass after fixes; 7 failed at first |
@@ -22,7 +22,7 @@ This report lists only manual cases that were run. Where a date, a tester or a t
 ## 2. Automated tests
 
 Run on every pull request and on `main`: sample-data check, all tests, type check and production build.
-[CI run on `main`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/51091457493) (`78a2a098`, after #441): 596 test files passed, 36 skipped.
+[CI run on `main`](https://github.com/JustACertainBlue/dbiz3-team-g/actions/runs/51106018986) (`c1908cbf`, after #450): 599 test files passed, 36 skipped.
 The skipped tests need a database or an external service and are started separately. Their results are not part of this report.
 
 To run them yourself: `npm ci`, `python data/scripts/validate_seed.py`, `npm test`, `npm run lint`.
@@ -354,4 +354,3 @@ On 10 November 2026 a student from another team (H) completed an 8-step check on
 
 1. Mark rows 50 and 57 as fixed in the bug-log sheet, and decide on rows 22, 23, 40, 42 and 56.
 2. Record which phones were used for EX-21 and BK-16.
-3. Hướng dẫn sử dụng chưa có: màn Lịch của công ty lữ hành, bổ sung hồ sơ công ty khi Sở yêu cầu, sửa/xoá trải nghiệm.

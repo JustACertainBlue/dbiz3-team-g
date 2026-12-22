@@ -172,7 +172,7 @@ Where humans overruled or corrected the agent: [AI-native process, section 3](ai
 ## Backfilled on 2026-12-19 and 2026-12-20: merged PRs #264 to #420
 
 These rows were missing. An agent rebuilt them on 2026-12-19 from GitHub pull requests, commit co-author lines and the build log.
-The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20, and the row for #420 on 2026-12-22. The rows for #423 to #445 were added on 2026-12-22.
+The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20, and the row for #420 on 2026-12-22. The rows for #423 to #450 were added on 2026-12-22.
 "AI tool" is what the commits state, or what the PR author wrote in the form of 2026-12-22.
 "Checked by" is empty where no member stated a check of that change. PR #398 also has the four detailed rows of 17 and 18 December above.
 
@@ -348,6 +348,11 @@ The rows for #333, #334 and #401 to #419 were added the same way on 2026-12-20, 
 | 2026-12-22 | #441 `feat/register-other-tour-type` | 18 files | Claude Code (Claude Opus 5.6) | "Khác" opens "Loại tour khác" (required, at most 100 characters); a refused email or Tax ID is marked on its own field | nguyenthu-0505 |  |  |
 | 2026-12-22 | #444 `docs/refund-before-confirm-align` | 27 files | Claude Code (Claude Opus 5.6, Claude Opus 5.5) | Refund when the agency cancels after reporting the payment and before the workshop confirmed it; "Chưa nhận được tiền" for the workshop; spec-BKG, function list, screen specs and README | nguyenthu-0505 | linh-daotruc | 2026-12-22: merged on GitHub |
 | 2026-12-22 | #445 `docs/align-main-2212-late` | 18 files | Claude Code (Claude Opus 5.5) | Specs, user guide, team counts, AI log and test report aligned with `main` after #441 | nguyenthu-0505 | linh-daotruc | 2026-12-22: merged on GitHub |
+| 2026-12-22 | #446 `fix/booking-source-chat` | 6 files | _author to state_ (commits name no tool) | A booking created from a chat keeps that chat | JustACertainBlue |  |  |
+| 2026-12-22 | #447 `docs/final-align-2212` | 18 files | Claude Code (Claude Opus 5.5) | Specs aligned with the code (BKG, IAC, AIT #436/#438), AI-25 on an iPhone, team counts | nguyenthu-0505 |  |  |
+| 2026-12-22 | #448 `docs/user-guide-final` | 4 files | Claude Code (Claude Sonnet 5.6) | New user guide by Đào Trúc Linh; refund statements corrected | linhkhanh-vu |  |  |
+| 2026-12-22 | #449 `fix/mobile-ai-matching` | 4 files | Claude Code (Claude Opus 5.6) | AI matching easier to use on a phone | nguyenthu-0505 |  |  |
+| 2026-12-22 | #450 `docs/demo-video` | 2 files | _author to state_ (commits name no tool) | Demo video added and linked in README | nguyenthu-0505 |  |  |
 | 2026-12-22 | `docs/final-fixes-2212` | `docs/ai-native-process.md`, `docs/test/test-report.md`, `docs/build/build-log.md`, `docs/build/drafts/kiem-tra-cuoi-2212.md`, `docs/ai-use-log.md`, `data/README.md`, `data/06-physical-data-model.md`, `data/07-data-dictionary.md` | Claude Code (Claude Sonnet 5.6) | Final read-only audit before submission, its report, and fixes to stale counts and table lists | linhkhanh-vu, 2026-12-22 (read audit report and reviewed diff before push) | Final audit read-only, fixes reviewed by Khánh Linh |
 | 2026-12-22 | `docs/user-guide-final` | `docs/user-guide.md` (text by Trúc Linh), `docs/test/test-report.md`, `docs/build/build-log.md`, `docs/ai-use-log.md` | Claude Code (Claude Sonnet 5.6) | Put in Trúc Linh's user guide, checked statements against the code, corrected three refund statements and one wording | linhkhanh-vu, 2026-12-22 (reviewed diff before push) | Read the diff; statements checked in the code |
 | 2026-12-22 | `docs/user-feedback-hdv` | `docs/test/user-feedback/2026-12-21-hdv.md`, `docs/test/test-report.md`, `docs/build/build-log.md`, `docs/ai-use-log.md` | Claude Code (Claude Sonnet 5.6) | Anonymised the tester sheet and summarised it in the test report | linhkhanh-vu, 2026-12-22 (reviewed diff before push) | Read the diff before push |

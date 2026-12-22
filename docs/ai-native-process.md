@@ -71,7 +71,7 @@ Written traces of problems logged and fixed this way:
 | jade's manual test sheet for AI Tour Matching, 18 December | [ait-manual-sheet-1812.test.ts](../tests/integration/ait-manual-sheet-1812.test.ts): the failed rows, turned into automated tests | PR #398 |
 | Booking chat opened the wrong workshop; wrong guidance after the tour date | [SYS-01](build/audit-fix-SYS01.md), [SYS-05](build/audit-fix-SYS05.md) | PRs #332, #336 |
 | UBND role test | [ubnd-bug-report.md](bug-reports/ubnd-bug-report.md) | Reported in PR #228 |
-| Shared bug log from testing the live site: 58 entries, 51 fixed (13 of them passed on the retest of 22 December) | [test report, section 7](test/test-report.md) | 50 of the 51 matched to merged pull requests, listed in the report |
+| Shared bug log from testing the live site: 58 entries, all fixed (15 of them passed on the retest of 22 December) | [test report, section 7](test/test-report.md) | 52 of the 58 matched to merged pull requests, listed in the report |
 | Cross-test of 20 December: each member tested parts mainly built by others; 18 failed cases | [audit-test-cheo-2012.md](build/audit-test-cheo-2012.md) | PRs #416, #418, #419, #420; details in the [test report, section 6](test/test-report.md) |
 | Defects left after the UI v3 merge, shared out among members | [bug-list-sau-v3.md](build/bug-list-sau-v3.md) | Form safety: PR #297 |
 

@@ -42,16 +42,16 @@ Kết quả chạy: [test report, mục 6](../test/test-report.md#6-cross-test-o
 
 ## Bảng 3. Việc không thấy qua Git
 
-Theo phiếu của từng thành viên ngày 22/12/2026. Ô trống là chưa ai khai.
+Theo phiếu của từng thành viên ngày 22/12/2026; các dòng Phỏng vấn người dùng, Video và Thuyết trình, booth do Nguyễn Thị Minh Thư khai ngày 22/12/2026.
 
 | Việc | Ai làm | Ghi chú |
 |---|---|---|
 | Thiết kế (UI, mockup) | Vũ Khánh Linh, Nguyễn Thị Minh Thư | Vũ Khánh Linh: thiết kế UI v3; Nguyễn Thị Minh Thư: thiết kế UI trang admin |
 | Test tay | Nguyễn Thị Minh Thư, Vũ Minh Thư, Vũ Khánh Linh, Đào Trúc Linh, Vũ Việt Hoàng, Đỗ Tiến Quang | Đỗ Tiến Quang: test lần 1; Nguyễn Thị Minh Thư: test tay AI và kiểm tra trang admin; Vũ Minh Thư: kiểm tra trang admin của UBND; Đào Trúc Linh: QA và kiểm thử chấp nhận; Vũ Việt Hoàng: rà màn xưởng và tài khoản ngày 27/11; cả năm người test chéo 20/12 |
-| Phỏng vấn người dùng | | |
+| Phỏng vấn người dùng | Nguyễn Thị Minh Thư, Vũ Minh Thư, Vũ Khánh Linh, Đào Trúc Linh, Vũ Việt Hoàng, Đỗ Tiến Quang | Khoảng tháng 10/2026, trước khi có sản phẩm hoàn chỉnh. Làng nghề: Nguyễn Thị Minh Thư, Vũ Minh Thư, Vũ Khánh Linh, Đào Trúc Linh; công ty lữ hành: Vũ Việt Hoàng, Đào Trúc Linh; người thuộc UBND: Đỗ Tiến Quang |
 | Duyệt tài liệu | Đào Trúc Linh, Đỗ Tiến Quang | Đào Trúc Linh: System Configuration, User Flow, kiểm tra ERD và cơ sở dữ liệu; Đỗ Tiến Quang: kiểm tra danh sách màn hình |
-| Video | | |
-| Thuyết trình, booth | | |
+| Video | Nguyễn Thị Minh Thư | Video demo, 22/12/2026 |
+| Thuyết trình, booth | Cả nhóm | Làm ở giai đoạn 2 |
 
 ## Lưu ý khi đọc các con số
 

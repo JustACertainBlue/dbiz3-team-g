@@ -21,6 +21,15 @@ did and what the humans decided.
 Note (22/12): entry numbers are not unique. Some numbers appear more than once and 72, 109 and 111–113 are not used. Entries are
 not renumbered because other documents cite them; use the date and branch in the heading to tell repeated numbers apart.
 
+### Entry 213: 22/12 Claude Code + human — record the feedback of a tour guide (`docs/user-feedback-hdv`, from `origin/main` `c1908cbf`)
+
+| Field | Content |
+|---|---|
+| Request | Khánh Linh: store the test sheet of 21 December without the tester's name and summarise it in the test report |
+| Changed | New `docs/test/user-feedback/2026-12-21-hdv.md` (name replaced by role and initials, device line rewritten, the rest as received); `docs/test/test-report.md` section 8; this entry and one AI use log row |
+| Source of the claims | Khánh Linh confirmed the role "tour guide" and the retest with the user |
+| Checked | The code fix for the refund defect came with PR #444 (commit `c4bc0718`), found in the git history. No code changed, tests not run |
+
 ### Entry 212: 22/12 Claude Code + human — replace the user guide with Trúc Linh's rewrite (`docs/user-guide-final`, from `origin/main` `8a9e13e5`)
 
 | Field | Content |

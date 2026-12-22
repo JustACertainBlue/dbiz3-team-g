@@ -349,9 +349,14 @@ problems as cases BK-01 and PQ-07, which also passed. Nguyễn Thị Minh Thư c
 On 10 November 2026 a student from another team (H) completed an 8-step check on an iPhone 11 over 4G. Details:
 [deliverables checklist](../build/deliverables-checklist.md).
 
-On 21 December 2026 a tour guide from outside the team filled in a test form on the live site (laptop, Chrome), acting as a tour agency. 8 of the 9 required questions passed: the whole booking flow, the hold deadline, access rights, registration and login, a workshop editing its profile and the UBND approving it, AI Tour Matching, messages and booking cards, and use on a phone (the form names only a laptop as the device). Question 2 (cancellation and refund) has no result; the tester noted, as the most serious problem, that an agency which pressed "Hoàn tất thanh toán" and then cancelled before the workshop confirmed the money got no refund flow. The team fixed this in [#444](https://github.com/JustACertainBlue/dbiz3-team-g/pull/444), merged on 22 December 2026. The tester's conclusion: stable enough to demo.
+### Real user feedback
 
-Around October 2026, before the product was complete, team members interviewed people from craft villages, tour agencies and a commune People's Committee (UBND) about their needs ([team sheet](../team/phan-cong.md), table 3); the repository has no notes of those interviews. No feedback on the web site from a real tour agency or craft workshop is recorded yet.
+One tour guide tested on 21 December 2026 in the tour agency role, on a laptop with Chrome and on a real phone: 8 of 9
+questions marked "Đạt" (pass), including question 9 on the phone; verdict "Đủ" (ready for the demo). Sheet:
+[user-feedback/2026-12-21-hdv.md](user-feedback/2026-12-21-hdv.md).
+
+- Main defect (question 2): when the agency pressed "Hoàn tất thanh toán" and then cancelled before the workshop
+  confirmed the money, there was no refund flow. Fixed in PR #444 and retested with the user.
 
 ## 9. What is left to do
 

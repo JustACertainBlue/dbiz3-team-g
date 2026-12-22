@@ -3212,3 +3212,16 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/msg08-attach-add-files.test.ts` (5), seen failing first. No existing test changed. Full suite: 4628 passed, 2 failed on the 5 s time limit (`egress-round4`, `egress-round5`); both files pass with a 60 s limit. `tsc` passes |
 | UI check | `/messages` in a browser at desktop and phone width, with stubbed APIs and no database: 1 + 2 + 3 files listed, sixth blocked, one removed, 5 files sent in one request |
 | Not checked | Not tried on the deployed site or against the real upload API. `/register` and the resubmission form still replace earlier files (not changed) |
+
+### Entry 198: 22/12 Claude Code + human — the "thinking" line of Ghép tour AI (`member/ait-thinking-line`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: instead of one fixed "AI đang phân tích…" sentence, three moving dots and a sentence that keeps changing; the small thinking flow opens only on click |
+| Changed | `/api/ait/matching` also returns `search_trace` (`src/lib/ait/search-trace.ts`): counts taken from the search that ran. `src/app/ai-matching/thinking.ts` turns it into steps; `page.tsx` shows them one at a time while the reply is written, then one closed line above the answer ("Đã xét N trải nghiệm, chọn M"). Understanding, filtering, scoring and the cards are unchanged |
+| Waiting time | jade: at most 1 second more than before. The steps run while the reply is written; once the answer is ready the steps left take at most 220 ms each (four steps, under 0.9 s) |
+| Spec | At jade's request (22/12): `spec-AIT.md` clarification #40, and `search_trace` in `specs/001-ait-core/contracts/matching-api.md` |
+| Rules kept | A step that did not run is left out; a turn without a search shows none; without `search_trace` the cards show as before |
+| Tests | New `ai-matching-thinking` (unit) and `ait-search-trace` (integration), seen failing first. No existing test changed. Full suite after merging `main` `a1377f3b`: 4651 passed, 226 skipped; `tsc` and `next build` pass |
+| Checked in a browser | `next dev` on a throw-away local PostgreSQL with the synthetic seed, 1280 px and 390 px: search, question-only turn, no match, reload, new conversation during the replay. Slow writer, missing trace and a failed search with simulated responses |
+| Not checked | Not tried on the deployed site or with a real model |

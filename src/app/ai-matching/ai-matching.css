@@ -44,7 +44,18 @@ body:has(.aim) #page-content { display: flex; min-height: 0; flex: 1; flex-direc
 .aim__status { margin-top: 8px; padding: 6px 10px; border-radius: 4px; background: var(--c-surface-green); color: var(--c-primary-dark); font: 400 14px/20px var(--font-body); }
 .aim__retry { margin-top: 10px; }
 .aim__loading { display: flex; align-items: center; gap: 10px; color: var(--c-text-3); font: 400 15px/22px var(--font-body); }
-.aim__dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c-primary); animation: aim-pulse 1s infinite; }
+.aim__dots { display: inline-flex; gap: 4px; flex: none; }
+.aim__dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--c-primary); animation: aim-pulse 1s infinite; }
+.aim__dots i:nth-child(2) { animation-delay: .15s; }
+.aim__dots i:nth-child(3) { animation-delay: .3s; }
+@media (prefers-reduced-motion: reduce) { .aim__dots i { animation: none; } }
+.aim__think { margin: 0 0 6px; color: var(--c-text-3); font: 400 14px/20px var(--font-body); }
+.aim__think summary { display: inline-flex; align-items: center; gap: 4px; list-style: none; cursor: pointer; }
+.aim__think summary::-webkit-details-marker { display: none; }
+.aim__think summary svg { width: 14px; height: 14px; flex: none; }
+.aim__think[open] summary svg { transform: rotate(180deg); }
+.aim__think ol { margin: 6px 0 8px; padding: 2px 0 2px 12px; border-left: 2px solid var(--c-border-soft); list-style: none; }
+.aim__think li + li { margin-top: 4px; }
 @keyframes aim-pulse { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
 .aim__dock { position: sticky; bottom: 0; z-index: 2; flex: none; padding: 12px 0; border-top: 1px solid var(--c-border-soft); background: var(--c-white); }
 .aim__dock > .aim__comp, .aim__dock > .aim__note { position: relative; }

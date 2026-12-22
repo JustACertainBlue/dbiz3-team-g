@@ -2,6 +2,9 @@
 
 # Implementation Plan: US-10 Revise and Resubmit Agency Registration
 
+> **Ghi chú 22/12: Runtime = Supabase Postgres + Next.js 14 trên Render.**
+> The JSON runtime, Drizzle, Next.js 15/16 and similar choices described below are the original design (written before the build), not what runs now. The running system is Next.js 14 (App Router) and React 18 on Render, with Supabase PostgreSQL through `src/lib/db/application-store.ts` and private Supabase Storage for files. Ordinary tests use isolated JSON fixtures. The body of this plan is kept unchanged as the historical record; for the current runtime see `AGENTS.md` §2 and `docs/build/build-log.md`.
+
 **Branch**: `001-aut-registration` | **Date**: 2026-10-29 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `docs/spec/specs/spec-AUT.md` §3 (US-10), §5 (FR-026), §5.1 (FR-026 I/O contract), §5.2 (BR-014, BR-016), `docs/spec/screens/screen-spec-REG003.md` and `docs/spec/screens/screen-spec-REG116.md`.

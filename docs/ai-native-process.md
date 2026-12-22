@@ -67,7 +67,7 @@ Written traces of problems logged and fixed this way:
 
 | Problem found after merge | Logged in | Fixed in |
 |---|---|---|
-| Viet Hoang's review of the provider and account screens, 27 November: times shown with seconds, an untranslated status, unsafe forms, a cancelled booking still counted as income | [hoang-v3-review.md](build/hoang-v3-review.md) | PRs #296, #297, #298, #299, #300, #301, merged 28 November |
+| Vũ Việt Hoàng's review of the provider and account screens, 27 November: times shown with seconds, an untranslated status, unsafe forms, a cancelled booking still counted as income | [hoang-v3-review.md](build/hoang-v3-review.md) | PRs #296, #297, #298, #299, #300, #301, merged 28 November |
 | jade's manual test sheet for AI Tour Matching, 18 December | [ait-manual-sheet-1812.test.ts](../tests/integration/ait-manual-sheet-1812.test.ts): the failed rows, turned into automated tests | PR #398 |
 | Booking chat opened the wrong workshop; wrong guidance after the tour date | [SYS-01](build/audit-fix-SYS01.md), [SYS-05](build/audit-fix-SYS05.md) | PRs #332, #336 |
 | UBND role test | [ubnd-bug-report.md](bug-reports/ubnd-bug-report.md) | Reported in PR #228 |
@@ -83,7 +83,7 @@ Written traces of problems logged and fixed this way:
 - The [AI use log](ai-use-log.md) was partly filled in afterwards: the rows for #264 to #399 on 2026-12-19, those for #333, #334 and #401
   to #419 on 2026-12-20 and #420 on 2026-12-22. On 22 December each member stated in a form the AI tool of their own pull requests and
   the changes of others they had checked; those answers were copied in. Every row names an AI tool except #433, whose author has not stated it. 190 of the 320 rows still name
-  nobody who checked the change, most of them changes by Khánh Linh.
+  nobody who checked the change, most of them changes by Vũ Khánh Linh.
 - From 5 November to 13 December agents could push feature branches, against constitution principle V. It was a recorded deviation (build
   log §4, rows 46 and 78) and it has ended: the hook blocks every push (Entry 176), and [AGENTS.md](../AGENTS.md) rule 5 and the constitution
   now say the same. The hook works in Claude Code only; with other tools the rule depends on the person running them.

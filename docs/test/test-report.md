@@ -101,7 +101,7 @@ date, tester or version.
 
 #### Cases that failed at first
 
-Ng Thư confirmed on 19 December 2026 that all 22 were fixed and pass on retest. The retest date was not recorded. The last column shows
+Nguyễn Thị Minh Thư confirmed on 19 December 2026 that all 22 were fixed and pass on retest. The retest date was not recorded. The last column shows
 which behaviours also have an automated test.
 
 | Case | What went wrong | Automated test on the current version |
@@ -131,7 +131,7 @@ which behaviours also have an automated test.
 
 ### 4.2 Round of 18 December
 
-Cases with steps and results: [ai-tour-matching-v2-cases.csv](manual/ai-tour-matching-v2-cases.csv). Sheet owner: Ng Thư. The workbook is dated
+Cases with steps and results: [ai-tour-matching-v2-cases.csv](manual/ai-tour-matching-v2-cases.csv). Sheet owner: Nguyễn Thị Minh Thư. The workbook is dated
 18 December 2026 and covers the current AI logic.
 
 | Group | Passed first time | Failed first time |
@@ -151,7 +151,7 @@ Cases with steps and results: [ai-tour-matching-v2-cases.csv](manual/ai-tour-mat
 
 #### Cases that failed at first
 
-Ng Thư confirmed on 19 December 2026 that all 7 were fixed and pass on retest. The retest date was not recorded. Six also have an automated
+Nguyễn Thị Minh Thư confirmed on 19 December 2026 that all 7 were fixed and pass on retest. The retest date was not recorded. Six also have an automated
 test in `tests/integration/ait-manual-sheet-1812.test.ts`; those tests run without a live AI model.
 
 | Case | What went wrong | Automated test |
@@ -185,21 +185,21 @@ It was fixed on `main` by [#423](https://github.com/JustACertainBlue/dbiz3-team-
 ## 6. Cross-test of 20 December
 
 The team tested the [live site](https://hanoi-artisan-bridge.onrender.com) on 20 December 2026. The workbook has one tab per tester,
-with parts mainly built by other members. Two pairs played the two sides: Ng Thư (agency) with Vũ Thư (workshop), and
-KLinh (agency) with TrLinh (workshop). Test data carried the label "[TEST 20/12]"; no real personal data was used and no money was sent.
+with parts mainly built by other members. Two pairs played the two sides: Nguyễn Thị Minh Thư (agency) with Vũ Minh Thư (workshop), and
+Vũ Khánh Linh (agency) with Đào Trúc Linh (workshop). Test data carried the label "[TEST 20/12]"; no real personal data was used and no money was sent.
 
 | Tested by | Area | Mainly built by | Cases | Run | Passed | Failed | Blocked | Not run |
 |---|---|---|---|---|---|---|---|---|
-| Ng Thư | Explore, search, permissions | Vũ Thư, KLinh, TrLinh, Hoàng | 21 | 21 | 17 | 4 | 0 | 0 |
-| Vũ Thư | Booking, payment, workshop overview, login and account | Ng Thư, KLinh, TrLinh, Hoàng | 29 | 29 | 27 | 2 | 0 | 0 |
-| KLinh | Cancellation, refund, agency calendar, account creation | Vũ Thư, TrLinh, Ng Thư | 16 | 15 | 14 | 0 | 1 | 1 |
-| TrLinh | Workshop profile, messages, booking history, administration | Ng Thư, Vũ Thư, KLinh, Hoàng | 28 | 28 | 23 | 4 | 1 | 0 |
-| Hoàng | AI Tour Matching | Ng Thư | 25 | 24 | 16 | 8 | 0 | 1 |
+| Nguyễn Thị Minh Thư | Explore, search, permissions | Vũ Minh Thư, Vũ Khánh Linh, Đào Trúc Linh, Vũ Việt Hoàng | 21 | 21 | 17 | 4 | 0 | 0 |
+| Vũ Minh Thư | Booking, payment, workshop overview, login and account | Nguyễn Thị Minh Thư, Vũ Khánh Linh, Đào Trúc Linh, Vũ Việt Hoàng | 29 | 29 | 27 | 2 | 0 | 0 |
+| Vũ Khánh Linh | Cancellation, refund, agency calendar, account creation | Vũ Minh Thư, Đào Trúc Linh, Nguyễn Thị Minh Thư | 16 | 15 | 14 | 0 | 1 | 1 |
+| Đào Trúc Linh | Workshop profile, messages, booking history, administration | Nguyễn Thị Minh Thư, Vũ Minh Thư, Vũ Khánh Linh, Vũ Việt Hoàng | 28 | 28 | 23 | 4 | 1 | 0 |
+| Vũ Việt Hoàng | AI Tour Matching | Nguyễn Thị Minh Thư | 25 | 24 | 16 | 8 | 0 | 1 |
 | **Total** | | | **119** | **117** | **97** | **18** | **2** | **2** |
 
 "Run" includes the blocked cases. Cases with steps and results: [cross-test-2026-12-20-cases.csv](manual/cross-test-2026-12-20-cases.csv). Screenshots are not
-included. The cases of the Hoàng tab were run on the live site by Claude, with Hoàng's agency account; Hoàng reviewed the results
-(Hoàng's form, 22 December 2026). The Vũ Thư and TrLinh tabs have no test dates. The dates in the KLinh tab were an automatic series (20 December to 4 January), so the CSV leaves
+included. The cases of the Vũ Việt Hoàng tab were run on the live site by Claude, with Vũ Việt Hoàng's agency account; Vũ Việt Hoàng reviewed the results
+(Vũ Việt Hoàng's form, 22 December 2026). The Vũ Minh Thư and Đào Trúc Linh tabs have no test dates. The dates in the Vũ Khánh Linh tab were an automatic series (20 December to 4 January), so the CSV leaves
 them out. According to the workbook, 71 of the 86 functions had a manual case; the other 15 are covered by automated tests only.
 
 ### Failed cases
@@ -253,7 +253,7 @@ No retest on the live site after these fixes is recorded yet.
 
 Members used the live site, logged problems and assigned a person to fix them. The log has no dates. The dates below are the merge dates
 of the pull requests that match each entry, matched afterwards from their descriptions. "Status" is copied from the log.
-"Found by" was empty for 28 entries; Ng Thư named the finder of rows 18, 20, 21, 27, 39, 45, 47, 48, 49, 51, 52, 53 and 55 on 22 December 2026.
+"Found by" was empty for 28 entries; Nguyễn Thị Minh Thư named the finder of rows 18, 20, 21, 27, 39, 45, 47, 48, 49, 51, 52, 53 and 55 on 22 December 2026.
 
 | Status in the log | Entries | With a matching pull request |
 |---|---|---|
@@ -267,62 +267,62 @@ The other 6 remain open or cannot be assessed: rows 22, 23, 40, 42, 56 and 57.
 
 | Row | Problem or request | Found by | Assigned to | Status | Pull request, merged | Note |
 |---|---|---|---|---|---|---|
-| 2 | Images missing on village, workshop and experience cards and pages | Ng Thư | KLinh | Fixed | [#291](https://github.com/JustACertainBlue/dbiz3-team-g/pull/291), 2026-11-25<br>[#309](https://github.com/JustACertainBlue/dbiz3-team-g/pull/309), 2026-11-28<br>[#310](https://github.com/JustACertainBlue/dbiz3-team-g/pull/310), 2026-11-28 |  |
-| 3 | AI matching: too much text, asks for everything before suggesting | Ng Thư | Ng Thư | Fixed | [#362](https://github.com/JustACertainBlue/dbiz3-team-g/pull/362), 2026-12-09<br>[#398](https://github.com/JustACertainBlue/dbiz3-team-g/pull/398), 2026-12-17 |  |
-| 4 | Chat should use the full screen | Ng Thư | KLinh | In progress | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 | Sheet says in progress; retest and update the sheet |
-| 5 | Search "Gốm Bát Tràng" returns nothing although "Gốm" does | Vũ Thư | Vũ Thư | Fixed | [#364](https://github.com/JustACertainBlue/dbiz3-team-g/pull/364), 2026-12-09 |  |
-| 6 | Extra "Xem lịch trống" buttons that do nothing | Ng Thư | Vũ Thư | Fixed | [#343](https://github.com/JustACertainBlue/dbiz3-team-g/pull/343), 2026-12-09 |  |
-| 7 | Workshop profile shows "similar experiences" block meant for agencies | KLinh | KLinh | Fixed | [#322](https://github.com/JustACertainBlue/dbiz3-team-g/pull/322), 2026-11-30 |  |
-| 8 | Past days can still be selected; unneeded "selected day" box on the overview | KLinh | KLinh | Fixed | [#319](https://github.com/JustACertainBlue/dbiz3-team-g/pull/319), 2026-11-30 |  |
-| 9 | "See all experiences" shown for a workshop with one experience | KLinh | KLinh | Fixed | [#322](https://github.com/JustACertainBlue/dbiz3-team-g/pull/322), 2026-11-30 |  |
-| 10 | Profile photos cannot be opened and repeat | KLinh | KLinh | Fixed | [#320](https://github.com/JustACertainBlue/dbiz3-team-g/pull/320), 2026-11-30 | PR adds the photo viewer; repeated photos not confirmed |
-| 11 | Section bar stays fixed while scrolling the workshop profile | KLinh | KLinh | Fixed | [#320](https://github.com/JustACertainBlue/dbiz3-team-g/pull/320), 2026-11-30 |  |
-| 12 | Highlight boxes too large and uneven | KLinh | KLinh | Fixed | [#320](https://github.com/JustACertainBlue/dbiz3-team-g/pull/320), 2026-11-30 |  |
-| 13 | Overview: four unbalanced boxes, unneeded full-calendar button | KLinh | KLinh | Fixed | [#319](https://github.com/JustACertainBlue/dbiz3-team-g/pull/319), 2026-11-30 |  |
-| 14 | Create booking: only one agency can be chosen, duplicate guest error, no discount field | KLinh | KLinh | Fixed | [#321](https://github.com/JustACertainBlue/dbiz3-team-g/pull/321), 2026-11-30<br>[#353](https://github.com/JustACertainBlue/dbiz3-team-g/pull/353), 2026-12-09 |  |
-| 15 | Edit workshop profile: several layout problems | KLinh | KLinh | Fixed | [#341](https://github.com/JustACertainBlue/dbiz3-team-g/pull/341), 2026-12-08 |  |
-| 16 | Workshop experience page: several layout problems | KLinh | KLinh | Fixed | [#322](https://github.com/JustACertainBlue/dbiz3-team-g/pull/322), 2026-11-30 |  |
-| 17 | Edit experience: redesign requested | KLinh | KLinh | Fixed | [#342](https://github.com/JustACertainBlue/dbiz3-team-g/pull/342), 2026-12-08 |  |
-| 18 | Message button on a booking opens the wrong workshop chat | Ng Thư | Hoàng | Fixed | [#332](https://github.com/JustACertainBlue/dbiz3-team-g/pull/332), 2026-12-09 |  |
-| 19 | Registration promises an OTP although email is not configured | – | Hoàng | In progress | [#405](https://github.com/JustACertainBlue/dbiz3-team-g/pull/405), 2026-12-20<br>[#412](https://github.com/JustACertainBlue/dbiz3-team-g/pull/412), 2026-12-20 | Real email works; checked with a real mailbox on 20 December (build log, Entry 191). Update the sheet |
-| 20 | An invalid past date still shows availability | Ng Thư | Vũ Thư | Fixed | [#350](https://github.com/JustACertainBlue/dbiz3-team-g/pull/350), 2026-12-09 |  |
-| 21 | AI neither asks for more information nor suggests | Vũ Thư | Ng Thư | Fixed | [#362](https://github.com/JustACertainBlue/dbiz3-team-g/pull/362), 2026-12-09<br>[#398](https://github.com/JustACertainBlue/dbiz3-team-g/pull/398), 2026-12-17 |  |
+| 2 | Images missing on village, workshop and experience cards and pages | Nguyễn Thị Minh Thư | Vũ Khánh Linh | Fixed | [#291](https://github.com/JustACertainBlue/dbiz3-team-g/pull/291), 2026-11-25<br>[#309](https://github.com/JustACertainBlue/dbiz3-team-g/pull/309), 2026-11-28<br>[#310](https://github.com/JustACertainBlue/dbiz3-team-g/pull/310), 2026-11-28 |  |
+| 3 | AI matching: too much text, asks for everything before suggesting | Nguyễn Thị Minh Thư | Nguyễn Thị Minh Thư | Fixed | [#362](https://github.com/JustACertainBlue/dbiz3-team-g/pull/362), 2026-12-09<br>[#398](https://github.com/JustACertainBlue/dbiz3-team-g/pull/398), 2026-12-17 |  |
+| 4 | Chat should use the full screen | Nguyễn Thị Minh Thư | Vũ Khánh Linh | In progress | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 | Sheet says in progress; retest and update the sheet |
+| 5 | Search "Gốm Bát Tràng" returns nothing although "Gốm" does | Vũ Minh Thư | Vũ Minh Thư | Fixed | [#364](https://github.com/JustACertainBlue/dbiz3-team-g/pull/364), 2026-12-09 |  |
+| 6 | Extra "Xem lịch trống" buttons that do nothing | Nguyễn Thị Minh Thư | Vũ Minh Thư | Fixed | [#343](https://github.com/JustACertainBlue/dbiz3-team-g/pull/343), 2026-12-09 |  |
+| 7 | Workshop profile shows "similar experiences" block meant for agencies | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#322](https://github.com/JustACertainBlue/dbiz3-team-g/pull/322), 2026-11-30 |  |
+| 8 | Past days can still be selected; unneeded "selected day" box on the overview | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#319](https://github.com/JustACertainBlue/dbiz3-team-g/pull/319), 2026-11-30 |  |
+| 9 | "See all experiences" shown for a workshop with one experience | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#322](https://github.com/JustACertainBlue/dbiz3-team-g/pull/322), 2026-11-30 |  |
+| 10 | Profile photos cannot be opened and repeat | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#320](https://github.com/JustACertainBlue/dbiz3-team-g/pull/320), 2026-11-30 | PR adds the photo viewer; repeated photos not confirmed |
+| 11 | Section bar stays fixed while scrolling the workshop profile | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#320](https://github.com/JustACertainBlue/dbiz3-team-g/pull/320), 2026-11-30 |  |
+| 12 | Highlight boxes too large and uneven | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#320](https://github.com/JustACertainBlue/dbiz3-team-g/pull/320), 2026-11-30 |  |
+| 13 | Overview: four unbalanced boxes, unneeded full-calendar button | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#319](https://github.com/JustACertainBlue/dbiz3-team-g/pull/319), 2026-11-30 |  |
+| 14 | Create booking: only one agency can be chosen, duplicate guest error, no discount field | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#321](https://github.com/JustACertainBlue/dbiz3-team-g/pull/321), 2026-11-30<br>[#353](https://github.com/JustACertainBlue/dbiz3-team-g/pull/353), 2026-12-09 |  |
+| 15 | Edit workshop profile: several layout problems | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#341](https://github.com/JustACertainBlue/dbiz3-team-g/pull/341), 2026-12-08 |  |
+| 16 | Workshop experience page: several layout problems | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#322](https://github.com/JustACertainBlue/dbiz3-team-g/pull/322), 2026-11-30 |  |
+| 17 | Edit experience: redesign requested | Vũ Khánh Linh | Vũ Khánh Linh | Fixed | [#342](https://github.com/JustACertainBlue/dbiz3-team-g/pull/342), 2026-12-08 |  |
+| 18 | Message button on a booking opens the wrong workshop chat | Nguyễn Thị Minh Thư | Vũ Việt Hoàng | Fixed | [#332](https://github.com/JustACertainBlue/dbiz3-team-g/pull/332), 2026-12-09 |  |
+| 19 | Registration promises an OTP although email is not configured | – | Vũ Việt Hoàng | In progress | [#405](https://github.com/JustACertainBlue/dbiz3-team-g/pull/405), 2026-12-20<br>[#412](https://github.com/JustACertainBlue/dbiz3-team-g/pull/412), 2026-12-20 | Real email works; checked with a real mailbox on 20 December (build log, Entry 191). Update the sheet |
+| 20 | An invalid past date still shows availability | Nguyễn Thị Minh Thư | Vũ Minh Thư | Fixed | [#350](https://github.com/JustACertainBlue/dbiz3-team-g/pull/350), 2026-12-09 |  |
+| 21 | AI neither asks for more information nor suggests | Vũ Minh Thư | Nguyễn Thị Minh Thư | Fixed | [#362](https://github.com/JustACertainBlue/dbiz3-team-g/pull/362), 2026-12-09<br>[#398](https://github.com/JustACertainBlue/dbiz3-team-g/pull/398), 2026-12-17 |  |
 | 22 | Booking history shows 100đ and a separate agreed-price adjustment | – | – | Not fixed | – | Open |
 | 23 | The agreed-price adjustment is not understandable | – | – | Not fixed | – | Open |
 | 24 | Calendar: day 30 is bold without any booking | – | – | Not fixed | [#380](https://github.com/JustACertainBlue/dbiz3-team-g/pull/380), 2026-12-13 | Calendar rebuilt after the report; retest |
-| 25 | Show a QR code on the payment screen | – | TrLinh | Not fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 | Demo QR image added, not a payment gateway; retest |
+| 25 | Show a QR code on the payment screen | – | Đào Trúc Linh | Not fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 | Demo QR image added, not a payment gateway; retest |
 | 26 | After logging in as a workshop, Back returns to the agency account | – | – | Not fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 | PR covers Back after logout; retest this exact case |
-| 27 | Login accepts a workshop account when "agency" is selected | Ng Thư | KLinh | Fixed | [#358](https://github.com/JustACertainBlue/dbiz3-team-g/pull/358), 2026-12-09 | The role choice was removed |
-| 28 | Changing date or guests reloads the whole page | Ng Thư | KLinh | Fixed | [#383](https://github.com/JustACertainBlue/dbiz3-team-g/pull/383), 2026-12-13 | Full-page skeleton removed |
-| 29 | Keep the navigation bar visible when scrolling up | Ng Thư | Vũ Thư | Fixed | [#355](https://github.com/JustACertainBlue/dbiz3-team-g/pull/355), 2026-12-09<br>[#369](https://github.com/JustACertainBlue/dbiz3-team-g/pull/369), 2026-12-11 |  |
-| 30 | Admin dashboard: uneven gaps between blocks | Ng Thư | Ng Thư | Not fixed | [#401](https://github.com/JustACertainBlue/dbiz3-team-g/pull/401), 2026-12-19 | Merged change found; retest and update the sheet |
-| 31 | Admin dashboard: limit the date filter to 31 days | Ng Thư | Ng Thư | Not fixed | [#401](https://github.com/JustACertainBlue/dbiz3-team-g/pull/401), 2026-12-19 | The 31-day limit is built; retest and update the sheet |
-| 32 | Remove the "back to booking history" link on the calendar | Ng Thư | Ng Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
-| 33 | Wording fix (shown only in a screenshot) | Ng Thư | Vũ Thư | Fixed | – | No matching pull request identified |
-| 34 | Keep the experience section tabs visible while scrolling | Vũ Thư | Vũ Thư | Fixed | [#388](https://github.com/JustACertainBlue/dbiz3-team-g/pull/388), 2026-12-13 |  |
-| 35 | Agency calendar: greyed invalid days can still be clicked | Vũ Thư | Vũ Thư | Fixed | [#373](https://github.com/JustACertainBlue/dbiz3-team-g/pull/373), 2026-12-11 |  |
-| 36 | Sticky navigation missing on some agency screens | Vũ Thư | Vũ Thư | Fixed | [#355](https://github.com/JustACertainBlue/dbiz3-team-g/pull/355), 2026-12-09<br>[#369](https://github.com/JustACertainBlue/dbiz3-team-g/pull/369), 2026-12-11 |  |
-| 37 | "Find experiences" from the calendar loses the chosen date | Vũ Thư | Vũ Thư | Fixed | [#389](https://github.com/JustACertainBlue/dbiz3-team-g/pull/389), 2026-12-13 |  |
-| 38 | Searching "gốm" also returns "đan" | Vũ Thư | Vũ Thư | Not fixed | [#390](https://github.com/JustACertainBlue/dbiz3-team-g/pull/390), 2026-12-13 | Merged fix found; retest and update the sheet |
-| 39 | Chat still shows messages tagged as demo | Hoàng | – | Fixed | [#365](https://github.com/JustACertainBlue/dbiz3-team-g/pull/365), 2026-12-09 |  |
+| 27 | Login accepts a workshop account when "agency" is selected | Nguyễn Thị Minh Thư | Vũ Khánh Linh | Fixed | [#358](https://github.com/JustACertainBlue/dbiz3-team-g/pull/358), 2026-12-09 | The role choice was removed |
+| 28 | Changing date or guests reloads the whole page | Nguyễn Thị Minh Thư | Vũ Khánh Linh | Fixed | [#383](https://github.com/JustACertainBlue/dbiz3-team-g/pull/383), 2026-12-13 | Full-page skeleton removed |
+| 29 | Keep the navigation bar visible when scrolling up | Nguyễn Thị Minh Thư | Vũ Minh Thư | Fixed | [#355](https://github.com/JustACertainBlue/dbiz3-team-g/pull/355), 2026-12-09<br>[#369](https://github.com/JustACertainBlue/dbiz3-team-g/pull/369), 2026-12-11 |  |
+| 30 | Admin dashboard: uneven gaps between blocks | Nguyễn Thị Minh Thư | Nguyễn Thị Minh Thư | Not fixed | [#401](https://github.com/JustACertainBlue/dbiz3-team-g/pull/401), 2026-12-19 | Merged change found; retest and update the sheet |
+| 31 | Admin dashboard: limit the date filter to 31 days | Nguyễn Thị Minh Thư | Nguyễn Thị Minh Thư | Not fixed | [#401](https://github.com/JustACertainBlue/dbiz3-team-g/pull/401), 2026-12-19 | The 31-day limit is built; retest and update the sheet |
+| 32 | Remove the "back to booking history" link on the calendar | Nguyễn Thị Minh Thư | Nguyễn Thị Minh Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
+| 33 | Wording fix (shown only in a screenshot) | Nguyễn Thị Minh Thư | Vũ Minh Thư | Fixed | – | No matching pull request identified |
+| 34 | Keep the experience section tabs visible while scrolling | Vũ Minh Thư | Vũ Minh Thư | Fixed | [#388](https://github.com/JustACertainBlue/dbiz3-team-g/pull/388), 2026-12-13 |  |
+| 35 | Agency calendar: greyed invalid days can still be clicked | Vũ Minh Thư | Vũ Minh Thư | Fixed | [#373](https://github.com/JustACertainBlue/dbiz3-team-g/pull/373), 2026-12-11 |  |
+| 36 | Sticky navigation missing on some agency screens | Vũ Minh Thư | Vũ Minh Thư | Fixed | [#355](https://github.com/JustACertainBlue/dbiz3-team-g/pull/355), 2026-12-09<br>[#369](https://github.com/JustACertainBlue/dbiz3-team-g/pull/369), 2026-12-11 |  |
+| 37 | "Find experiences" from the calendar loses the chosen date | Vũ Minh Thư | Vũ Minh Thư | Fixed | [#389](https://github.com/JustACertainBlue/dbiz3-team-g/pull/389), 2026-12-13 |  |
+| 38 | Searching "gốm" also returns "đan" | Vũ Minh Thư | Vũ Minh Thư | Not fixed | [#390](https://github.com/JustACertainBlue/dbiz3-team-g/pull/390), 2026-12-13 | Merged fix found; retest and update the sheet |
+| 39 | Chat still shows messages tagged as demo | Vũ Việt Hoàng | – | Fixed | [#365](https://github.com/JustACertainBlue/dbiz3-team-g/pull/365), 2026-12-09 |  |
 | 40 | No description, screenshot only | – | – | Not fixed | – | Not assessable from the log |
-| 41 | Going back after logout shows a logout box instead of Explore | Ng Thư | Ng Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
-| 42 | Edit workshop profile asks for data again; saving is slow | TrLinh | – | Not fixed | – | Open |
-| 43 | Use Vietnamese date format and the same wording in every search bar | Ng Thư | Vũ Thư | Fixed | [#370](https://github.com/JustACertainBlue/dbiz3-team-g/pull/370), 2026-12-11<br>[#371](https://github.com/JustACertainBlue/dbiz3-team-g/pull/371), 2026-12-11<br>[#397](https://github.com/JustACertainBlue/dbiz3-team-g/pull/397), 2026-12-17 | Dates confirmed in the PRs; wording not confirmed |
-| 44 | Calendar: remove the selected-day legend, colour days by priority | – | TrLinh | Not fixed | [#380](https://github.com/JustACertainBlue/dbiz3-team-g/pull/380), 2026-12-13<br>[#381](https://github.com/JustACertainBlue/dbiz3-team-g/pull/381), 2026-12-13 | Merged change found; retest and update the sheet |
-| 45 | Link the workshop name; add "Làng" before village names | TrLinh | Ng Thư | Fixed | [#367](https://github.com/JustACertainBlue/dbiz3-team-g/pull/367), 2026-12-10 | PR covers the link; "Làng" prefix not confirmed |
-| 46 | Overview: remove "view workshop profile", same calendar layout as agency | – | TrLinh | Not fixed | [#381](https://github.com/JustACertainBlue/dbiz3-team-g/pull/381), 2026-12-13<br>[#386](https://github.com/JustACertainBlue/dbiz3-team-g/pull/386), 2026-12-13 | Merged change found; retest and update the sheet |
-| 47 | Move the Preview button next to Edit | TrLinh | KLinh | Fixed | [#374](https://github.com/JustACertainBlue/dbiz3-team-g/pull/374), 2026-12-12 |  |
-| 48 | Add contact information to the experience page; remove calendar from the profile | TrLinh | KLinh | Fixed | [#374](https://github.com/JustACertainBlue/dbiz3-team-g/pull/374), 2026-12-12 |  |
-| 49 | Booking request: mark required fields; clear message for a past date | TrLinh | Ng Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 | PR covers the required marks; the message is not confirmed |
-| 50 | New booking request appears in chat only after a reload | – | TrLinh | Not fixed | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418), 2026-12-20<br>[#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419), 2026-12-20 | Same as case BK-01; retest and update the sheet |
-| 51 | Fill in the group and experience automatically when creating a booking | Ng Thư | KLinh | Fixed | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 |  |
-| 52 | Send automatic chat messages when a booking changes | Ng Thư | KLinh | Fixed | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 |  |
-| 53 | Agency payment screen: lock the note, add QR, rename the button | TrLinh | Ng Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
-| 54 | Rework the cancellation flow | – | TrLinh | Not fixed | [#395](https://github.com/JustACertainBlue/dbiz3-team-g/pull/395), 2026-12-16 | Merged change found; retest and update the sheet |
-| 55 | Pages load slowly and show a skeleton | Vũ Thư | KLinh | Fixed | [#383](https://github.com/JustACertainBlue/dbiz3-team-g/pull/383), 2026-12-13 |  |
-| 56 | Improve Explore, using HanoiGo as reference | – | KLinh | Not fixed | – | Open: improvement request |
-| 57 | Chat: choosing another file drops the files chosen before | – | Vũ Thư | Not fixed | [#423](https://github.com/JustACertainBlue/dbiz3-team-g/pull/423), 2026-12-22 | Fixed by #423 (MSG-08); the sheet still says not fixed |
+| 41 | Going back after logout shows a logout box instead of Explore | Nguyễn Thị Minh Thư | Nguyễn Thị Minh Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
+| 42 | Edit workshop profile asks for data again; saving is slow | Đào Trúc Linh | – | Not fixed | – | Open |
+| 43 | Use Vietnamese date format and the same wording in every search bar | Nguyễn Thị Minh Thư | Vũ Minh Thư | Fixed | [#370](https://github.com/JustACertainBlue/dbiz3-team-g/pull/370), 2026-12-11<br>[#371](https://github.com/JustACertainBlue/dbiz3-team-g/pull/371), 2026-12-11<br>[#397](https://github.com/JustACertainBlue/dbiz3-team-g/pull/397), 2026-12-17 | Dates confirmed in the PRs; wording not confirmed |
+| 44 | Calendar: remove the selected-day legend, colour days by priority | – | Đào Trúc Linh | Not fixed | [#380](https://github.com/JustACertainBlue/dbiz3-team-g/pull/380), 2026-12-13<br>[#381](https://github.com/JustACertainBlue/dbiz3-team-g/pull/381), 2026-12-13 | Merged change found; retest and update the sheet |
+| 45 | Link the workshop name; add "Làng" before village names | Đào Trúc Linh | Nguyễn Thị Minh Thư | Fixed | [#367](https://github.com/JustACertainBlue/dbiz3-team-g/pull/367), 2026-12-10 | PR covers the link; "Làng" prefix not confirmed |
+| 46 | Overview: remove "view workshop profile", same calendar layout as agency | – | Đào Trúc Linh | Not fixed | [#381](https://github.com/JustACertainBlue/dbiz3-team-g/pull/381), 2026-12-13<br>[#386](https://github.com/JustACertainBlue/dbiz3-team-g/pull/386), 2026-12-13 | Merged change found; retest and update the sheet |
+| 47 | Move the Preview button next to Edit | Đào Trúc Linh | Vũ Khánh Linh | Fixed | [#374](https://github.com/JustACertainBlue/dbiz3-team-g/pull/374), 2026-12-12 |  |
+| 48 | Add contact information to the experience page; remove calendar from the profile | Đào Trúc Linh | Vũ Khánh Linh | Fixed | [#374](https://github.com/JustACertainBlue/dbiz3-team-g/pull/374), 2026-12-12 |  |
+| 49 | Booking request: mark required fields; clear message for a past date | Đào Trúc Linh | Nguyễn Thị Minh Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 | PR covers the required marks; the message is not confirmed |
+| 50 | New booking request appears in chat only after a reload | – | Đào Trúc Linh | Not fixed | [#418](https://github.com/JustACertainBlue/dbiz3-team-g/pull/418), 2026-12-20<br>[#419](https://github.com/JustACertainBlue/dbiz3-team-g/pull/419), 2026-12-20 | Same as case BK-01; retest and update the sheet |
+| 51 | Fill in the group and experience automatically when creating a booking | Nguyễn Thị Minh Thư | Vũ Khánh Linh | Fixed | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 |  |
+| 52 | Send automatic chat messages when a booking changes | Nguyễn Thị Minh Thư | Vũ Khánh Linh | Fixed | [#376](https://github.com/JustACertainBlue/dbiz3-team-g/pull/376), 2026-12-12 |  |
+| 53 | Agency payment screen: lock the note, add QR, rename the button | Đào Trúc Linh | Nguyễn Thị Minh Thư | Fixed | [#399](https://github.com/JustACertainBlue/dbiz3-team-g/pull/399), 2026-12-18 |  |
+| 54 | Rework the cancellation flow | – | Đào Trúc Linh | Not fixed | [#395](https://github.com/JustACertainBlue/dbiz3-team-g/pull/395), 2026-12-16 | Merged change found; retest and update the sheet |
+| 55 | Pages load slowly and show a skeleton | Vũ Minh Thư | Vũ Khánh Linh | Fixed | [#383](https://github.com/JustACertainBlue/dbiz3-team-g/pull/383), 2026-12-13 |  |
+| 56 | Improve Explore, using HanoiGo as reference | – | Vũ Khánh Linh | Not fixed | – | Open: improvement request |
+| 57 | Chat: choosing another file drops the files chosen before | – | Vũ Minh Thư | Not fixed | [#423](https://github.com/JustACertainBlue/dbiz3-team-g/pull/423), 2026-12-22 | Fixed by #423 (MSG-08); the sheet still says not fixed |
 | 58 | Keep the section tabs visible while scrolling | – | – | No status | [#388](https://github.com/JustACertainBlue/dbiz3-team-g/pull/388), 2026-12-13 | No status in the sheet; same subject as row 34 |
 | 59 | Use one date format | – | – | No status | [#370](https://github.com/JustACertainBlue/dbiz3-team-g/pull/370), 2026-12-11 | No status in the sheet; same subject as row 43 |
 

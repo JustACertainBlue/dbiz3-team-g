@@ -34,6 +34,9 @@ The controls and decisions below define the current screen specification.
 | 8 | Bookings | Button / navigation | Own bookings | No | Enabled only when the linked permission/validation guard succeeds |
 | 9 | Schedule | Button / navigation | Own schedule | No | Enabled only when the linked permission/validation guard succeeds |
 | 10 | Messages | Button / navigation | Agency chat | No | Enabled only when the linked permission/validation guard succeeds |
+| 11 | Shelves "Xem tiếp", "Vì …" and "Gợi ý bất ngờ" (with "Gợi ý khác") | Read-only panel | The Agency's own pattern (PR #425) | No | Agency only; hidden when the Agency has no signal |
+| 12 | Village tiles and "Xem tất cả làng nghề" / "Khám phá làng nghề" | Button / navigation | Villages with at least one image | No | Opens `/villages` or VIL030 |
+| 13 | AI block | Button / navigation | Opens AIT121 | No | Agency only |
 
 ## 4. States
 

@@ -276,7 +276,7 @@ sequenceDiagram
 | **BR-018** | Chat does not itself create a Booking. | Booking remains Local Provider-controlled. |
 | **BR-020** | A Closed Chat keeps its messages, attachments and conversation history. | Preserves collaboration records. |
 | **BR-021** | A Closed Chat never accepts new messages/attachments and is never reopened; a later interaction creates a new Active Chat. | Maintains clear Chat lifecycle state. |
-| **BR-022** | Automatic booking cards (spec-BKG FR-008) have no sender, use neutral wording for both participants and are written once per event. The hold reminder is shown to the Tour Agency only. | Both sides read the same history without duplicates. |
+| **BR-022** | Automatic booking cards (spec-BKG FR-008) are written once per event. The stored message keeps as sender the user whose action caused the event; each participant sees the card on the side of whoever acted and worded for their own role (for example "Bạn đã tạo đặt chỗ" for the Local Provider, "Xưởng đã giữ chỗ cho đoàn của bạn" for the Tour Agency). Events of the system itself (hold expiry, hold reminder) are shown in the centre without a sender. The hold reminder is shown to the Tour Agency only. | Both sides read the same history without duplicates. |
 | **BR-023** | A booking request (spec-EXP FR-011) is a request card in the Chat. The Local Provider opens the create-booking form from it. | Keeps negotiation and Booking creation connected. |
 
 **6. Key entities (mandatory)**

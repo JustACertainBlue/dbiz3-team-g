@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-Allows authorized users to update booking details and status. Status uses permitted On hold/Booked/Cancelled transitions; Completed is reached only through F-SCHED-06.
+Allows the Local Provider to update the details of an On hold Booking (F-SCHED-04). Status changes are not made here: they belong to the booking detail (F-SCHED-05, F-SCHED-06).
 
 The controls and decisions below define the current screen specification.
 

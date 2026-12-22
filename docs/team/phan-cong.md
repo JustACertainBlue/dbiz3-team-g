@@ -1,6 +1,6 @@
 # Phân công nhóm G — Hanoi Artisan Bridge
 
-Số liệu lấy từ Git và GitHub ngày 22/12/2026, cập nhật lần cuối trên `main` sau PR #441 (`78a2a098`; `git shortlog -sn --no-merges`, `gh pr list --state merged`, tổng 320 PR đã merge).
+Số liệu lấy từ Git và GitHub ngày 22/12/2026, cập nhật lần cuối trên `main` sau PR #445 (`8a9e13e5`; `git shortlog -sn --no-merges`, `gh pr list --state merged`, tổng 322 PR đã merge).
 Phần "phần chính" lấy từ [team-allocation.md](../team-allocation.md), bảng owner của [Alpha checklist](../build/mvp-alpha-checklist.md) và [build log](../build/build-log.md).
 Thay thế file `PCCV - GROUP G.docx` (file cũ vẫn còn trong lịch sử Git, xem build log Entry 199).
 
@@ -19,9 +19,9 @@ Thay thế file `PCCV - GROUP G.docx` (file cũ vẫn còn trong lịch sử Git
 | Thành viên | Vai trò | Phần chính (module, tài liệu, test) | Commit | PR tác giả | PR đã duyệt |
 |---|---|---|---|---|---|
 | Vũ Khánh Linh | Tích hợp, backend, hạ tầng | Booking và lịch (BKG), chat (IAC), cơ sở dữ liệu và lưu trữ, deploy và giám sát, tích hợp các module; `AGENTS.md`, tài liệu vận hành; hầu hết PR sửa lỗi sau test chéo | 462 | 239 | 23 (merge 22) |
-| Nguyễn Thị Minh Thư | Module Hồ sơ, AI và Admin, tài liệu chung | Hồ sơ (PRF), AI Tour Matching (AIT), Admin dashboard (ADM), README, user guide, PRD, test report, AI process; test tay AI | 138 (gồm 3 commit tên Git x và 48 commit Claude trong PR của mình) | 34 | 17 (merge 14) |
+| Nguyễn Thị Minh Thư | Module Hồ sơ, AI và Admin, tài liệu chung | Hồ sơ (PRF), AI Tour Matching (AIT), Admin dashboard (ADM), README, user guide, PRD, test report, AI process; test tay AI | 141 (gồm 3 commit tên Git x và 48 commit Claude trong PR của mình) | 36 | 17 (merge 14) |
 | Vũ Minh Thư | Module Explore | Tìm kiếm và ô ngày, làm spec. Theo phiếu ngày 22/12, Vũ Minh Thư ghi việc chính là "Explore cho Guest, Explore cho Agency, phần Agency" và phụ trách "Explore cho Agency, UBND" | 42 | 21 | 12 (merge 12) |
-| Đào Trúc Linh | Module Tài khoản | Tài khoản (AUT: đăng ký, đăng nhập, quản lý tài khoản), lịch, hủy và hoàn tiền | 41 | 8 | 11 (merge 3) |
+| Đào Trúc Linh | Module Tài khoản | Tài khoản (AUT: đăng ký, đăng nhập, quản lý tài khoản), lịch, hủy và hoàn tiền | 41 | 8 | 13 (merge 5) |
 | Vũ Việt Hoàng | Module Explore và dữ liệu | Explore (EXP), email tài khoản, tích hợp AUT, gói dữ liệu mẫu (`data/`) | 50 | 18 | 9 (merge 6) |
 | Đỗ Tiến Quang | Spec chat | Spec chat và bản chat đầu tiên (PR #16, đã đóng vì được thay bằng #44) | 1 | 0 | 3 (merge 0; phiếu kể thêm #164, #173, không có dấu vết trên GitHub) |
 

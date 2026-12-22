@@ -3166,3 +3166,14 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Changed | PQ-12/PQ-04: `SessionHeader.tsx` polls the unread summary (`header/unread.ts`). PQ-08: `provider-service.ts` `revision_comments` for owner/UBND/HDT, Sửa hồ sơ banner, UBND detail old/new values (`profileChanges`). PQ-09: `needsYou` in `v3-review-queue.ts` for the overview box. Details: `docs/build/audit-test-cheo-2012.md` round 4 |
 | Tests | New `test-cheo-2012-r4` (unit 4, integration 4), each failed on `main`. No existing test changed. Full suite 0 failures; `tsc` and `next build` pass |
 | Not checked | Not tried on the deployed site. PQ-28 not changed (needs the before/after order) |
+
+### Entry 197: 22/12 Claude Code + human — MSG-08, several files in the chat dialog (`fix/chat-attach-add-files`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: fix the file upload so several files can be chosen and sent together, keeping the limit of 5 (cross-team test 20/12, MSG-08) |
+| Cause | The file input could already take several files in one go, but each new choice replaced the earlier ones |
+| Changed | `src/app/messages/attach-state.ts` (`addFiles`, `removeFileAt`), `page.tsx` (new choices are added; a remove button per file; the same file can be picked again), `chat-v9.css`. Limit unchanged (spec-IAC BR-010): a sixth file shows "Tối đa 5 tệp" and Send stays disabled until one is removed. The server check is untouched |
+| Tests | New `tests/unit/msg08-attach-add-files.test.ts` (5), seen failing first. No existing test changed. Full suite: 4628 passed, 2 failed on the 5 s time limit (`egress-round4`, `egress-round5`); both files pass with a 60 s limit. `tsc` passes |
+| UI check | `/messages` in a browser at desktop and phone width, with stubbed APIs and no database: 1 + 2 + 3 files listed, sixth blocked, one removed, 5 files sent in one request |
+| Not checked | Not tried on the deployed site or against the real upload API. `/register` and the resubmission form still replace earlier files (not changed) |

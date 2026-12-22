@@ -18,7 +18,7 @@ From the demo session cookie `hab_demo_account` (`demoSessionFromRequest`). Only
 | `group_size` | integer | Yes | 1 ≤ value ≤ Experience `max_participants` (OQ #7) |
 | `agreed_price` | decimal VND | Yes | > 0, total for the group (OQ #8); stored as `agreed_price_total` |
 | `booking_conditions` | `{ notice_period, cancellation_policy }` | Yes | `notice_period` integer ≥ 0; `cancellation_policy` non-empty object; BKG134 prefills both from the Experience |
-| `source_chat_session_id` | uuid | No | stored as given |
+| `source_chat_session_id` | uuid | No | the chat the booking was opened from; with a request card the server uses the chat of the card. A Closed chat or a chat of another pair is stored empty, the booking is still created |
 
 ## Success `201`
 

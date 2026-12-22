@@ -46,6 +46,7 @@ export default async function CreateBookingPage({ params, searchParams }: { para
     {made
       ? <p className="v3b-card">Đã tạo đặt chỗ từ yêu cầu này. <Link href={`/provider/${params.providerId}/bookings/${made.booking_id}`}>Xem đặt chỗ</Link></p>
       : <CreateBookingForm providerId={params.providerId} experiences={experiences} initialAgency={initialAgency ?? undefined} slots={slots} requestMessageId={fromRequest ? searchParams.request : undefined}
+        sourceChatId={(requestChat ?? headerChat)?.chat_session_id}
         availability={{ hours: data.hours, bookings: data.bookings, nowIso: hanoiTimestamp(now.getTime()) }}
         initial={initial} locked={locked} requestNote={fromRequest ? card!.note : undefined} />}
   </main>

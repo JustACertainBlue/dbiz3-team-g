@@ -17,7 +17,8 @@ export const dynamic = 'force-dynamic'
 export default async function ProviderProfilePage({ params }: { params: { providerId: string } }) {
   const session = await currentServerSession()
   const owner = session.authenticated && session.role === 'Local_Provider' && session.providerId === params.providerId
-  const seed = owner ? await loadExploreRuntime() : null
+  // ranking: the popularity points that order "Xưởng hợp với", so the owner sees the same tags as the public page.
+  const seed = owner ? await loadExploreRuntime({ ranking: true }) : null
   // An agency-shaped viewer makes the view show the group prices and contact lines; nothing is looked up for the placeholder id.
   const view = seed ? providerView(seed, params.providerId, { kind: 'agency', agencyId: '__provider-owner__' }, new Date(), paymentsEnabled()) : null
   if (!view) return <LegacyProviderProfile params={params} />

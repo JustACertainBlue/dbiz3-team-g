@@ -19,8 +19,8 @@ type Params = Record<string, string | string[] | undefined>;
 // H18b: the markup lives in ProviderProfileBody, shared with the owner's preview (/provider/[providerId]).
 export default async function ProviderPage({ params, searchParams }: { params: { id: string }; searchParams: Params }) {
   // H24: catalog and session are read in parallel. Egress round 4: bookings = On hold / Booked ones plus this workshop's
-  // (for "Bạn và xưởng này"), one keyed query instead of the whole table.
-  const [seed, session] = await Promise.all([loadExploreRuntime({ providerBookings: params.id }), currentServerSession()]);
+  // (for "Bạn và xưởng này"), one keyed query instead of the whole table. ranking: the cached popularity points that order "Xưởng hợp với".
+  const [seed, session] = await Promise.all([loadExploreRuntime({ providerBookings: params.id, ranking: true }), currentServerSession()]);
   const viewer = resolveViewer(seed, session.role === 'Tour_Agency' ? session.agencyId : null, true);
   const isAgency = viewer.kind === 'agency';
   const query = parseSearch(searchParams);

@@ -12,6 +12,8 @@ const KNOWN: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/^Last Required Category Image Cannot Be Deleted/i, () => 'Đây là ảnh cuối cùng của một nhóm ảnh bắt buộc, hãy thêm ảnh khác trước khi xoá.'],
   [/^Cannot delete experience with active bookings/i, () => 'Trải nghiệm đang có đặt chỗ chờ thanh toán hoặc đã đặt. Hãy xử lý các đặt chỗ đó trước khi xoá.'],
   [/^Discount thresholds must be unique/i, () => 'Mỗi mức giảm giá cần một số khách khác nhau.'],
+  [/^Invalid cancellation policy/i, () => 'Chính sách huỷ chưa hợp lệ.'],
+  [/^Invalid image URL|^Uploaded image metadata is invalid/i, () => 'Có ảnh chưa hợp lệ, bạn tải ảnh khác lên nhé.'],
   [/^Invalid discount rules/i, () => 'Mức giảm giá chưa hợp lệ.'],
   [/^Experience not found/i, () => 'Không tìm thấy trải nghiệm.'],
   [/^Internal Server Error$/i, () => 'Hệ thống đang gặp lỗi, bạn thử lại sau ít phút nhé.'],
@@ -20,7 +22,7 @@ const KNOWN: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
 /** The message as the workshop should read it: known English messages in Vietnamese, rule codes "(BR-008)" removed. */
 export function userMessage(text: string | undefined | null, fallback = 'Đã có lỗi xảy ra.'): string {
   const raw = (text ?? '').trim()
-  if (!raw) return fallback
+  if (!raw || /^[[{]/.test(raw)) return fallback // JSON is for the logs, never for the screen
   const parts = raw.split(/;\s*/).map(part => {
     const clean = part.replace(/\s*\((?:BR|FR)-[\w.-]+\)/g, '').trim()
     for (const [pattern, say] of KNOWN) {

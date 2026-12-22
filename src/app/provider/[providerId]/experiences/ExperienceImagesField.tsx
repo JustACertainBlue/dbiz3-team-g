@@ -16,6 +16,8 @@ import RemoveButton from '@/app/ui-v3/RemoveButton'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
 import Select from '@/app/ui-v3/Select'
 import { EXPERIENCE_IMAGE_CATEGORIES, imageMetadataError, missingCategories } from '@/lib/prf/experience-images'
+import { variantSrcSet } from '@/lib/prf/media-urls'
+import { FORM_PHOTO_SIZES } from '@/app/explore/v3/image-sizes'
 import './experience-form.css'
 import { userMessage } from '@/lib/prf/user-message'
 
@@ -148,7 +150,7 @@ export default function ExperienceImagesField({ images, onChange, onBusyChange }
           onDragEnd={() => setDragFrom(null)}>
           {broken
             ? <span className="v3x-photo__broken" role="img" aria-label={`Ảnh không tải được: ${image.file_name}`}>Ảnh không tải được</span>
-            : <img src={srcOf(image)} alt="" draggable={false} onError={() => setFailed(previous => new Set(previous).add(key))} />}
+            : <img src={srcOf(image)} srcSet={variantSrcSet(srcOf(image) ?? '') ?? undefined} sizes={FORM_PHOTO_SIZES} decoding="async" alt="" draggable={false} onError={() => setFailed(previous => new Set(previous).add(key))} />}
           {index === 0 ? <span className="v3x-photo__main">Ảnh chính</span> : null}
           <RemoveButton variant="onImage" label="Xoá ảnh" onClick={() => remove(index)} />
           <span className="v3x-photo__group">

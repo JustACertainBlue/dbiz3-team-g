@@ -18,7 +18,7 @@ did and what the humans decided.
 
 ## 2. Run entries
 
-### Entry 197: 22/12 Claude Code + human — performance fixes from the Grafana metrics (`perf/grafana-findings`, from `origin/main` `cddb8837`)
+### Entry 199: 22/12 Claude Code + human — performance fixes from the Grafana metrics (`perf/grafana-findings`, from `origin/main` `cddb8837`)
 
 | Field | Content |
 |---|---|
@@ -33,7 +33,20 @@ did and what the humans decided.
 | Render log (22/12) | Read by jade's project assistant, lines "api route failed" of 7 days. **Experience 500s** (8, 20/12, version `3c2ab33a`): deleting an experience broke `explore_interactions_experience_id_fkey`. Already fixed on `main` by PR #418 (`6e8376e8`, same day, later): a referenced experience is archived. So item 4 above did not cause those 500s; it is kept because its input checks are right on their own. New tests only. **Booking 500s** (16-17/12, `846d1679`, `16f8cbc9`): `Unmapped persisted field: bookings.refund_status` / `policy_agreed_at`. There is no field list in the code: `async-store.ts` reads the columns from the database once per process. Migration `20261216100000` adds both columns and came with PR #395, so the likely cause is a deploy before the migration (or no restart after it); inferred, production not checked. No code change |
 | Tests of the log findings | `experience-delete-references` in `tests/prf/integration` (every ON DELETE RESTRICT table of `data/schema.sql`) and `tests/postgres-local` (the real foreign key, as `hab_app`). They pass on this branch; with the PR #418 check switched off, 7 of 9 fail, the PostgreSQL one with the logged constraint. Full suite 4,676 passed, 227 skipped, 0 failed; `tsc` and `next build` pass |
 | Local PostgreSQL | Throw-away PostgreSQL 19 cluster (own `initdb`, port 55439, all migrations, synthetic seed), Windows. `tests/postgres-local`: 138 passed, 47 failed, 12 skipped. All 47 are in the 10 files that test one-off data scripts through the `psql` program (h10 to h29); output shows CRLF line ends and `/c/...` paths, so Windows is the likely cause, not proven (`main` was not run for comparison). This branch changes none of those scripts |
+| Merge | `origin/main` `54858c6e` (#423, #424) merged in; only this file conflicted, both sides kept, this entry renumbered from 197 to 199. On the merged tree: full suite 4,693 passed, 227 skipped, 0 failed; `tsc` and `next build` pass. `tests/postgres-local` not run again |
 | Not done | An agency view saved between the reference check and the delete could still give that 500 (not seen in the log). The delete page still says "xóa … không thể hoàn tác" for a viewed experience that will be archived. Not run in a browser; the gain is not measured. The dashboard has to be imported into Grafana by hand |
+
+### Entry 198: 22/12 Claude Code + human — image weight per display position (`perf/image-sizes`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: check the size of every image against where it is shown; a small frame gets a low-resolution, light file |
+| Already fine | Public cards, village tiles, galleries, result cards, hold banner (`CoverImage`, steps 2A/2B): 400/800/1600 WebP variants with `sizes`. Not changed |
+| Changed | Workshop photo tiles (Sửa hồ sơ, experience form), the 56 px experience thumbnail and `MediaImage` sent the original: they now use the stored variants. Phones get `login-hero-640/800.webp` and `explore-hero-768.webp`. A chat image thumbnail asks for `?thumb=1` (600 px WebP made on request, same access check, still a download); lightbox and download keep the original. A new avatar is stored with its short side at 256 px |
+| Weight | `/login` on a phone 229 → 97 KB (2x screen); `/explore` hero on a phone 121 → 52 KB; one live workshop photo 623 KB original → 26 KB at `?w=400` |
+| Tests | New `tests/unit/image-weight.test.ts` (12; 10 failed before the code, the other 2 guard unchanged behaviour). No existing test changed. Full suite in 3 parts, 30 s limit per test: 4,637 passed, 226 skipped, 0 failed; `tsc` and `next build` pass |
+| Checked in a browser | `/login` at 390 and 1440 px on the production build; the two `/explore` hero files side by side in the phone frame |
+| Not checked | `/explore`, chat, workshop forms and avatar in a running app (no database in the test copy). Avatars uploaded before this change stay at their old size |
 
 ### Entry 196: 21/12 Claude Code + human — FR-007 and FR-008 follow the screen, AI-04 row (`docs/align-main-2026-12-20`)
 
@@ -3183,3 +3196,14 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Changed | PQ-12/PQ-04: `SessionHeader.tsx` polls the unread summary (`header/unread.ts`). PQ-08: `provider-service.ts` `revision_comments` for owner/UBND/HDT, Sửa hồ sơ banner, UBND detail old/new values (`profileChanges`). PQ-09: `needsYou` in `v3-review-queue.ts` for the overview box. Details: `docs/build/audit-test-cheo-2012.md` round 4 |
 | Tests | New `test-cheo-2012-r4` (unit 4, integration 4), each failed on `main`. No existing test changed. Full suite 0 failures; `tsc` and `next build` pass |
 | Not checked | Not tried on the deployed site. PQ-28 not changed (needs the before/after order) |
+
+### Entry 197: 22/12 Claude Code + human — MSG-08, several files in the chat dialog (`fix/chat-attach-add-files`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: fix the file upload so several files can be chosen and sent together, keeping the limit of 5 (cross-team test 20/12, MSG-08) |
+| Cause | The file input could already take several files in one go, but each new choice replaced the earlier ones |
+| Changed | `src/app/messages/attach-state.ts` (`addFiles`, `removeFileAt`), `page.tsx` (new choices are added; a remove button per file; the same file can be picked again), `chat-v9.css`. Limit unchanged (spec-IAC BR-010): a sixth file shows "Tối đa 5 tệp" and Send stays disabled until one is removed. The server check is untouched |
+| Tests | New `tests/unit/msg08-attach-add-files.test.ts` (5), seen failing first. No existing test changed. Full suite: 4628 passed, 2 failed on the 5 s time limit (`egress-round4`, `egress-round5`); both files pass with a 60 s limit. `tsc` passes |
+| UI check | `/messages` in a browser at desktop and phone width, with stubbed APIs and no database: 1 + 2 + 3 files listed, sixth blocked, one removed, 5 files sent in one request |
+| Not checked | Not tried on the deployed site or against the real upload API. `/register` and the resubmission form still replace earlier files (not changed) |

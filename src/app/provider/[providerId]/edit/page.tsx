@@ -40,6 +40,8 @@ import {
 import { craftLabel } from '@/lib/explore/vocabulary'
 import { PROVIDER_EXTRA_SUGGESTIONS, extraInfoError } from '@/lib/prf/extra-info'
 import { PROVIDER_FAQ_SUGGESTIONS, faqError } from '@/lib/prf/faq'
+import { variantSrc, variantSrcSet } from '@/lib/prf/media-urls'
+import { FORM_PHOTO_SIZES } from '@/app/explore/v3/image-sizes'
 import { CRAFT_NAME_MAX, CRAFT_NAME_TEXT } from '@/lib/prf/craft-name'
 import StatusBadge from '@/app/components/StatusBadge'
 import './edit-profile.css'
@@ -309,7 +311,7 @@ export default function EditProviderProfilePage({
                   onDragEnd={() => { dragFrom.current = null }}
                   onDragOver={event => { if (dragFrom.current !== null) event.preventDefault() }}
                   onDrop={event => { if (dragFrom.current === null) return; event.preventDefault(); event.stopPropagation(); movePhoto(dragFrom.current, index); dragFrom.current = null }}>
-                  {image.url && <img src={image.url} alt={`Ảnh xưởng ${index + 1}`} draggable={false} onError={event => { event.currentTarget.style.display = 'none' }} />}
+                  {image.url && <img src={image.url} srcSet={variantSrcSet(image.url) ?? undefined} sizes={FORM_PHOTO_SIZES} decoding="async" alt={`Ảnh xưởng ${index + 1}`} draggable={false} onError={event => { event.currentTarget.style.display = 'none' }} />}
                   {index === 0 && <span className="xe-photo__cover">Ảnh bìa</span>}
                   <RemoveButton variant="onImage" label="Xoá ảnh" onClick={() => setMedia(current => current.filter((_, i) => i !== index))} />
                   <span className="xe-photo__group">
@@ -348,7 +350,7 @@ export default function EditProviderProfilePage({
             <SectionHeading action={addExperience}>Trải nghiệm trên trang xưởng</SectionHeading>
             {experiences.map(item => (
               <div key={item.experience_id} className="xe-exp">
-                <span className="xe-exp__thumb">{item.image_url && <img src={item.image_url} alt="" onError={event => { event.currentTarget.style.display = 'none' }} />}</span>
+                <span className="xe-exp__thumb">{item.image_url && <img src={variantSrc(item.image_url, 400)} loading="lazy" decoding="async" alt="" onError={event => { event.currentTarget.style.display = 'none' }} />}</span>
                 <div className="xe-exp__txt">
                   <strong>{item.name}</strong>
                   {item.duration_minutes ? <span>{item.duration_minutes} phút · tối đa {item.max_participants} khách/ca</span> : null}

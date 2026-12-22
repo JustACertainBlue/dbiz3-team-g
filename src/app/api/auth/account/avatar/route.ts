@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { randomUUID } from 'node:crypto'
 import { sessionContextFromRequest } from '@/lib/auth/session'
 import { demoRepository } from '@/lib/db/application-store'
+import { avatarImage } from '@/lib/images/downscale'
 
 export const dynamic = 'force-dynamic'
 export async function GET(request: Request) {
@@ -23,10 +24,11 @@ export async function POST(request: Request) {
     const form = await request.formData()
     const file = form.get('avatar')
     if (!(file instanceof File) || file.size === 0 || file.size > 2 * 1024 * 1024) throw new Error('INVALID')
-    const bytes = Buffer.from(await file.arrayBuffer())
-    const png = bytes.length >= 24 && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
-    const jpeg = bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 && bytes[bytes.length-2] === 255 && bytes[bytes.length-1] === 217
+    const upload = Buffer.from(await file.arrayBuffer())
+    const png = upload.length >= 24 && upload.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+    const jpeg = upload.length >= 4 && upload[0] === 255 && upload[1] === 216 && upload[2] === 255 && upload[upload.length-2] === 255 && upload[upload.length-1] === 217
     if (!png && !jpeg) throw new Error('INVALID')
+    const bytes = await avatarImage(upload)
     const id = randomUUID()
     await writeObject(`account-avatars/${id}`,bytes,png?'image/png':'image/jpeg')
     try {

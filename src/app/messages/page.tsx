@@ -9,7 +9,7 @@ import { canUseChat } from '@/lib/auth/session-view'
 import { renderChatMarkdown } from '@/lib/iac/markdown-utils'
 import { composerState } from './composer-state'
 import { closedNotice } from './close-chat'
-import { ACCEPT_ATTRIBUTE, ATTACH_ERROR_TEXT, attachState } from './attach-state'
+import { ACCEPT_ATTRIBUTE, ATTACH_ERROR_TEXT, addFiles, attachState, removeFileAt } from './attach-state'
 import AttachmentCard from './AttachmentCard'
 import { avatarIds, isTextBubble, senderLabelIds } from './message-view'
 import { CalendarDays, Check, ChevronLeft, Clock, CreditCard, MessageSquare, Pencil, Plus, Search, Star, Timer, X } from 'lucide-react'
@@ -366,9 +366,16 @@ function MessagesContent() {
         </div>
         {attachOpen && history.chat_status === 'Active' && <div className="ch9-dialog" role="dialog" aria-label="Đính kèm tài liệu">
           <p><strong>Đính kèm tài liệu</strong> 1–5 tệp PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG, PNG; tối đa 10 MB mỗi tệp.</p>
-          <input type="file" multiple accept={ACCEPT_ATTRIBUTE} aria-label="Chọn tệp" onChange={event => setAttachFiles(Array.from(event.target.files ?? []))} />
+          <label className="ch9-pick">{attachFiles.length ? 'Thêm tệp' : 'Chọn tệp'}
+            <input type="file" multiple accept={ACCEPT_ATTRIBUTE} disabled={attaching} onChange={event => {
+              // Copy before the reset: clearing the input empties its FileList, and lets the same file be picked again.
+              const picked = Array.from(event.target.files ?? [])
+              event.target.value = ''
+              setAttachFiles(current => addFiles(current, picked))
+            }} /></label>
           {attach.rows.length > 0 && <ul>{attach.rows.map((row, index) => <li key={`${row.name}-${index}`} className={row.error ? 'is-invalid' : ''}>
-            <strong>{row.name}</strong><span>{row.typeLabel} · {row.sizeLabel}</span>{row.error && <em>{row.error}</em>}
+            <strong>{row.name}</strong><span>{row.typeLabel} · {row.sizeLabel}</span>
+            <button type="button" className="ch9-file-x" aria-label={`Xóa ${row.name}`} title="Xóa" disabled={attaching} onClick={() => setAttachFiles(current => removeFileAt(current, index))}><X size={16} aria-hidden="true" /></button>{row.error && <em>{row.error}</em>}
           </li>)}</ul>}
           {attach.message && <p className="ch9-attach-message">{attach.message}</p>}
           <div><button type="button" className="ch9-btn" onClick={resetAttach}>Hủy</button>

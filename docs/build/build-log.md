@@ -18,6 +18,18 @@ did and what the humans decided.
 
 ## 2. Run entries
 
+### Entry 198: 22/12 Claude Code + human — image weight per display position (`perf/image-sizes`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: check the size of every image against where it is shown; a small frame gets a low-resolution, light file |
+| Already fine | Public cards, village tiles, galleries, result cards, hold banner (`CoverImage`, steps 2A/2B): 400/800/1600 WebP variants with `sizes`. Not changed |
+| Changed | Workshop photo tiles (Sửa hồ sơ, experience form), the 56 px experience thumbnail and `MediaImage` sent the original: they now use the stored variants. Phones get `login-hero-640/800.webp` and `explore-hero-768.webp`. A chat image thumbnail asks for `?thumb=1` (600 px WebP made on request, same access check, still a download); lightbox and download keep the original. A new avatar is stored with its short side at 256 px |
+| Weight | `/login` on a phone 229 → 97 KB (2x screen); `/explore` hero on a phone 121 → 52 KB; one live workshop photo 623 KB original → 26 KB at `?w=400` |
+| Tests | New `tests/unit/image-weight.test.ts` (12; 10 failed before the code, the other 2 guard unchanged behaviour). No existing test changed. Full suite in 3 parts, 30 s limit per test: 4,637 passed, 226 skipped, 0 failed; `tsc` and `next build` pass |
+| Checked in a browser | `/login` at 390 and 1440 px on the production build; the two `/explore` hero files side by side in the phone frame |
+| Not checked | `/explore`, chat, workshop forms and avatar in a running app (no database in the test copy). Avatars uploaded before this change stay at their old size |
+
 ### Entry 196: 21/12 Claude Code + human — FR-007 and FR-008 follow the screen, AI-04 row (`docs/align-main-2026-12-20`)
 
 | Field | Content |
@@ -3178,3 +3190,13 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/explore-personal-feed.test.ts` (19) and `tests/integration/explore-personal-page.test.ts` (4), seen failing first. No existing test changed. Full suite in 3 shards: 2 failures, `egress-round4` /explore agency and `egress-round5` booking detail, both 5 s timeouts that fail the same way on `origin/main` on this laptop and pass with `--testTimeout=30000`. `npm run lint` clean |
 | Browser | `next dev` against a throw-away local PostgreSQL 19 (migrations + synthetic seed + 2 copies of each experience): as `thanhvien13`, "Vì công ty bạn từng đặt “Đan mây tre”", the surprise card and "Gợi ý khác", a craft filter stored as `craft:silk` 0.1, a click shown in "Xem tiếp"; phone width checked. No images (no Storage locally) |
 | Not checked | The deployed site; a real catalog with many experiences per craft |
+### Entry 197: 22/12 Claude Code + human — MSG-08, several files in the chat dialog (`fix/chat-attach-add-files`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: fix the file upload so several files can be chosen and sent together, keeping the limit of 5 (cross-team test 20/12, MSG-08) |
+| Cause | The file input could already take several files in one go, but each new choice replaced the earlier ones |
+| Changed | `src/app/messages/attach-state.ts` (`addFiles`, `removeFileAt`), `page.tsx` (new choices are added; a remove button per file; the same file can be picked again), `chat-v9.css`. Limit unchanged (spec-IAC BR-010): a sixth file shows "Tối đa 5 tệp" and Send stays disabled until one is removed. The server check is untouched |
+| Tests | New `tests/unit/msg08-attach-add-files.test.ts` (5), seen failing first. No existing test changed. Full suite: 4628 passed, 2 failed on the 5 s time limit (`egress-round4`, `egress-round5`); both files pass with a 60 s limit. `tsc` passes |
+| UI check | `/messages` in a browser at desktop and phone width, with stubbed APIs and no database: 1 + 2 + 3 files listed, sixth blocked, one removed, 5 files sent in one request |
+| Not checked | Not tried on the deployed site or against the real upload API. `/register` and the resubmission form still replace earlier files (not changed) |

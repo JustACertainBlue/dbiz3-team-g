@@ -14,7 +14,11 @@ export function WorkshopIcon() {
 export default function AuthSplit({ children }: { children: React.ReactNode }) {
   return <div className="av3-split">
     <section className="av3-split__brand" aria-label="Hanoi Artisan Bridge">
-      <img className="av3-split__img" src="/auth/login-hero.webp" alt="Tấm vải thêu tay hoa văn đỏ" />
+      {/* Phones show the photo as a short band behind the shade, so they get a lighter file than the full-height desktop panel. */}
+      <picture>
+        <source media="(max-width: 899px)" srcSet="/auth/login-hero-640.webp 640w, /auth/login-hero-800.webp 800w" sizes="100vw" />
+        <img className="av3-split__img" src="/auth/login-hero.webp" alt="Tấm vải thêu tay hoa văn đỏ" />
+      </picture>
       <div className="av3-split__shade" aria-hidden="true" />
       <div className="av3-split__in">
         <Link href="/explore" className="av3-split__logo">Hanoi Artisan Bridge</Link>

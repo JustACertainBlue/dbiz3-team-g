@@ -2,6 +2,7 @@
 
 // Attachment of a chat message (design 07/12 screen 04): an image is a thumbnail of the same download URL, 300×170, lazy, that opens
 // the in-page lightbox; any other file is a card with its type label. Both end with name, size and an icon download button.
+// The thumbnail asks for ?thumb=1 (600 px WebP); the lightbox and the download button keep the original file.
 // The route stays a download (spec-IAC #40); an <img> of that URL still renders, so no inline route is added.
 import { useState } from 'react'
 import { Download } from 'lucide-react'
@@ -21,7 +22,7 @@ export default function AttachmentCard({ chatId, file, onOpenImage }: { chatId: 
   if (kind.image && !broken) {
     return <div className="ch9-att ch9-att--img">
       <button type="button" className="ch9-thumb" aria-label={`Xem ảnh ${file.file_name}`} onClick={() => onOpenImage({ src: url, name: file.file_name })}>
-        <img src={url} alt={file.file_name} width={300} height={170} loading="lazy" decoding="async" onError={() => { console.warn(`[chat] image attachment ${file.attachment_id} could not be loaded; showing the file card`); setBroken(true) }} />
+        <img src={url} srcSet={`${url}?thumb=1`} alt={file.file_name} width={300} height={170} loading="lazy" decoding="async" onError={() => { console.warn(`[chat] image attachment ${file.attachment_id} could not be loaded; showing the file card`); setBroken(true) }} />
       </button>
       <div className="ch9-att__row">{meta}{download}</div>
     </div>

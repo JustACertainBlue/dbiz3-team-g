@@ -29,7 +29,7 @@ The controls and decisions below define the current screen specification.
 | 3 | Chat (display label “Nhắn tin”; behaviour and function name unchanged, 2026-11-08) | Button / navigation | Agency chat | No | Enabled only when the linked permission/validation guard succeeds |
 | 4 | Back | Button / navigation | Booking History | No | Enabled only when the linked permission/validation guard succeeds |
 | 5 | Complete payment (“Hoàn tất thanh toán”) | Form | `contact_name`, `contact_phone` — F-SCHED-05; On hold only | Yes | Name up to 120 characters; valid phone number. The status does not change |
-| 6 | Cancel (“Huỷ đặt chỗ”) | Button with confirmation | `cancellation_reason` — F-SCHED-05; On hold or Booked. A Booked Booking first shows paid amount, refund % and refund amount | Yes | Reason required |
+| 6 | Cancel (“Huỷ đặt chỗ”) | Button with confirmation | `cancellation_reason` — F-SCHED-05; On hold or Booked. A Booked Booking, or an On hold Booking whose payment was reported, first shows paid amount, refund % and refund amount; after that cancel, the refund request goes to the Local Provider as a card in Chat (BR-021) | Yes | Reason required |
 | 7 | Refund received | Button | Cancelled, after the Local Provider confirmed the refund was sent — F-SCHED-05 | No | Enabled only when the linked permission/validation guard succeeds |
 | 8 | Experience name | Link | Experience of the Booking — F-SCHED-07 | No | Opens the Experience detail |
 | 9 | Message the workshop to change the date or group size (“Nhắn xưởng để đổi ngày hoặc số khách”) | Button | Agency chat | No | Shown as a button, not as a text link |

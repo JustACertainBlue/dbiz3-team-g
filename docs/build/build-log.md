@@ -3166,3 +3166,14 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Changed | PQ-12/PQ-04: `SessionHeader.tsx` polls the unread summary (`header/unread.ts`). PQ-08: `provider-service.ts` `revision_comments` for owner/UBND/HDT, Sửa hồ sơ banner, UBND detail old/new values (`profileChanges`). PQ-09: `needsYou` in `v3-review-queue.ts` for the overview box. Details: `docs/build/audit-test-cheo-2012.md` round 4 |
 | Tests | New `test-cheo-2012-r4` (unit 4, integration 4), each failed on `main`. No existing test changed. Full suite 0 failures; `tsc` and `next build` pass |
 | Not checked | Not tried on the deployed site. PQ-28 not changed (needs the before/after order) |
+
+### Entry 194: 22/12 Claude Code + human — the "thinking" line of Ghép tour AI (`member/ait-thinking-line`, from `origin/main` `cddb8837`)
+
+| Field | Content |
+|---|---|
+| Request | jade: instead of one fixed "AI đang phân tích…" sentence, three moving dots and a sentence that keeps changing; the small thinking flow opens only on click |
+| Changed | `/api/ait/matching` also returns `search_trace` (`src/lib/ait/search-trace.ts`): counts taken from the search that ran. `src/app/ai-matching/thinking.ts` turns it into steps; `page.tsx` shows them one at a time while the reply is written, then one closed line above the answer ("Đã xét N trải nghiệm, chọn M"). Understanding, filtering, scoring and the cards are unchanged |
+| Rules kept | A step that did not run is left out; a turn without a search shows none; without `search_trace` the cards show as before |
+| Tests | New `ai-matching-thinking` (unit) and `ait-search-trace` (integration), seen failing first. No existing test changed. Full suite 4637 passed, 226 skipped, then one wording fix and the 59 related files again (433 passed); `tsc` and `next build` pass |
+| Checked in a browser | `next dev` on a throw-away local PostgreSQL with the synthetic seed, 1280 px and 390 px: search, question-only turn, no match, reload, new conversation during the replay. Slow writer, missing trace and a failed search with simulated responses |
+| Not checked | Not tried on the deployed site or with a real model |

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { AI_FAILURE_TEXT, HANDOFF_FAILURE_TEXT, combineCraftProfiles, groupRecommendationsByCraft, handoffOutcome, matchResultsView, matchingNotices, messageOutcome, nextOptionsView, noMatchText, noMatchView, pendingReasonJob, type NextOptionView, understoodDateLine, withArrivedReasons, writerStreamEvent, type WriterStreamEvent } from './matching-view'
 import { RESTRICTED_TEXT } from './ai-matching-access'
 import { historyDate, historyTitle } from './history-view'
+import { READING_TEXT, SEARCHING_TEXT, STEP_MS, WRITING_TEXT, thinkingView, type ThinkingView } from './thinking'
 import { loadTurns, saveTurns, type StorageLike } from './turn-store'
 import { bookingContextFromProfile, hasRecommendationDetails, recommendationCardView, recommendationPriceSummary } from './card-view'
 import { additionalSuggestionPrompt } from './suggestion-prompt'
@@ -34,6 +35,7 @@ interface Message {
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
   relaxationLines?: string[]
   nextOptions?: NextOptionView[] // TC-UI-32: another craft or a left-out village, tapped instead of typed
+  thinking?: ThinkingView // what the search did: one closed line, the steps on click
   recomputed?: boolean // answer rebuilt by re-running the analysis (no memory of the original on this browser)
   retry?: 'reanalyze' | 'resend'
   retryText?: string
@@ -69,6 +71,7 @@ export default function AiMatchingScreen() {
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
   const [reloading, setReloading] = useState(false)
+  const [thinkingText, setThinkingText] = useState(READING_TEXT)
   const [history, setHistory] = useState<{ session_id: string; title: string; last_activity_at: string }[]>([])
   const [chatStatus, setChatStatus] = useState<Record<string, string>>({})
   const chatStreamRef = useRef<HTMLElement>(null)
@@ -273,9 +276,21 @@ export default function AiMatchingScreen() {
     }
   }
 
+  /** Shows the steps of the finished search one after another on the loading line; the reply is being written meanwhile. */
+  const replayThinking = async (thinking: ThinkingView | undefined, epoch: number) => {
+    for (const step of thinking?.steps ?? []) {
+      if (epoch !== epochRef.current) return
+      if (!step.live) continue
+      setThinkingText(step.live)
+      await wait(STEP_MS)
+    }
+    if (epoch === epochRef.current) setThinkingText(WRITING_TEXT)
+  }
+
   // Analyze a new Agency message, or on Retry the stored conversation without adding a message (#33).
   const analyze = async (body: Record<string, unknown>, idArg: string | null = null) => {
     const epoch = epochRef.current
+    setThinkingText(READING_TEXT)
     setLoading(true)
     try {
       const id = idArg ?? sessionId ?? await initializeSession()
@@ -390,6 +405,7 @@ export default function AiMatchingScreen() {
     excludeShown = true,
   ) => {
     const epoch = epochRef.current
+    setThinkingText(SEARCHING_TEXT)
     const result = await postJsonWithTimeout('/api/ait/matching', {
       session_id: id,
       tour_preference_profile: profile,
@@ -403,6 +419,8 @@ export default function AiMatchingScreen() {
       addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
       return
     }
+    const thinking = thinkingView(result.body)
+    const thought = replayThinking(thinking, epoch)
     const { top: rawTopMatches, additional } = matchResultsView(result.body)
     const topMatches = groupRecommendationsByCraft(rawTopMatches)
     rememberShown([...topMatches, ...additional])
@@ -422,7 +440,7 @@ export default function AiMatchingScreen() {
       // nothing passes the checks, the short reply is shown instead and later sentences are not added.
       let assistantId: string | undefined
       let typed = ''
-      let chain: Promise<void> = Promise.resolve()
+      let chain: Promise<void> = thought
       let introState: 'waiting' | 'streaming' | 'done' = 'waiting'
       let cardsShown = false
       let note = ''
@@ -432,7 +450,7 @@ export default function AiMatchingScreen() {
         if (!text) return
         chain = chain.then(async () => {
           if (epoch !== epochRef.current) return
-          if (!assistantId) assistantId = settleAssistant(introId, { text: '' })
+          if (!assistantId) assistantId = settleAssistant(introId, { text: '', thinking })
           const before = typed
           typed = before ? `${before} ${text}` : text
           await typeOut(assistantId, typed, epoch, { from: before, hold: true })
@@ -447,7 +465,7 @@ export default function AiMatchingScreen() {
         say([afterLead, ...notices].filter(Boolean).join(' '))
         chain = chain.then(() => {
           if (epoch !== epochRef.current) return
-          if (!assistantId) assistantId = settleAssistant(introId, { text: '' })
+          if (!assistantId) assistantId = settleAssistant(introId, { text: '', thinking })
           const shownId = assistantId
           setMessages(prev => prev.map(message => message.id === shownId
             ? {
@@ -511,7 +529,9 @@ export default function AiMatchingScreen() {
       // No candidate reaches the constraints or 60/100 → relaxation suggestions (BR-011, FR-012); never show follow-up questions here.
       const view = noMatchView(result.body)
       // The reply first (a few words at a time), then the no-match explanation's options.
-      const assistantId = settleAssistant(introId, { text: '' })
+      await thought
+      if (epoch !== epochRef.current) return
+      const assistantId = settleAssistant(introId, { text: '', thinking })
       await typeOut(assistantId, [intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '), epoch)
       if (epoch !== epochRef.current) return
       setMessages(prev => prev.map(message => message.id === assistantId
@@ -662,6 +682,12 @@ export default function AiMatchingScreen() {
                 >
                   {spark}
                   <div className="aim__b">
+                    {msg.thinking && (
+                      <details className="aim__think">
+                        <summary>{msg.thinking.line}<ChevronDown aria-hidden="true" /></summary>
+                        <ol>{msg.thinking.steps.map(step => <li key={step.done}>{step.done}</li>)}</ol>
+                      </details>
+                    )}
                     <p>{msg.text}</p>
                     {msg.recomputed && <p className="aim__cap">Gợi ý được tính lại theo giá và lịch hiện tại.</p>}
                     {msg.dateLine && <p id="understood-date" className="aim__date">{msg.dateLine}</p>}
@@ -846,7 +872,7 @@ export default function AiMatchingScreen() {
                 </div>
               ))}
 
-              {loading && !typingId && <div ref={pendingLoadingRef} className="aim__loading"><span className="aim__dot" />{reloading ? 'Đang tải lại gợi ý…' : 'AI đang phân tích yêu cầu và đối chiếu các trải nghiệm đã xác minh…'}</div>}
+              {loading && !typingId && <div ref={pendingLoadingRef} className="aim__loading"><span className="aim__dots" aria-hidden="true"><i /><i /><i /></span>{reloading ? 'Đang tải lại gợi ý…' : thinkingText}</div>}
               <div className="aim__scroll-spacer" aria-hidden="true" />
             </section>
           </>

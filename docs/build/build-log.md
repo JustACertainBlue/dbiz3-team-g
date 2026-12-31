@@ -3495,3 +3495,12 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/integration/ait-weather.test.ts` (17), seen failing first (no module yet). One expectation changed because the request changes the rule: contract case PARSE-intent-02 ("Thời tiết Hà Nội hôm nay thế nào?") from `out_of_scope` to `tour_matching`. Full suite in three parts: 4921 passed, 227 skipped, 2 failed (`adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17, the same on `origin/main` today). `tsc` and `next build` pass |
 | Browser | The chat screen with stubbed answers at 1280 px; the forecast itself read once from the real Open-Meteo |
 | Not checked | A real model answer with a database, the deployed site. The old brain (`AIT_BRAIN=v1`) still refuses |
+
+### Entry: 01/01/2027 (5) Claude Code + human — CI red because fixed test dates passed (`feat/village-map`, PR #455)
+
+| Field | Content |
+|---|---|
+| Request | jade: the CI check of PR #455 fails, fix it |
+| Cause | Not the map or the AI matching change: the same two tests fail on `main`. `ait-manual-sheet-2012` AI-17 books 28/12/2026, now a past date; `adm-runtime-api` T043 expects a Booking created 28/09/2026 inside "Last 90 days" |
+| Changed | The clock is fixed at 20/12/2026 in both. A run of the whole suite as if on 05/01/2027 found 12 more tests that would fail from 03/01 (they book 04/01 or 05/01/2027): the clock is fixed in those 5 files too. No assertion and no application code changed |
+| Result | The 14 date tests pass today and as if on 05/01/2027. Full suite in three parts: 4921 passed, 227 skipped, 2 failed only by the 5 s limit on this busy laptop (`egress-round4`, `egress-round5`): both pass with a 30 s limit here, and passed in the CI run of this PR. `tsc` passes |

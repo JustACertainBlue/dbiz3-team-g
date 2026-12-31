@@ -357,13 +357,15 @@ export async function runBrainV2(
 
   const parseStartedAt = performance.now()
   let parsed = parseTurn(latest, now)
-  // jade 1/1/2027: a weather question is answered with the forecast and always searches, for the day it is about.
+  // jade 1/1/2027: a weather question is answered with the forecast and always searches. The day asked about is not
+  // the tour date: only a message that also gives the group or the budget is a request with its own date.
   const asksWeather = keepState || parsed.cues.injection || parsed.datePast ? null : weatherAsk(latest)
   const weather = asksWeather
     ? await answerWeather(asksWeather, latest, { today: hanoiTodayInfo(now).isoDate, asked: parsed.date, saved: current.date, ownKinds: Boolean(current.soft_prefs?.kinds?.length || softFromRules(latest).kinds?.length) })
     : undefined
   if (weather) {
-    parsed = { ...parsed, date: weather.date, cues: { ...parsed.cues, outOfScope: false, question: false, knowledge: false, cardQuestion: false, platform: false, timeOfDay: false, safety: false, why: false, search: true } }
+    const ownDate = parsed.groupSize !== undefined || parsed.budget ? parsed.date : undefined
+    parsed = { ...parsed, date: ownDate, dateVague: undefined, dateShiftDays: undefined, dateAny: false, cues: { ...parsed.cues, outOfScope: false, question: false, knowledge: false, cardQuestion: false, platform: false, timeOfDay: false, safety: false, why: false, search: true } }
   }
   const villageRows = await loadVillages()
   const catalog = villageRows.map(row => ({ village_id: row.village_id, name: row.name }))

@@ -96,8 +96,6 @@ const SUITS: Record<Sky, { kinds: SoftKind[]; avoid: SoftKind[]; why: string }> 
 
 export interface WeatherAnswer {
   line: string
-  /** The day to search for; absent when no tour day was named (today is never taken as the tour day). */
-  date?: string
   kinds?: SoftKind[]
   avoid?: SoftKind[]
 }
@@ -105,27 +103,25 @@ export interface WeatherAnswer {
 /** `asked`: the day read from the message; `saved`: the tour date already known; `ownKinds`: the group already said what it wants to do. */
 export async function answerWeather(ask: WeatherAsk, text: string, when: { today: string; asked?: string; saved?: string; ownKinds: boolean }): Promise<WeatherAnswer> {
   const suits = (sky: Sky) => (when.ownKinds ? { why: '' } : { why: SUITS[sky].why, kinds: SUITS[sky].kinds, avoid: SUITS[sky].avoid })
-  const tourDay = when.asked && when.asked !== when.today ? { date: when.asked } : {}
   if (ask !== 'forecast') {
     const { why, ...kinds } = suits(ask)
-    return { line: why, ...tourDay, ...kinds }
+    return { line: why, ...kinds }
   }
   const first = when.asked ?? when.saved ?? when.today
   const wanted = /\bcuoi tuan\b/.test(normalize(text)) && weekday(first) === 'Thứ Bảy' ? [first, addDays(first, 1)] : [first]
   const all = await forecast()
-  if (!all) return { line: 'Mình chưa lấy được dự báo thời tiết lúc này, bạn hỏi lại sau ít phút nhé.', ...tourDay }
+  if (!all) return { line: 'Mình chưa lấy được dự báo thời tiết lúc này, bạn hỏi lại sau ít phút nhé.' }
   const days = wanted.flatMap(date => all.find(day => day.date === date) ?? [])
-  if (!days.length) return { line: `Hiện chưa có dự báo cho ${named(first)}, dự báo chỉ có trước khoảng hai tuần.`, ...tourDay }
-  // A wet Saturday and a better Sunday: the better day is searched, and the reply says so.
+  if (!days.length) return { line: `Hiện chưa có dự báo cho ${named(first)}, dự báo chỉ có trước khoảng hai tuần.` }
+  // A wet Saturday and a better Sunday: the suggestions follow the better day, and the reply says so.
   const better = days.length === 2 && skyOf(days[0]) === 'wet' && skyOf(days[1]) !== 'wet' ? days[1] : undefined
   const { why, ...kinds } = suits(skyOf(better ?? days[0]))
   return {
     line: [
       `Dự báo ở Hà Nội theo Open-Meteo: ${days.map(dayText).join('; ')}.`,
-      better ? `${weekday(better.date)} ít mưa hơn nên mình tìm theo ngày này.` : '',
+      better ? `${weekday(better.date)} ít mưa hơn nên hợp để đi hơn.` : '',
       why,
     ].filter(Boolean).join(' '),
-    ...(better ? { date: better.date } : tourDay),
     ...kinds,
   }
 }

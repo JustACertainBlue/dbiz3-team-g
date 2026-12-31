@@ -44,7 +44,9 @@ describe('a weather question', () => {
     expect(result.weather).toContain('18–25°C')
     expect(result.weather).toContain('Open-Meteo')
     expect(result.searched).toBe(true)
-    expect((await loadConversationState(result.id)).date).toBe('2026-12-19')
+    // jade 1/1/2027: the day asked about is not taken as the tour date.
+    expect((await loadConversationState(result.id)).date).toBeUndefined()
+    expect(result.last.tour_preference_profile.hard_constraints?.target_date_or_range).toBeUndefined()
   })
   it('rain puts hands-on workshops first; a dry day puts visits first', async () => {
     setForecastSourceForTest(async () => week(['2026-12-19', '2026-12-20']))
@@ -55,11 +57,12 @@ describe('a weather question', () => {
     setForecastSourceForTest(async () => week())
     expect((await chat('thời tiết cuối tuần này thế nào')).first).not.toBe('Workshop/Hands-on')
   })
-  it('a wet Saturday and a dry Sunday: searches Sunday and says so', async () => {
+  it('a wet Saturday and a dry Sunday: says Sunday suits better, and pins neither', async () => {
     setForecastSourceForTest(async () => week(['2026-12-19']))
     const result = await chat('cuối tuần trời có mưa không')
-    expect((await loadConversationState(result.id)).date).toBe('2026-12-20')
+    expect((await loadConversationState(result.id)).date).toBeUndefined()
     expect(result.weather).toMatch(/Chủ nhật ít mưa hơn/)
+    expect(result.weather).not.toMatch(/tìm theo ngày/)
   })
   it('keeps the request already given and what the group said it wants', async () => {
     setForecastSourceForTest(async () => week(['2026-12-19', '2026-12-20']))
@@ -67,6 +70,16 @@ describe('a weather question', () => {
     const state = await loadConversationState(result.id)
     expect([state.group_size, state.crafts]).toEqual([12, ['pottery']])
     expect(result.searched).toBe(true)
+  })
+  it('a tour date already given is kept when another day is asked about', async () => {
+    const result = await chat('đoàn 12 người làm gốm ngày 22/12/2026', 'thời tiết cuối tuần này sao')
+    expect(result.weather).toContain('19/12')
+    expect((await loadConversationState(result.id)).date).toBe('2026-12-22')
+  })
+  it('a new request that gives its group and its date, and also asks about the weather, keeps that date', async () => {
+    const result = await chat('đoàn 12 người làm gốm ngày 22/12/2026, thời tiết hôm đó thế nào')
+    expect(result.weather).toContain('22/12')
+    expect((await loadConversationState(result.id)).date).toBe('2026-12-22')
   })
   it('with no day in the question it uses the date of the tour, else today, and today is never taken as the tour date', async () => {
     expect((await chat('đoàn 12 người làm gốm ngày 22/12/2026', 'thời tiết hôm đó sao')).weather).toContain('22/12')

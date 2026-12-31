@@ -16,6 +16,7 @@ import { RECENT_SHOWN_TURNS } from '@/lib/ait/recent-shown'
 import { useAgencySession } from './agency-name'
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles, SquarePen, X } from 'lucide-react'
 import CoverImage from '../explore/v3/CoverImage'
+import TourRoute from './TourRoute'
 import { RESULT_SIZES } from '../explore/v3/image-sizes'
 import { vnd } from '../explore/v3/ExperienceCard'
 import '../explore/v3/explore-v3.css'
@@ -33,6 +34,7 @@ interface Message {
   followUpText?: string
   recommendations?: any[]
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
+  tourOrigin?: string // pickup of this answer, the start of its tour
   relaxationLines?: string[]
   nextOptions?: NextOptionView[] // TC-UI-32: another craft or a left-out village, tapped instead of typed
   thinking?: ThinkingView // what the search did: one closed line, the steps on click
@@ -116,6 +118,8 @@ export default function AiMatchingScreen() {
   const shownRef = useRef<string | null | undefined>(undefined) // session id of the URL the screen shows (null = new)
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
   // The "go to the latest message" arrow shows only when the conversation is scrolled away from its end.
+  // The tour block opens by itself under the newest cards only, and stays closed on a phone until it is tapped.
+  const tourMessageId = [...messages].reverse().find(message => message.recommendations?.length)?.id
   const [awayFromEnd, setAwayFromEnd] = useState(false)
   const updateAwayFromEnd = () => {
     const stream = chatStreamRef.current
@@ -495,6 +499,7 @@ export default function AiMatchingScreen() {
                 ...message,
                 recommendations: withArrivedReasons(topMatches, arrived),
                 additionalSuggestions: withArrivedReasons(additional, arrived),
+                tourOrigin: typeof result.body?.tour_origin === 'string' ? result.body.tour_origin : undefined,
                 followUpText: [followUpText, note].filter(Boolean).join(' '),
               }
             : message))
@@ -862,6 +867,8 @@ export default function AiMatchingScreen() {
                         })}
                       </div>
                     )}
+
+                    {(msg.recommendations?.length ?? 0) > 0 && <TourRoute recommendations={msg.recommendations} additional={msg.additionalSuggestions} origin={msg.tourOrigin} latest={!phone && msg.id === tourMessageId} />}
 
                     {(msg.additionalSuggestions?.length ?? 0) > 0 && (
                       <section className="aim__suggestions" aria-label="Gợi ý thêm">

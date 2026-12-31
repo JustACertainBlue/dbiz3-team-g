@@ -3455,3 +3455,17 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/village-map.test.ts` (7), seen failing first (no module yet). No existing test changed. Full suite: 4863 passed, 227 skipped, 7 failed. `ROUTE_TEMPLATES` was regenerated for the new page and passes; four speed or egress tests pass when run in a small group with a 60 s limit; two (`adm-runtime-api` T043, `ait-manual-sheet-2012` AI-17) fail the same way on `origin/main` today. `tsc` and `next build` pass |
 | Browser | The map component alone with data copied from the public site, 1280 px and 375 px |
 | Not checked | The whole page with a database, a real phone, the deployed site. OpenStreetMap's public tile server is meant for light use |
+
+### Entry: 01/01/2027 (2) Claude Code + human — one tour through the suggested villages in Ghép tour AI (`feat/village-map`)
+
+| Field | Content |
+|---|---|
+| Request | jade: yes to planning a tour of several villages on the map, then "cho vào phần AI luôn mở rộng tính năng" |
+| Changed | Under the cards of an answer, `TourRoute.tsx` puts the suggested villages (one stop per village, first three chosen, at most five) in the order with the least driving from the pickup of the conversation and back, draws the roads, and shows km, driving time and the time of the experiences. The Agency can change the pickup and the villages and open the tour in Google Maps. It opens by itself under the newest cards on a computer; on a phone it stays closed until tapped |
+| Data | `village-routes.json`: 378 roads, built once by `scripts/explore/build-village-routes.mjs` from the OSRM demo server on OpenStreetMap data, so the page calls no routing service. Village positions moved to `village-positions.ts`. The model is not involved; its calls, keys and quota code are not changed |
+| API | `POST /api/ait/matching` also returns `tour_origin` (pickup name); contract in `specs/001-ait-core` updated. No migration, no new dependency |
+| Spec | FR-003 and FR-006 of spec-AIT have a route and travel time, by Google Maps routing; a tour of several villages is not described. The spec is not edited |
+| Limits | Times are without traffic jams. The cards still show the old estimated distance (straight line × 1.25), which can differ from the road distance in the tour |
+| Tests | New `tests/unit/ait-tour-route.test.ts` (11), seen failing first (no module yet); one assertion for `tour_origin` added to `ait-short-reply-and-pickup`. Full suite in three parts: 4879 passed, 227 skipped, 2 failed (`adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17, the same on `origin/main` today). `tsc` and `next build` pass |
+| Browser | The tour block alone with sample cards, 1280 px and 375 px: adding and removing a village, opening on a phone |
+| Not checked | The whole Ghép tour AI page with a database and a real model answer, a real phone, the deployed site |

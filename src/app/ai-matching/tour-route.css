@@ -1,0 +1,47 @@
+/* Ghép tour AI: the tour block under the cards of an answer. */
+.aimr-box { margin-top: 16px; overflow: hidden; border: 1px solid var(--color-border-default); border-radius: 12px; background: var(--color-surface-card); }
+.aimr-head { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 52px; padding: 0 16px; border: 0; background: var(--color-brand-50); color: var(--color-brand-700); font: 700 17px/24px var(--font-body); text-align: left; cursor: pointer; }
+.aimr-head span { flex: 1; min-width: 0; }
+.aimr-head svg { flex: none; width: 20px; height: 20px; }
+.aimr-head[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.aimr-head:focus-visible, .aimr-chip:focus-visible, .aimr-from select:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: -3px; }
+.aimr-wait { margin: 0; padding: 20px 16px; }
+.aimr { padding: 14px 16px 16px; font: 400 15px/22px var(--font-body); color: var(--color-text-secondary); }
+.aimr p { margin: 0; }
+.aimr-pick { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-bottom: 12px; }
+.aimr-from { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; color: var(--color-text-primary); }
+.aimr-from select { min-height: 44px; padding: 0 10px; border: 1px solid var(--color-border-input); border-radius: 8px; background: var(--color-surface-card); color: inherit; font: 400 16px/22px var(--font-body); }
+.aimr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.aimr-chip { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-border-input); border-radius: 999px; background: var(--color-surface-card); color: var(--color-text-primary); font: 700 15px/20px var(--font-body); cursor: pointer; }
+.aimr-chip[aria-pressed=true] { border-color: var(--color-brand-600); background: var(--color-brand-600); color: var(--color-text-onbrand); }
+.aimr-chip:disabled { opacity: .5; cursor: default; }
+.aimr-body { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 18px; }
+.aimr-stage { position: relative; isolation: isolate; overflow: hidden; min-height: 380px; border-radius: 10px; background: var(--color-neutral-100); }
+.aimr-map { position: absolute; inset: 0; font-family: var(--font-body); }
+.aimr-fail { position: absolute; inset: 0; z-index: 1000; display: grid; place-content: center; padding: 20px; text-align: center; background: var(--color-neutral-100); }
+.aimr-line { stroke: var(--color-brand-600); }
+.aimr-line--under { stroke: var(--color-neutral-0); }
+.aimr-line--back { stroke: var(--color-accent-default); }
+.aimr-pin { position: absolute; left: 0; bottom: 8px; transform: translateX(-50%); display: flex; gap: 7px; align-items: center; padding: 4px 11px 4px 4px; border-radius: 999px; background: var(--color-surface-card); color: var(--color-text-primary); font: 700 14px/20px var(--font-body); white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
+.aimr-pin::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 11px; height: 11px; margin-left: -5px; background: inherit; transform: rotate(45deg); z-index: -1; }
+.aimr-pin b { display: grid; place-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--color-brand-600); color: var(--color-text-onbrand); }
+.aimr-pin--start b { width: 12px; height: 12px; margin: 6px; background: var(--color-accent-default); }
+.aimr-total { font-size: 16px; color: var(--color-text-primary); }
+.aimr-total b { font-size: 22px; line-height: 28px; color: var(--color-brand-700); }
+.aimr-sum { margin-top: 4px !important; }
+.aimr-legs { margin: 12px 0; padding: 0; list-style: none; }
+.aimr-legs li { padding: 0 0 10px 14px; border-left: 2px solid var(--color-brand-200); }
+.aimr-legs li:last-child { padding-bottom: 0; }
+.aimr-legs li > * { display: block; }
+.aimr-legs b { color: var(--color-text-primary); }
+.aimr-legs a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.aimr-drive { font-size: 14px; color: var(--color-text-muted); }
+.aimr-note { font-size: 14px; line-height: 20px; color: var(--color-text-muted); }
+.aimr-pick + .aimr-note { margin-bottom: 12px; }
+.aimr-open { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; margin-top: 6px; font-weight: 700; color: var(--color-brand-600); }
+.aimr-open svg { width: 18px; height: 18px; }
+@media (max-width: 899px) {
+  .aimr { padding: 12px; }
+  .aimr-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .aimr-stage { min-height: 300px; }
+}

@@ -3455,3 +3455,16 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Known failures | `adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17 also fail on `63c2d3c` (dates) |
 | Browser | `next dev`, local PostgreSQL with the synthetic seed, 390 and 360 px, no sideways scroll |
 | Not checked | A real iPhone or Android phone; the deployed site |
+
+### Entry: 01/01/2027 Claude Code + human — phone layout, part 2: workshop, guest and admin (`feat/mobile-app-ui`)
+
+| Field | Content |
+|---|---|
+| Request | jade: apply the approved mobile mockup to the other roles as well |
+| Workshop | Dashboard, bookings, booking detail with the actions at the bottom, create and edit booking, experiences and profile. The experience form is filled in seven steps on phones (`ExperienceSteps.tsx`): one form and one save as before; a missing required field opens its step |
+| Create booking from a chat | Company and experience were already read-only and, for a request card, checked by the server; phones add a lock icon, a guest stepper and the total beside the button. Opened from the chat header of a chat without an experience, the experience is chosen by hand as before |
+| Guest, admin | Village list, sign-in link; dark top bar, review and account lists as cards, decision buttons at the bottom (`DecisionForm.tsx`: the same request, sent with one tap instead of radio + send) |
+| Left out | "Chưa nhận" while a booking is On hold, "Bản nháp / Đã ẩn" tabs of experiences and "Lưu và thoát" of a new experience: the app has no such function or state. "Chờ bổ sung" tab: the review list has two tabs |
+| Tests | New `mobile-app-provider.test.ts` and `mobile-app-admin.test.ts`, seen failing first. The HTML sample `egress5/agency-booking-detail.html` was updated on jade's decision: the only difference is the phone-only workshop contact card |
+| Known failures | T043 (`adm-runtime-api`) and AI-17 (`ait-manual-sheet-2012`) also fail on `63c2d3c` (dates) |
+| Not checked | A real iPhone or Android phone; the deployed site |

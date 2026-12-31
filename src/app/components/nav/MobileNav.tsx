@@ -29,7 +29,7 @@ export function MobileTopBar({ page, pathname, account, admin, query = '', searc
   return <div className={`m-top${admin ? ' m-top--admin' : ''}`} data-mobile-top>
     <div className="m-top__row">
       {page.back && <Link href={page.back} className="m-top__btn m-top__back" aria-label="Quay lại"><ArrowLeft aria-hidden="true" size={22} /></Link>}
-      <p className={`m-top__title${page.back ? ' m-top__title--sub' : ''}`}>{page.top === 'brand' ? 'Hanoi Artisan Bridge' : page.title}</p>
+      <p className={`m-top__title${page.back ? ' m-top__title--sub' : ''}`}>{page.top === 'brand' ? 'Hanoi Artisan Bridge' : page.greet && account.full_name ? `Chào ${account.full_name}` : page.title}</p>
       {has('search') && <button type="button" className="m-top__btn" aria-label="Tìm đặt chỗ" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search aria-hidden="true" size={22} /></button>}
       {has('list') && <Link href={bookings} className="m-top__btn" aria-label="Danh sách đặt chỗ" aria-current={pathname === bookings ? 'page' : undefined}><List aria-hidden="true" size={22} /></Link>}
       {has('calendar') && <Link href={schedule} className="m-top__btn" aria-label="Lịch" aria-current={pathname === schedule ? 'page' : undefined}><CalendarDays aria-hidden="true" size={22} /></Link>}

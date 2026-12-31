@@ -37,7 +37,7 @@ export default function ConfirmArrival({ bookingId, backHref, allowed, lockReaso
 
   return <>
     {error && <p className="v3a-err" role="alert">{error}</p>}
-    <div className="v3a-actions">
+    <div className="v3a-actions m-bar">
       <button type="button" className="v3a-btn v3a-btn--p" disabled={!allowed || pending} aria-describedby={!allowed && lockReason ? 'bkg136-lock-reason' : undefined} onClick={confirm}>{pending ? 'Đang xác nhận…' : 'Xác nhận đoàn đã đến'}</button>
       <Link className="v3a-btn v3a-btn--s" href={backHref}>Quay lại</Link>
     </div>

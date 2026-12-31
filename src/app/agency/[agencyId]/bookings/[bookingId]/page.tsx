@@ -86,7 +86,7 @@ export default async function AgencyBookingDetailPage({ params, searchParams }: 
       })}
     </ol>}
     {view.status === 'Cancelled' && <div className="v3a-banner v3a-banner--x" role="status" style={{ margin: '20px 0' }}><b>Đặt chỗ đã huỷ</b><p className="v3a-sm">Lý do: {cancelled?.reason || '—'}</p></div>}
-    {view.holdUntil && <p className="m-hold m-only"><b>Giữ chỗ còn {view.holdLeft}</b>Thanh toán trước {view.holdUntil}.</p>}
+    {view.holdUntil && <p className="m-note m-only"><b>Giữ chỗ còn {view.holdLeft}</b>Thanh toán trước {view.holdUntil}.</p>}
     <div className="v3a-grid">
       <aside className="v3a-left">
         <ExperienceCard experienceId={booking.experience_id} name={view.experienceName} image={card?.images[0] ?? null} providerLine={card?.providerLine ?? view.providerName}

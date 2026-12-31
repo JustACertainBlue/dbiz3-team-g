@@ -58,6 +58,8 @@ export interface MobilePage {
   title?: string
   back?: string
   tabs: boolean
+  /** The title is "Chào <name>" when the name is known. */
+  greet?: boolean
   actions?: TopAction[]
   createHref?: string; createLabel?: string
   /** The booking this page is about (action "chat"). */
@@ -111,7 +113,7 @@ function providerPage(parts: string[]): MobilePage {
   const newBooking = { createHref: `${base}/bookings/new`, createLabel: 'Tạo đặt chỗ' }
   if (parts.length === 2) return { top: 'bar', title: 'Hồ sơ xưởng', back: '/account', tabs: false }
   if (parts[2] === 'edit') return { top: 'bar', title: 'Sửa hồ sơ xưởng', back: base, tabs: false }
-  if (parts[2] === 'dashboard') return { top: 'bar', title: 'Tổng quan', tabs: true, actions: ['create'], ...newBooking }
+  if (parts[2] === 'dashboard') return { top: 'bar', title: 'Tổng quan', greet: true, tabs: true, actions: ['create'], ...newBooking }
   if (parts[2] === 'bookings') {
     if (parts.length === 3) return { top: 'bar', title: 'Lịch sử đặt chỗ', tabs: true, actions: ['search', 'create'], ...newBooking, searchPath: `${base}/bookings`, searchLabel: 'Tìm đặt chỗ' }
     if (parts[3] === 'new') return { top: 'bar', title: 'Tạo đặt chỗ', back: `${base}/bookings`, tabs: false }

@@ -31,8 +31,8 @@ export default function ExperienceRowActions({ providerId, experienceId, name, d
     } catch (e) { setError(e instanceof Error ? e.message : 'Không thể xử lý.') } finally { setBusy(false) }
   }
   return <div className="pv3-xrow__actions">
-    <Link className="pv3-iconbtn" href={`/provider/${providerId}/experiences/${experienceId}`} aria-label={`Xem trước ${name}`} title="Xem trước"><Icon d={EYE} /></Link>
-    <Link className="pv3-iconbtn" href={`/provider/${providerId}/experiences/${experienceId}/edit`} aria-label={`Sửa ${name}`}><Icon d={PENCIL} /></Link>
+    <Link className="pv3-iconbtn" href={`/provider/${providerId}/experiences/${experienceId}`} aria-label={`Xem trước ${name}`} title="Xem trước"><Icon d={EYE} /><span className="m-only">Xem trước</span></Link>
+    <Link className="pv3-iconbtn" href={`/provider/${providerId}/experiences/${experienceId}/edit`} aria-label={`Sửa ${name}`}><Icon d={PENCIL} /><span className="m-only">Sửa</span></Link>
     <button type="button" className="pv3-iconbtn pv3-iconbtn--danger" aria-label={`Xoá ${name}`} onClick={() => { setError(''); setOpen(true) }}><Icon d={TRASH} /></button>
     <Modal open={open} onClose={() => setOpen(false)} title={copy.title} tone="danger" closeDisabled={busy}
       actions={<>

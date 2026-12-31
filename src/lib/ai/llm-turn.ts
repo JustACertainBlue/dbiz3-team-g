@@ -43,6 +43,8 @@ export interface LlmTurn {
     missing_primary: string[]
     /** The customer started a different request; the page forgets which cards it already showed. */
     new_request?: boolean
+    /** The forecast answered to a weather question, shown before the reply and never rewritten by the model. */
+    weather?: string
     /** Criteria this turn changed; the page repeats the understood date only when the date changed. */
     changed_slots?: string[]
   }

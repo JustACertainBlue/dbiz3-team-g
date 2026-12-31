@@ -3480,3 +3480,18 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/ait-tour-choice.test.ts` (25), seen failing first (no module yet); the two tests of this branch that render the block got a 30 s limit for the first icon import. Full suite in three parts: 4904 passed, 227 skipped, 2 failed (`adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17, the same on `origin/main` today). `tsc` and `next build` pass |
 | Browser | The whole chat screen with sample cards and stubbed network, 1280 px and 375 px: no tour at first, "chốt 3 làng này" shows it without any request, it is still there after a reload, an ordinary question still goes to the API |
 | Not checked | A real model answer, a database, a real phone, the deployed site |
+
+### Entry: 01/01/2027 (4) Claude Code + human — weather questions lead to suggestions (`feat/village-map`)
+
+| Field | Content |
+|---|---|
+| Request | jade: a weather question is still answered, but every answer must serve building a tour: "cuối tuần thời tiết nào" gets the weather, then experiences chosen by it |
+| Before | A weather question was refused as out of scope: the site had no weather source |
+| Changed | `src/lib/ait/weather.ts` reads the 16-day forecast for Hà Nội from Open-Meteo (no key; 3 s limit; kept 30 minutes). The v2 brain answers with it and always searches: rain, heat or cold puts hands-on workshops first, a fine day puts visits first, unless the group already said what it wants to do. For a weekend with a wet Saturday and a better Sunday it searches Sunday and says so. "Trời mưa thì nên đi đâu" needs no forecast |
+| Never invented | No forecast (source down, or more than about two weeks ahead) is said, and workshops are still suggested. The page shows the forecast as the server wrote it; the writing model neither sees nor rewrites it. Only the position of Hà Nội is sent to Open-Meteo |
+| Date | The day asked about becomes the tour date and the reply says so; "hôm nay" does not, because slots within 24 hours cannot be requested |
+| Other topics | Unchanged: turned back to building a tour |
+| Spec | Not in `docs/spec/`; the spec is not edited. Open-Meteo's free service is for non-commercial use and asks to be named (CC BY 4.0) |
+| Tests | New `tests/integration/ait-weather.test.ts` (15), seen failing first (no module yet). One expectation changed because the request changes the rule: contract case PARSE-intent-02 ("Thời tiết Hà Nội hôm nay thế nào?") from `out_of_scope` to `tour_matching`. Full suite in three parts: 4919 passed, 227 skipped, 2 failed (`adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17, the same on `origin/main` today). `tsc` and `next build` pass |
+| Browser | The chat screen with stubbed answers at 1280 px; the forecast itself read once from the real Open-Meteo |
+| Not checked | A real model answer with a database, the deployed site. The old brain (`AIT_BRAIN=v1`) still refuses |

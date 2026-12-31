@@ -51,6 +51,9 @@ There is no `/api/ait/decay` endpoint; time decay (FR-015, BR-021) is a library 
 
 ### 2. `POST /api/ait/sessions/:id/messages`
 
+Since 2027-01-01 `extraction.weather` (optional text) carries the forecast answered to a weather question; the page shows it
+before `conversational_reply` as it is (`src/lib/ait/weather.ts`, source Open-Meteo).
+
 - **Request body (new message)**: `{ "sender": "Agency", "text": "Silk weaving, 10 pax on 2026-11-20 from Hoàn Kiếm" }`
   (`text` 1–2,000 characters).
 - **Request body (Retry, #33)**: `{ "retry": true }` — re-analyzes the stored conversation; no message is

@@ -339,7 +339,7 @@ export default function AiMatchingScreen() {
       if (outcome.kind === 'clarify') {
         // Suggestions are asked for at once; the reply appears first, then the date line and the question.
         const assistantId = addAssistant({ text: '' })
-        const typing = typeOut(assistantId, outcome.reply ?? 'Mình sẽ tìm trải nghiệm phù hợp với yêu cầu hiện tại của đoàn.', epoch)
+        const typing = typeOut(assistantId, [outcome.weather, outcome.reply ?? 'Mình sẽ tìm trải nghiệm phù hợp với yêu cầu hiện tại của đoàn.'].filter(Boolean).join(' '), epoch)
         const suggestions = fetchSuggestionsOnly(id, assistantId, typing)
         await typing
         setMessages(prev => prev.map(message => message.id === assistantId ? { ...message, followUpText: outcome.followUpText, dateLine } : message))
@@ -364,9 +364,9 @@ export default function AiMatchingScreen() {
             addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
             return
           }
-          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
+          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown, outcome.weather)
         } else {
-          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
+          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown, outcome.weather)
         }
       } else if (outcome.kind === 'answer') {
         const assistantId = addAssistant({ text: '' })
@@ -446,6 +446,7 @@ export default function AiMatchingScreen() {
     selectedExperienceId?: string,
     introId?: string,
     excludeShown = true,
+    weather?: string, // the forecast: shown first as it is, never rewritten by the writing model
   ) => {
     const epoch = epochRef.current
     setThinkingText(SEARCHING_TEXT)
@@ -553,6 +554,7 @@ export default function AiMatchingScreen() {
           }
         }
       }
+      if (weather) say(weather)
       if (id && jobId) {
         if (!replyLead) finishIntro(false)
         const late = setTimeout(() => { if (introState === 'waiting' && epoch === epochRef.current) finishIntro(false) }, FIRST_SENTENCE_WAIT_MS)
@@ -579,7 +581,7 @@ export default function AiMatchingScreen() {
       await thought
       if (epoch !== epochRef.current) return
       const assistantId = settleAssistant(introId, { text: '', thinking })
-      await typeOut(assistantId, [intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '), epoch)
+      await typeOut(assistantId, [weather, intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '), epoch)
       if (epoch !== epochRef.current) return
       setMessages(prev => prev.map(message => message.id === assistantId
         ? { ...message, relaxationLines: view.lines, nextOptions: nextOptionsView(result.body), additionalSuggestions: [] }

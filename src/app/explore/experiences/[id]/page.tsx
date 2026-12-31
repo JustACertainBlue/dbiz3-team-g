@@ -11,6 +11,7 @@ import { paymentsEnabled } from '../../../../lib/flags';
 import ExploreTracker from '../../ExploreTracker';
 import SearchBar from '../../v3/SearchBar';
 import PageTabs from '../../v3/PageTabs';
+import MobileDetailTop from '../../v3/MobileDetailTop';
 import ExperienceDetailBody from '../../v3/ExperienceDetailBody';
 import { pathWithQuery } from '@/app/messages/chat-open';
 import '../../v3/explore-v3.css';
@@ -35,7 +36,8 @@ export default async function ExperienceEntry({ params, searchParams }: { params
   const week = query.date ? weekNote(seed, view.providerId, query.date) : '';
   const dateLong = query.date ? `${view.group.dateText.split(' ')[0]} ${view.group.dateText.split(' ')[1]}, ${query.date.slice(8, 10)}/${query.date.slice(5, 7)}/${query.date.slice(0, 4)}` : '';
 
-  return <div className="v3p">
+  return <div className={`v3p m-detail${view.images.length ? '' : ' m-detail--nophoto'}`}>
+    <MobileDetailTop title={view.name} fallback="/explore/search" />
     <ExploreTracker demoAgencyId={isAgency ? viewer.agencyId : undefined} detailExperienceId={view.id} />
     <div className="hab-band v3s-top">
       <SearchBar q={query.q} date={dateState.validDate} dateError={dateState.error} today={today} guests={query.guests ? String(query.guests) : ''} label="Sửa tìm kiếm" />

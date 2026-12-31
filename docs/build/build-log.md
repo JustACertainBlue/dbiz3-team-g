@@ -3442,3 +3442,16 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/bkg-source-chat.test.ts` (9), five seen failing first. No existing test changed. Full suite: 4845 passed, 227 skipped, 1 failed: a date in the new test on a day the workshop is closed; corrected, that file then passed 9 of 9. `tsc` clean |
 | Browser | `next dev` on a throw-away local PostgreSQL 16 with the synthetic seed: from the chat header and from a request card the row has the chat id; made directly it is empty |
 | Not checked | The deployed site |
+
+### Entry: 01/01/2027 Claude Code + human — phone layout, part 1: shared frame and Tour Agency (`feat/mobile-app-ui`, from `origin/main` `63c2d3c`)
+
+| Field | Content |
+|---|---|
+| Request | jade, 31/12: the phone site is only the web page scaled down; redraw it like an app for iOS and Android, Ghép tour AI excepted; bottom bar hides on scroll down and shows on scroll up. The 29 mockup screens were drawn and revised with jade first |
+| Changed | Below 768 px: bottom tabs per role and a green top bar (`nav/mobile-nav.ts`, `nav/MobileNav.tsx`), sign-out on `/account`, popups as bottom sheets, and new layouts of Khám phá, results, detail, bookings, payment, calendar, messages and account, all in `src/app/mobile-app.css`. The phone menu button is gone except on Ghép tour AI |
+| New | "Lưu mã QR", "Chép", the workshop's phone number with "Gọi" (only when there is a number), month headings, one-photo-at-a-time gallery. Shown on phones only |
+| Unchanged | Data, routes, permissions, dependencies, `docs/spec/`. From 768 px the file only hides the phone parts |
+| Tests | New `tests/unit/mobile-app-nav.test.ts` and `mobile-app-agency.test.ts`; the agency tests were seen failing first, the navigation code was written before its test. One old test needs a decision and was not edited: `egress-round5` HTML snapshot of the agency booking page |
+| Known failures | `adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17 also fail on `63c2d3c` (dates) |
+| Browser | `next dev`, local PostgreSQL with the synthetic seed, 390 and 360 px, no sideways scroll |
+| Not checked | A real iPhone or Android phone; the deployed site |

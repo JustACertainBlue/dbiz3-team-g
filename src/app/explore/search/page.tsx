@@ -10,6 +10,8 @@ import { activeFilterCount, clearFiltersHref, craftFilterKeys, parseSearch, PAGE
 import Pagination from '../../components/ui/Pagination';
 import ExploreTracker from '../ExploreTracker';
 import SearchBar from '../v3/SearchBar';
+import MobileSearch from '../v3/MobileSearch';
+import { searchSummary } from '../../../lib/explore/search-summary';
 import ResultCard from '../v3/ResultCard';
 import FilterPanel, { SortSelect } from './FilterPanel';
 import MobileFilters from './MobileFilters';
@@ -59,7 +61,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   return <div className="v3p">
     {isAgency && <ExploreTracker demoAgencyId={viewer.agencyId} quiet />}
     <section className="hab-band v3s-top">
-      <SearchBar q={query.q} date={dateState.validDate} dateError={dateState.error} today={today} guests={query.guests ? String(query.guests) : ''} label="Sửa tìm kiếm" />
+      <MobileSearch summary={searchSummary({ q: query.q, date: query.date, guests: query.guests })} back="/explore"><SearchBar q={query.q} date={dateState.validDate} dateError={dateState.error} today={today} guests={query.guests ? String(query.guests) : ''} label="Sửa tìm kiếm" /></MobileSearch>
       <nav aria-label="Đường dẫn" className="v3-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><Link href="/explore">Khám phá</Link><span aria-hidden="true">›</span><span aria-current="page">Tất cả trải nghiệm</span></nav>
     </section>
     <section className="hab-band v3s-body">

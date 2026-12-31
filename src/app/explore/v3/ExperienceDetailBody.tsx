@@ -56,7 +56,8 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
   const titleSide = <div className="v3d-titleside">
     {lock(<ShareButton title={view.name} />)}
     <span className="v3d-from"><span className="v3-cap v3-block">Giá từ</span><span><b className="v3d-fromprice">{vnd(view.priceFrom)}</b><span className="v3-cap"> /khách</span></span></span>
-    {isAgency ? lock(<a className="hab-btn hab-btn--primary" href="#lich">Xem lịch &amp; đặt chỗ</a>) : <Link className="hab-btn hab-btn--primary" href={loginHref}>Đăng nhập để đặt chỗ</Link>}
+    {mode === 'agency' && <span className="m-only"><RequestButton experiences={[{ id: view.id, name: view.name, max: view.maxGuests }]} date={query.date} guests={query.guests} label="Gửi yêu cầu" /></span>}
+    {isAgency ? lock(<a className="hab-btn hab-btn--primary v3d-golich" href="#lich">Xem lịch &amp; đặt chỗ</a>) : <Link className="hab-btn hab-btn--primary" href={loginHref}>Đăng nhập để đặt chỗ</Link>}
   </div>
   return <>
     <section id="tong-quan" className="hab-band v3d-sec v3d-sec--top">
@@ -142,7 +143,7 @@ export default function ExperienceDetailBody({ view, mode, query, slots, week, d
       <h2 className="v3-h2">Giá &amp; lịch trống</h2>
       {lock(<DateSearchForm role="search" aria-label="Đổi ngày và số khách" className="v3-sbar v3d-change" action={`/explore/experiences/${view.id}#lich`} method="get">
         <DateField id="v3d-date" name="date" label="Chọn ngày" defaultValue={query.date} initialError={dateError} today={today} />
-        <label className="v3-seg"><span className="v3-sv"><span className="v3-sl">Số khách trong đoàn</span><GuestsField id="v3d-guests" name="guests" defaultValue={query.guests ? String(query.guests) : ''} max={view.maxGuests} /></span></label>
+        <label className="v3-seg"><span className="v3-sv"><span className="v3-sl">Số khách<span className="v3-sl__x"> trong đoàn</span></span><GuestsField id="v3d-guests" name="guests" defaultValue={query.guests ? String(query.guests) : ''} max={view.maxGuests} /></span></label>
         <button type="submit" className="v3-sbtn v3d-change__btn">Thay đổi tìm kiếm</button>
       </DateSearchForm>, true)}
       <SlotTable experienceId={view.id} date={query.date} name={view.name} slots={slots} guests={query.guests} max={view.maxGuests} price={view.group.price} perGuest={view.group.perGuest} guide={view.group.guide}

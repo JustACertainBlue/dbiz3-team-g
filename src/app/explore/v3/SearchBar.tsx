@@ -12,7 +12,7 @@ export default function SearchBar({ q = '', date = '', dateError = '', today, gu
       <input name="q" defaultValue={q} placeholder="Nhập nghề, làng hoặc từ khoá" /></span></label>
     <DateField id="v3-sbar-date" name="date" label="Ngày đưa đoàn đi" icon={<CalendarDays aria-hidden="true" />}
       defaultValue={date} initialError={dateError} today={today} />
-    <label className="v3-seg"><Users aria-hidden="true" /><span className="v3-sv"><span className="v3-sl">Số khách trong đoàn</span>
+    <label className="v3-seg"><Users aria-hidden="true" /><span className="v3-sv"><span className="v3-sl">Số khách<span className="v3-sl__x"> trong đoàn</span></span>
       <GuestsField id="v3-sbar-guests" name="guests" defaultValue={guests} max={null} /></span></label>
     <button type="submit" className="v3-sbtn">Tìm</button>
   </DateSearchForm>

@@ -1,13 +1,14 @@
 'use client'
-// Under the cards of one answer: the suggested villages as one tour on a real map. The model chooses nothing here; the stops
-// are the cards, the times are measured roads. Leaflet and the road file load only when the block is open.
+// After the Agency settles on villages in the chat: those villages as one tour on a real map. The model chooses nothing here;
+// the stops are the cards, the times are measured roads. Leaflet and the road file load only when a tour is shown.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, Navigation, Route } from 'lucide-react'
+import { Navigation } from 'lucide-react'
 import type { LayerGroup, Map as LeafletMap } from 'leaflet'
 import { HANOI_PICKUP_LOCATIONS, HANOI_PICKUP_NAMES } from '@/lib/ai/pickup-locations'
 import { VILLAGE_POSITIONS } from '@/lib/explore/village-positions'
-import { decodeLine, DEFAULT_START, FIRST_STOPS, googleMapsTour, MAX_STOPS, minutesText, planTour, tourStops, type RouteLegs, type TourPlan, type TourStop } from '@/lib/ait/tour-route'
+import { decodeLine, DEFAULT_START, googleMapsTour, MAX_STOPS, minutesText, planTour, type RouteLegs, type TourPlan, type TourStop } from '@/lib/ait/tour-route'
+import type { Tour } from '@/lib/ait/tour-choice'
 import 'leaflet/dist/leaflet.css'
 import './tour-route.css'
 
@@ -78,7 +79,7 @@ function TourMap({ plan, start, names }: { plan: TourPlan | null; start: string;
 export function TourRouteView({ stops, origin, legs }: { stops: TourStop[]; origin?: string; legs: RouteLegs }) {
   const known = Boolean(origin && HANOI_PICKUP_NAMES.includes(origin))
   const [start, setStart] = useState(known ? origin! : DEFAULT_START)
-  const [chosen, setChosen] = useState<string[]>(() => stops.filter(stop => !stop.suggested).slice(0, FIRST_STOPS).map(stop => stop.key))
+  const [chosen, setChosen] = useState<string[]>(() => stops.filter(stop => !stop.suggested).slice(0, MAX_STOPS).map(stop => stop.key))
   const plan = useMemo(() => planTour(start, chosen, legs), [start, chosen, legs])
   const names = useMemo(() => Object.fromEntries(stops.map(stop => [stop.key, stop.village])), [stops])
   const byKey = new Map(stops.map(stop => [stop.key, stop]))
@@ -119,29 +120,18 @@ export function TourRouteView({ stops, origin, legs }: { stops: TourStop[]; orig
   </div>
 }
 
-/** Nothing is shown when the answer names fewer than two villages: there is no tour to build. */
-export default function TourRoute({ recommendations, additional, origin, latest }: { recommendations?: any[]; additional?: any[]; origin?: string; latest: boolean }) {
-  const [choice, setChoice] = useState<boolean | null>(null)
+export default function TourRoute({ tour }: { tour: Tour }) {
   const [legs, setLegs] = useState<RouteLegs | null>(null)
   const [failed, setFailed] = useState(false)
-  // Later answers of the writer replace the card objects; the stops stay the same, so the Agency's choice is kept.
-  const found = tourStops(recommendations, additional)
-  const signature = JSON.stringify(found)
-  const stops = useMemo(() => JSON.parse(signature) as TourStop[], [signature])
-  const open = choice ?? latest
-  const usable = stops.length > 1
   useEffect(() => {
-    if (!open || !usable || legs) return
     let gone = false
     import('@/lib/explore/village-routes.json')
       .then(module => { if (!gone) setLegs((module.default ?? module) as unknown as RouteLegs) })
       .catch(() => { if (!gone) setFailed(true) })
     return () => { gone = true }
-  }, [open, usable, legs])
-  if (!usable) return null
-  return <section className="aimr-box" aria-label="Ghép tuyến">
-    <button type="button" className="aimr-head" aria-expanded={open} onClick={() => setChoice(!open)}><Route aria-hidden="true" /><span>Ghép các làng này thành một tuyến</span><ChevronDown aria-hidden="true" /></button>
-    {open && (legs ? <TourRouteView key={`${origin ?? ''}|${stops.map(stop => stop.key).join()}`} stops={stops} origin={origin} legs={legs} />
-      : <p className="aimr-wait" role="status">{failed ? 'Chưa tải được dữ liệu đường đi.' : 'Đang tính tuyến…'}</p>)}
+  }, [])
+  return <section className="aimr-box" aria-label="Tuyến ghép các làng">
+    {legs ? <TourRouteView stops={tour.stops} origin={tour.origin} legs={legs} />
+      : <p className="aimr-wait" role="status">{failed ? 'Chưa tải được dữ liệu đường đi.' : 'Đang tính tuyến…'}</p>}
   </section>
 }

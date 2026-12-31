@@ -3469,3 +3469,14 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/ait-tour-route.test.ts` (11), seen failing first (no module yet); one assertion for `tour_origin` added to `ait-short-reply-and-pickup`. Full suite in three parts: 4879 passed, 227 skipped, 2 failed (`adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17, the same on `origin/main` today). `tsc` and `next build` pass |
 | Browser | The tour block alone with sample cards, 1280 px and 375 px: adding and removing a village, opening on a phone |
 | Not checked | The whole Ghép tour AI page with a database and a real model answer, a real phone, the deployed site |
+
+### Entry: 01/01/2027 (3) Claude Code + human — the tour only after the Agency settles on villages (`feat/village-map`)
+
+| Field | Content |
+|---|---|
+| Request | jade: the suggestions stay as they were; the tour shows only when the user settles on villages in the chat ("chốt 3 làng này", "2 làng này"), not every time |
+| Changed | The block under the cards is gone, on computer and phone. `src/lib/ait/tour-choice.ts` reads a message that settles on two or more villages already suggested, by count or by name, with or without accents; the chat then answers with those villages and the tour. A refusal, a question, a change or any other number (guests, budget, date) goes to the AI as before |
+| How | Plain rules in the browser: no model call and no server call. The "chốt…" message and its tour are therefore kept in this browser only, not in the stored conversation, and the model does not know the choice later |
+| Tests | New `tests/unit/ait-tour-choice.test.ts` (25), seen failing first (no module yet); the two tests of this branch that render the block got a 30 s limit for the first icon import. Full suite in three parts: 4904 passed, 227 skipped, 2 failed (`adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17, the same on `origin/main` today). `tsc` and `next build` pass |
+| Browser | The whole chat screen with sample cards and stubbed network, 1280 px and 375 px: no tour at first, "chốt 3 làng này" shows it without any request, it is still there after a reload, an ordinary question still goes to the API |
+| Not checked | A real model answer, a database, a real phone, the deployed site |

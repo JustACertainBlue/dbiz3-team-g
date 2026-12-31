@@ -1,4 +1,4 @@
-// One tour through the villages Ghép tour AI suggested: stops from the cards, the order with the least driving, and the times.
+// One tour through villages Ghép tour AI suggested: stops from the cards, the order with the least driving, and the times.
 // Roads come from src/lib/explore/village-routes.json (scripts/explore/build-village-routes.mjs), never from the model.
 import { villageKey } from '../explore/village-positions'
 
@@ -11,8 +11,6 @@ export interface TourPlan { order: string[]; legs: TourLeg[]; km: number; minute
 export const DEFAULT_START = 'Hoàn Kiếm'
 /** Every order is tried, so the number of stops is limited; five villages is already more than a day. */
 export const MAX_STOPS = 5
-/** Villages chosen before the Agency taps anything. */
-export const FIRST_STOPS = 3
 
 /** The duration tag of a card: "90 phút", "2 giờ", "2 giờ 30 phút". */
 export function durationMinutes(text: unknown): number | null {
@@ -20,7 +18,7 @@ export function durationMinutes(text: unknown): number | null {
   return match && (match[1] || match[2]) ? Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0) : null
 }
 
-interface CardLike { experience_id: string; experience_name?: string; village_name?: string; card?: { villageId?: string; tags?: string[] } | null }
+export interface CardLike { experience_id: string; experience_name?: string; village_name?: string; card?: { villageId?: string; tags?: string[] } | null }
 
 export function tourStops(recommendations: CardLike[] = [], additional: CardLike[] = []): TourStop[] {
   const stops = new Map<string, TourStop>()

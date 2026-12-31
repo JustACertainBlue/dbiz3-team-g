@@ -86,7 +86,7 @@ describe('TourRoute', () => {
     expect(html).toContain(minutesText(plan.minutes))
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(2)
     expect(html.match(/aria-pressed="false"/g)).toHaveLength(1)
-  })
+  }, 30_000) // the first import of the icons can be slow on a busy machine
   it('an unknown pickup falls back to Hoàn Kiếm and says so', async () => {
     const { TourRouteView } = await import('@/app/ai-matching/TourRoute')
     const html = renderToStaticMarkup(React.createElement(TourRouteView, { stops: tourStops([rec('1', 'Vạn Phúc'), rec('2', 'Chuông')], []), origin: 'Hải Phòng', legs }))

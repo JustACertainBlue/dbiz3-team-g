@@ -1,10 +1,6 @@
-/* Ghép tour AI: the tour block under the cards of an answer. */
+/* Ghép tour AI: the tour shown after the Agency settles on villages. */
 .aimr-box { margin-top: 16px; overflow: hidden; border: 1px solid var(--color-border-default); border-radius: 12px; background: var(--color-surface-card); }
-.aimr-head { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 52px; padding: 0 16px; border: 0; background: var(--color-brand-50); color: var(--color-brand-700); font: 700 17px/24px var(--font-body); text-align: left; cursor: pointer; }
-.aimr-head span { flex: 1; min-width: 0; }
-.aimr-head svg { flex: none; width: 20px; height: 20px; }
-.aimr-head[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
-.aimr-head:focus-visible, .aimr-chip:focus-visible, .aimr-from select:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: -3px; }
+.aimr-chip:focus-visible, .aimr-from select:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 2px; }
 .aimr-wait { margin: 0; padding: 20px 16px; }
 .aimr { padding: 14px 16px 16px; font: 400 15px/22px var(--font-body); color: var(--color-text-secondary); }
 .aimr p { margin: 0; }

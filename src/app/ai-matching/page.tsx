@@ -17,6 +17,7 @@ import { useAgencySession } from './agency-name'
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles, SquarePen, X } from 'lucide-react'
 import CoverImage from '../explore/v3/CoverImage'
 import TourRoute from './TourRoute'
+import { tourChoice, tourReply, type Tour } from '@/lib/ait/tour-choice'
 import { RESULT_SIZES } from '../explore/v3/image-sizes'
 import { vnd } from '../explore/v3/ExperienceCard'
 import '../explore/v3/explore-v3.css'
@@ -34,7 +35,8 @@ interface Message {
   followUpText?: string
   recommendations?: any[]
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
-  tourOrigin?: string // pickup of this answer, the start of its tour
+  tourOrigin?: string // pickup of this answer, the start of a tour through its villages
+  tour?: Tour // only after the Agency settled on villages ("chốt 3 làng này")
   relaxationLines?: string[]
   nextOptions?: NextOptionView[] // TC-UI-32: another craft or a left-out village, tapped instead of typed
   thinking?: ThinkingView // what the search did: one closed line, the steps on click
@@ -118,8 +120,6 @@ export default function AiMatchingScreen() {
   const shownRef = useRef<string | null | undefined>(undefined) // session id of the URL the screen shows (null = new)
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
   // The "go to the latest message" arrow shows only when the conversation is scrolled away from its end.
-  // The tour block opens by itself under the newest cards only, and stays closed on a phone until it is tapped.
-  const tourMessageId = [...messages].reverse().find(message => message.recommendations?.length)?.id
   const [awayFromEnd, setAwayFromEnd] = useState(false)
   const updateAwayFromEnd = () => {
     const stream = chatStreamRef.current
@@ -387,6 +387,22 @@ export default function AiMatchingScreen() {
     }
   }
 
+  /** The Agency settled on suggested villages: answered here, from the cards and the stored roads, without the model. */
+  const showTour = async (tour: Tour) => {
+    const epoch = epochRef.current
+    setThinkingText('Đang ghép tuyến…')
+    setLoading(true)
+    try {
+      await wait(500) // the sent message is on screen and scrolled to before the answer comes
+      if (epoch !== epochRef.current) return
+      const id = addAssistant({ text: '' })
+      await typeOut(id, tourReply(tour), epoch)
+      if (epoch === epochRef.current) settleAssistant(id, { text: tourReply(tour), tour })
+    } finally {
+      if (epoch === epochRef.current) setLoading(false)
+    }
+  }
+
   const handleSendMessage = async (customPrompt?: Pick<ReturnType<typeof additionalSuggestionPrompt>, 'displayText'> & Partial<ReturnType<typeof additionalSuggestionPrompt>>) => {
     const textToSend = customPrompt?.displayText || inputText
     if (!textToSend.trim() || loading) return
@@ -404,6 +420,8 @@ export default function AiMatchingScreen() {
     // Tap options answer the latest reply only; once the Agency writes again they are gone.
     setMessages(prev => [...prev.map(message => message.nextOptions ? { ...message, nextOptions: undefined } : message), { id: messageId, sender: 'Agency', text: textToSend, sent_at: new Date().toLocaleTimeString() }])
     if (!customPrompt) setInputText('')
+    const tour = customPrompt ? null : tourChoice(textToSend, messages)
+    if (tour) { await showTour(tour); return }
     await analyze({
       sender: 'Agency',
       text: textToSend,
@@ -730,6 +748,7 @@ export default function AiMatchingScreen() {
                       </details>
                     )}
                     <p>{msg.text}</p>
+                    {msg.tour && <TourRoute tour={msg.tour} />}
                     {msg.recomputed && <p className="aim__cap">Gợi ý được tính lại theo giá và lịch hiện tại.</p>}
                     {msg.dateLine && <p id="understood-date" className="aim__date">{msg.dateLine}</p>}
 
@@ -867,8 +886,6 @@ export default function AiMatchingScreen() {
                         })}
                       </div>
                     )}
-
-                    {(msg.recommendations?.length ?? 0) > 0 && <TourRoute recommendations={msg.recommendations} additional={msg.additionalSuggestions} origin={msg.tourOrigin} latest={!phone && msg.id === tourMessageId} />}
 
                     {(msg.additionalSuggestions?.length ?? 0) > 0 && (
                       <section className="aim__suggestions" aria-label="Gợi ý thêm">

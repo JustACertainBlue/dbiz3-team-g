@@ -16,6 +16,8 @@ import { RECENT_SHOWN_TURNS } from '@/lib/ait/recent-shown'
 import { useAgencySession } from './agency-name'
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles, SquarePen, X } from 'lucide-react'
 import CoverImage from '../explore/v3/CoverImage'
+import TourRoute from './TourRoute'
+import { tourChoice, tourReply, type Tour } from '@/lib/ait/tour-choice'
 import { RESULT_SIZES } from '../explore/v3/image-sizes'
 import { vnd } from '../explore/v3/ExperienceCard'
 import '../explore/v3/explore-v3.css'
@@ -33,6 +35,8 @@ interface Message {
   followUpText?: string
   recommendations?: any[]
   additionalSuggestions?: any[] // FR-008 (#188): up to 5 after the Top 5
+  tourOrigin?: string // pickup of this answer, the start of a tour through its villages
+  tour?: Tour // only after the Agency settled on villages ("chốt 3 làng này")
   relaxationLines?: string[]
   nextOptions?: NextOptionView[] // TC-UI-32: another craft or a left-out village, tapped instead of typed
   thinking?: ThinkingView // what the search did: one closed line, the steps on click
@@ -335,7 +339,7 @@ export default function AiMatchingScreen() {
       if (outcome.kind === 'clarify') {
         // Suggestions are asked for at once; the reply appears first, then the date line and the question.
         const assistantId = addAssistant({ text: '' })
-        const typing = typeOut(assistantId, outcome.reply ?? 'Mình sẽ tìm trải nghiệm phù hợp với yêu cầu hiện tại của đoàn.', epoch)
+        const typing = typeOut(assistantId, [outcome.weather, outcome.reply ?? 'Mình sẽ tìm trải nghiệm phù hợp với yêu cầu hiện tại của đoàn.'].filter(Boolean).join(' '), epoch)
         const suggestions = fetchSuggestionsOnly(id, assistantId, typing)
         await typing
         setMessages(prev => prev.map(message => message.id === assistantId ? { ...message, followUpText: outcome.followUpText, dateLine } : message))
@@ -360,9 +364,9 @@ export default function AiMatchingScreen() {
             addAssistant({ text: AI_FAILURE_TEXT, retry: 'reanalyze' })
             return
           }
-          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
+          await fetchMatchingResults(combinedProfile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown, outcome.weather)
         } else {
-          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown)
+          await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown, outcome.weather)
         }
       } else if (outcome.kind === 'answer') {
         const assistantId = addAssistant({ text: '' })
@@ -378,6 +382,22 @@ export default function AiMatchingScreen() {
           retryBody: body,
         })
       }
+    } finally {
+      if (epoch === epochRef.current) setLoading(false)
+    }
+  }
+
+  /** The Agency settled on suggested villages: answered here, from the cards and the stored roads, without the model. */
+  const showTour = async (tour: Tour) => {
+    const epoch = epochRef.current
+    setThinkingText('Đang ghép tuyến…')
+    setLoading(true)
+    try {
+      await wait(500) // the sent message is on screen and scrolled to before the answer comes
+      if (epoch !== epochRef.current) return
+      const id = addAssistant({ text: '' })
+      await typeOut(id, tourReply(tour), epoch)
+      if (epoch === epochRef.current) settleAssistant(id, { text: tourReply(tour), tour })
     } finally {
       if (epoch === epochRef.current) setLoading(false)
     }
@@ -400,6 +420,8 @@ export default function AiMatchingScreen() {
     // Tap options answer the latest reply only; once the Agency writes again they are gone.
     setMessages(prev => [...prev.map(message => message.nextOptions ? { ...message, nextOptions: undefined } : message), { id: messageId, sender: 'Agency', text: textToSend, sent_at: new Date().toLocaleTimeString() }])
     if (!customPrompt) setInputText('')
+    const tour = customPrompt ? null : tourChoice(textToSend, messages)
+    if (tour) { await showTour(tour); return }
     await analyze({
       sender: 'Agency',
       text: textToSend,
@@ -424,6 +446,7 @@ export default function AiMatchingScreen() {
     selectedExperienceId?: string,
     introId?: string,
     excludeShown = true,
+    weather?: string, // the forecast: shown first as it is, never rewritten by the writing model
   ) => {
     const epoch = epochRef.current
     setThinkingText(SEARCHING_TEXT)
@@ -495,6 +518,7 @@ export default function AiMatchingScreen() {
                 ...message,
                 recommendations: withArrivedReasons(topMatches, arrived),
                 additionalSuggestions: withArrivedReasons(additional, arrived),
+                tourOrigin: typeof result.body?.tour_origin === 'string' ? result.body.tour_origin : undefined,
                 followUpText: [followUpText, note].filter(Boolean).join(' '),
               }
             : message))
@@ -530,6 +554,7 @@ export default function AiMatchingScreen() {
           }
         }
       }
+      if (weather) say(weather)
       if (id && jobId) {
         if (!replyLead) finishIntro(false)
         const late = setTimeout(() => { if (introState === 'waiting' && epoch === epochRef.current) finishIntro(false) }, FIRST_SENTENCE_WAIT_MS)
@@ -556,7 +581,7 @@ export default function AiMatchingScreen() {
       await thought
       if (epoch !== epochRef.current) return
       const assistantId = settleAssistant(introId, { text: '', thinking })
-      await typeOut(assistantId, [intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '), epoch)
+      await typeOut(assistantId, [weather, intro, noMatchText(result.body), ...notices].filter(Boolean).join(' '), epoch)
       if (epoch !== epochRef.current) return
       setMessages(prev => prev.map(message => message.id === assistantId
         ? { ...message, relaxationLines: view.lines, nextOptions: nextOptionsView(result.body), additionalSuggestions: [] }
@@ -725,6 +750,7 @@ export default function AiMatchingScreen() {
                       </details>
                     )}
                     <p>{msg.text}</p>
+                    {msg.tour && <TourRoute tour={msg.tour} />}
                     {msg.recomputed && <p className="aim__cap">Gợi ý được tính lại theo giá và lịch hiện tại.</p>}
                     {msg.dateLine && <p id="understood-date" className="aim__date">{msg.dateLine}</p>}
 

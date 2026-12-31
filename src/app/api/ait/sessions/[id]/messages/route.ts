@@ -206,7 +206,7 @@ async function handlePost(
           })
         })
         if (!isRetry) {
-          const assistantText = [turn.extraction.conversational_reply, turn.extraction.follow_up_text]
+          const assistantText = [turn.extraction.weather, turn.extraction.conversational_reply, turn.extraction.follow_up_text]
             .filter(Boolean)
             .join(' ')
             .trim()

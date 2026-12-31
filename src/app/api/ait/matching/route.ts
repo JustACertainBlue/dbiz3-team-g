@@ -655,6 +655,7 @@ export async function POST(request: Request) {
       missing_crafts: missingCrafts.map(craftLabelVi),
       craft_shortfalls: craftShortfalls.map(craftLabelVi),
       requested_crafts: requestedCrafts,
+      ...(pickupLabel ? { tour_origin: pickupLabel } : {}),
       expanded_by_nearest: nearestRequested && topMatches.some(item =>
         Boolean(item.craft_preference && !requestedCrafts.includes(item.craft_preference)),
       ),

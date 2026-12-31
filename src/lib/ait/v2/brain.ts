@@ -21,6 +21,8 @@ import type { CraftProfile, LlmTurn } from '@/lib/ai/llm-turn'
 import { parseTurn } from './parse'
 import { INTENT_NEEDS } from '@/lib/ait/intent-profile'
 import { writeOpenAnswer } from './answer'
+import { answerWeather, weatherAsk } from '../weather'
+import { hanoiTodayInfo } from '@/lib/ai/tour-date'
 import { PRICE_WHY } from './lexicon'
 import { mergeTurn, nextAsk, villageIds, type AskField, type MergeResult } from './merge'
 import { fold } from './normalize'
@@ -354,19 +356,30 @@ export async function runBrainV2(
   }
 
   const parseStartedAt = performance.now()
-  const parsed = parseTurn(latest, now)
+  let parsed = parseTurn(latest, now)
+  // jade 1/1/2027: a weather question is answered with the forecast and always searches. The day asked about is not
+  // the tour date: only a message that also gives the group or the budget is a request with its own date.
+  const asksWeather = keepState || parsed.cues.injection || parsed.datePast ? null : weatherAsk(latest)
+  const weather = asksWeather
+    ? await answerWeather(asksWeather, latest, { today: hanoiTodayInfo(now).isoDate, asked: parsed.date, saved: current.date, ownKinds: Boolean(current.soft_prefs?.kinds?.length || softFromRules(latest).kinds?.length) })
+    : undefined
+  if (weather) {
+    const ownDate = parsed.groupSize !== undefined || parsed.budget ? parsed.date : undefined
+    parsed = { ...parsed, date: ownDate, dateVague: undefined, dateShiftDays: undefined, dateAny: false, cues: { ...parsed.cues, outOfScope: false, question: false, knowledge: false, cardQuestion: false, platform: false, timeOfDay: false, safety: false, why: false, search: true } }
+  }
   const villageRows = await loadVillages()
   const catalog = villageRows.map(row => ({ village_id: row.village_id, name: row.name }))
   let merged: MergeResult = keepState
     ? { state: current, kind: 'more', search: true, changed: [] }
     : mergeTurn(current, parsed, now, catalog)
+  if (weather && !merged.search) merged = { ...merged, kind: hasPrevious(current) ? 'modify' : 'new_request', search: true }
   const parseMs = Math.round(performance.now() - parseStartedAt)
   // Milestone 5: only a message the rules did not understand goes to the model, and only its quoted values count.
   // Step 4 (jade 16/12): a long message the rules read little of, or one that says what the customer wishes for, goes
   // to the fast model too (cap 3 s); its soft ideas only re-order the cards.
   let model: { used: string; accepted: number; dropped: number; ms: number } | undefined
   const unclear = merged.kind === 'unclear' && latest.trim().split(/\s+/).length >= 2
-  const vagueRead = !keepState && !unclear && !['blocked', 'question'].includes(merged.kind) && wantsModel(latest, parsed)
+  const vagueRead = !keepState && !weather && !unclear && !['blocked', 'question'].includes(merged.kind) && wantsModel(latest, parsed)
   let modelSoft: SoftPrefs | undefined
   if (unclear || vagueRead) {
     const modelStartedAt = performance.now()
@@ -546,7 +559,9 @@ export async function runBrainV2(
     const audienceKinds = state.soft_prefs && !state.soft_prefs.kinds?.length && state.experience_types?.length
       ? { ...state.soft_prefs, kinds: [...new Set(state.experience_types.flatMap(kind => kind === 'hands_on' ? ['hands_on', 'combo'] as const : kind === 'tour_only' ? ['sightseeing', 'show', 'combo'] as const : []))] }
       : state.soft_prefs
-    const softRank = softRanking(audienceKinds, caps, !state.crafts?.length && !state.villages?.length)
+    // The weather orders this answer only; it is not saved as a wish of the group.
+    const ranked: SoftPrefs | undefined = weather?.kinds ? combineSoft(audienceKinds, { kinds: weather.kinds, avoid_kinds: weather.avoid, quotes: [] }) : audienceKinds
+    const softRank = softRanking(ranked, caps, !state.crafts?.length && !state.villages?.length)
     if (softRank) {
       for (const item of profiles) {
         const profile = item.profile as any
@@ -570,9 +585,11 @@ export async function runBrainV2(
       tour_context: tourContext,
       conversational_reply: postCheckReply(lines.join(' ') || (merged.search ? searchFallback(state) : 'Mình chưa rõ yêu cầu, bạn nói thêm giúp mình nhé.')).message,
       intent: 'tour_matching',
+      ...(weather?.line ? { weather: weather.line } : {}),
       missing_primary: [],
       ...(merged.kind === 'new_request' ? { new_request: true } : {}),
-      changed_slots: merged.changed,
+      // The weather changes what suits the group, so cards shown before may come back.
+      changed_slots: weather ? [...merged.changed, 'weather'] : merged.changed,
     },
     tour_preference_profile: profiles[0]?.profile ?? null,
     tour_preference_profiles: profiles,

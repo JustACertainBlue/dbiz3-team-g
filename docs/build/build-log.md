@@ -3442,3 +3442,65 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/bkg-source-chat.test.ts` (9), five seen failing first. No existing test changed. Full suite: 4845 passed, 227 skipped, 1 failed: a date in the new test on a day the workshop is closed; corrected, that file then passed 9 of 9. `tsc` clean |
 | Browser | `next dev` on a throw-away local PostgreSQL 16 with the synthetic seed: from the chat header and from a request card the row has the chat id; made directly it is empty |
 | Not checked | The deployed site |
+
+### Entry: 01/01/2027 Claude Code + human — villages on a real map (`feat/village-map`, from `origin/main` `63c2d3cd`)
+
+| Field | Content |
+|---|---|
+| Request | jade: one more feature that shows technology besides the AI chat; after seeing a 3D prototype, "dùng map thực tế đi không cần dựng 3d" |
+| Changed | New page `/villages/map` (Leaflet + OpenStreetMap tiles): one pin per village of `/villages`, the list beside it opens the workshops, the village page and directions in Google Maps. `/villages` gets one link to it. Positions are in `src/lib/explore/village-map.ts`; `route-templates.ts` regenerated; no migration |
+| Spec | No function in `docs/spec/` describes a map. The spec is not edited |
+| Dependency | New: `leaflet` 1.9.4 (BSD-2-Clause) and `@types/leaflet`; no other package changed |
+| Limits | The data has no coordinates below the village, so workshops are listed under their village and get no pin. Đào Thục is pinned at the centre of Thụy Lâm and the page says so. `src/lib/ai/pickup-locations.ts` holds other village positions (Phú Vinh about 5.7 km away from OpenStreetMap); not changed here |
+| Tests | New `tests/unit/village-map.test.ts` (7), seen failing first (no module yet). No existing test changed. Full suite: 4863 passed, 227 skipped, 7 failed. `ROUTE_TEMPLATES` was regenerated for the new page and passes; four speed or egress tests pass when run in a small group with a 60 s limit; two (`adm-runtime-api` T043, `ait-manual-sheet-2012` AI-17) fail the same way on `origin/main` today. `tsc` and `next build` pass |
+| Browser | The map component alone with data copied from the public site, 1280 px and 375 px |
+| Not checked | The whole page with a database, a real phone, the deployed site. OpenStreetMap's public tile server is meant for light use |
+
+### Entry: 01/01/2027 (2) Claude Code + human — one tour through the suggested villages in Ghép tour AI (`feat/village-map`)
+
+| Field | Content |
+|---|---|
+| Request | jade: yes to planning a tour of several villages on the map, then "cho vào phần AI luôn mở rộng tính năng" |
+| Changed | Under the cards of an answer, `TourRoute.tsx` puts the suggested villages (one stop per village, first three chosen, at most five) in the order with the least driving from the pickup of the conversation and back, draws the roads, and shows km, driving time and the time of the experiences. The Agency can change the pickup and the villages and open the tour in Google Maps. It opens by itself under the newest cards on a computer; on a phone it stays closed until tapped |
+| Data | `village-routes.json`: 378 roads, built once by `scripts/explore/build-village-routes.mjs` from the OSRM demo server on OpenStreetMap data, so the page calls no routing service. Village positions moved to `village-positions.ts`. The model is not involved; its calls, keys and quota code are not changed |
+| API | `POST /api/ait/matching` also returns `tour_origin` (pickup name); contract in `specs/001-ait-core` updated. No migration, no new dependency |
+| Spec | FR-003 and FR-006 of spec-AIT have a route and travel time, by Google Maps routing; a tour of several villages is not described. The spec is not edited |
+| Limits | Times are without traffic jams. The cards still show the old estimated distance (straight line × 1.25), which can differ from the road distance in the tour |
+| Tests | New `tests/unit/ait-tour-route.test.ts` (11), seen failing first (no module yet); one assertion for `tour_origin` added to `ait-short-reply-and-pickup`. Full suite in three parts: 4879 passed, 227 skipped, 2 failed (`adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17, the same on `origin/main` today). `tsc` and `next build` pass |
+| Browser | The tour block alone with sample cards, 1280 px and 375 px: adding and removing a village, opening on a phone |
+| Not checked | The whole Ghép tour AI page with a database and a real model answer, a real phone, the deployed site |
+
+### Entry: 01/01/2027 (3) Claude Code + human — the tour only after the Agency settles on villages (`feat/village-map`)
+
+| Field | Content |
+|---|---|
+| Request | jade: the suggestions stay as they were; the tour shows only when the user settles on villages in the chat ("chốt 3 làng này", "2 làng này"), not every time |
+| Changed | The block under the cards is gone, on computer and phone. `src/lib/ait/tour-choice.ts` reads a message that settles on two or more villages already suggested, by count or by name, with or without accents; the chat then answers with those villages and the tour. A refusal, a question, a change or any other number (guests, budget, date) goes to the AI as before |
+| How | Plain rules in the browser: no model call and no server call. The "chốt…" message and its tour are therefore kept in this browser only, not in the stored conversation, and the model does not know the choice later |
+| Tests | New `tests/unit/ait-tour-choice.test.ts` (25), seen failing first (no module yet); the two tests of this branch that render the block got a 30 s limit for the first icon import. Full suite in three parts: 4904 passed, 227 skipped, 2 failed (`adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17, the same on `origin/main` today). `tsc` and `next build` pass |
+| Browser | The whole chat screen with sample cards and stubbed network, 1280 px and 375 px: no tour at first, "chốt 3 làng này" shows it without any request, it is still there after a reload, an ordinary question still goes to the API |
+| Not checked | A real model answer, a database, a real phone, the deployed site |
+
+### Entry: 01/01/2027 (4) Claude Code + human — weather questions lead to suggestions (`feat/village-map`)
+
+| Field | Content |
+|---|---|
+| Request | jade: a weather question is still answered, but every answer must serve building a tour: "cuối tuần thời tiết nào" gets the weather, then experiences chosen by it |
+| Before | A weather question was refused as out of scope: the site had no weather source |
+| Changed | `src/lib/ait/weather.ts` reads the 16-day forecast for Hà Nội from Open-Meteo (no key; 3 s limit; kept 30 minutes). The v2 brain answers with it and always searches: rain, heat or cold puts hands-on workshops first, a fine day puts visits first, unless the group already said what it wants to do. For a weekend with a wet Saturday and a better Sunday it follows Sunday and says so. "Trời mưa thì nên đi đâu" needs no forecast |
+| Never invented | No forecast (source down, or more than about two weeks ahead) is said, and workshops are still suggested. The page shows the forecast as the server wrote it; the writing model neither sees nor rewrites it. Only the position of Hà Nội is sent to Open-Meteo |
+| Date | jade, the same night: the day asked about is not the tour date, it only guides the suggestions. A date already given is kept; only a message that also gives the group or the budget keeps its own date |
+| Other topics | Unchanged: turned back to building a tour |
+| Spec | Not in `docs/spec/`; the spec is not edited. Open-Meteo's free service is for non-commercial use and asks to be named (CC BY 4.0) |
+| Tests | New `tests/integration/ait-weather.test.ts` (17), seen failing first (no module yet). One expectation changed because the request changes the rule: contract case PARSE-intent-02 ("Thời tiết Hà Nội hôm nay thế nào?") from `out_of_scope` to `tour_matching`. Full suite in three parts: 4921 passed, 227 skipped, 2 failed (`adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17, the same on `origin/main` today). `tsc` and `next build` pass |
+| Browser | The chat screen with stubbed answers at 1280 px; the forecast itself read once from the real Open-Meteo |
+| Not checked | A real model answer with a database, the deployed site. The old brain (`AIT_BRAIN=v1`) still refuses |
+
+### Entry: 01/01/2027 (5) Claude Code + human — CI red because fixed test dates passed (`feat/village-map`, PR #455)
+
+| Field | Content |
+|---|---|
+| Request | jade: the CI check of PR #455 fails, fix it |
+| Cause | Not the map or the AI matching change: the same two tests fail on `main`. `ait-manual-sheet-2012` AI-17 books 28/12/2026, now a past date; `adm-runtime-api` T043 expects a Booking created 28/09/2026 inside "Last 90 days" |
+| Changed | The clock is fixed at 20/12/2026 in both. A run of the whole suite as if on 05/01/2027 found 12 more tests that would fail from 03/01 (they book 04/01 or 05/01/2027): the clock is fixed in those 5 files too. No assertion and no application code changed |
+| Result | The 14 date tests pass today and as if on 05/01/2027. Full suite in three parts: 4921 passed, 227 skipped, 2 failed only by the 5 s limit on this busy laptop (`egress-round4`, `egress-round5`): both pass with a 30 s limit here, and passed in the CI run of this PR. `tsc` passes |

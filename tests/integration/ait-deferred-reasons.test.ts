@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { demoRepository } from '@/lib/demo/json-repository'
 import * as sessionsRoute from '@/app/api/ait/sessions/route'
 import * as matchingRoute from '@/app/api/ait/matching/route'
@@ -25,6 +25,10 @@ async function call(handler: Handler, path: string, account: string, body?: unkn
 }
 
 const SILK_PROFILE = { hard_constraints: {}, matching_attributes: [{ type: 'craft_preference', value: 'silk' }] }
+
+// The dates below are fixed and must stay in the future, so the clock is fixed too.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-20T10:00:00+07:00')) })
+afterEach(() => { vi.useRealTimers() })
 
 describe('AIT deferred reasons', () => {
   beforeEach(() => { demoRepository().reset(); addVillageCovers(demoRepository()) })

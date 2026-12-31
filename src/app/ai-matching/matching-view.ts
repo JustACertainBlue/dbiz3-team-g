@@ -34,8 +34,8 @@ export function combineCraftProfiles(profiles: CraftProfileView[]): TourPreferen
 }
 
 export type MessageOutcome =
-  | { kind: 'clarify'; followUpText?: string; reply?: string }
-  | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[]; followUpText?: string; reply?: string }
+  | { kind: 'clarify'; followUpText?: string; reply?: string; weather?: string }
+  | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[]; followUpText?: string; reply?: string; weather?: string }
   | { kind: 'failure'; text: string; retry: 'reanalyze' | 'resend' }
   | { kind: 'answer'; text: string }
 
@@ -71,11 +71,13 @@ export function messageOutcome(result: ApiResult): MessageOutcome {
     return { kind: 'answer', text: extraction.conversational_reply }
   }
   const followUpText = typeof extraction.follow_up_text === 'string' ? extraction.follow_up_text : ''
+  const weather = typeof extraction.weather === 'string' && extraction.weather ? { weather: extraction.weather } : {}
   const profile = result.body.tour_preference_profile
   if (!profile && !extraction.is_complete) {
     if (!followUpText && !(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply)) return AI_FAILURE
     return {
       kind: 'clarify',
+      ...weather,
       ...(followUpText ? { followUpText } : {}),
       ...(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply
         ? { reply: extraction.conversational_reply }
@@ -87,6 +89,7 @@ export function messageOutcome(result: ApiResult): MessageOutcome {
   return {
     kind: 'match',
     profile,
+    ...weather,
     ...(profiles.length > 1 ? { profiles } : {}),
     ...(followUpText ? { followUpText } : {}),
     ...(typeof extraction.conversational_reply === 'string' && extraction.conversational_reply ? { reply: extraction.conversational_reply } : {}),

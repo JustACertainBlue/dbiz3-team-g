@@ -118,6 +118,7 @@ turn('J1512-12', 1)['reply_match'] = 'liên hệ|hỏi (thêm )?xưởng|xưởn
 turn('PARSE-infer-12', 0)['origin'] = 'Phố cổ'                                            # jade 16/12: hồ Gươm = điểm đón Phố cổ (từ điển bước 2)
 turn('PARSE-extra-01', 0)['follow_up_match'] = '32'                                         # Q3
 turn('PARSE-infer-04', 0)['follow_up_match'] = '4 người'                                    # Q4
+turn('PARSE-intent-02', 0)['intent'] = 'tour_matching'                                     # jade 1/1/2027: hỏi thời tiết thì trả lời rồi gợi ý
 STEP1 = [
  {'id': 'B1-Q3', 'group': 'state', 'note': 'Q3: 32 người, hỏi xác nhận ở lượt 2, không hỏi lại ở lượt 3', 'turns': [
    T('Khoảng 2 xe 16 chỗ, đầy khách, muốn làm gốm', {'crafts': ['pottery'], 'group_size': 32, 'follow_up_match': '32'}),

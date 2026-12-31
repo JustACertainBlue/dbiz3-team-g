@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { demoRepository } from '@/lib/demo/json-repository'
 import { POST } from '@/app/api/bkg/bookings/route'
 
@@ -29,6 +29,10 @@ async function call(account: string, payload: Record<string, unknown>) {
 }
 
 const bookingCount = () => demoRepository().all('bookings').length
+
+// The dates below are fixed and must stay in the future, so the clock is fixed too.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-20T10:00:00+07:00')) })
+afterEach(() => { vi.useRealTimers() })
 
 describe('T016 | POST /api/bkg/bookings', () => {
   beforeEach(() => demoRepository().reset())

@@ -32,6 +32,7 @@ export default async function VillagesPage({ searchParams }: { searchParams: Par
     <nav aria-label="Đường dẫn" className="v3-crumbs v3v-crumbs"><Link href="/explore">Trang chủ</Link><span aria-hidden="true">›</span><span aria-current="page">Làng nghề</span></nav>
     <h1 className="v3-h1 v3l-h1">Làng nghề quanh Hà Nội</h1>
     <p className="v3l-sub">{list.all} làng đang nhận đoàn. Chọn một làng để xem trải nghiệm, xưởng và những lưu ý khi đưa đoàn đến.</p>
+    <Link className="v3l-tomap" href="/villages/map">Xem trên bản đồ</Link>
     <nav className="v3l-chips" aria-label="Lọc theo nghề">
       <Link className="v3l-chip" href={href('')} aria-current={list.craft === '' ? 'page' : undefined}>Tất cả ({list.all})</Link>
       {list.facets.map(facet => <Link key={facet.value} className="v3l-chip" href={href(facet.value)} aria-current={list.craft === facet.value ? 'page' : undefined}>{facet.label} ({facet.n})</Link>)}

@@ -51,6 +51,9 @@ There is no `/api/ait/decay` endpoint; time decay (FR-015, BR-021) is a library 
 
 ### 2. `POST /api/ait/sessions/:id/messages`
 
+Since 2027-01-01 `extraction.weather` (optional text) carries the forecast answered to a weather question; the page shows it
+before `conversational_reply` as it is (`src/lib/ait/weather.ts`, source Open-Meteo).
+
 - **Request body (new message)**: `{ "sender": "Agency", "text": "Silk weaving, 10 pax on 2026-11-20 from Hoàn Kiếm" }`
   (`text` 1–2,000 characters).
 - **Request body (Retry, #33)**: `{ "retry": true }` — re-analyzes the stored conversation; no message is
@@ -126,6 +129,8 @@ There is no `/api/ait/decay` endpoint; time decay (FR-015, BR-021) is a library 
   `considered`, `skipped_shown`, `date` (`wanted`, `blocked`; only with a wanted date), `criteria`, `budget_widened_pct`
   (only when the budget was widened), `fitting`, `top`, `more`. It is absent with `suggestions_only` or
   `selected_experience_id`. Type: `src/lib/ait/search-trace.ts`.
+  Since 2027-01-01 the match response also carries `tour_origin` (the pickup name; absent when none was given): the start of the
+  tour the page builds from the cards (`src/lib/ait/tour-route.ts`, no model call).
 - **Response `200 OK` (no match, FR-012)**:
   ```json
   {

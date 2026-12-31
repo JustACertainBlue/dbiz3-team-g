@@ -177,6 +177,12 @@ describe('AI-22: "Vì sao hợp" is asked to answer the photo wish', () => {
 })
 
 describe('AI-17: the message sent to the workshop carries the group from the conversation', () => {
+  // The dates in the messages are future dates on the day of the sheet, so the clock stays on that day.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-20T03:00:00Z'))
+  })
+  afterEach(() => { vi.useRealTimers() })
   it('Chat and Request Quote name the latest group size and date, after a change mid-way', async () => {
     const id = await openSession()
     await turn(id, 'Đoàn 10 người làm gốm ngày 27/12/2026')

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_IDENTITIES } from '@/lib/auth/demo-session'
 import { demoRepository } from '@/lib/demo/json-repository'
 import { createBooking } from '@/lib/booking/create-booking'
@@ -28,6 +28,10 @@ async function fixture(startAt = '2027-01-04T09:00:00+07:00') {
     booking_conditions: { notice_period: 24, cancellation_policy: { before_hours: 24, refund_percent: 80 } },
   })).booking_id
 }
+
+// The dates below are fixed and must stay in the future, so the clock is fixed too.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-20T10:00:00+07:00')) })
+afterEach(() => { vi.useRealTimers() })
 
 describe('T016 | US-5 API', () => {
   beforeEach(() => demoRepository().reset())

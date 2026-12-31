@@ -157,6 +157,7 @@ describe('AIT structured state updates, full dialogue history, pickup distance, 
     expect(tBaDinh.json.extraction.tour_context.origin_or_route?.origin_address).toBe('Ba Đình')
     expect(tBaDinh.json.extraction.follow_up_text).toBe('')
     const matchedBD = await match(idA, tBaDinh.json.tour_preference_profile)
+    expect(matchedBD.json.tour_origin).toBe('Ba Đình') // the tour block starts there
     expect(matchedBD.json.top_matches[0].card.distance).toMatch(/^Cách điểm đón Ba Đình khoảng [\d.,]+ km$/)
 
     installFakeModel({

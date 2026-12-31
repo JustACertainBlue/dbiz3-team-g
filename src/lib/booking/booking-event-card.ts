@@ -218,6 +218,13 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer, state?: Bo
       break
     case 'cancelled_provider': {
       card.title = 'Xưởng đã hủy đặt chỗ'
+      if (p.payment_unconfirmed && (p.refund_amount ?? 0) > 0) { // jade, 01/01: reported, never confirmed
+        card.lead = workshop
+          ? `Bạn đã hủy đặt chỗ "${p.experience_name}". ${p.agency_name} đã báo thanh toán nhưng xưởng chưa xác nhận nhận tiền. Hãy kiểm tra tài khoản trước khi hoàn.`
+          : `${p.provider_name} đã hủy đặt chỗ "${p.experience_name}". Xưởng sẽ kiểm tra tài khoản rồi hoàn lại toàn bộ số tiền bạn đã báo thanh toán.`
+        card.rows = [{ label: 'Số tiền hoàn', value: `${money(p.refund_amount!)} (${p.refund_percent}%)` }, ...(p.reason ? [{ label: 'Lý do', value: p.reason }] : [])]
+        break
+      }
       const refundText = p.refund_amount && p.refund_amount > 0
         ? ` Xưởng cần hoàn lại toàn bộ số tiền đã nhận từ công ty du lịch, tương đương ${money(p.refund_amount)} (100%).`
         : ''
@@ -308,8 +315,8 @@ const detailHref = (bookingId: string, viewer: Viewer, ids: ViewerIds) =>
 export function eventCardActions(p: BookingEventPayload, viewer: Viewer, state: BookingState | undefined, ids: ViewerIds, now: Date): CardAction[] {
   const href = detailHref(p.booking_id, viewer, ids)
   const actions: CardAction[] = [{ kind: 'view', label: 'Xem đặt chỗ', href }]
-  // The refund request (cancel before the workshop confirmed the money): straight to the refund step while it is pending.
-  if (p.event === 'cancelled_agency' && p.payment_unconfirmed && viewer === 'provider' && state?.refund_status === 'pending') {
+  // The refund request (either side cancelled before the workshop confirmed the money): straight to the refund step while it is pending.
+  if ((p.event === 'cancelled_agency' || p.event === 'cancelled_provider') && p.payment_unconfirmed && viewer === 'provider' && state?.refund_status === 'pending') {
     actions.push({ kind: 'primary', label: 'Xử lý hoàn tiền', href: `${href}#xac-nhan-hoan-tien` })
   }
   if (!state || state.status !== 'On hold') return actions

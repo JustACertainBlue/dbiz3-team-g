@@ -106,8 +106,8 @@ export function evaluateCancellationRefund(input: {
   now: Date
 }): CancellationRefundEvaluation {
   const { booking, actor, now } = input
-  // jade, 22/12: a payment the Agency reported counts when the Agency itself cancels before the workshop confirmed it.
-  const reported = actor === 'agency' ? reportedPaymentAmount(booking) : 0
+  // jade, 22/12 and 01/01: a payment the Agency reported counts when either side cancels before the workshop confirmed it.
+  const reported = reportedPaymentAmount(booking)
   const paymentUnconfirmed = reported > 0
   const paidAmount = reported || actualPaidBookingAmount(booking)
 
@@ -135,7 +135,7 @@ export function evaluateCancellationRefund(input: {
       refundStatus: 'pending',
       beforeDeadline: true,
       deadlineAt: null,
-      paymentUnconfirmed: false,
+      paymentUnconfirmed,
     }
   }
 

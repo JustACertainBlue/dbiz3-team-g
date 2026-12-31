@@ -3,6 +3,7 @@ import Link from 'next/link'
 import React from 'react'
 import AccountSidebar from './AccountSidebar'
 import PasswordPanel from './PasswordPanel'
+import LogoutButton from './LogoutButton'
 import { formatViDate, formatViDateTime, type AccountPanel } from './rules'
 import { useHydrated } from './useHydrated'
 import { statusLabel } from '@/lib/status-labels'
@@ -30,7 +31,7 @@ export default function AccountView({ account, panel, forced, error, saving, sav
 
   return <main className="av3-page">
     <h1 className="av3-h1">Tài khoản của tôi</h1>
-    <div className="av3-account">
+    <div className={`av3-account av3-account--${panel}`}>
       <AccountSidebar active={panel === 'password' ? 'password' : 'info'} businessHref={account?.business_href} pending={pending} />
       <div className="av3-account__main">
         {error && <div className="av3-alert av3-alert--danger" role="alert"><strong>{error}</strong>{!account && <p><Link href="/login" className="av3-link">Đăng nhập</Link></p>}</div>}
@@ -77,6 +78,7 @@ export default function AccountView({ account, panel, forced, error, saving, sav
             {account.created_at && <div><dt>Ngày tạo</dt><dd title={formatViDateTime(account.created_at)}>{formatViDate(account.created_at)}</dd></div>}
           </dl>}
         </section>}
+        {panel === 'info' && <LogoutButton />}
       </div>
     </div>
   </main>

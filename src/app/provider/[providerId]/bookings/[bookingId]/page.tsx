@@ -1,6 +1,6 @@
 import React from 'react'
 import Link from 'next/link'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, Phone } from 'lucide-react'
 import AutoRefresh from '@/app/components/AutoRefresh'
 import SectionHeading from '@/app/ui-v3/SectionHeading'
 import { demoRepository } from '@/lib/db/application-store'
@@ -75,6 +75,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
         status={detail.status}
         cancelSummary={{ experienceName: view.experienceName, agencyName: view.agencyName, dateLabel: `${view.dateLong} · ${view.range}`, paidAmount }}
         refund={{ status: refundStatus, amount: refundAmount, percent: refundPercent, paid: view.price.total, unconfirmed }}
+        opensAt={`${view.range.slice(0, 5)}, ${view.dateLong}`}
       />
     </div>
 
@@ -132,7 +133,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
           <SectionHeading id="h9-c4">Công ty lữ hành</SectionHeading>
           <b className="h9-org">{view.agencyName}</b>
           <div className="h9-kv"><span>Người phụ trách</span>{view.contactName ? <span>{view.contactName}</span> : missing}</div>
-          <div className="h9-kv"><span>Điện thoại</span>{view.contactPhone ? <span>{view.contactPhone}</span> : missing}</div>
+          <div className="h9-kv"><span>Điện thoại</span>{view.contactPhone ? <span className="h9-phone">{view.contactPhone}<a className="m-smallbtn m-only" href={`tel:${view.contactPhone.replace(/[^\d+]/g, '')}`}><Phone aria-hidden="true" size={17} />Gọi</a></span> : missing}</div>
           <div className="h9-kv"><span>Email</span>{email ? <a href={`mailto:${email}`}>{email}</a> : missing}</div>
         </section>
 

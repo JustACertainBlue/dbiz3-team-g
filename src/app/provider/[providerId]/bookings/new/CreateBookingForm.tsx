@@ -6,6 +6,7 @@
 // Xưởng H8 (08/12): the company is searched on the server (any Approved agency); the experience is not chosen for the Provider and stays
 // locked until a company is chosen; date, time, guests and the button wait for an experience (a request card brings company + experience).
 import Link from 'next/link'
+import { Lock, Minus, Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useMemo, useState } from 'react'
 import { ruleDiscountPct } from '@/lib/booking/agreed-price'
@@ -137,6 +138,7 @@ export default function CreateBookingForm({ providerId, experiences, slots = [],
   const experienceLocked = !!locked?.experience && !!firstExperience
   if (!experiences.length) return <p className="v3b-card">Xưởng chưa có trải nghiệm nào đang hoạt động, nên chưa tạo được đặt chỗ.</p>
 
+  const total = previewTotal(perGuest, guests, discount)
   const guestsMessage = guestsError(groupSize, experience?.max_participants ?? null)
   return <form className="v3b-form" method="post" onSubmit={submit} onChange={() => setError(null)} aria-label="Thông tin đặt chỗ">
     <section className="v3b-card">
@@ -144,24 +146,24 @@ export default function CreateBookingForm({ providerId, experiences, slots = [],
       <div className="v3b-row">
         {agencyLocked
           ? <div className="v3b-f"><span className="v3b-lab" id="ag-label">Công ty lữ hành</span>
-            <p className="v3b-locked" data-locked="agency" aria-labelledby="ag-label" aria-readonly="true">{initialAgency!.company_name}</p></div>
+            <p className="v3b-locked" data-locked="agency" aria-labelledby="ag-label" aria-readonly="true">{initialAgency!.company_name}<Lock className="m-only" aria-hidden="true" size={16} /></p></div>
           : <div className="v3b-f"><label htmlFor="ag">Công ty lữ hành <span className="v3b-req">*</span></label>
             <Combobox id="ag" options={initialAgency ? [{ value: initialAgency.agency_id, label: initialAgency.company_name }] : []} value={agencyId} onChange={setAgencyId} required loadOptions={searchAgencies}
               placeholder="Tìm công ty lữ hành" noResultsText="Không có công ty phù hợp" emptyText="Chưa có công ty lữ hành nào" errorText="Chưa tải được danh sách công ty lữ hành, thử lại" /></div>}
         {experienceLocked
           ? <div className="v3b-f"><span className="v3b-lab" id="ex-label">Trải nghiệm</span>
-            <p className="v3b-locked" data-locked="experience" aria-labelledby="ex-label" aria-readonly="true">{firstExperience!.name}</p></div>
+            <p className="v3b-locked" data-locked="experience" aria-labelledby="ex-label" aria-readonly="true">{firstExperience!.name}<Lock className="m-only" aria-hidden="true" size={16} /></p></div>
           : <div className="v3b-f"><label htmlFor="ex">Trải nghiệm <span className="v3b-req">*</span></label>
             <Select id="ex" value={experienceId} onChange={event => selectExperience(event.target.value)} required disabled={!agencyId}>
               <option value="">{agencyId ? 'Chọn trải nghiệm' : 'Chọn công ty lữ hành trước'}</option>{experiences.map(e => <option key={e.experience_id} value={e.experience_id}>{e.name}</option>)}</Select></div>}
       </div>
       <div className="v3b-row">
-        <div className="v3b-f"><label htmlFor="dt">Ngày <span className="v3b-req">*</span></label>
+        <div className="v3b-f v3b-f--half"><label htmlFor="dt">Ngày <span className="v3b-req">*</span></label>
           <LocalizedDateInput id="dt" value={date} min={availability ? availability.nowIso.slice(0, 10) : undefined} onChange={nextDate => { setDate(nextDate); setDateTyped(true) }} required disabled={!chosen} />
           {DAY_NOTE[day.state] && <p className="v3b-note v3b-note--err" role="alert">{DAY_NOTE[day.state]}</p>}
           {noOpenDay && <p className="v3b-note v3b-note--err" role="alert">Không còn ngày trống trong 30 ngày tới, hãy chọn ngày khác</p>}
           {day.state === 'open' && <p className="v3b-note v3b-note--ok">✓ Ngày này xưởng còn trống</p>}</div>
-        <div className="v3b-f"><label htmlFor="tm">Giờ bắt đầu <span className="v3b-req">*</span></label>
+        <div className="v3b-f v3b-f--half"><label htmlFor="tm">Giờ bắt đầu <span className="v3b-req">*</span></label>
           {experienceSlots.length
             ? <Select id="tm" value={startTime} onChange={event => setTime(event.target.value)} required disabled={!chosen || (!!availability && day.state !== 'open')}><option value="">Chọn giờ</option>{[...timeOptions, ...day.soon].sort().map(start => day.soon.includes(start)
               ? <option key={start} value={start} disabled>{start} (còn dưới {HOLD_CUTOFF_HOURS} giờ)</option>
@@ -169,8 +171,10 @@ export default function CreateBookingForm({ providerId, experiences, slots = [],
             : <input id="tm" type="time" value={time} onChange={event => setTime(event.target.value)} required disabled={!chosen} />}
           {day.state === 'open' && day.soon.length > 0 && <p className="v3b-help">Ca ghi “còn dưới {HOLD_CUTOFF_HOURS} giờ” không thể giữ chỗ chờ thanh toán.</p>}
           {startTime && <p className="v3b-help">Kết thúc {addMinutes(startTime, duration)} ({duration} phút).</p>}</div>
-        <div className="v3b-f"><label htmlFor="gs">Số khách <span className="v3b-req">*</span></label>
+        <div className="v3b-f v3b-f--gs"><label htmlFor="gs">Số khách <span className="v3b-req">*</span></label>
+          <button type="button" className="v3b-step v3b-step--less m-only" aria-label="Bớt một khách" disabled={!chosen || guests <= 1} onClick={() => setGroupSize(String(guests - 1))}><Minus aria-hidden="true" size={18} /></button>
           <GuestsInput id="gs" value={groupSize} max={experience?.max_participants ?? null} onChange={setGroupSize} disabled={!chosen} />
+          <button type="button" className="v3b-step v3b-step--more m-only" aria-label="Thêm một khách" disabled={!chosen || guests >= (experience?.max_participants ?? 0)} onClick={() => setGroupSize(String(guests + 1))}><Plus aria-hidden="true" size={18} /></button>
           {chosen && !guestsMessage && <p className="v3b-help">Tối đa {experience?.max_participants} khách/ca.</p>}</div>
       </div>
       {requestNote && <div className="v3b-f"><span className="v3b-lab">Ghi chú của yêu cầu</span>
@@ -186,6 +190,7 @@ export default function CreateBookingForm({ providerId, experiences, slots = [],
         <p className="v3b-help">Công ty lữ hành thấy nội dung này ở chi tiết đặt chỗ.</p></div>
       {error && <p className="v3b-err" role="alert">{error}</p>}
       <div className="v3b-actions">
+        <p className="v3b-sum m-only">Tổng<b>{total === null ? '—' : `${total.toLocaleString('vi-VN')} ₫`}</b></p>
         <Link className="v3b-btn v3b-btn--s" href={`/provider/${providerId}/bookings`}>Huỷ</Link>
         <button type="submit" className="v3b-btn v3b-btn--p" disabled={!hydrated || saving || dayBlocked || !chosen}>{saving ? 'Đang tạo…' : submitLabel(hydrated ? Date.now() : now, date, experienceSlots.length ? startTime : time)}</button>
       </div>

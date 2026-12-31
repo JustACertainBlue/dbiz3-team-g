@@ -3,7 +3,7 @@
 // Loads the session, the account summary and the unread chat count, then renders the shared v3 header
 // (components/header/AppHeader.tsx). AUT009 Login and REG115 OTP keep their own full-screen layout (png/15).
 import { usePathname } from 'next/navigation'
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useState } from 'react'
 import { usePolling } from '@/lib/client/use-polling'
 import { sharedGet } from '@/lib/client/shared-get'
 import type { SessionContext } from '@/lib/auth/session'
@@ -11,6 +11,7 @@ import { readSessionContext } from '@/lib/auth/client-session'
 import { canUseChat, keepSession } from '@/lib/auth/session-view'
 import AppHeader, { type HeaderAccount } from './header/AppHeader'
 import { forgetLoggedOutHistory, leaveLoggedOutHistory } from './header/logout-history'
+import MobileNav from './nav/MobileNav'
 import SimpleAuthBar, { usesSimpleAuthBar } from './header/SimpleAuthBar'
 import { unreadTotal } from './header/unread'
 
@@ -62,5 +63,9 @@ export default function SessionHeader() {
   if (usesSimpleAuthBar(pathname) && !session?.authenticated) return <SimpleAuthBar />
   if (!session) return null
   if (pathname === '/login' || pathname === '/register/otp') return null
-  return <AppHeader session={session} pathname={pathname} account={account} unread={unread} />
+  return <>
+    <AppHeader session={session} pathname={pathname} account={account} unread={unread} />
+    {/* Phones: green top bar and bottom tabs (mobile-app.css); useSearchParams needs the boundary. */}
+    <Suspense fallback={null}><MobileNav session={session} pathname={pathname} account={account} unread={unread} /></Suspense>
+  </>
 }

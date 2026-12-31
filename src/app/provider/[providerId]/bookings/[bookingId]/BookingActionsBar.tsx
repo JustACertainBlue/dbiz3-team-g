@@ -22,13 +22,15 @@ export interface ProviderRefundState {
   unconfirmed?: boolean
 }
 
-export default function BookingActionsBar({ providerId, bookingId, actions, status, cancelSummary, refund }: {
+export default function BookingActionsBar({ providerId, bookingId, actions, status, cancelSummary, refund, opensAt }: {
   providerId: string
   bookingId: string
   actions: BookingActions
   status?: string
   cancelSummary?: CancelDialogSummary
   refund?: ProviderRefundState
+  /** Start of the booking in words, shown on phones while "Đoàn đã đến" is locked (a phone has no tooltip). */
+  opensAt?: string
 }) {
   const router = useRouter()
   const toast = useToast()
@@ -98,6 +100,7 @@ export default function BookingActionsBar({ providerId, bookingId, actions, stat
   const tick = <Check aria-hidden="true" size={18} strokeWidth={2} />
   return <>
     <div className="h9-actions">
+      {lock && <p className="h9-lock m-only">{lock}.{opensAt && ` Nút mở lúc ${opensAt}.`}</p>}
       {actions.update && <IconButton icon="edit" label="Sửa đặt chỗ" href={`${base}/edit`} />}
       {actions.cancel && <button type="button" className="h9-btn h9-btn--danger" disabled={pending} onClick={() => setCancelling(true)}>Huỷ đặt chỗ</button>}
       {actions.confirm && <button type="button" id="da-nhan-tien" className="h9-btn h9-btn--pri" disabled={pending} onClick={() => change({ target_status: 'Booked' })}>{tick}Đã nhận tiền</button>}

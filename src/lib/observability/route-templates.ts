@@ -112,4 +112,5 @@ export const ROUTE_TEMPLATES: readonly string[] = [
   '/reset-password/success',
   '/village/[villageId]',
   '/villages',
+  '/villages/map',
 ]

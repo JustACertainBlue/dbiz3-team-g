@@ -3442,3 +3442,16 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/bkg-source-chat.test.ts` (9), five seen failing first. No existing test changed. Full suite: 4845 passed, 227 skipped, 1 failed: a date in the new test on a day the workshop is closed; corrected, that file then passed 9 of 9. `tsc` clean |
 | Browser | `next dev` on a throw-away local PostgreSQL 16 with the synthetic seed: from the chat header and from a request card the row has the chat id; made directly it is empty |
 | Not checked | The deployed site |
+
+### Entry: 01/01/2027 Claude Code + human — villages on a real map (`feat/village-map`, from `origin/main` `63c2d3cd`)
+
+| Field | Content |
+|---|---|
+| Request | jade: one more feature that shows technology besides the AI chat; after seeing a 3D prototype, "dùng map thực tế đi không cần dựng 3d" |
+| Changed | New page `/villages/map` (Leaflet + OpenStreetMap tiles): one pin per village of `/villages`, the list beside it opens the workshops, the village page and directions in Google Maps. `/villages` gets one link to it. Positions are in `src/lib/explore/village-map.ts`; `route-templates.ts` regenerated; no migration |
+| Spec | No function in `docs/spec/` describes a map. The spec is not edited |
+| Dependency | New: `leaflet` 1.9.4 (BSD-2-Clause) and `@types/leaflet`; no other package changed |
+| Limits | The data has no coordinates below the village, so workshops are listed under their village and get no pin. Đào Thục is pinned at the centre of Thụy Lâm and the page says so. `src/lib/ai/pickup-locations.ts` holds other village positions (Phú Vinh about 5.7 km away from OpenStreetMap); not changed here |
+| Tests | New `tests/unit/village-map.test.ts` (7), seen failing first (no module yet). No existing test changed. Full suite: 4863 passed, 227 skipped, 7 failed. `ROUTE_TEMPLATES` was regenerated for the new page and passes; four speed or egress tests pass when run in a small group with a 60 s limit; two (`adm-runtime-api` T043, `ait-manual-sheet-2012` AI-17) fail the same way on `origin/main` today. `tsc` and `next build` pass |
+| Browser | The map component alone with data copied from the public site, 1280 px and 375 px |
+| Not checked | The whole page with a database, a real phone, the deployed site. OpenStreetMap's public tile server is meant for light use |

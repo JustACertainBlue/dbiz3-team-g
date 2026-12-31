@@ -79,7 +79,9 @@
   #page-content .v3-sbar .v3-seg--q > svg { display: block; width: 20px; height: 20px; color: var(--c-muted); }
   #page-content .v3-sbar .v3-seg--q .v3-sl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #page-content .v3-sbar .v3-sl { font-size: 12px; line-height: 16px; white-space: nowrap; }
-  #page-content .v3-sbar .v3-sl__x { display: none; }
+  /* Shorter label by CSS: the text itself stays one piece, so desktop keeps its exact rendering. */
+  #page-content .v3-sbar .v3-sl--guests { font-size: 0; }
+  #page-content .v3-sbar .v3-sl--guests::before { content: "Số khách"; content: "Số khách" / ""; font-size: 12px; }
   #page-content .v3-sbar .v3-sbtn { flex: none; min-width: 0; min-height: 54px; padding: 0; border-radius: 0 0 5px 0; font-size: 16px; }
   #page-content .v3-sbar .hab-date-input { min-height: 24px; gap: 0; }
   #page-content .v3-sbar .hab-date-input :is(.hab-date-input__segment, .hab-date-input__separator) { font-size: 16px; line-height: 22px; min-height: 22px; }

@@ -2,7 +2,7 @@
  * T043 (A1) + route-level T047 (A3): ADM079 reads the shared JSON runtime, so Bookings created or
  * changed through BKG are what the dashboard shows. Time basis: docs/spec/docs/consistency-contract.md:110.
  */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { demoRepository } from '@/lib/demo/json-repository'
 import { GET as getDashboard } from '@/app/api/adm/dashboard/route'
@@ -30,6 +30,11 @@ async function dashboard(query: string, account = 'hdt'): Promise<Json> {
   expect(res.status).toBe(200)
   return res.json()
 }
+
+// The seed and the Booking below have fixed dates (created 28/09/2026, start 04/01/2027), so the clock is fixed too:
+// inside "Last 90 days" of the seed hold and more than 24 hours before the start.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-20T10:00:00+07:00')) })
+afterEach(() => { vi.useRealTimers() })
 
 const card = (data: Json, label: string) => data.metricCards.find((c: Json) => c.label === label)?.value
 

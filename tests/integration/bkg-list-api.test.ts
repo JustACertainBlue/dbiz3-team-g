@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { demoRepository } from '@/lib/demo/json-repository'
 import * as bookingsRoute from '@/app/api/bkg/bookings/route'
 
@@ -13,6 +13,10 @@ async function get(account: string, query = '') {
   const response = await routes.GET(request as never)
   return { status: response.status, json: await response.json() as Body }
 }
+
+// The dates below are fixed and must stay in the future, so the clock is fixed too.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-20T10:00:00+07:00')) })
+afterEach(() => { vi.useRealTimers() })
 
 describe('T016 | GET /api/bkg/bookings', () => {
   beforeEach(() => demoRepository().reset())

@@ -1309,7 +1309,7 @@
     {
      "user": "Thời tiết Hà Nội hôm nay thế nào?",
      "expect": {
-      "intent": "out_of_scope"
+      "intent": "tour_matching"
      }
     }
    ]

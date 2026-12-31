@@ -44,6 +44,7 @@
 .v3l { padding-bottom: 72px; }
 .v3l-h1 { margin: 12px 0 0; }
 .v3l-sub { max-width: 680px; margin: 8px 0 0; font: 400 18px/27px var(--font-body); color: var(--c-text-2); }
+.v3l-tomap { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; font: 700 16px/22px var(--font-body); color: var(--c-primary); }
 .v3l-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 .v3l-chip { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--c-disabled); border-radius: 999px; background: var(--c-white); color: var(--c-text); font: 700 16px/22px var(--font-body); text-decoration: none; }
 .v3l-chip:hover { border-color: var(--c-primary); }

@@ -10,6 +10,7 @@ import { bookingEventMessageId, bookingEventOperations } from './booking-events'
 import { findActivePairChat } from '../iac/chat-pairs'
 
 // Automatic expiry at hold_expires_at = min(created + HOLD_HOURS, start − 24 h) (H27; constants in lib/provider/hold-hours.ts) (BR-004, #40, #45, #46, #50, AC-BKG-EXPIRY).
+// A booking whose payment the Tour Agency reported is never due (jade, 31/12): it stays On hold until the workshop confirms or a side cancels.
 export const EXPIRY_REASON = 'Hết hạn giữ chỗ'
 const TIMER_MS = 60_000
 
@@ -63,12 +64,18 @@ const REMINDER_VERSION = '1'
  * Never opens a chat (Khánh Linh 13/12, unlike the other H19 events): no Active chat of the pair → skipped, info log, nothing written.
  * Egress: one indexed range query on bookings (none leave the database when nothing is in the window), no lock when nothing is new.
  */
-export async function remindEndingHolds(now: Date): Promise<string[]> {
+export const remindEndingHolds = (now: Date): Promise<string[]> => remind(now, 'hold_reminder')
+
+/** jade, 31/12: the same reminder, once and in the same 24 h, to the workshop when the payment was reported but not confirmed. */
+export const remindUnconfirmedPayments = (now: Date): Promise<string[]> => remind(now, 'payment_reminder')
+
+async function remind(now: Date, event: 'hold_reminder' | 'payment_reminder'): Promise<string[]> {
+  const reported = event === 'payment_reminder'
   const repository = demoRepository()
   const windowEnd = new Date(now.getTime() + REMINDER_WINDOW_HOURS * 3_600_000)
-  const candidates = await repository.holdsEndingBetween(now, windowEnd)
+  const candidates = await repository.holdsEndingBetween(now, windowEnd, reported)
   if (!candidates.length) return []
-  const messageIdOf = (bookingId: string) => bookingEventMessageId(bookingId, 'hold_reminder', REMINDER_VERSION)
+  const messageIdOf = (bookingId: string) => bookingEventMessageId(bookingId, event, REMINDER_VERSION)
   const written = new Set((await repository.where('chat_messages', { message_id: candidates.map(row => messageIdOf(row.booking_id)) })).map(row => row.message_id))
   const sent: string[] = []
   for (const candidate of candidates.filter(row => !written.has(messageIdOf(row.booking_id)))) {
@@ -76,13 +83,13 @@ export async function remindEndingHolds(now: Date): Promise<string[]> {
     const done = await withBookingLocks({ providerId: candidate.provider_id, bookingId: candidate.booking_id, agencyId: candidate.agency_id }, async () => {
       const booking = (await repository.where('bookings', { booking_id: candidate.booking_id }))[0]
       const ends = Date.parse(booking?.hold_expires_at ?? '')
-      if (!booking || booking.status !== 'On hold' || booking.paid_reported_at || !(ends > now.getTime() && ends <= windowEnd.getTime())) return false
+      if (!booking || booking.status !== 'On hold' || !!booking.paid_reported_at !== reported || !(ends > now.getTime() && ends <= windowEnd.getTime())) return false
       // Checked under the pair key, so no chat can open or close between this read and the write.
       if (!(await findActivePairChat(booking.agency_id, booking.provider_id))) {
         logger.info('hold-reminder skipped: no active chat', { booking_id: booking.booking_id })
         return false
       }
-      const operations = await bookingEventOperations({ booking, event: 'hold_reminder', version: REMINDER_VERSION, actorUserId: '', at: hanoiTimestamp(now.getTime()) })
+      const operations = await bookingEventOperations({ booking, event, version: REMINDER_VERSION, actorUserId: '', at: hanoiTimestamp(now.getTime()) })
       if (!operations.length) return false
       await repository.applyBatch(operations)
       return true
@@ -105,6 +112,7 @@ export async function runExpiryTick(now: Date = new Date()): Promise<void> {
   // reminded. Its own guard: a failed reminder never changes the expiry metrics; the next tick retries (the message id stays the same).
   try {
     await remindEndingHolds(now)
+    await remindUnconfirmedPayments(now)
   } catch (error) {
     logger.error('hold-reminder tick failed', {}, error)
   }

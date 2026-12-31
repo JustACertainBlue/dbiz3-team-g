@@ -71,8 +71,8 @@ export default async function BookingManagementPage({ params, searchParams }: { 
         {section.title && <h2 className="h14-group">{section.title}</h2>}
         <div className="h14-list">{section.rows.map(row => {
           const day = hanoiDate(row.start_at)
-          const pill = providerRowPill(row.status, row.start_at, now)
-          const note = row.status === 'On hold' && row.hold_expires_at ? `Hết giữ chỗ sau ${holdLeftText(row.hold_expires_at, now)}` : pill.note
+          const pill = providerRowPill(row.status, row.start_at, now, row.payment_reported)
+          const note = row.status === 'On hold' && row.hold_expires_at && !row.payment_reported ? `Hết giữ chỗ sau ${holdLeftText(row.hold_expires_at, now)}` : pill.note
           const weekday = WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()]
           return <Link key={row.booking_id} className="h14-row" href={`${base}/${row.booking_id}`} aria-label={`Mở đặt chỗ ${row.experience_name}, ${row.agency_name}, ${dmy(row.start_at)}, ${pill.label}`}>
             <span className={`h14-day${row.group === 'past' ? ' h14-day--past' : ''}`}><strong>{Number(day.slice(8, 10))}</strong><span>Th{Number(day.slice(5, 7))}</span></span>

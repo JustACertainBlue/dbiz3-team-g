@@ -66,7 +66,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
     <div className="h9-head">
       <div className="h9-head__title">
         <h1>{view.agencyName}</h1>
-        <span className={`h9-badge h9-badge--${statusTone(view.status)}`}>{statusText(view.status)}</span>
+        <span className={`h9-badge h9-badge--${statusTone(view.status)}`}>{statusText(view.status, view.paymentReported)}</span>
       </div>
       <BookingActionsBar
         providerId={params.providerId}

@@ -38,7 +38,7 @@ export default async function EditBookingPage({ params }: { params: { providerId
     <Link href={back} className="h9-back">‹ Chi tiết đặt chỗ</Link>
     <div className="h9-head__title">
       <h1>Sửa đặt chỗ</h1>
-      <span className={`h9-badge h9-badge--${statusTone(detail.status)}`}>{statusText(detail.status)}</span>
+      <span className={`h9-badge h9-badge--${statusTone(detail.status)}`}>{statusText(detail.status, detail.payment_reported)}</span>
     </div>
     <p className="h12-sub">{[company, detail.experience_name].filter(Boolean).join(' · ')}</p>
     <EditBookingForm detail={detail} backHref={back} slots={slots} maxGuests={maxGuests} pricing={pricing} agreedConditions={booking?.agreed_conditions ?? ''} />

@@ -3442,3 +3442,17 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/bkg-source-chat.test.ts` (9), five seen failing first. No existing test changed. Full suite: 4845 passed, 227 skipped, 1 failed: a date in the new test on a day the workshop is closed; corrected, that file then passed 9 of 9. `tsc` clean |
 | Browser | `next dev` on a throw-away local PostgreSQL 16 with the synthetic seed: from the chat header and from a request card the row has the chat id; made directly it is empty |
 | Not checked | The deployed site |
+
+### Entry: 01/01 Claude Code + human — a reported payment keeps the hold (`fix/giu-cho-khi-da-bao-chuyen-tien`, from `origin/main` `63c2d3cd`)
+
+| Field | Content |
+|---|---|
+| Request | jade chose "Không tự huỷ, nhắc xưởng": when the company reported the payment and the workshop has not confirmed it, the booking is not cancelled automatically |
+| Cause | The expiry cancelled every On hold booking at `hold_expires_at`, also after "Hoàn tất thanh toán", with no refund and a card saying that it was not paid |
+| Changed | `dueHolds` leaves out bookings with `paid_reported_at`, so the scanner and every read keep them On hold. "Đã nhận tiền" then works after the deadline and after the start; "Đoàn đã đến" still needs Booked and the start time. No migration |
+| Changed | New chat card `payment_reminder`, for the workshop only, once, in the last 24 hours of the hold. Like the H23 reminder it is skipped when the pair has no Active chat |
+| Changed | Labels "Chờ xác nhận tiền" (workshop) and "Chờ xưởng xác nhận tiền" (company) in list and detail; no hold countdown and no "Thanh toán ngay" in that state; its own line on the workshop dashboard |
+| Spec | BR-004, BR-021 and Q#45 of spec-BKG still state the old expiry rule. The new wording was proposed as text; `docs/spec/` is not edited |
+| Open | A cancel by the workshop with a reported payment still refunds 0: BR-021 and `refund-before-confirm.test.ts` say so, and jade has not decided it |
+| Tests | New `tests/unit/hold-kept-after-payment-report.test.ts` (16), twelve seen failing first. Full suite: 4873 passed, 227 skipped, 6 failed. `xuong-h9-booking-detail` (first test) pins the old label for a reported payment: not edited, waits for jade. `ait-manual-sheet-2012` (AI-17) and `adm-runtime-api` (T043) also fail on `63c2d3cd`, they depend on today's date. `egress-budget`, `egress-round4` and `egress-round5` failed on time limits or load and passed alone with a longer limit. `tsc` clean |
+| Not checked | The deployed site, a browser, a real PostgreSQL |

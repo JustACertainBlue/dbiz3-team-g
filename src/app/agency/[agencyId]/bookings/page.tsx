@@ -5,7 +5,7 @@ import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import CoverImage from '@/app/explore/v3/CoverImage'
 import { listAgencyBookingsWithRows } from '@/lib/booking/agency-bookings'
 import { AGENCY_TABS, agencyRowChips, agencyTabCount, parseAgencyTab } from '@/lib/booking/agency-list'
-import { bookingTourPill } from '@/lib/booking/list-tabs'
+import { bookingTourPill, paymentReported } from '@/lib/booking/list-tabs'
 import { bookingView } from '@/lib/booking/booking-view'
 import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
@@ -47,7 +47,7 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
   const last = Math.max(1, Math.ceil(visible.length / PAGE))
   const from = (page - 1) * PAGE
   const pageRows = visible.slice(from, from + PAGE)
-  const pending = searched.filter(row => row.status === 'On hold')
+  const pending = searched.filter(row => row.status === 'On hold' && !paymentReported(stored.get(row.booking_id)!))
   const href = (nextTab: string, nextPage = 1) => `${base}?${new URLSearchParams({ ...(q ? { q: searchParams.q! } : {}), tab: nextTab, page: String(nextPage) })}`
   // H24: the reads below are independent. Egress round 4: the bookings rows are the ones listAgencyBookingsWithRows already
   // read by agency_id (was the whole table twice); catalog tables (experiences, discount rules, images) come from the cache;
@@ -83,7 +83,7 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
           const booking = bookings.get(row.booking_id)!
           const experience = experiences.get(booking.experience_id)
           const view = bookingView({ booking, experience, rules: rulesOf(ruleRows, booking.experience_id), providerName: row.provider_name, agencyName: '', now })
-          const chips = agencyRowChips(row.status, booking.start_at, now)
+          const chips = agencyRowChips(row.status, booking.start_at, now, view.paymentReported)
           const pill = bookingTourPill(row.status, 'agency', booking.start_at, now)
           const reason = row.status === 'Cancelled' ? history.filter(item => item.booking_id === row.booking_id && item.to_status === 'Cancelled').at(-1)?.reason ?? '' : ''
           const detail = `${base}/${row.booking_id}`

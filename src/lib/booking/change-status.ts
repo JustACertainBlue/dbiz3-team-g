@@ -11,7 +11,8 @@ import { evaluateCancellationRefund, type RefundStatus } from './refund-policy'
 import { withBookingLocks } from './write-lock'
 
 // F-SCHED-05 Booking status transitions (spec-BKG US-5, FR-005).
-// Edges and roles live in ./transitions. On hold → Booked only while now < hold_expires_at (#45).
+// Edges and roles live in ./transitions. On hold → Booked only while now < hold_expires_at (#45),
+// or at any later time when the Tour Agency reported the payment (such a hold never expires).
 // Completed is reached only through F-SCHED-06 (AC-BKG-COMPLETE).
 
 export interface StatusHistoryEntry {
@@ -47,7 +48,7 @@ export async function changeBookingStatus(
 
   return (await withBookingLocks({ bookingId, dueAt: new Date(now) }, async () => {
     // BR-001 first: only the owning Provider or Agency may open the Booking; a denied request writes nothing.
-    // Then expiry, so a confirm at or after hold_expires_at finds the Booking already Cancelled (#45, #50), and a fresh read.
+    // Then expiry, so a confirm at or after hold_expires_at (no payment report) finds the Booking already Cancelled (#45, #50), and a fresh read.
     const first = (await loadBookingForActor(session, bookingId))
     ;(await expireDueHoldsLocked(new Date(now), first.booking.provider_id))
     const { booking, view } = (await loadBookingForActor(session, bookingId))

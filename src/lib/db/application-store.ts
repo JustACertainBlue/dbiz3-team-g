@@ -39,10 +39,10 @@ export interface ApplicationStore {
   adminBookingPage?(query:AdminBookingPageQuery):Promise<DemoRow[]>
   /** Egress round 6: first Agency message of each AI matching session (matching_session_id, sent_at, text). */
   firstAgencyMessages?(sessionIds:readonly string[]):Promise<DemoRow[]>
-  /** On hold bookings whose hold_expires_at is at or before `at`; the filter runs in SQL. */
+  /** On hold bookings with no payment report whose hold_expires_at is at or before `at`; the filter runs in SQL. */
   dueHolds?(at:Date,providerId?:string):Promise<DemoRow[]>
-  /** H23: On hold bookings with no payment report whose hold_expires_at is after `from` and at or before `to`; the filter runs in SQL. */
-  holdsEndingBetween?(from:Date,to:Date):Promise<DemoRow[]>
+  /** H23: On hold bookings with no payment report (`reported`: only those with one) whose hold_expires_at is after `from` and at or before `to`; the filter runs in SQL. */
+  holdsEndingBetween?(from:Date,to:Date,reported?:boolean):Promise<DemoRow[]>
   /** Approved Tour Agencies (agency_id, company_name) whose name contains `text` (case-insensitive; '' = all), by name, at most `limit`; filter, order and limit run in SQL. */
   activeAgencies?(text:string,limit:number):Promise<DemoRow[]>
   /** Workshop booking list: one count per status for a Provider (+ date range, + search); a GROUP BY in SQL. */
@@ -112,7 +112,8 @@ function fixtureTransaction<T>(spec:readonly string[]|TxScope,work:(tables:Recor
   })
 }
 const fixtureOperation=(operation:BatchOperation):BatchOperation=>'where' in operation?{table:operation.table,match:row=>matchesScope(row,operation.where),changes:operation.changes}:operation
-const endingBetween=(rows:DemoRow[],from:Date,to:Date)=>rows.filter(row=>row.status==='On hold'&&!row.paid_reported_at&&Date.parse(row.hold_expires_at)>from.getTime()&&Date.parse(row.hold_expires_at)<=to.getTime())
+const dueRows=(rows:DemoRow[],at:Date,providerId?:string)=>rows.filter(row=>row.status==='On hold'&&!row.paid_reported_at&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId))
+const endingBetween=(rows:DemoRow[],from:Date,to:Date,reported=false)=>rows.filter(row=>row.status==='On hold'&&!!row.paid_reported_at===reported&&Date.parse(row.hold_expires_at)>from.getTime()&&Date.parse(row.hold_expires_at)<=to.getTime())
 const pick=(columns:readonly string[]|undefined)=>(row:DemoRow):DemoRow=>columns?Object.fromEntries(columns.map(column=>[column,row[column]??''])):row
 const selectIn=async(read:(name:string)=>Promise<DemoRow[]>,name:string,query:{where?:RowScope|readonly RowScope[];columns?:readonly string[]})=>{
   const scopes=query.where?scopeList(query.where):undefined
@@ -160,8 +161,8 @@ export const fixtures:KeyedStore={
   adminTopPairs:async query=>adminTopPairsIn(async table=>fixtureRepository().all(table),query),
   adminBookingPage:async query=>adminBookingPageIn(async table=>fixtureRepository().all(table),query),
   firstAgencyMessages:async ids=>firstAgencyMessagesIn(async table=>fixtureRepository().all(table),ids),
-  dueHolds:async(at,providerId)=>(await fixtureRepository().all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId)),
-  holdsEndingBetween:async(from,to)=>endingBetween(await fixtureRepository().all('bookings'),from,to),
+  dueHolds:async(at,providerId)=>dueRows(await fixtureRepository().all('bookings'),at,providerId),
+  holdsEndingBetween:async(from,to,reported)=>endingBetween(await fixtureRepository().all('bookings'),from,to,reported),
   activeAgencies:async(text,limit)=>activeAgenciesIn(async name=>fixtureRepository().all(name),text,limit),
   providerBookingCounts:async filter=>{const [b,e,a]=await Promise.all(['bookings','experiences','agency_profiles'].map(name=>fixtureRepository().all(name)));return fixtureProviderBookingCounts(b,e,a,filter)},
   providerBookingPage:async query=>{const [b,e,a]=await Promise.all(['bookings','experiences','agency_profiles'].map(name=>fixtureRepository().all(name)));return fixtureProviderBookingPage(b,e,a,query)},
@@ -193,8 +194,8 @@ function keyed(store:ApplicationStore):KeyedStore {
     recentChatMessages:store.recentChatMessages??((query:RecentChatMessagesQuery)=>recentChatMessagesIn(table=>store.all(table),query)),
     adminOverview:store.adminOverview??((query:AdminOverviewQuery)=>adminOverviewIn(table=>store.all(table),query)),
     firstAgencyMessages:store.firstAgencyMessages??((ids:readonly string[])=>firstAgencyMessagesIn(table=>store.all(table),ids)),
-    dueHolds:store.dueHolds??(async(at:Date,providerId?:string)=>(await store.all('bookings')).filter(row=>row.status==='On hold'&&Date.parse(row.hold_expires_at)<=at.getTime()&&(!providerId||row.provider_id===providerId))),
-    holdsEndingBetween:store.holdsEndingBetween??(async(from:Date,to:Date)=>endingBetween(await store.all('bookings'),from,to)),
+    dueHolds:store.dueHolds??(async(at:Date,providerId?:string)=>dueRows(await store.all('bookings'),at,providerId)),
+    holdsEndingBetween:store.holdsEndingBetween??(async(from:Date,to:Date,reported?:boolean)=>endingBetween(await store.all('bookings'),from,to,reported)),
     activeAgencies:store.activeAgencies??((text:string,limit:number)=>activeAgenciesIn(name=>store.all(name),text,limit)),
     providerBookingCounts:store.providerBookingCounts??(async(filter:ProviderBookingFilter)=>{const [b,e,a]=await Promise.all(['bookings','experiences','agency_profiles'].map(name=>store.all(name)));return fixtureProviderBookingCounts(b,e,a,filter)}),
     providerBookingPage:store.providerBookingPage??(async(query:ProviderBookingPageQuery)=>{const [b,e,a]=await Promise.all(['bookings','experiences','agency_profiles'].map(name=>store.all(name)));return fixtureProviderBookingPage(b,e,a,query)}),

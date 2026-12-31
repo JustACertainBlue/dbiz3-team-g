@@ -1,4 +1,4 @@
-import { bookingTourPill } from './list-tabs'
+import { bookingTourPill, REPORTED_LABEL } from './list-tabs'
 
 // Tabs and chips of screen 05 (agency booking history, mockup 19/11). Client-safe.
 export type AgencyTab = 'upcoming' | 'pending' | 'done' | 'cancel' | 'all'
@@ -19,9 +19,10 @@ export function agencyRowChips(
   status: string,
   startAt?: string | Date | null,
   now?: string | Date | number,
+  reported = false,
 ): { status: string; pay: string; payNow: boolean } {
   switch (status) {
-    case 'On hold': return { status: 'Đang giữ chỗ', pay: 'Chờ thanh toán', payNow: true }
+    case 'On hold': return reported ? { status: 'Đang giữ chỗ', pay: REPORTED_LABEL.agency, payNow: false } : { status: 'Đang giữ chỗ', pay: 'Chờ thanh toán', payNow: true }
     case 'Booked': return { status: bookingTourPill('Booked', 'agency', startAt, now).label, pay: 'Đã thanh toán', payNow: false }
     case 'Completed': return { status: 'Hoàn thành tour', pay: '', payNow: false }
     default: return { status: 'Đã huỷ', pay: '', payNow: false }

@@ -5,7 +5,7 @@ import { canOpenCreateBooking } from '@/lib/booking/create-booking'
 import { hanoiDate } from '@/lib/booking/clock'
 import { demoRepository } from '@/lib/db/application-store'
 import { Button } from '@/app/components/ui'
-import { holdBanner } from '@/lib/provider/dashboard-h5'
+import { confirmBanner, holdBanner } from '@/lib/provider/dashboard-h5'
 import { buildProviderCalendarEvents } from '@/lib/provider/dashboard-calendar'
 import { hoursByWeekday, providerStats } from '@/lib/provider/month-calendar'
 import { receivedViaQr } from '@/lib/provider/qr-received'
@@ -49,6 +49,7 @@ export default async function ProviderDashboardPage({ params }: { params: { prov
     defaultLocation: profile?.address,
   })
   const banner = holdBanner({ bookings: own, agencies, experiences: ownExperiences }, id, now)
+  const confirm = confirmBanner({ bookings: own, agencies, experiences: ownExperiences }, id)
   const revision = reviews.filter(row => row.provider_id === params.providerId && row.version_no === profile?.current_version_no && row.revision_comments).sort((a, b) => b.reviewed_at.localeCompare(a.reviewed_at))[0]
   const name = account?.full_name
   const received = receivedViaQr({ bookings: own, history }, id, today.slice(0, 7))
@@ -56,6 +57,9 @@ export default async function ProviderDashboardPage({ params }: { params: { prov
     <div className="pv3-h5-head"><h1 className="pv3-h5-h1">{name ? `Chào ${name}` : 'Tổng quan xưởng'}</h1>
       <Link className="pv3-h5-primary" href={`/provider/${id}/bookings/new`}>{svg(<path d="M12 5v14M5 12h14" />, 16, 2)}Tạo đặt chỗ</Link></div>
     {revision && <p className="pv3-notice" role="status"><strong>UBND yêu cầu bổ sung hồ sơ:</strong> {revision.revision_comments} <Link className="pv3-link" href={`/provider/${id}/edit`}>Cập nhật hồ sơ ›</Link></p>}
+    {confirm && <div className="pv3-h5-hold" role="status">{svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16h.01" /></>)}
+      <span><strong>{confirm.count} đặt chỗ chờ xác nhận tiền</strong> · {confirm.company} đã báo chuyển tiền</span>
+      <Link href={confirm.count === 1 ? `/provider/${id}/bookings/${confirm.bookingId}` : `/provider/${id}/bookings?tab=hold`}>Xem</Link></div>}
     {banner && <div className="pv3-h5-hold" role="status">{svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16h.01" /></>)}
       <span><strong>{banner.count} đặt chỗ chờ thanh toán</strong> · {banner.company}, {banner.underOneHour ? 'sắp hết giữ chỗ (dưới 1 giờ)' : `hết giữ chỗ sau ${banner.hoursLeft} giờ`}</span>
       <Link href={banner.count === 1 ? `/provider/${id}/bookings/${banner.bookingId}` : `/provider/${id}/bookings?tab=hold`}>Xem</Link></div>}

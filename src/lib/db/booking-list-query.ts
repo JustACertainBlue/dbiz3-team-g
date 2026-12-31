@@ -25,7 +25,7 @@ export interface ProviderBookingPageQuery extends ProviderBookingFilter {
 }
 
 /** Columns that leave the database for one list row. */
-export const PROVIDER_LIST_COLUMNS = ['booking_id', 'agency_id', 'experience_id', 'start_at', 'end_at', 'group_size', 'agreed_price_total', 'status', 'hold_expires_at'] as const
+export const PROVIDER_LIST_COLUMNS = ['booking_id', 'agency_id', 'experience_id', 'start_at', 'end_at', 'group_size', 'agreed_price_total', 'status', 'hold_expires_at', 'paid_reported_at'] as const
 
 /** LIKE pattern for "contains": % _ and \ in the text are plain characters. */
 export const containsPattern = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`

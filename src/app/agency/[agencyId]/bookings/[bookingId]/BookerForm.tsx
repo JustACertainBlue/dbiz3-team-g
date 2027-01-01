@@ -10,6 +10,8 @@ import { useRouter } from 'next/navigation'
 import AgencyCancel from './AgencyCancel'
 import './agency-booking-v3.css'
 import { useHydrated } from '@/app/auth-v3/useHydrated'
+import CopyButton from '@/app/components/mobile/CopyButton'
+import SaveQrButton from '@/app/components/mobile/SaveQrButton'
 
 const vnd = (value: number) => `${value.toLocaleString('vi-VN')} ₫`
 
@@ -54,13 +56,14 @@ export default function BookerForm({ bookingId, companyName, email, contactName,
       <p className="v3a-sm">Xưởng sẽ cố gắng đáp ứng nhưng không đảm bảo. Bạn luôn có thể nhắn thêm cho xưởng sau khi thanh toán.</p>
       <div className="v3a-f" style={{ marginTop: 12 }}><label htmlFor="v3a-nt">Yêu cầu riêng của đoàn</label><textarea id="v3a-nt" rows={3} value={note} placeholder="Yêu cầu đặt chỗ không có ghi chú." disabled aria-describedby="v3a-nt-help" /><p id="v3a-nt-help" className="v3a-help">Ghi chú từ yêu cầu đặt chỗ, không sửa ở đây. Cần đổi thì nhắn xưởng.</p></div>
     </section>
-    <section className="v3a-card">
+    <section className="v3a-card v3a-card--pay">
       <p className="v3a-ct">Thanh toán</p>
       <div className="v3a-qr" data-testid="payment-qr">
         <img src="/payment/payment-qr-demo.svg" alt="Mã QR thanh toán" width={168} height={168} />
+        <SaveQrButton src="/payment/payment-qr-demo.svg" code={code} />
         <dl>
-          <dt>Số tiền</dt><dd>{vnd(amount)}</dd>
-          <dt>Nội dung</dt><dd>{code}</dd>
+          <dt>Số tiền</dt><dd>{vnd(amount)}</dd><dd className="m-only"><CopyButton value={String(amount)} label="số tiền" /></dd>
+          <dt>Nội dung</dt><dd>{code}</dd><dd className="m-only"><CopyButton value={code} label="nội dung chuyển khoản" /></dd>
         </dl>
       </div>
       <p className="v3a-pay">Thanh toán xong, bấm Hoàn tất thanh toán. Xưởng sẽ xác nhận khi nhận được tiền.</p>

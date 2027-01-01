@@ -3457,6 +3457,32 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/hold-kept-after-payment-report.test.ts` (16), twelve seen failing first. New `tests/unit/refund-workshop-cancels-reported.test.ts` (7), five seen failing first. Two old tests changed with jade's approval: the first of `xuong-h9-booking-detail` (label) and the workshop cancel in `refund-before-confirm`. Full suite: 4882 passed, 227 skipped, 4 failed. `ait-manual-sheet-2012` (AI-17) and `adm-runtime-api` (T043) also fail on `63c2d3cd`, they depend on today's date. `egress-round4` and `egress-round5` failed on time limits and passed alone with a longer limit. `tsc` clean |
 | Browser | `next dev` on a throw-away local PostgreSQL 19 with the synthetic seed, desktop width: a reported booking one hour past its deadline stays On hold for both sides; the workshop cancels another one, and the dialog, both details and the chat card show 100% |
 | Not checked | The deployed site; the reminder card in a browser |
+
+### Entry: 01/01/2027 Claude Code + human — phone layout, part 1: shared frame and Tour Agency (`feat/mobile-app-ui`, from `origin/main` `63c2d3c`)
+
+| Field | Content |
+|---|---|
+| Request | jade, 31/12: the phone site is only the web page scaled down; redraw it like an app for iOS and Android, Ghép tour AI excepted; bottom bar hides on scroll down and shows on scroll up. The 29 mockup screens were drawn and revised with jade first |
+| Changed | Below 768 px: bottom tabs per role and a green top bar (`nav/mobile-nav.ts`, `nav/MobileNav.tsx`), sign-out on `/account`, popups as bottom sheets, and new layouts of Khám phá, results, detail, bookings, payment, calendar, messages and account, all in `src/app/mobile-app.css`. The phone menu button is gone except on Ghép tour AI |
+| New | "Lưu mã QR", "Chép", the workshop's phone number with "Gọi" (only when there is a number), month headings, one-photo-at-a-time gallery. Shown on phones only |
+| Unchanged | Data, routes, permissions, dependencies, `docs/spec/`. From 768 px the file only hides the phone parts |
+| Tests | New `tests/unit/mobile-app-nav.test.ts` and `mobile-app-agency.test.ts`; the agency tests were seen failing first, the navigation code was written before its test. One old test needs a decision and was not edited: `egress-round5` HTML snapshot of the agency booking page |
+| Known failures | `adm-runtime-api` T043 and `ait-manual-sheet-2012` AI-17 also fail on `63c2d3c` (dates) |
+| Browser | `next dev`, local PostgreSQL with the synthetic seed, 390 and 360 px, no sideways scroll |
+| Not checked | A real iPhone or Android phone; the deployed site |
+
+### Entry: 01/01/2027 Claude Code + human — phone layout, part 2: workshop, guest and admin (`feat/mobile-app-ui`)
+
+| Field | Content |
+|---|---|
+| Request | jade: apply the approved mobile mockup to the other roles as well |
+| Workshop | Dashboard, bookings, booking detail with the actions at the bottom, create and edit booking, experiences and profile. The experience form is filled in seven steps on phones (`ExperienceSteps.tsx`): one form and one save as before; a missing required field opens its step |
+| Create booking from a chat | Company and experience were already read-only and, for a request card, checked by the server; phones add a lock icon, a guest stepper and the total beside the button. Opened from the chat header of a chat without an experience, the experience is chosen by hand as before |
+| Guest, admin | Village list, sign-in link; dark top bar, review and account lists as cards, decision buttons at the bottom (`DecisionForm.tsx`: the same request, sent with one tap instead of radio + send) |
+| Left out | "Chưa nhận" while a booking is On hold, "Bản nháp / Đã ẩn" tabs of experiences and "Lưu và thoát" of a new experience: the app has no such function or state. "Chờ bổ sung" tab: the review list has two tabs |
+| Tests | New `mobile-app-provider.test.ts` and `mobile-app-admin.test.ts`, seen failing first. The HTML sample `egress5/agency-booking-detail.html` was updated on jade's decision: the only difference is the phone-only workshop contact card |
+| Known failures | T043 (`adm-runtime-api`) and AI-17 (`ait-manual-sheet-2012`) also fail on `63c2d3c` (dates) |
+| Not checked | A real iPhone or Android phone; the deployed site |
 ### Entry: 01/01/2027 Claude Code + human — villages on a real map (`feat/village-map`, from `origin/main` `63c2d3cd`)
 
 | Field | Content |

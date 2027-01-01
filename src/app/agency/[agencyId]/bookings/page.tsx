@@ -1,10 +1,11 @@
 import { CalendarDays, Search } from 'lucide-react'
+import React from 'react'
 import Link from 'next/link'
 import AutoRefresh from '@/app/components/AutoRefresh'
 import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import CoverImage from '@/app/explore/v3/CoverImage'
 import { listAgencyBookingsWithRows } from '@/lib/booking/agency-bookings'
-import { AGENCY_TABS, agencyRowChips, agencyTabCount, parseAgencyTab } from '@/lib/booking/agency-list'
+import { AGENCY_TABS, agencyRowChips, agencyTabCount, monthHeading, parseAgencyTab } from '@/lib/booking/agency-list'
 import { bookingTourPill, paymentReported } from '@/lib/booking/list-tabs'
 import { bookingView } from '@/lib/booking/booking-view'
 import { adjustmentLine, discountKind } from '@/lib/booking/display'
@@ -87,7 +88,10 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
           const pill = bookingTourPill(row.status, 'agency', booking.start_at, now)
           const reason = row.status === 'Cancelled' ? history.filter(item => item.booking_id === row.booking_id && item.to_status === 'Cancelled').at(-1)?.reason ?? '' : ''
           const detail = `${base}/${row.booking_id}`
-          return <article key={row.booking_id} className="v3g-card">
+          const month = monthHeading(String(booking.start_at), index > 0 ? String(bookings.get(pageRows[index - 1].booking_id)!.start_at) : undefined)
+          return <React.Fragment key={row.booking_id}>
+          {month && <p className="m-month m-only">{month}</p>}
+          <article className="v3g-card">
             <Link href={detail} className="v3g-photo" aria-label={row.experience_name}><CoverImage image={experienceImage(seed, booking.experience_id)} alt="" sizes="260px" priority={index === 0 ? 'eager' : 'lazy'} /></Link>
             <div className="v3g-body">
               <div className="v3g-main">
@@ -110,6 +114,7 @@ export default async function AgencyBookingHistoryPage({ params, searchParams }:
             </div>
           </div>
         </article>
+          </React.Fragment>
         })
       })()}
     </div>}

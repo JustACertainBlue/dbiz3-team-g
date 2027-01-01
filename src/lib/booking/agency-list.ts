@@ -1,3 +1,4 @@
+import { hanoiDate } from '../time/hanoi-time'
 import { bookingTourPill, REPORTED_LABEL } from './list-tabs'
 
 // Tabs and chips of screen 05 (agency booking history, mockup 19/11). Client-safe.
@@ -27,4 +28,11 @@ export function agencyRowChips(
     case 'Completed': return { status: 'Hoàn thành tour', pay: '', payNow: false }
     default: return { status: 'Đã huỷ', pay: '', payNow: false }
   }
+}
+
+/** Phones: "Tháng 1, 2027" above the first card of each month (Hà Nội time); empty when the card above has the same month. */
+export function monthHeading(startAt: string, previousStartAt: string | undefined): string {
+  const month = hanoiDate(startAt).slice(0, 7)
+  if (previousStartAt && hanoiDate(previousStartAt).slice(0, 7) === month) return ''
+  return `Tháng ${Number(month.slice(5, 7))}, ${month.slice(0, 4)}`
 }

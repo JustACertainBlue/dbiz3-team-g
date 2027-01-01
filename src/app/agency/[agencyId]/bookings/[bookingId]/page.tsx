@@ -18,6 +18,7 @@ import BookerForm from './BookerForm'
 import RefundRequested from './RefundRequested'
 import ChatOpenButton from '@/app/messages/ChatOpenButton'
 import ExperienceCard from './ExperienceCard'
+import PhoneRow from '@/app/components/mobile/PhoneRow'
 import { resolveViewer } from '@/lib/explore/catalog'
 import { detailView } from '@/lib/explore/v3-detail'
 import { loadExploreRuntime } from '@/lib/explore/seed-repository'
@@ -86,6 +87,7 @@ export default async function AgencyBookingDetailPage({ params, searchParams }: 
     </ol>}
     {view.status === 'Cancelled' && <div className="v3a-banner v3a-banner--x" role="status" style={{ margin: '20px 0' }}><b>Đặt chỗ đã huỷ</b><p className="v3a-sm">Lý do: {cancelled?.reason || '—'}</p></div>}
     {view.paymentReported && <div className="v3a-banner" role="status" style={{ margin: '20px 0' }}><b>{REPORTED_LABEL.agency}</b><p className="v3a-sm">Bạn đã báo thanh toán. Đặt chỗ được giữ đến khi xưởng xác nhận đã nhận tiền.</p></div>}
+    {view.holdUntil && <p className="m-note m-only"><b>Giữ chỗ còn {view.holdLeft}</b>Thanh toán trước {view.holdUntil}.</p>}
     <div className="v3a-grid">
       <aside className="v3a-left">
         <ExperienceCard experienceId={booking.experience_id} name={view.experienceName} image={card?.images[0] ?? null} providerLine={card?.providerLine ?? view.providerName}
@@ -107,6 +109,7 @@ export default async function AgencyBookingDetailPage({ params, searchParams }: 
           {view.price.adjustment !== 0 && <p className="v3a-sm" data-testid="adjustment">{adjustmentLine(view.price.adjustment)}</p>}
           <div className="v3a-tot"><span>Giá</span><span className="v3a-tot__r">{view.price.strike && <span className="v3a-old">{vnd(view.price.listTotal)}</span>}<b>{vnd(view.price.total)}</b></span></div>
         </div>
+        <PhoneRow title="Xưởng" name={view.providerName} phone={card?.owner.phone} />
       </aside>
       {view.status === 'On hold'
         ? <BookerForm bookingId={booking.booking_id} companyName={view.agencyName} email={user?.email ?? ''} contactName={view.contactName || user?.full_name || ''} contactPhone={view.contactPhone || agencyPhone || user?.phone || ''} note={view.note} saved={!!view.contactName} reported={!!booking.paid_reported_at} experienceName={view.experienceName} dateLabel={`${view.dateLong} · ${view.range}`} conditions={booking.agreed_conditions ?? ''} amount={view.price.total} code={view.code} />

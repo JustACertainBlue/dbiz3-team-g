@@ -9,6 +9,7 @@ import { ChevronLeft } from 'lucide-react'
 import { useToast } from '@/app/ui-v3/Toast'
 import '../../experience-form.css'
 import ExperienceFormBody from '../../ExperienceFormBody'
+import useExperienceSteps, { StepButtons, StepProgress } from '../../ExperienceSteps'
 import { readCancellationPolicy, cancellationPatch, type CancellationPolicy, type DiscountRule } from '@/lib/prf/experience-terms'
 import { toImagesPayload, type ExperienceImageItem } from '../../ExperienceImagesField'
 import { EXPERIENCE_IMAGE_CATEGORIES, missingCategories } from '@/lib/prf/experience-images'
@@ -104,6 +105,7 @@ export default function EditExperiencePage({
 
   // One failure path: the toast of design 07/12 says "Chưa lưu được thay đổi" + the reason (the server's own text when it refused) + "Thử lại".
   // "Thử lại" runs the save of the last render, so it sends what is in the form now; a new failure replaces the old toast.
+  const steps = useExperienceSteps() // phones only
   const saveAgain = useRef(() => {})
   const failureToast = useRef(0)
   const fail = (reason: string, retry = false) => {
@@ -115,14 +117,16 @@ export default function EditExperiencePage({
   const save = async () => {
     // "Thông tin thêm": a row with a name but no content (or the reverse), or a repeated name, stops the save and is marked on its row.
     // "Câu hỏi thường gặp" is checked the same way (every row is marked after a stopped save).
-    if (extraInfoError(content.extra_info) || faqError(content.faq)) { setShowExtraErrors(true); return }
+    if (extraInfoError(content.extra_info) || faqError(content.faq)) { setShowExtraErrors(true); steps.show(7); return }
     toast.dismiss(failureToast.current)
     setSaving(true)
     if (!authorized) return fail('Chỉ tài khoản xưởng của trải nghiệm này mới được sửa.')
     const missing = missingCategories(images)
+    if (missing.length > 0) steps.show(2)
     if (missing.length > 0) return fail(`Mỗi nhóm ảnh cần ít nhất 1 ảnh, còn thiếu: ${missing.map(value => EXPERIENCE_IMAGE_CATEGORIES.find(category => category.value === value)?.label ?? value).join(', ')}.`)
     const slotsChanged = startsOf(slots) !== initialSlots
     const slotIssue = slotsChanged ? slotProblem(slots.map(slot => slot.start), Number(formData.duration_minutes)) : null
+    if (slotIssue) steps.show(5)
     if (slotIssue) return fail(slotIssue)
 
     try {
@@ -167,7 +171,8 @@ export default function EditExperiencePage({
   const isLocalProvider = authorized
 
   return (
-    <form className="v3h3-page" method="post" onSubmit={handleSubmit}>
+    <form ref={steps.form} data-step={steps.step} className="v3h3-page" method="post" onSubmit={handleSubmit}>
+      <StepProgress step={steps.step} canSave={true} disabled={saving || uploading || !hydrated || changes === 0} />
       <div className="v3h3">
         <div className="v3h3-head">
           <Link href={`/provider/${params.providerId}/experiences/${params.experienceId}`} className="v3h3-back"><ChevronLeft aria-hidden="true" size={18} strokeWidth={1.8} />Trải nghiệm “{formData.name}”</Link>
@@ -182,6 +187,7 @@ export default function EditExperiencePage({
       <div className="v3h3-bar"><div className="v3h3-bar__in">
         {changes > 0 && <span className="v3h3-bar__count">Có {changes} thay đổi chưa lưu</span>}
         <Link href={`/provider/${params.providerId}/experiences`} className="v3h3-btn">Huỷ</Link>
+        <StepButtons step={steps.step} onBack={steps.back} onNext={steps.next} />
         <button type="submit" disabled={saving || uploading || !hydrated || changes === 0} className="v3h3-btn v3h3-btn--main">{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
       </div></div>
       {leaveDialog}

@@ -1,16 +1,21 @@
 /** /villages/map: villages on a real map (jade 1/1/2027). Leaflet runs in the browser only; the list is server-rendered. */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { seed } from './v3-village-fixtures'
 
 ;(globalThis as { React?: typeof React }).React = React
 
-vi.mock('@/lib/explore/seed-repository', () => ({ loadExploreRuntime: async () => seed() }))
+const runtime = vi.hoisted(() => ({ data: null as unknown }))
+vi.mock('@/lib/explore/seed-repository', () => ({ loadExploreRuntime: async () => runtime.data ?? seed() }))
+vi.mock('next/headers', () => ({ cookies: () => ({ get: () => undefined }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => '/explore', useSearchParams: () => new URLSearchParams(), notFound: () => { throw new Error('404') } }))
+vi.mock('@/lib/auth/server-session', () => ({ currentServerSession: async () => ({ role: 'Guest', authenticated: false }) }))
 
 import { villageMapPoints, villagePosition } from '@/lib/explore/village-map'
 import VillageMapPage from '@/app/villages/map/page'
 import VillagesPage from '@/app/villages/page'
+import VillagePage from '@/app/village/[villageId]/page'
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 
@@ -58,4 +63,25 @@ describe('pages', () => {
   it('/villages links to the map', async () => {
     expect(renderToStaticMarkup(await VillagesPage({ searchParams: {} }))).toContain('href="/villages/map"')
   })
+})
+
+// jade 1/1/2027: the map was too hidden; it also closes each village page (/explore: tests/integration/explore-map.test.ts).
+describe('the map at the end of a village page', () => {
+  afterEach(() => { runtime.data = null })
+  const village = async (villageId: string) => renderToStaticMarkup(await VillagePage({ params: { villageId }, searchParams: {} }))
+  it('a village page ends with the map opened at that village: distance and directions, no link to itself', async () => {
+    const html = await village('v1')
+    const map = html.slice(html.indexOf('id="ban-do"'))
+    expect(html).toContain('id="ban-do"')
+    expect(html.indexOf('id="ban-do"')).toBeGreaterThan(html.indexOf('id="v3v-ai"'))
+    expect(text(map)).toContain('Bát Tràng ở đâu')
+    expect(map).toContain('https://www.google.com/maps/dir/')
+    expect(map).not.toContain('href="/village/v1"')
+  }, 30_000)
+  it('a village without a known position shows no map', async () => {
+    const data = seed()
+    data.villages[0] = { ...data.villages[0], name: 'Làng chưa biết' }
+    runtime.data = data
+    expect(await village('v1')).not.toContain('id="ban-do"')
+  }, 30_000)
 })

@@ -3504,3 +3504,16 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Cause | Not the map or the AI matching change: the same two tests fail on `main`. `ait-manual-sheet-2012` AI-17 books 28/12/2026, now a past date; `adm-runtime-api` T043 expects a Booking created 28/09/2026 inside "Last 90 days" |
 | Changed | The clock is fixed at 20/12/2026 in both. A run of the whole suite as if on 05/01/2027 found 12 more tests that would fail from 03/01 (they book 04/01 or 05/01/2027): the clock is fixed in those 5 files too. No assertion and no application code changed |
 | Result | The 14 date tests pass today and as if on 05/01/2027. Full suite in three parts: 4921 passed, 227 skipped, 2 failed only by the 5 s limit on this busy laptop (`egress-round4`, `egress-round5`): both pass with a 30 s limit here, and passed in the CI run of this PR. `tsc` passes |
+
+### Entry: 01/01/2027 (6) Claude Code + human — the village map on Explore and village pages (`feat/village-map-on-pages`)
+
+| Field | Content |
+|---|---|
+| Request | jade: the map is too hidden; put it at the bottom of the village page and at the bottom of the Explore page |
+| Changed | `src/app/villages/map/VillageMapSection.tsx` closes `/explore` (Guest and Tour Agency) and `/village/[id]`. Explore shows all villages; choosing one opens a card with its workshops, "Xem làng" and "Chỉ đường". A village page opens at its own village with its distance and "Chỉ đường"; a village without a known position shows no map. "Mở bản đồ lớn" leads to `/villages/map`, which is unchanged |
+| Kept light | Leaflet and the tiles load only when the visitor scrolls near the map. The page's own refresh does not reset the map |
+| Scrolling | The wheel, and one finger on a touch screen, scroll the page and not the embedded map; two fingers or the buttons zoom it |
+| Phone layout branch | `feat/mobile-app-ui` (PR #457) changes neither page file; the map stays under its fixed bottom bar |
+| Tests | New: `tests/integration/explore-map.test.ts` (2) and two cases in `village-map`; the village case was seen failing first. Full suite in three parts: 4925 passed, 227 skipped, 2 over the 5 s limit on this busy laptop (`egress-round4`, `egress-round5`; both pass with a 30 s limit). `tsc` and `next build` pass |
+| Browser | The section with sample villages at 1280 and 375 px: loading on scroll, choosing a village, a page refresh, a fixed bottom bar |
+| Not checked | The two whole pages with the database, a real phone |

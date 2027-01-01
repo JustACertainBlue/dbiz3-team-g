@@ -3,8 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import type { Map as LeafletMap, Marker } from 'leaflet'
-import { MapPin, Navigation } from 'lucide-react'
+import { MapPin, Navigation, Search } from 'lucide-react'
 import type { VillageMapPoint } from '@/lib/explore/village-map'
+import { searchVillages } from '@/lib/explore/village-search'
 import { variantSrc } from '@/lib/prf/media-urls'
 
 const VILLAGE_ZOOM = 14
@@ -48,6 +49,12 @@ export default function VillageMap({ points: given, embed = false, focus = '' }:
   const points = useMemo<VillageMapPoint[]>(() => JSON.parse(content), [content])
   const [selected, setSelected] = useState(focus)
   const [failed, setFailed] = useState(false)
+  const [query, setQuery] = useState('')
+  const shown = useMemo(() => searchVillages(points, query), [points, query])
+  const shownNow = useRef(shown)
+  shownNow.current = shown
+  const selectedNow = useRef(selected)
+  selectedNow.current = selected
   const frame = useRef<HTMLDivElement>(null)
   const map = useRef<LeafletMap | null>(null)
   const markers = useRef(new Map<string, Marker>())
@@ -77,12 +84,14 @@ export default function VillageMap({ points: given, embed = false, focus = '' }:
           icon: L.divIcon({ className: 'vmap-icon', html: pinElement(point), iconSize: [0, 0] }), title: point.name, alt: `Làng ${point.name}`, riseOnHover: true,
         }).addTo(leaflet)
         marker.on('click', () => setSelected(point.id))
+        if (!shownNow.current.includes(point)) marker.getElement()?.classList.add('vmap-icon--off')
         pins.set(point.id, marker)
       }
-      const bounds = L.latLngBounds(placed.map(point => [point.position!.lat, point.position!.lng] as [number, number]))
       overview.current = () => {
+        // The villages the search leaves; one village alone is not zoomed closer than choosing it does.
+        const bounds = L.latLngBounds(shownNow.current.filter(point => point.position).map(point => [point.position!.lat, point.position!.lng] as [number, number]))
         if (!bounds.isValid()) return void leaflet.setView([21.0285, 105.8542], 10)
-        leaflet.fitBounds(bounds, { paddingTopLeft: [50, 80], paddingBottomRight: [50, 30], animate: !calm() })
+        leaflet.fitBounds(bounds, { paddingTopLeft: [50, 80], paddingBottomRight: [50, 30], maxZoom: VILLAGE_ZOOM, animate: !calm() })
       }
       const own = placed.find(point => point.id === focus)
       if (own) {
@@ -113,24 +122,47 @@ export default function VillageMap({ points: given, embed = false, focus = '' }:
     if (box && item && !narrow()) box.scrollTo({ top: item.offsetTop - box.offsetTop, behavior: calm() ? 'auto' : 'smooth' })
   }, [selected, points])
 
+  const ids = shown.map(point => point.id).join()
+  const searched = useRef(ids)
+  useEffect(() => {
+    if (searched.current === ids) return
+    searched.current = ids
+    const left = new Set(ids.split(','))
+    for (const [id, marker] of markers.current) marker.getElement()?.classList.toggle('vmap-icon--off', !left.has(id))
+    // The chosen village stays on screen while the search keeps it (and after choosing it from the results).
+    if (left.has(selectedNow.current)) return
+    setSelected('')
+    if (!ids) return
+    // After the typing stops: Leaflet drops a move that starts during another one.
+    const move = setTimeout(() => { if (!selectedNow.current) overview.current() }, 300)
+    return () => clearTimeout(move)
+  }, [ids])
+
   const pickFromList = (id: string) => {
     setSelected(id)
     if (narrow()) frame.current?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' })
   }
   const chosen = points.find(point => point.id === selected)
-  const showAll = () => { setSelected(''); overview.current() }
+  const showAll = () => { setSelected(''); setQuery(''); overview.current() }
+  const pickFirst = () => { if (query.trim() && shown.length) (embed ? pickFound : pickFromList)(shown[0].id) }
+  const pickFound = (id: string) => { setQuery(''); setSelected(id) }
 
   return <div className={embed ? 'vmap vmap--embed' : 'vmap'}>
     <div className="vmap-stage">
       <div ref={frame} className="vmap-map" role="region" aria-label="Bản đồ các làng nghề quanh Hà Nội" />
-      {selected && !failed && <button type="button" className="vmap-all" onClick={showAll}>Xem tất cả làng</button>}
+      <div className="vmap-search" role="search">
+        <label><Search aria-hidden="true" /><input type="search" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) pickFirst() }} placeholder="Tìm làng, nghề, xưởng" aria-label="Tìm làng, nghề hoặc xưởng" autoComplete="off" /></label>
+        {embed && query.trim() && shown.length > 0 && <ul>{shown.slice(0, 5).map(point => <li key={point.id}><button type="button" onClick={() => pickFound(point.id)}><b>{point.name}</b> <span>{[point.craft, point.area].filter(Boolean).join(' · ')}</span></button></li>)}</ul>}
+        {!shown.length && <p role="status">Không có làng nào khớp.</p>}
+      </div>
+      {selected && !query && !failed && <button type="button" className="vmap-all" onClick={showAll}>Xem tất cả làng</button>}
       {failed && <p className="vmap-fail" role="status">Chưa tải được bản đồ. {embed ? 'Bạn thử tải lại trang nhé.' : 'Bạn vẫn xem được các làng trong danh sách.'}</p>}
     </div>
     {embed ? chosen && <div className="vmap-card" aria-live="polite">
       <p className="vmap-card__t">{chosen.name}</p>
       <p className="vmap-card__s">{[chosen.craft, chosen.area].filter(Boolean).join(' · ')}</p>
       <VillageMore point={chosen} own={chosen.id === focus} />
-    </div> : <ul ref={list} className="vmap-list" aria-label="Danh sách làng">{points.map(point => {
+    </div> : <ul ref={list} className="vmap-list" aria-label="Danh sách làng">{shown.map(point => {
       const open = point.id === selected
       return <li key={point.id} id={`vmap-${point.id}`} className={`vmap-item${open ? ' vmap-item--on' : ''}`}>
         <button type="button" className="vmap-row" aria-expanded={open} onClick={() => open ? showAll() : pickFromList(point.id)}>

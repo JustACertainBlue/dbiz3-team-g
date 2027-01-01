@@ -3517,3 +3517,14 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New: `tests/integration/explore-map.test.ts` (2) and two cases in `village-map`; the village case was seen failing first. Full suite in three parts: 4925 passed, 227 skipped, 2 over the 5 s limit on this busy laptop (`egress-round4`, `egress-round5`; both pass with a 30 s limit). `tsc` and `next build` pass |
 | Browser | The section with sample villages at 1280 and 375 px: loading on scroll, choosing a village, a page refresh, a fixed bottom bar |
 | Not checked | The two whole pages with the database, a real phone |
+
+### Entry: 02/01/2027 (7) Claude Code + human — search on the village map (`feat/village-map-on-pages`)
+
+| Field | Content |
+|---|---|
+| Request | jade: add a search bar on the map, because showing everything will not work once there are many villages |
+| Changed | A search box on `/villages/map` and on the map at the end of Explore and village pages (`src/lib/explore/village-search.ts`). It finds by village, craft, area or workshop, with or without accents, in any word order. Pins that do not match are hidden and the map moves to the ones left; the large map filters its list, the embedded map lists up to five results. Enter opens the first one |
+| Limit | Without a query every village still has its pin; grouping close pins is not built (7 villages today) |
+| Tests | New `tests/unit/village-search.test.ts` (6), seen failing first. Full suite: the form-safety test failed on a new `<form>`, so the box is no form; its test passes now. Otherwise only the two slow tests over 5 s on this laptop (`egress-round4`, `egress-round5`; pass with 30 s). `tsc` and `next build` pass |
+| Browser | 1280 and 375 px with sample villages. Found and fixed: pins that did not match stayed visible (CSS order); fast typing lost the last map move (now moves 300 ms after typing stops) |
+| Not checked | The whole pages with the database, a real phone |

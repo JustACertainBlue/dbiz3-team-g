@@ -2,7 +2,18 @@
 .vmap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; margin-top: 24px; height: min(720px, calc(100vh - 140px)); min-height: 520px; }
 .vmap-stage { position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--color-border-default); border-radius: 16px; }
 .vmap-map { position: absolute; inset: 0; background: var(--color-neutral-100); font-family: var(--font-body); }
-.vmap-all { position: absolute; z-index: 1000; left: 12px; top: 12px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--color-surface-card); color: var(--color-brand-700); font: 700 16px/22px var(--font-body); box-shadow: 0 2px 10px rgb(0 0 0 / .2); cursor: pointer; }
+.vmap-all { position: absolute; z-index: 1000; left: 12px; top: 68px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--color-surface-card); color: var(--color-brand-700); font: 700 16px/22px var(--font-body); box-shadow: 0 2px 10px rgb(0 0 0 / .2); cursor: pointer; }
+.vmap-search { position: absolute; z-index: 1001; left: 12px; top: 12px; width: min(340px, calc(100% - 76px)); margin: 0; border-radius: 22px; background: var(--color-surface-card); box-shadow: 0 2px 10px rgb(0 0 0 / .2); overflow: hidden; }
+.vmap-search:focus-within { outline: 3px solid var(--color-border-focus); outline-offset: 1px; }
+.vmap-search label { display: flex; gap: 10px; align-items: center; margin: 0; padding: 0 16px; }
+.vmap-search svg { flex: none; width: 20px; height: 20px; color: var(--color-text-secondary); }
+.vmap-search input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; font: 400 16px/22px var(--font-body); color: var(--color-text-primary); }
+.vmap-search ul { margin: 0; padding: 0 0 8px; list-style: none; border-top: 1px solid var(--color-border-default); }
+.vmap-search ul button { display: block; width: 100%; min-height: 44px; padding: 8px 16px; border: 0; background: none; font: 400 15px/21px var(--font-body); color: var(--color-text-secondary); text-align: left; cursor: pointer; }
+.vmap-search ul button:hover, .vmap-search ul button:focus-visible { background: var(--color-brand-50); }
+.vmap-search ul b { display: block; color: var(--color-brand-700); }
+.vmap-search p { margin: 0; padding: 4px 16px 12px; font: 400 15px/21px var(--font-body); color: var(--color-text-secondary); }
+.vmap-icon.vmap-icon--off { display: none; }
 .vmap-fail { position: absolute; inset: 0; z-index: 1000; display: grid; place-content: center; margin: 0; padding: 24px; text-align: center; background: var(--color-neutral-100); }
 .vmap-icon { display: block; }
 .vmap-pin { position: absolute; left: 0; bottom: 9px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 14px 4px 4px; border-radius: 999px; background: var(--color-surface-card); color: var(--color-text-primary); font: 700 15px/20px var(--font-body); white-space: nowrap; box-shadow: 0 2px 10px rgb(0 0 0 / .3); }

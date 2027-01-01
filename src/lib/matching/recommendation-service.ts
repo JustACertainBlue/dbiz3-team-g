@@ -249,7 +249,8 @@ function requirementsFor(profile: any, crafts: string[]): Record<string, unknown
     group_size: hard.group_size ?? hard.min_group_size,
     budget_per_person: hard.max_budget_per_person ?? hard.budget_per_person,
     date: date.start_date ?? date.date ?? date.end_date,
-    area: origin.origin_address ?? origin.address,
+    // Named for what it is: as "area" the writer took the pickup for the place of the workshops (jade 1/1/2027).
+    pickup_point: origin.origin_address ?? origin.address,
     experience_types: (profile?.matching_attributes ?? [])
       .filter((attribute: any) => attribute?.type === 'experience_type')
       .map((attribute: any) => attribute.value),

@@ -3528,3 +3528,16 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Tests | New `tests/unit/village-search.test.ts` (6), seen failing first. Full suite: the form-safety test failed on a new `<form>`, so the box is no form; its test passes now. Otherwise only the two slow tests over 5 s on this laptop (`egress-round4`, `egress-round5`; pass with 30 s). `tsc` and `next build` pass |
 | Browser | 1280 and 375 px with sample villages. Found and fixed: pins that did not match stayed visible (CSS order); fast typing lost the last map move (now moves 300 ms after typing stops) |
 | Not checked | The whole pages with the database, a real phone |
+
+### Entry: 02/01/2027 (8) Claude Code + human — the way to a suggested village in Ghép tour AI (`feat/village-map-on-pages`)
+
+| Field | Content |
+|---|---|
+| Request | jade: after nón lá suggestions for 10 guests, "đón ở cầu giấy, chỉ đường đi" got a stupid answer on the live site |
+| Cause | The rules knew no request for the way, so the pickup started a new search. The writer received the pickup as `area` and wrote "làng nghề tại Cầu Giấy"; it also received the hands-on limit for every group, and told a group of 10 to split |
+| Changed | `src/lib/ait/directions.ts`: a request for the way keeps the cards, saves the pickup and answers with distance, time, map and a Google Maps link to the suggested, named or settled villages. No search and no model call. With nothing suggested yet it suggests first and says how to ask. A message that also gives a new group, craft, budget or day is still a search |
+| Writer | The pickup is now `pickup_point`. A sentence that puts the workshops at the pickup, or advises splitting a group every card can take, is not shown |
+| Unchanged | The model calls, keys and quota files; the tour still does not appear unless the Agency asks for it or settles on villages |
+| Tests | New `tests/integration/ait-directions.test.ts` (18) and `tests/unit/ait-pickup-writer.test.ts` (11), two cases in `ait-tour-choice`; seen failing first. Full suite in three parts: 4959 passed, 227 skipped, 5 over the 5 s limit on this busy laptop (`egress-round4`, `-round5`, `-round7`, `ait-manual-sheet-2012` AI-17, `h27-hold-before-start`); all five pass with a 30 s limit. `tsc` and `next build` pass |
+| Browser | The chat screen with a stubbed answer at 1280 and 375 px |
+| Not checked | A real model answer, the real database, the deployed site. Times are road estimates without traffic |

@@ -22,6 +22,7 @@ import { parseTurn } from './parse'
 import { INTENT_NEEDS } from '@/lib/ait/intent-profile'
 import { writeOpenAnswer } from './answer'
 import { answerWeather, weatherAsk } from '../weather'
+import { asksTheWay, directions } from '../directions'
 import { hanoiTodayInfo } from '@/lib/ai/tour-date'
 import { PRICE_WHY } from './lexicon'
 import { mergeTurn, nextAsk, villageIds, type AskField, type MergeResult } from './merge'
@@ -369,6 +370,18 @@ export async function runBrainV2(
   }
   const villageRows = await loadVillages()
   const catalog = villageRows.map(row => ({ village_id: row.village_id, name: row.name }))
+  // jade 1/1/2027, "đón ở cầu giấy, chỉ đường đi": the way is shown to what was suggested. No new search, no model call.
+  const wantsWay = !options.selected && !weather && !parsed.cues.injection && asksTheWay(parsed, current)
+  if (wantsWay) {
+    const wayState = parsed.origin ? mergeTurn(current, parseTurn(`đón ở ${parsed.origin}`, now), now, catalog).state : { ...current }
+    const way = await directions(parsed, wayState)
+    if (way) {
+      wayState.turn_count = current.turn_count + (options.isRetry ? 0 : 1)
+      await saveConversationState(sessionId, wayState)
+      const turn = blank(wayState, way.reply, 'platform_guidance')
+      return way.tour ? { ...turn, extraction: { ...turn.extraction, tour: way.tour } } : turn
+    }
+  }
   let merged: MergeResult = keepState
     ? { state: current, kind: 'more', search: true, changed: [] }
     : mergeTurn(current, parsed, now, catalog)
@@ -490,6 +503,7 @@ export async function runBrainV2(
     const said = merged.changed.map(slot => CHANGE_LABEL[slot]?.(state)).filter(Boolean)
     if (said.length) lines.push(`Mình đã cập nhật ${said.join(', ')}.`)
   }
+  if (wantsWay && merged.search) lines.push('Bạn chưa chọn làng nào nên mình gợi ý trước. Ưng làng nào, bạn nhắn "chỉ đường" kèm tên làng, mình chỉ đường tới đó.')
   if (pastDate) lines.push(`Ngày ${dmy(pastDate)} đã qua nên mình chưa tìm theo ngày này.`)
   if (merged.dateMovedToNextMonth && state.date) lines.push(`Ngày ${Number(state.date.slice(8))} tháng này đã qua nên mình hiểu là ${dmy(state.date)}.`)
   if (merged.kind !== 'new_request' && hasPrevious(current) && softChanged) {

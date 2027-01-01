@@ -2,6 +2,7 @@
 // No fabricated results on failure (FR-003, BR-017, #27); Quote/Chat open COM048 on success (#31).
 import type { ResultView } from '@/lib/explore/v3-search'
 import { TourPreferenceProfileSchema, type TourPreferenceProfile } from '@/lib/matching/types'
+import type { Tour } from '@/lib/ait/tour-choice'
 import { SOON_DAY_NOTE } from '@/lib/matching/soon-day'
 
 export { allocateCraftQuotas } from '@/lib/matching/craft-quota'
@@ -37,7 +38,7 @@ export type MessageOutcome =
   | { kind: 'clarify'; followUpText?: string; reply?: string; weather?: string }
   | { kind: 'match'; profile: unknown; profiles?: CraftProfileView[]; followUpText?: string; reply?: string; weather?: string }
   | { kind: 'failure'; text: string; retry: 'reanalyze' | 'resend' }
-  | { kind: 'answer'; text: string }
+  | { kind: 'answer'; text: string; tour?: Tour }
 
 export type HandoffOutcome =
   | { kind: 'success'; navigateTo: string }
@@ -68,7 +69,8 @@ export function messageOutcome(result: ApiResult): MessageOutcome {
     && typeof extraction.conversational_reply === 'string'
     && extraction.conversational_reply
   ) {
-    return { kind: 'answer', text: extraction.conversational_reply }
+    const tour = Array.isArray(extraction.tour?.stops) && extraction.tour.stops.length ? { tour: extraction.tour as Tour } : {}
+    return { kind: 'answer', text: extraction.conversational_reply, ...tour }
   }
   const followUpText = typeof extraction.follow_up_text === 'string' ? extraction.follow_up_text : ''
   const weather = typeof extraction.weather === 'string' && extraction.weather ? { weather: extraction.weather } : {}

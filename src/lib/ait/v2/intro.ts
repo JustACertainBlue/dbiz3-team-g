@@ -19,6 +19,7 @@ Bạn nhận JSON gồm yêu cầu của khách, các mong muốn mềm (kèm c�
 Viết:
 - "intro": 1-2 câu mở đầu nói mình đã hiểu khách muốn gì (nhắc các mong muốn mềm nếu có) và vì sao các xưởng này hợp. Không hỏi lại khách.
 - "note": 1 câu sau thẻ. Nếu "may_ask" = false thì là một gợi ý hữu ích, KHÔNG phải câu hỏi (vd gợi ý ghép thêm hoạt động có trong danh sách xưởng, chia nhóm khi đoàn đông hơn sức chứa, hỏi xưởng về chỗ ngồi hay độ tuổi phù hợp). Nếu "may_ask" = true thì là đúng một câu hỏi gợi mở dựa trên các xưởng này. Không có gì hữu ích thì để "".
+"pickup_point" là điểm đón khách, KHÔNG phải nơi có làng nghề hay xưởng; đừng viết xưởng ở đó.
 Chỉ dùng thông tin trong JSON. Không bịa tên, giá, con số, địa điểm, cảnh vật. Không dùng so sánh nhất (đẹp nhất, độc đáo nhất, duy nhất…) nếu dữ liệu không có.
 Nếu khách muốn chụp ảnh: không khẳng định "cảnh đẹp"; có thể nói không gian làng nghề khác cảnh thiên nhiên nhưng có nét riêng hợp để chụp ảnh, chỉ dựa trên mô tả xưởng (khu phơi, khung cửi, bàn xoay…).
 Không nói đã đặt chỗ hay đã xác nhận.
@@ -38,12 +39,29 @@ function knownNumbers(value: unknown, out: number[] = []): number[] {
   return out
 }
 
+/** jade 1/1/2027: "tham quan làng nghề tại Cầu Giấy" when Cầu Giấy is only the pickup and the workshops are in Chuông. */
+function pickupAsPlace(text: string, job: Pick<ReasonJob, 'requirements' | 'experiences'>): boolean {
+  const pickup = typeof job.requirements?.pickup_point === 'string' ? fold(job.requirements.pickup_point) : ''
+  if (!pickup || fold(JSON.stringify(job.experiences)).includes(pickup)) return false
+  const said = fold(text)
+  if (/\bo (?:day|khu vuc nay)\b/.test(said)) return true
+  return said.split(pickup).slice(0, -1).some(before => !/\b(?:don|tu|xuat phat|khoi hanh|cach|roi)\b[^.,;]{0,24}$/.test(before))
+}
+
+/** Every workshop shown takes the whole group, so advice to split it is wrong. */
+function fitsEveryCard(job: Pick<ReasonJob, 'requirements' | 'experiences'>): boolean {
+  const group = Number(job.requirements?.group_size)
+  const places = job.experiences.map(item => Number(item.facts.capacity)).filter(value => value > 0)
+  return group > 0 && places.length > 0 && group <= Math.min(...places)
+}
+
 /** Why an intro is refused, or undefined when it may be shown. */
 export function introProblem(intro: string, job: Pick<ReasonJob, 'requirements' | 'experiences'>, extraFacts: unknown = {}, limit = 320): string | undefined {
   const text = intro.trim()
   if (text.length < 10) return 'empty'
   if (text.length > limit) return 'too_long'
   if (/[?？]/.test(text)) return 'question'
+  if (pickupAsPlace(text, job)) return 'pickup_as_place'
   return factProblem(text, job, extraFacts)
 }
 
@@ -55,6 +73,8 @@ export function noteProblem(note: string, mayAsk: boolean, job: Pick<ReasonJob, 
   const marks = (text.match(/[?？]/g) ?? []).length
   if (!mayAsk && marks > 0) return 'question'
   if (mayAsk && (marks > 1 || (marks === 1 && !/[?？]\s*$/.test(text)))) return 'two_questions'
+  if (pickupAsPlace(text, job)) return 'pickup_as_place'
+  if (/\bchia (?:doan|nhom|lam|thanh|nho|ca)\b/.test(fold(text)) && fitsEveryCard(job)) return 'needless_split'
   return factProblem(text, job, extraFacts)
 }
 
@@ -116,7 +136,8 @@ export async function introInput(job: ReasonJob, templateIntro: string, context:
     loi_dan_mau: templateIntro,
     ...(context.followUp ? { cau_hoi_cua_may: context.followUp } : {}),
     may_ask: mayAsk,
-    suc_chua_toi_da_xuong_tu_tay_lam: handsOnMax || undefined,
+    // Only for a group larger than any hands-on session: otherwise the writer told a group of 10 to split.
+    suc_chua_toi_da_xuong_tu_tay_lam: context.groupSize && handsOnMax && context.groupSize > handsOnMax ? handsOnMax : undefined,
     xuong: cards,
   }
   const extra = { templateIntro, cards, handsOnMax, groupSize: context.groupSize, groups: context.groupSize && handsOnMax ? Math.ceil(context.groupSize / handsOnMax) : undefined }

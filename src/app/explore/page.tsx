@@ -19,6 +19,8 @@ import SurpriseSpot from './v3/SurpriseSpot';
 import VillageGrid from './v3/VillageGrid';
 import CoverImage from './v3/CoverImage';
 import { BANNER_SIZES } from './v3/image-sizes';
+import VillageMapSection from '../villages/map/VillageMapSection';
+import { villageMapPoints } from '../../lib/explore/village-map';
 import './v3/explore-v3.css';
 
 // Rendered per request (cookies, searchParams, live catalog). Without this, `next build` tries to
@@ -161,6 +163,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Para
           <p className="v3-promo__login">Đã có tài khoản? <Link href="/login" className="v3-link">Đăng nhập ngay</Link></p></div>
       </div>
     </section>}
+
+    <VillageMapSection points={villageMapPoints(seed)} className="v3x-sec" />
 
     {footerVisible(session, '/explore') && <AppFooter />}
   </div>;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import React from 'react'
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { tourChoice, tourReply } from '@/lib/ait/tour-choice'
+import { settledTour, tourChoice, tourReply } from '@/lib/ait/tour-choice'
 import { minutesText, planTour, type RouteLegs } from '@/lib/ait/tour-route'
 import routes from '@/lib/explore/village-routes.json'
 
@@ -63,4 +63,18 @@ describe('the answer', () => {
     expect(html).toContain(minutesText(planTour('Cầu Giấy', tour.stops.map(stop => stop.key), legs)!.minutes))
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(4)
   }, 30_000) // the first import of the icons can be slow on a busy machine
+})
+
+describe('"chỉ đường đi" in the same chat', () => {
+  const way = (more: object = {}) => ({ stops: tourChoice('chốt 2 làng này', [latest])!.stops.slice(0, 1), origin: 'Hà Đông', byDefault: true as const, ...more })
+  it('after settling on villages, shows those from the new pickup', () => {
+    const settled = tourChoice('chốt 3 làng này', [latest])!
+    expect(settledTour(way(), [latest, { tour: settled }])).toEqual({ stops: settled.stops, origin: 'Hà Đông' })
+    expect(settledTour(way(), [latest])).toBeNull()
+    expect(settledTour(way(), [{ tour: settled }, latest])).toBeNull() // newer cards
+    expect(settledTour(way({ byDefault: undefined }) as never, [latest, { tour: settled }])).toBeNull() // a village was named
+  })
+  it('a later "chốt" starts from the pickup given with it', () => {
+    expect(tourChoice('chốt 3 làng này', [latest, { tour: way() }])!.origin).toBe('Hà Đông')
+  })
 })

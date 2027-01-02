@@ -3,8 +3,15 @@
 import { MAX_STOPS, tourStops, type CardLike, type TourStop } from './tour-route'
 
 /** Stops with `suggested: false` are the chosen ones; the others can be added in the tour. */
-export interface Tour { stops: TourStop[]; origin?: string; asked?: number }
-interface Turn { recommendations?: CardLike[]; additionalSuggestions?: CardLike[]; tourOrigin?: string }
+export interface Tour { stops: TourStop[]; origin?: string; asked?: number; /** The way to the first village shown: the Agency named none. */ byDefault?: true }
+interface Turn { recommendations?: CardLike[]; additionalSuggestions?: CardLike[]; tourOrigin?: string; tour?: Tour }
+
+/** "Chỉ đường đi" after "chốt 3 làng này": the villages settled on since the last cards, from the pickup just given. */
+export function settledTour(way: Tour, turns: Turn[]): Tour | null {
+  if (!way.byDefault) return null
+  const last = [...turns].reverse().find(turn => turn.tour || turn.recommendations?.length)
+  return last?.tour && !last.tour.byDefault ? { stops: last.tour.stops, origin: way.origin } : null
+}
 
 const NUMBERS: Record<string, number> = { hai: 2, ba: 3, bốn: 4, năm: 5 }
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
@@ -30,6 +37,8 @@ export function tourChoice(text: string, turns: Turn[]): Tour | null {
   const answered = turns.filter(turn => turn.recommendations?.length)
   const last = answered.at(-1)
   if (!last) return null
+  // A pickup given later, with "chỉ đường đi", wins over the one the cards were found with.
+  const pickup = turns.slice(turns.indexOf(last) + 1).reverse().find(turn => turn.tour?.origin)?.tour?.origin ?? last.tourOrigin
   const pool = tourStops(last.recommendations, last.additionalSuggestions)
   const known = [...pool]
   for (const turn of [...answered].reverse()) {
@@ -43,7 +52,7 @@ export function tourChoice(text: string, turns: Turn[]): Tour | null {
   const stops = chosen.slice(0, MAX_STOPS).map(stop => ({ ...stop, suggested: false }))
   return {
     stops: [...stops, ...pool.filter(stop => !stops.some(item => item.key === stop.key)).map(stop => ({ ...stop, suggested: true }))],
-    ...(last.tourOrigin ? { origin: last.tourOrigin } : {}),
+    ...(pickup ? { origin: pickup } : {}),
     ...(asked && !named.length ? { asked } : {}),
   }
 }

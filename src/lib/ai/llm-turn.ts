@@ -1,3 +1,4 @@
+import type { Tour } from '@/lib/ait/tour-choice'
 import type { ConversationMessage } from '@/lib/matching/session-service'
 import type { TourContext, TourPreferenceProfile } from '@/lib/matching/types'
 import { systemClock } from '@/lib/booking/clock'
@@ -45,6 +46,8 @@ export interface LlmTurn {
     new_request?: boolean
     /** The forecast answered to a weather question, shown before the reply and never rewritten by the model. */
     weather?: string
+    /** The way asked for ("chỉ đường đi"): the villages and the pickup, drawn under the reply. */
+    tour?: Tour
     /** Criteria this turn changed; the page repeats the understood date only when the date changed. */
     changed_slots?: string[]
   }

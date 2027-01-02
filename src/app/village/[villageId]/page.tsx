@@ -19,6 +19,8 @@ import { CHAT_LOGIN_LABEL, chatLoginHref, pathWithQuery } from '@/app/messages/c
 import Gallery from '@/app/explore/v3/Gallery'
 import PageTabs from '@/app/explore/v3/PageTabs'
 import ResultCard from '@/app/explore/v3/ResultCard'
+import VillageMapSection from '@/app/villages/map/VillageMapSection'
+import { villageMapPoints } from '@/lib/explore/village-map'
 import '@/app/explore/v3/explore-v3.css'
 import '@/app/explore/v3/village-v3.css'
 
@@ -142,6 +144,7 @@ export default async function VillagePage({ params, searchParams }: { params: { 
       <h2 className="v3-h2">Lưu ý khi đưa đoàn đến</h2>
       <div className="v3-card v3v-notes"><dl>{view.notes.map(note => { const Icon = NOTE_ICONS[note.key] ?? Clock; return <div key={note.key} className="v3v-notes__r"><dt><Icon aria-hidden="true" />{note.label}</dt><dd>{note.text}</dd></div> })}</dl></div>
     </section>}
+    <VillageMapSection points={villageMapPoints(seed)} focus={view.id} className="v3d-sec" />
     <div className="v3d-sec--last" />
   </div>
 }

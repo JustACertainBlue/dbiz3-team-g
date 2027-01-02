@@ -3544,3 +3544,40 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Cause | Not the map or the AI matching change: the same two tests fail on `main`. `ait-manual-sheet-2012` AI-17 books 28/12/2026, now a past date; `adm-runtime-api` T043 expects a Booking created 28/09/2026 inside "Last 90 days" |
 | Changed | The clock is fixed at 20/12/2026 in both. A run of the whole suite as if on 05/01/2027 found 12 more tests that would fail from 03/01 (they book 04/01 or 05/01/2027): the clock is fixed in those 5 files too. No assertion and no application code changed |
 | Result | The 14 date tests pass today and as if on 05/01/2027. Full suite in three parts: 4921 passed, 227 skipped, 2 failed only by the 5 s limit on this busy laptop (`egress-round4`, `egress-round5`): both pass with a 30 s limit here, and passed in the CI run of this PR. `tsc` passes |
+
+### Entry: 01/01/2027 (6) Claude Code + human — the village map on Explore and village pages (`feat/village-map-on-pages`)
+
+| Field | Content |
+|---|---|
+| Request | jade: the map is too hidden; put it at the bottom of the village page and at the bottom of the Explore page |
+| Changed | `src/app/villages/map/VillageMapSection.tsx` closes `/explore` (Guest and Tour Agency) and `/village/[id]`. Explore shows all villages; choosing one opens a card with its workshops, "Xem làng" and "Chỉ đường". A village page opens at its own village with its distance and "Chỉ đường"; a village without a known position shows no map. "Mở bản đồ lớn" leads to `/villages/map`, which is unchanged |
+| Kept light | Leaflet and the tiles load only when the visitor scrolls near the map. The page's own refresh does not reset the map |
+| Scrolling | The wheel, and one finger on a touch screen, scroll the page and not the embedded map; two fingers or the buttons zoom it |
+| Phone layout branch | `feat/mobile-app-ui` (PR #457) changes neither page file; the map stays under its fixed bottom bar |
+| Tests | New: `tests/integration/explore-map.test.ts` (2) and two cases in `village-map`; the village case was seen failing first. Full suite in three parts: 4925 passed, 227 skipped, 2 over the 5 s limit on this busy laptop (`egress-round4`, `egress-round5`; both pass with a 30 s limit). `tsc` and `next build` pass |
+| Browser | The section with sample villages at 1280 and 375 px: loading on scroll, choosing a village, a page refresh, a fixed bottom bar |
+| Not checked | The two whole pages with the database, a real phone |
+
+### Entry: 02/01/2027 (7) Claude Code + human — search on the village map (`feat/village-map-on-pages`)
+
+| Field | Content |
+|---|---|
+| Request | jade: add a search bar on the map, because showing everything will not work once there are many villages |
+| Changed | A search box on `/villages/map` and on the map at the end of Explore and village pages (`src/lib/explore/village-search.ts`). It finds by village, craft, area or workshop, with or without accents, in any word order. Pins that do not match are hidden and the map moves to the ones left; the large map filters its list, the embedded map lists up to five results. Enter opens the first one |
+| Limit | Without a query every village still has its pin; grouping close pins is not built (7 villages today) |
+| Tests | New `tests/unit/village-search.test.ts` (6), seen failing first. Full suite: the form-safety test failed on a new `<form>`, so the box is no form; its test passes now. Otherwise only the two slow tests over 5 s on this laptop (`egress-round4`, `egress-round5`; pass with 30 s). `tsc` and `next build` pass |
+| Browser | 1280 and 375 px with sample villages. Found and fixed: pins that did not match stayed visible (CSS order); fast typing lost the last map move (now moves 300 ms after typing stops) |
+| Not checked | The whole pages with the database, a real phone |
+
+### Entry: 02/01/2027 (8) Claude Code + human — the way to a suggested village in Ghép tour AI (`feat/village-map-on-pages`)
+
+| Field | Content |
+|---|---|
+| Request | jade: after nón lá suggestions for 10 guests, "đón ở cầu giấy, chỉ đường đi" got a stupid answer on the live site |
+| Cause | The rules knew no request for the way, so the pickup started a new search. The writer received the pickup as `area` and wrote "làng nghề tại Cầu Giấy"; it also received the hands-on limit for every group, and told a group of 10 to split |
+| Changed | `src/lib/ait/directions.ts`: a request for the way keeps the cards, saves the pickup and answers with distance, time, map and a Google Maps link to the suggested, named or settled villages. No search and no model call. With nothing suggested yet it suggests first and says how to ask. A message that also gives a new group, craft, budget or day is still a search |
+| Writer | The pickup is now `pickup_point`. A sentence that puts the workshops at the pickup, or advises splitting a group every card can take, is not shown |
+| Unchanged | The model calls, keys and quota files; the tour still does not appear unless the Agency asks for it or settles on villages |
+| Tests | New `tests/integration/ait-directions.test.ts` (18) and `tests/unit/ait-pickup-writer.test.ts` (11), two cases in `ait-tour-choice`; seen failing first. Full suite in three parts: 4959 passed, 227 skipped, 5 over the 5 s limit on this busy laptop (`egress-round4`, `-round5`, `-round7`, `ait-manual-sheet-2012` AI-17, `h27-hold-before-start`); all five pass with a 30 s limit. `tsc` and `next build` pass |
+| Browser | The chat screen with a stubbed answer at 1280 and 375 px |
+| Not checked | A real model answer, the real database, the deployed site. Times are road estimates without traffic |

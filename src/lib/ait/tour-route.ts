@@ -65,7 +65,10 @@ export function minutesText(minutes: number): string {
 
 export function googleMapsTour(start: string, villages: string[]): string {
   const place = `${start}, Hà Nội`
-  return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', origin: place, destination: place, waypoints: villages.map(name => `Làng ${name.replace(/^Làng\s+/i, '')}, Hà Nội`).join('|'), travelmode: 'driving' })}`
+  const at = (name: string) => `Làng ${name.replace(/^Làng\s+/i, '')}, Hà Nội`
+  // One village: the way there. Several: the whole round.
+  if (villages.length === 1) return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', origin: place, destination: at(villages[0]), travelmode: 'driving' })}`
+  return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', origin: place, destination: place, waypoints: villages.map(at).join('|'), travelmode: 'driving' })}`
 }
 
 /** Encoded polyline (precision 5) → [lat, lng] points. */

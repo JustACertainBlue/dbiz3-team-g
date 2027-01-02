@@ -100,7 +100,7 @@ export function TourRouteView({ stops, origin, legs }: { stops: TourStop[]; orig
       <TourMap plan={plan} start={start} names={names} />
       <div className="aimr-side">
         {plan ? <>
-          <p className="aimr-total"><b>{minutesText(plan.minutes)}</b> trên xe · {km(plan.km)}</p>
+          <p className="aimr-total"><b>{minutesText(plan.minutes)}</b> trên xe cả đi và về · {km(plan.km)}</p>
           {activity !== null && <p className="aimr-sum">Thêm {minutesText(activity)} làm nghề, cả tour khoảng {minutesText(plan.minutes + activity)}, chưa tính ăn nghỉ.</p>}
           <ol className="aimr-legs">
             <li><b>Đón ở {start}</b></li>

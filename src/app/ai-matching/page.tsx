@@ -17,7 +17,7 @@ import { useAgencySession } from './agency-name'
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, MessageSquare, Plus, Sparkles, SquarePen, X } from 'lucide-react'
 import CoverImage from '../explore/v3/CoverImage'
 import TourRoute from './TourRoute'
-import { tourChoice, tourReply, type Tour } from '@/lib/ait/tour-choice'
+import { settledTour, tourChoice, tourReply, type Tour } from '@/lib/ait/tour-choice'
 import { RESULT_SIZES } from '../explore/v3/image-sizes'
 import { vnd } from '../explore/v3/ExperienceCard'
 import '../explore/v3/explore-v3.css'
@@ -368,6 +368,13 @@ export default function AiMatchingScreen() {
         } else {
           await fetchMatchingResults(outcome.profile, id, undefined, intro, outcome.followUpText ?? '', selectedExperienceId, introId, excludeShown, outcome.weather)
         }
+      } else if (outcome.kind === 'answer' && outcome.tour) {
+        // "Chỉ đường đi": the way under the reply, and no new suggestions.
+        const settled = settledTour(outcome.tour, messages)
+        const text = settled ? `Đây là đường đi của tuyến bạn đã chốt, đón ở ${settled.origin}.` : outcome.text
+        const assistantId = addAssistant({ text: '' })
+        await typeOut(assistantId, text, epoch)
+        if (epoch === epochRef.current) settleAssistant(assistantId, { text, tour: settled ?? outcome.tour })
       } else if (outcome.kind === 'answer') {
         const assistantId = addAssistant({ text: '' })
         const typing = typeOut(assistantId, outcome.text, epoch)

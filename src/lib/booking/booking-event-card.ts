@@ -5,12 +5,14 @@
 import { hanoiClock, hanoiDate } from '../time/hanoi-time'
 import type { BookingRequestCard } from './request-card'
 
-export const BOOKING_EVENTS = ['created', 'updated', 'paid', 'booked', 'completed', 'cancelled_provider', 'cancelled_agency', 'expired', 'hold_reminder', 'refund_sent', 'refund_received', 'refund_not_received'] as const
+export const BOOKING_EVENTS = ['created', 'updated', 'paid', 'booked', 'completed', 'cancelled_provider', 'cancelled_agency', 'expired', 'hold_reminder', 'payment_reminder', 'refund_sent', 'refund_received', 'refund_not_received'] as const
 export type BookingEventKind = typeof BOOKING_EVENTS[number]
 
 /** H23: events written for the Tour Agency only (the hold reminder). The workshop never sees them and gets no unread for them. */
 const AGENCY_ONLY: ReadonlySet<BookingEventKind> = new Set(['hold_reminder'])
-export const eventVisibleTo = (event: BookingEventKind, viewer: 'provider' | 'agency') => viewer === 'agency' || !AGENCY_ONLY.has(event)
+/** Written for the workshop only: the Tour Agency reported the payment and the workshop has not confirmed it yet (jade, 31/12). */
+const PROVIDER_ONLY: ReadonlySet<BookingEventKind> = new Set(['payment_reminder'])
+export const eventVisibleTo = (event: BookingEventKind, viewer: 'provider' | 'agency') => !(viewer === 'agency' ? PROVIDER_ONLY : AGENCY_ONLY).has(event)
 
 /** One changed field of an edit, raw values: numbers as text, time as "start|end", conditions as the free text; hold (H27) as two
  *  timestamps, only when the edit cut the hold — it is shown as the footnote "Hạn giữ chỗ mới", never as a change line. */
@@ -130,12 +132,12 @@ export interface EventCardView {
 
 const ACTOR: Record<BookingEventKind, Viewer | 'system'> = {
   created: 'provider', updated: 'provider', paid: 'agency', booked: 'provider', completed: 'provider',
-  cancelled_provider: 'provider', cancelled_agency: 'agency', expired: 'system', hold_reminder: 'system',
+  cancelled_provider: 'provider', cancelled_agency: 'agency', expired: 'system', hold_reminder: 'system', payment_reminder: 'system',
   refund_sent: 'provider', refund_received: 'agency', refund_not_received: 'provider',
 }
 const TONE: Record<BookingEventKind, CardTone> = {
   created: 'hold', updated: 'edit', paid: 'pay', booked: 'done', completed: 'star',
-  cancelled_provider: 'cancel', cancelled_agency: 'cancel', expired: 'system', hold_reminder: 'hold',
+  cancelled_provider: 'cancel', cancelled_agency: 'cancel', expired: 'system', hold_reminder: 'hold', payment_reminder: 'hold',
   refund_sent: 'pay', refund_received: 'done', refund_not_received: 'cancel',
 }
 
@@ -165,7 +167,7 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer, state?: Bo
   const card: EventCardView = {
     side: actor === 'system' ? 'center' : own ? 'mine' : 'theirs',
     // H23: the hold reminder is a system message (no sender, centre) labelled "Tin tự động" as the prompt asks.
-    label: actor === 'system' && p.event !== 'hold_reminder' ? 'Tin tự động của hệ thống' : 'Tin tự động',
+    label: actor === 'system' && p.event !== 'hold_reminder' && p.event !== 'payment_reminder' ? 'Tin tự động của hệ thống' : 'Tin tự động',
     tone: TONE[p.event], title: '', lead: '', rows: [], changes: [],
   }
   const workshop = viewer === 'provider'
@@ -216,6 +218,13 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer, state?: Bo
       break
     case 'cancelled_provider': {
       card.title = 'Xưởng đã hủy đặt chỗ'
+      if (p.payment_unconfirmed && (p.refund_amount ?? 0) > 0) { // jade, 01/01: reported, never confirmed
+        card.lead = workshop
+          ? `Bạn đã hủy đặt chỗ "${p.experience_name}". ${p.agency_name} đã báo thanh toán nhưng xưởng chưa xác nhận nhận tiền. Hãy kiểm tra tài khoản trước khi hoàn.`
+          : `${p.provider_name} đã hủy đặt chỗ "${p.experience_name}". Xưởng sẽ kiểm tra tài khoản rồi hoàn lại toàn bộ số tiền bạn đã báo thanh toán.`
+        card.rows = [{ label: 'Số tiền hoàn', value: `${money(p.refund_amount!)} (${p.refund_percent}%)` }, ...(p.reason ? [{ label: 'Lý do', value: p.reason }] : [])]
+        break
+      }
       const refundText = p.refund_amount && p.refund_amount > 0
         ? ` Xưởng cần hoàn lại toàn bộ số tiền đã nhận từ công ty du lịch, tương đương ${money(p.refund_amount)} (100%).`
         : ''
@@ -277,6 +286,11 @@ export function eventCardView(p: BookingEventPayload, viewer: Viewer, state?: Bo
       card.title = 'Đặt chỗ sắp hết thời gian giữ chỗ'
       card.lead = `Đặt chỗ "${p.experience_name}" ngày ${longDay(p.start_at)} (${guests(p.group_size)}) sẽ tự huỷ lúc ${holdText(p.hold_expires_at)} nếu chưa hoàn tất thanh toán.`
       break
+    case 'payment_reminder': // Workshop only (eventVisibleTo); ≤ 24 h before the hold ends, payment reported.
+      card.title = 'Đặt chỗ đang chờ bạn xác nhận tiền'
+      card.lead = `${p.agency_name} đã báo thanh toán cho đặt chỗ "${p.experience_name}" ngày ${longDay(p.start_at)} (${guests(p.group_size)}). Hãy kiểm tra tài khoản và xác nhận đã nhận tiền để chốt đặt chỗ.`
+      card.rows = [{ label: 'Số tiền', value: money(p.total) }]
+      break
   }
   return card
 }
@@ -301,15 +315,15 @@ const detailHref = (bookingId: string, viewer: Viewer, ids: ViewerIds) =>
 export function eventCardActions(p: BookingEventPayload, viewer: Viewer, state: BookingState | undefined, ids: ViewerIds, now: Date): CardAction[] {
   const href = detailHref(p.booking_id, viewer, ids)
   const actions: CardAction[] = [{ kind: 'view', label: 'Xem đặt chỗ', href }]
-  // The refund request (cancel before the workshop confirmed the money): straight to the refund step while it is pending.
-  if (p.event === 'cancelled_agency' && p.payment_unconfirmed && viewer === 'provider' && state?.refund_status === 'pending') {
+  // The refund request (either side cancelled before the workshop confirmed the money): straight to the refund step while it is pending.
+  if ((p.event === 'cancelled_agency' || p.event === 'cancelled_provider') && p.payment_unconfirmed && viewer === 'provider' && state?.refund_status === 'pending') {
     actions.push({ kind: 'primary', label: 'Xử lý hoàn tiền', href: `${href}#xac-nhan-hoan-tien` })
   }
   if (!state || state.status !== 'On hold') return actions
   if ((p.event === 'created' || p.event === 'hold_reminder') && viewer === 'agency' && !state.paid_reported && now.getTime() < Date.parse(state.hold_expires_at)) {
     actions.push({ kind: 'primary', label: 'Hoàn tất thanh toán', href: `${href}#hoan-tat-thanh-toan` })
   }
-  if (p.event === 'paid' && viewer === 'provider') actions.push({ kind: 'primary', label: 'Xác nhận đã nhận tiền', href: `${href}#da-nhan-tien` })
+  if ((p.event === 'paid' || p.event === 'payment_reminder') && viewer === 'provider') actions.push({ kind: 'primary', label: 'Xác nhận đã nhận tiền', href: `${href}#da-nhan-tien` })
   return actions
 }
 

@@ -54,7 +54,7 @@ export default function EditBookingForm({ detail, backHref, slots = [], maxGuest
   const gross = (Number(values.perGuest) || 0) * values.guests
   const pct = parseDiscount(values.discount) ?? 0
   const policy = policyLine(JSON.stringify({ cancellation_policy: detail.cancellation_policy }))
-  const hold = holdUntilText(detail.hold_expires_at ? hanoiClock(detail.hold_expires_at) : '', detail.hold_expires_at ? hanoiDate(detail.hold_expires_at) : '')
+  const hold = detail.payment_reported ? '' : holdUntilText(detail.hold_expires_at ? hanoiClock(detail.hold_expires_at) : '', detail.hold_expires_at ? hanoiDate(detail.hold_expires_at) : '')
 
   const submit = async (event?: React.FormEvent) => {
     event?.preventDefault()

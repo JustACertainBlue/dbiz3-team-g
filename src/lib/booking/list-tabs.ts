@@ -43,10 +43,14 @@ export function tabCount(id: ListTab, counts: Record<string, number>): number {
   return tab.status ? counts[tab.status] ?? 0 : Object.values(counts).reduce((sum, value) => sum + value, 0)
 }
 
+/** On hold, and the Tour Agency reported the payment: only the workshop's confirmation is missing (jade, 31/12). */
+export const paymentReported = (booking: { status?: string; paid_reported_at?: string }): boolean => booking.status === 'On hold' && !!booking.paid_reported_at
+export const REPORTED_LABEL = { provider: 'Chờ xác nhận tiền', agency: 'Chờ xưởng xác nhận tiền' } as const
+
 /** One status label per row of the workshop list (H14, design 08). Booked after the tour day keeps "Đã thanh toán" and adds an orange note. */
-export function providerRowPill(status: string, startAt: string | Date | null | undefined, now: string | Date | number = new Date()): { label: string; cls: string; note: string } {
+export function providerRowPill(status: string, startAt: string | Date | null | undefined, now: string | Date | number = new Date(), reported = false): { label: string; cls: string; note: string } {
   switch (status) {
-    case 'On hold': return { label: 'Chờ thanh toán', cls: 'hold', note: '' }
+    case 'On hold': return reported ? { label: REPORTED_LABEL.provider, cls: 'hold', note: 'Công ty đã báo chuyển tiền' } : { label: 'Chờ thanh toán', cls: 'hold', note: '' }
     case 'Booked': return { label: 'Đã thanh toán', cls: 'booked', note: isPastTourDate(startAt, now) ? 'Chưa xác nhận đoàn đã đến' : '' }
     case 'Completed': return { label: 'Hoàn thành', cls: 'done', note: '' }
     case 'Cancelled': return { label: 'Đã huỷ', cls: 'cancel', note: '' }

@@ -221,10 +221,10 @@ const hourMinute = (date: Date) => new Intl.DateTimeFormat('vi-VN', { timeZone: 
 
 export interface HoldBanner { bookingId: string; href: string; title: string; note: string; image: ImageRef | null }
 
-/** Banner of 21: the Agency's On hold booking whose hold has not expired (the one expiring first). */
+/** Banner of 21: the Agency's On hold booking still to be paid whose hold has not expired (the one expiring first). */
 export function holdBanner(seed: ExploreSeed, agencyId: string, now: Date): HoldBanner | null {
   const held = (seed.bookings ?? [])
-    .filter(row => row.agency_id === agencyId && row.status === 'On hold' && row.hold_expires_at && new Date(row.hold_expires_at) > now)
+    .filter(row => row.agency_id === agencyId && row.status === 'On hold' && !row.paid_reported_at && row.hold_expires_at && new Date(row.hold_expires_at) > now)
     .sort((a, b) => a.hold_expires_at.localeCompare(b.hold_expires_at))[0]
   if (!held) return null
   const experience = seed.experiences.find(row => row.experience_id === held.experience_id)

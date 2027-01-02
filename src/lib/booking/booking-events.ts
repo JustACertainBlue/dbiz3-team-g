@@ -17,6 +17,7 @@ import { snapshotTerms } from './booking-terms'
 //  - Chat: the pair's Active chat; none (never chatted, or the chat was Closed) → a new Active chat, source 'Booking' (Q1).
 //  - Unread: +1 for the other side, never for whoever caused it; the hold expiry has no author: +1 for both sides (Q2).
 //    H23: the hold reminder has no author either, but is for the Tour Agency only: +1 for the agency, +0 for the workshop.
+//    The payment reminder is the reverse: for the workshop only.
 //  - Kind 'Booking Update' (allowed by chat_message_kind_chk; no schema change) with the JSON of booking-event-card.ts as text.
 //    Old plain-text Booking Update rows stay hidden (chat-service.ts); nothing is written for bookings made before H19.
 
@@ -101,7 +102,7 @@ export async function bookingEventOperations(input: BookingEventInput): Promise<
 
   const system = !input.actorUserId
   const recipients = system
-    ? [users.agencyUserId, ...(eventVisibleTo(event, 'provider') ? [users.providerUserId] : [])]
+    ? [...(eventVisibleTo(event, 'agency') ? [users.agencyUserId] : []), ...(eventVisibleTo(event, 'provider') ? [users.providerUserId] : [])]
     : [input.actorUserId === users.providerUserId ? users.agencyUserId : users.providerUserId]
   const instant = new Date(Date.parse(input.at)).toISOString() // IAC sent_at format (issue #66)
   const message = (chatId: string, sentAt: string): DemoRow => ({

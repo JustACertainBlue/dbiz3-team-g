@@ -40,14 +40,14 @@ describe('H9 | workshop booking detail', () => {
   beforeEach(() => { demoRepository().reset(); cookie.account = 'provider'; vi.useFakeTimers(); vi.setSystemTime(new Date('2026-09-25T09:00:00+07:00')) })
   afterEach(() => { vi.useRealTimers() })
 
-  it('Chờ thanh toán: agency name is the H1 with the status label, one banner, edit + "Huỷ đặt chỗ" + "Đã nhận tiền" only', async () => {
+  it('Chờ xác nhận tiền (payment reported): agency name is the H1 with the status label, one banner, edit + "Huỷ đặt chỗ" + "Đã nhận tiền" only', async () => {
     set(HOLD, { status: 'On hold', hold_expires_at: '2026-09-28T06:00:00+07:00', start_at: '2026-10-05T09:00:00+07:00', note: 'Có 2 trẻ em', paid_reported_at: '2026-09-24T10:00:00+07:00', agreed_conditions: 'Xưởng chuẩn bị thêm 2 bộ dụng cụ cho trẻ em.\nĐoàn đến sớm 15 phút.' })
     history(HOLD, [[null, 'On hold', '2026-09-23T08:00:00+07:00', 'Khởi tạo giữ chỗ']])
     const page = await html(HOLD)
     expect(page).toMatch(new RegExp(`<h1[^>]*>${agencyName(HOLD)}</h1>`))
-    expect(page).toContain('Chờ thanh toán')
-    expect(page).toContain('Chờ công ty thanh toán')
-    expect(page).toMatch(/Giữ chỗ đến 06:00, Thứ Hai 28\/09 \(còn 2 ngày 21 giờ\)\./)
+    expect(page).toContain('Chờ xác nhận tiền')
+    expect(page).toContain('Công ty đã báo chuyển')
+    expect(page).not.toContain('Giữ chỗ đến')
     expect(page).toContain('aria-label="Sửa đặt chỗ"')
     expect(page).toContain('Huỷ đặt chỗ')
     expect(page).toContain('Đã nhận tiền')

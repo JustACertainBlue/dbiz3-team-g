@@ -23,7 +23,7 @@ export interface RefundActionResult {
  * Two-step manual refund lifecycle for a cancelled paid booking:
  * 1. Local Provider confirms refund sent (`pending` -> `sent`).
  * 2. Travel Agency confirms receipt (`sent` -> `received`).
- * Or, when the Agency only reported the payment and the workshop never confirmed it, the workshop answers that no money
+ * Or, whichever side cancelled, when the Agency only reported the payment and the workshop never confirmed it, the workshop answers that no money
  * arrived (`pending` -> `none`, amount 0; the amount asked for stays in the audit log).
  * Uses `withBookingLocks` and compare-and-set on `refund_status` to prevent duplicate/concurrent transitions.
  */

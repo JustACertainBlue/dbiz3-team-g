@@ -11,7 +11,7 @@ import { bookingView } from '@/lib/booking/booking-view'
 import { paymentWasConfirmed } from '@/lib/booking/refund-policy'
 import { adjustmentLine, discountKind } from '@/lib/booking/display'
 import { rulesOf } from '@/lib/booking/group-price'
-import { isPastTourDate } from '@/lib/booking/list-tabs'
+import { isPastTourDate, REPORTED_LABEL } from '@/lib/booking/list-tabs'
 import AgencyCancel from './AgencyCancel'
 import AgencyRefundConfirm from './AgencyRefundConfirm'
 import BookerForm from './BookerForm'
@@ -86,6 +86,7 @@ export default async function AgencyBookingDetailPage({ params, searchParams }: 
       })}
     </ol>}
     {view.status === 'Cancelled' && <div className="v3a-banner v3a-banner--x" role="status" style={{ margin: '20px 0' }}><b>Đặt chỗ đã huỷ</b><p className="v3a-sm">Lý do: {cancelled?.reason || '—'}</p></div>}
+    {view.paymentReported && <div className="v3a-banner" role="status" style={{ margin: '20px 0' }}><b>{REPORTED_LABEL.agency}</b><p className="v3a-sm">Bạn đã báo thanh toán. Đặt chỗ được giữ đến khi xưởng xác nhận đã nhận tiền.</p></div>}
     {view.holdUntil && <p className="m-note m-only"><b>Giữ chỗ còn {view.holdLeft}</b>Thanh toán trước {view.holdUntil}.</p>}
     <div className="v3a-grid">
       <aside className="v3a-left">

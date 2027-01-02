@@ -84,10 +84,10 @@ describe('refund when the agency cancels before the workshop confirmed the payme
     expect(eventCardActions(cards(id).at(-1)!, 'provider', { ...cancelledState, refund_status: 'none' }, ids, NOW)).toHaveLength(1)
   })
 
-  it('no payment report: nothing to refund, as before; a cancel by the workshop is unchanged', async () => {
+  it('no payment report: nothing to refund, as before; a cancel by the workshop refunds 100% of a reported payment', async () => {
     expect(await cancel(await make({ report: false }))).toMatchObject({ refund_status: 'none', refund_amount: 0 })
     demoRepository().reset()
-    expect(await cancel(await make(), provider)).toMatchObject({ refund_status: 'none', refund_amount: 0 })
+    expect(await cancel(await make(), provider)).toMatchObject({ refund_status: 'pending', refund_percentage: 100, refund_amount: 2_400_000 })
   })
 
   it('no valid refund rule: refused like a Booked booking (BR-023)', async () => {

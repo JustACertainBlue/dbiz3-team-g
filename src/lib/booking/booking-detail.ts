@@ -5,6 +5,7 @@ import { bookingActions, type BookingActions } from './booking-actions'
 import { loadBookingForActor, type BookingView } from './booking-access'
 import { systemClock, type Clock } from './clock'
 import { expireDueHolds } from './expire-holds'
+import { paymentReported } from './list-tabs'
 
 // F-SCHED-07 Booking Detail (spec-BKG US-3). Contract: specs/011-bkg-manage/contracts/manage-booking-api.md
 
@@ -20,6 +21,8 @@ export interface BookingDetail {
   status: string
   last_updated_at: string
   hold_expires_at?: string
+  /** On hold and the Tour Agency reported the payment; absent otherwise */
+  payment_reported?: true
   agency_contact?: { company_name: string; contact_info: unknown }
   provider_profile_link?: string
   actions: BookingActions
@@ -53,6 +56,7 @@ export async function toBookingDetail(booking: DemoRow, view: BookingView, now: 
     actions: bookingActions(booking.status, now, booking.start_at, view),
   }
   if (booking.status === 'On hold') detail.hold_expires_at = booking.hold_expires_at
+  if (paymentReported(booking)) detail.payment_reported = true
   if (view === 'provider') {
     // #53: Agency company name + contact info.
     const agency = (await repository.where('agency_profiles', { agency_id: booking.agency_id }))[0]

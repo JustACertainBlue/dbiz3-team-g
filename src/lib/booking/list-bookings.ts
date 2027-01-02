@@ -6,6 +6,7 @@ import { hanoiDate, systemClock, type Clock } from './clock'
 import type { ProviderListOrder } from '../db/booking-list-query'
 import { invalid } from './create-booking'
 import { expireDueHolds } from './expire-holds'
+import { paymentReported } from './list-tabs'
 
 // F-SCHED-10 List Bookings (spec-BKG US-6). Contract: specs/012-bkg-list/contracts/list-bookings-api.md
 
@@ -22,6 +23,8 @@ export interface ListedBooking {
   status: string
   hold_expires_at?: string
   requires_action: boolean
+  /** On hold and the Tour Agency reported the payment; absent otherwise */
+  payment_reported?: true
   agreed_price?: number
   /** H14: 'upcoming' when the tour day (Hanoi) is today or later, else 'past' */
   group?: 'upcoming' | 'past'
@@ -128,6 +131,7 @@ export async function listProviderBookings(session: SessionLike, query: ListQuer
       group: Date.parse(row.start_at) >= todayStart.getTime() ? 'upcoming' : 'past',
     }
     if (row.status === 'On hold') listed.hold_expires_at = row.hold_expires_at
+    if (paymentReported(row)) listed.payment_reported = true
     return listed
   })
   return { bookings, status_counts, total_count }

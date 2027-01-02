@@ -3443,6 +3443,21 @@ The test reproduced HTTP 500 on publication of a major revision: the registratio
 | Browser | `next dev` on a throw-away local PostgreSQL 16 with the synthetic seed: from the chat header and from a request card the row has the chat id; made directly it is empty |
 | Not checked | The deployed site |
 
+### Entry: 01/01 Claude Code + human — a reported payment keeps the hold (`fix/giu-cho-khi-da-bao-chuyen-tien`, from `origin/main` `63c2d3cd`)
+
+| Field | Content |
+|---|---|
+| Request | jade chose "Không tự huỷ, nhắc xưởng": when the company reported the payment and the workshop has not confirmed it, the booking is not cancelled automatically |
+| Cause | The expiry cancelled every On hold booking at `hold_expires_at`, also after "Hoàn tất thanh toán", with no refund and a card saying that it was not paid |
+| Changed | `dueHolds` leaves out bookings with `paid_reported_at`, so the scanner and every read keep them On hold. "Đã nhận tiền" then works after the deadline and after the start; "Đoàn đã đến" still needs Booked and the start time. No migration |
+| Changed | New chat card `payment_reminder`, for the workshop only, once, in the last 24 hours of the hold. Like the H23 reminder it is skipped when the pair has no Active chat |
+| Changed | Labels "Chờ xác nhận tiền" (workshop) and "Chờ xưởng xác nhận tiền" (company) in list and detail; no hold countdown and no "Thanh toán ngay" in that state; its own line on the workshop dashboard |
+| Spec | BR-004, BR-021 and Q#45 of spec-BKG still state the old expiry rule. The new wording was proposed as text; `docs/spec/` is not edited |
+| Changed | jade chose "Có, tạo yêu cầu hoàn 100%": a cancel by the workshop with a reported payment opens a 100% refund request through the existing flow. "Chưa nhận được tiền" closes it. Without a report nothing is refunded; the cancel by the company is unchanged. The dialog and the chat card say that the money is reported, not received |
+| Tests | New `tests/unit/hold-kept-after-payment-report.test.ts` (16), twelve seen failing first. New `tests/unit/refund-workshop-cancels-reported.test.ts` (7), five seen failing first. Two old tests changed with jade's approval: the first of `xuong-h9-booking-detail` (label) and the workshop cancel in `refund-before-confirm`. Full suite: 4882 passed, 227 skipped, 4 failed. `ait-manual-sheet-2012` (AI-17) and `adm-runtime-api` (T043) also fail on `63c2d3cd`, they depend on today's date. `egress-round4` and `egress-round5` failed on time limits and passed alone with a longer limit. `tsc` clean |
+| Browser | `next dev` on a throw-away local PostgreSQL 19 with the synthetic seed, desktop width: a reported booking one hour past its deadline stays On hold for both sides; the workshop cancels another one, and the dialog, both details and the chat card show 100% |
+| Not checked | The deployed site; the reminder card in a browser |
+
 ### Entry: 01/01/2027 Claude Code + human — phone layout, part 1: shared frame and Tour Agency (`feat/mobile-app-ui`, from `origin/main` `63c2d3c`)
 
 | Field | Content |

@@ -49,7 +49,7 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
   const refundAmount = Number(booking.refund_amount ?? 0)
   const refundPercent = Number(booking.refund_percentage ?? 0)
   const unconfirmed = booking.status === 'Cancelled' && !!booking.paid_reported_at && !paymentWasConfirmed(historyRows)
-  const paidAmount = booking.status === 'Booked' ? view.price.total : 0
+  const paidAmount = booking.status === 'Booked' || view.paymentReported ? view.price.total : 0
   const refundLabel = refundStatus === 'pending'
     ? 'Chờ xưởng xác nhận hoàn tiền'
     : refundStatus === 'sent'
@@ -66,14 +66,14 @@ export default async function ProviderBookingDetailPage({ params }: { params: { 
     <div className="h9-head">
       <div className="h9-head__title">
         <h1>{view.agencyName}</h1>
-        <span className={`h9-badge h9-badge--${statusTone(view.status)}`}>{statusText(view.status)}</span>
+        <span className={`h9-badge h9-badge--${statusTone(view.status)}`}>{statusText(view.status, view.paymentReported)}</span>
       </div>
       <BookingActionsBar
         providerId={params.providerId}
         bookingId={detail.booking_id}
         actions={detail.actions}
         status={detail.status}
-        cancelSummary={{ experienceName: view.experienceName, agencyName: view.agencyName, dateLabel: `${view.dateLong} · ${view.range}`, paidAmount }}
+        cancelSummary={{ experienceName: view.experienceName, agencyName: view.agencyName, dateLabel: `${view.dateLong} · ${view.range}`, paidAmount, unconfirmed: view.paymentReported }}
         refund={{ status: refundStatus, amount: refundAmount, percent: refundPercent, paid: view.price.total, unconfirmed }}
         opensAt={`${view.range.slice(0, 5)}, ${view.dateLong}`}
       />

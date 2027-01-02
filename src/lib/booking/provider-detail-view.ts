@@ -2,6 +2,7 @@ import type { DemoRow } from '../demo/types'
 import { hanoiClock, hanoiDate } from '../time/hanoi-time'
 import type { BookingView } from './booking-view'
 import { formatAgreedPolicySummary } from './refund-policy'
+import { REPORTED_LABEL } from './list-tabs'
 
 // Workshop booking detail (BKG135), design of 07/12 (`06-chi-tiet-dat-cho`, updated 08/12). Pure: stored rows in, wording out.
 // Every string below is the wording of the design; the data comes from the booking, its status history and the agency.
@@ -25,7 +26,7 @@ const LABEL: Record<string, string> = { 'On hold': 'Chờ thanh toán', Booked: 
 const TONE: Record<string, DetailTone> = { 'On hold': 'hold', Booked: 'booked', Completed: 'done', Cancelled: 'cancel' }
 const WORDING: Record<string, string> = { 'On hold': 'Giữ chỗ cho đoàn', Booked: 'Xác nhận đã nhận tiền', Completed: 'Xác nhận đoàn đã đến' }
 
-export const statusText = (status: string) => LABEL[status] ?? status
+export const statusText = (status: string, reported = false) => status === 'On hold' && reported ? REPORTED_LABEL.provider : LABEL[status] ?? status
 export const statusTone = (status: string): DetailTone => TONE[status] ?? 'done'
 
 /** The part of arrivalLockReason after "Đánh dấu đoàn đã đến: ", first letter upper-case ("Chưa tới giờ bắt đầu"). */
@@ -38,6 +39,7 @@ export function banner(view: BookingView, booking: DemoRow, history: readonly De
   const total = vnd(view.price.total)
   switch (view.status) {
     case 'On hold':
+      if (view.paymentReported) return { title: `Công ty đã báo chuyển ${total}`, text: 'Kiểm tra tài khoản rồi bấm “Đã nhận tiền”. Đặt chỗ được giữ đến khi bạn xác nhận.' }
       return { title: `Chờ công ty thanh toán ${total}`, text: `Giữ chỗ đến ${view.holdUntil} (còn ${view.holdLeft}).` }
     case 'Booked':
       return { title: `Đã nhận ${total}. Lịch đã chốt.`, text: `Đoàn ${view.price.guests} khách đến lúc ${view.range.slice(0, 5)}, ${view.dateLong.replace(', ', ' ').slice(0, -5)}. Đoàn đến thì bấm “Đoàn đã đến”.` }

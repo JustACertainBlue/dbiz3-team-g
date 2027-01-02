@@ -324,15 +324,15 @@ export class AsyncPostgresStore {
     try{return await this.read('list','matching_messages',`SELECT DISTINCT ON (matching_session_id) matching_session_id, sent_at, text FROM ${qualified(table)} WHERE matching_session_id = ANY($1::uuid[]) AND sender = 'Agency' ORDER BY matching_session_id, sent_at, message_id`,[[...sessionIds]])}
     catch(error){if((error as {code?:string})?.code==='22P02')return[];throw error} // a malformed uuid matches nothing
   }
-  /** Sweeper query: only the due On hold rows leave the database (optionally one Provider's). Index: bookings_status_hold_expires_idx when the optional migration is applied. */
+  /** Sweeper query: only the due On hold rows without a payment report (a reported one waits for the workshop) leave the database (optionally one Provider's). Index: bookings_status_hold_expires_idx when the optional migration is applied. */
   async dueHolds(at:Date,providerId?:string):Promise<DemoRow[]> {
     const table=await this.table('bookings')
-    return this.read('hold','bookings',`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at<=$1${providerId?' AND provider_id=$2':''}`,providerId?[at.toISOString(),providerId]:[at.toISOString()])
+    return this.read('hold','bookings',`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at<=$1 AND paid_reported_at IS NULL${providerId?' AND provider_id=$2':''}`,providerId?[at.toISOString(),providerId]:[at.toISOString()])
   }
-  /** H23 hold reminder: only the On hold rows whose hold ends in (from, to] and have no payment report leave the database. Same index as dueHolds (bookings_status_hold_expires_idx). */
-  async holdsEndingBetween(from:Date,to:Date):Promise<DemoRow[]> {
+  /** H23 hold reminder: only the On hold rows whose hold ends in (from, to] leave the database: without a payment report, or only the reported ones when `reported`. Same index as dueHolds (bookings_status_hold_expires_idx). */
+  async holdsEndingBetween(from:Date,to:Date,reported=false):Promise<DemoRow[]> {
     const table=await this.table('bookings')
-    return this.read('hold','bookings',`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at>$1 AND hold_expires_at<=$2 AND paid_reported_at IS NULL`,[from.toISOString(),to.toISOString()])
+    return this.read('hold','bookings',`SELECT * FROM ${qualified(table)} WHERE status='On hold' AND hold_expires_at>$1 AND hold_expires_at<=$2 AND paid_reported_at IS ${reported?'NOT NULL':'NULL'}`,[from.toISOString(),to.toISOString()])
   }
  /** Approved Tour Agencies by name: ILIKE (% _ \\ in the text are plain characters), ORDER BY name, LIMIT; only two columns leave the database. */
   async activeAgencies(text:string,limit:number):Promise<DemoRow[]> {
